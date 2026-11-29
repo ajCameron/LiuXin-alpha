@@ -1879,7 +1879,19 @@ class PluginHandlers(Protocol):
         ...
 
 
+class PluginPreferenceHandlers(Protocol):
+    """Central settings operations for hosted plugins."""
+
+    def plugin_preferences_query(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> object: ...
+    def plugin_preferences_change(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> object: ...
+
+
 class ProgramEndpointHandlers(
+    PluginPreferenceHandlers,
     PluginHandlers,
     ProviderHandlers,
     NativeFieldHandlers,

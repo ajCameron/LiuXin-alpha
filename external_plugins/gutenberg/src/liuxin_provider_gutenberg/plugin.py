@@ -4,6 +4,7 @@ from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
+from LiuXin_alpha.plugins.preferences import CapturedPluginPreferences
 from LiuXin_alpha.plugins.provider_host import ProviderPlugin
 from LiuXin_alpha.providers.api import ProviderAPI
 
@@ -69,4 +70,41 @@ def refresh(
         return provider.description.snapshot_id
 
 
-plugin = ProviderPlugin("gutenberg", open_provider, api_version=1, refresh=refresh)
+@contextmanager
+def open_with_preferences(
+    provider_id: str,
+    options: Mapping[str, object],
+    preferences: CapturedPluginPreferences,
+) -> Generator[ProviderAPI]:
+    """Use the injected Core/captured view; no global preference imports or file writes."""
+    # Runtime options include the resolved snapshot path; settings remain scoped
+    # to this instance/profile, including when a queued job opens it much later.
+    effective = {**options, "timeout": preferences.get("timeout", 30.0)}
+    with open_provider(provider_id, effective) as provider:
+        yield provider
+
+
+def refresh_with_preferences(
+    provider_id: str,
+    options: Mapping[str, object],
+    destination: Path,
+    check: Callable[[], None],
+    preferences: CapturedPluginPreferences,
+) -> str:
+    """Refresh with the same admitted settings context as ordinary source reads."""
+    return refresh(
+        provider_id,
+        {**options, "timeout": preferences.get("timeout", 30.0)},
+        destination,
+        check,
+    )
+
+
+plugin = ProviderPlugin(
+    "gutenberg",
+    open_provider,
+    api_version=1,
+    refresh=refresh,
+    context_factory=open_with_preferences,
+    context_refresh=refresh_with_preferences,
+)

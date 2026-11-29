@@ -23,6 +23,8 @@ Catalog, metadata and storage owners.
 - [Workflow ownership](core-program-workflows.md): operation providers and service owners.
 - [Configuration ownership](configuration-ownership.md): profile selection, fixed
   paths, preference precedence and worker propagation.
+- [Plugin preferences through Core](../plugins/preferences-through-core.md): central
+  settings API, scoped clients, profiles, recoverable mutations and worker captures.
 - [Lifecycle review](../architectural_reviews/lifecycle-opening-path-review-2026-10-09.md):
   the completed registration caller migration and remaining lifecycle work.
 - [Metadata and lifecycle integration review](integration-review-2026-11-23.md):

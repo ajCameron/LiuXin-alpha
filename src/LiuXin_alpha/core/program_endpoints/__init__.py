@@ -41,6 +41,10 @@ from LiuXin_alpha.core.program_endpoints.database_schema import (
     install_queries as install_database_schema_queries,
 )
 from LiuXin_alpha.core.program_endpoints.handlers import ProgramEndpointHandlers
+from LiuXin_alpha.core.program_endpoints.plugin_preferences import (
+    install_commands as install_preference_commands,
+    install_queries as install_preference_queries,
+)
 from LiuXin_alpha.core.program_endpoints.plugins import (
     install_commands as install_plugin_commands,
     install_queries as install_plugin_queries,
@@ -63,6 +67,7 @@ from LiuXin_alpha.core.program_endpoints.system_jobs import (
 )
 
 _QUERY_PROVIDERS = (
+    install_preference_queries,
     install_plugin_queries,
     install_provider_queries,
     install_system_jobs_queries,
@@ -74,6 +79,7 @@ _QUERY_PROVIDERS = (
     install_backup_maintenance_queries,
 )
 _COMMAND_PROVIDERS = (
+    install_preference_commands,
     install_plugin_commands,
     install_provider_commands,
     install_system_jobs_commands,

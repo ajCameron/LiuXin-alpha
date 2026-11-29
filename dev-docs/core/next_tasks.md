@@ -102,6 +102,19 @@ ownership, wire values and errors. Add a restricted adapter only with caller
 migration and direct/remote contract tests; it would not replace CORE-01's server
 policy. Move domain policy out of Core only after its receiving owner is specified.
 
+## CORE-06 — Supply a central plugin preferences API
+
+**Implemented for review, 2026-11-29.** The existing `preferences.*` boundary
+now exposes scoped plugin schemas, snapshots, profile operations and recoverable
+mutations. [Plugin preferences through Core](../plugins/preferences-through-core.md)
+records the service/SDK, canonical Provider integration, authority model, worker
+capture rules and validation. The service composes before catalogue startup;
+neutral contracts and standalone format mechanics do not import Core assembly.
+
+Remote access uses the existing server-owned admin role. Namespace-bound clients
+provide API discipline, not a sandbox or delegated remote credentials. PL-05 tracks
+remaining explicit legacy component migrations and future surface composition.
+
 ## Whole functionality completion order
 
 The [detailed plan](review-and-completion-plan-2026-11-23.md#ordered-implementation-plan)

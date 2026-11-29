@@ -7,6 +7,8 @@ owned by the ZIP application host. Provider instances have a separate context
 lifetime, enclosing Core's lifetime. Neither route is a sandbox for plugin code.
 """
 
+from __future__ import annotations
+
 from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import dataclass, field
@@ -14,8 +16,10 @@ from functools import partial
 from importlib import metadata
 from pathlib import Path
 from types import MappingProxyType
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
+if TYPE_CHECKING:
+    from LiuXin_alpha.plugins.preferences import CapturedPluginPreferences
 from LiuXin_alpha.providers.api import API_VERSION, ProviderAPI, ProviderUnavailable
 from LiuXin_alpha.providers.api.models import token
 from LiuXin_alpha.providers.registry import ProviderRegistry
@@ -41,6 +45,10 @@ class ProviderPlugin:
     An optional ``refresh(provider_id, options, destination, check)`` builds an
     atomic local snapshot and returns its content revision. It calls ``check``
     between bounded units of work so a worker can cancel before activation.
+    Preference-aware hosts use ``context_factory(id, options, preferences)`` and
+    ``context_refresh(id, options, destination, check, preferences)`` when supplied.
+    These receive an injected client before initialization; old factories retain
+    their explicit options contract. Standalone contexts cannot persist settings.
     """
 
     name: str
@@ -50,8 +58,32 @@ class ProviderPlugin:
         Callable[[str, Mapping[str, object], Path, Callable[[], None]], str] | None
     ) = field(default=None, repr=False)
 
+    context_factory: (
+        Callable[
+            [str, Mapping[str, object], CapturedPluginPreferences],
+            AbstractContextManager[ProviderAPI],
+        ]
+        | None
+    ) = field(default=None, repr=False)
+    context_refresh: (
+        Callable[
+            [
+                str,
+                Mapping[str, object],
+                Path,
+                Callable[[], None],
+                CapturedPluginPreferences,
+            ],
+            str,
+        ]
+        | None
+    ) = field(default=None, repr=False)
+
     def __post_init__(self) -> None:
         token(self.name, "plugin name")
+        for hook in (self.context_factory, self.context_refresh):
+            if hook is not None and not callable(hook):
+                raise ValueError("Preference-aware provider hooks must be callable.")
         if type(self.api_version) is not int or self.api_version != API_VERSION:
             raise ValueError("Unsupported Provider plugin API version.")
         if not callable(self.factory):
@@ -154,6 +186,8 @@ def open_provider_plugins(
     *,
     zip_plugins: Iterable[ProviderZipPlugin] = (),
     admission: Callable[[str, str], None] | None = None,
+    preferences: Callable[[ProviderConfiguration], CapturedPluginPreferences]
+    | None = None,
 ) -> Generator[tuple[ProviderAPI, ...]]:
     """Open selected factories with rollback and reverse-order cleanup.
 
@@ -204,7 +238,12 @@ def open_provider_plugins(
                         )
                     spec = loaded[config.plugin] = result
                 provider = stack.enter_context(
-                    spec.factory(config.provider_id, config.options)
+                    open_provider_factory(
+                        spec,
+                        config.provider_id,
+                        config.options,
+                        preferences(config) if preferences is not None else None,
+                    )
                 )
                 ProviderRegistry((provider,))
                 if provider.description.provider_id != config.provider_id:
@@ -223,3 +262,51 @@ def open_provider_plugins(
                     "Configured Provider plugin could not be opened."
                 ) from exc
         yield tuple(providers)
+
+
+def standalone_preferences(
+    plugin: str,
+    instance: str,
+    options: Mapping[str, object],
+    *,
+    revision: str | None = None,
+) -> CapturedPluginPreferences:
+    """Adapt explicit standalone options without creating an application or claiming persistence."""
+    from LiuXin_alpha.plugins.management.models import plugin_id
+    from LiuXin_alpha.plugins.preferences import CapturedPluginPreferences
+    from LiuXin_alpha.plugins.preferences.store import digest
+
+    return CapturedPluginPreferences(
+        {
+            "target": {
+                "contribution": plugin_id("provider", plugin),
+                "instance": instance,
+                "profile": "default",
+            },
+            "revision": revision,
+            "selection_revision": None,
+            "schema_revision": None,
+            "application_revision": digest({}),
+            "values": dict(options),
+            "application": {},
+            "durable_writes": False,
+            "effective": "captured_operation",
+        }
+    )
+
+
+def open_provider_factory(
+    spec: ProviderPlugin,
+    instance: str,
+    options: Mapping[str, object],
+    preferences: CapturedPluginPreferences | None = None,
+) -> AbstractContextManager[ProviderAPI]:
+    """Supply the explicit context hook before plugin initialization; retain old factories."""
+    if spec.context_factory is None:
+        return spec.factory(instance, options)
+    captured = (
+        preferences
+        if preferences is not None
+        else standalone_preferences(spec.name, instance, options)
+    )
+    return spec.context_factory(instance, options, captured)

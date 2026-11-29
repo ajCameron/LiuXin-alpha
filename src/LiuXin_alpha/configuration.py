@@ -186,7 +186,10 @@ class CapturedPreferences(dict[str, Any]):
 def preferences_snapshot(preferences: Any) -> dict[str, Any]:
     """Capture values and defaults for a durable worker without reloading settings."""
     paths = getattr(preferences, "paths", None)
-    defaults = getattr(preferences, "defaults", {})
+    read = getattr(preferences, "read_snapshot", None)
+    state = read() if callable(read) else None
+    values = state["values"] if state is not None else dict(preferences)
+    defaults = state["defaults"] if state is not None else getattr(preferences, "defaults", {})
     if callable(defaults):
         defaults = defaults()
     if not isinstance(defaults, Mapping):
@@ -195,7 +198,7 @@ def preferences_snapshot(preferences: Any) -> dict[str, Any]:
         "encoding_version": 1,
         "values": {
             key: _pack_preference(value, set())
-            for key, value in dict(preferences).items()
+            for key, value in values.items()
         },
         "defaults": {
             key: _pack_preference(value, set()) for key, value in defaults.items()

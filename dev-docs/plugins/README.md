@@ -18,6 +18,11 @@ and external ZIP-plugin callers of the retired namespace.
 process scopes, Provider policy, recoverable configuration, queue admission and
 the administrative Core/CLI routes added on 2026-11-29.
 
+[Plugin preferences through Core](preferences-through-core.md) documents
+the central preferences API, supplied to plugins as a scoped client,
+with schemas, profiles, durable updates and captured worker settings. Legacy
+component-file migration uses an explicit host adapter.
+
 ## Where changes belong
 
 | Change | Owner |

@@ -58,6 +58,7 @@ def providers_start(runtime: CoreRuntime, command: CoreCommand) -> object:
         sources = ProviderSources(Path(directory))
         config = sources.get(provider_id)
         runtime.plugin_manager.policy.require(config.plugin, provider_id)
+        plugin_settings = runtime.plugin_preferences.capture_provider(config)
         workflow_id = hashlib.sha256(
             (str(runtime.database.uuid) + ":" + command.command_id).encode()
         ).hexdigest()
@@ -67,6 +68,7 @@ def providers_start(runtime: CoreRuntime, command: CoreCommand) -> object:
             "workflow_id": workflow_id,
             "provider_id": provider_id,
             "configuration_revision": config.revision,
+            "plugin_preferences": plugin_settings,
             "plugin_policy_path": str(runtime.plugin_manager.policy.path),
         }
         if ref is not None:

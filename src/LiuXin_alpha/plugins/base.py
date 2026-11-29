@@ -38,6 +38,10 @@ class Plugin:
     def __init__(self, plugin_path: str | pathlib.Path | None) -> None:
         self.plugin_path = plugin_path
         self.site_customization: str | None = None
+        from LiuXin_alpha.plugins.preferences.host import initializing_preferences
+        from LiuXin_alpha.plugins.management.models import plugin_id
+
+        self.settings = initializing_preferences(plugin_id("application", self.name))
         self.prefs = PluginPreferences()
 
     def initialize(self) -> None:

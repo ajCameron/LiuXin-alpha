@@ -82,7 +82,11 @@ class PluginManager:
         known = {item.id for item in entries}
         if self.sources.directory.exists():
             for path in sorted(self.sources.directory.iterdir()):
-                if not path.is_dir() or not (path / "active.json").exists():
+                if not path.is_dir() or not (
+                    (path / "active.json").exists()
+                    or (path / "profiles.json").exists()
+                    or (path / "profiles-adopted.json").exists()
+                ):
                     continue
                 identity = plugin_id("source", path.name)
                 try:

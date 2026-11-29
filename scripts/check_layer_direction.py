@@ -51,6 +51,7 @@ PLUGIN_HOST_PREFIXES = tuple(
         "management.service",
         "management.inventory",
         "management.schema",
+        "management.preference_profiles",
         "contracts",
         "archives",
         "builtins",

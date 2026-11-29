@@ -1,5 +1,8 @@
 """
-Read and mutate library or application preferences through Core service bindings.
+Read and mutate preferences through Core service bindings.
+
+Explicit plugin scope delegates to the central, revisioned plugin service. The
+legacy application/library behavior described below remains unchanged.
 
 Handlers copy request mappings, select a store by scope, and return receipts for
 the runtime's outer wire conversion. They do not normalize preference values or
@@ -75,6 +78,10 @@ def preferences_list(
     :raises CoreDispatchError: If payload/scope is invalid or the store has neither Mapping support nor callable items.
     """
     payload = _payload(query)
+    if payload.get("scope") == "plugin":
+        from .plugin_preferences import inspect_alias
+
+        return inspect_alias(runtime, query, one=False)
     scope = str(payload.get("scope") or "library").strip().lower()
     store = _preference_store(runtime, scope)
     if not isinstance(store, Mapping):
@@ -123,6 +130,10 @@ def preferences_get(
     :raises CoreDispatchError: If payload/scope is invalid or key is missing or blank after text conversion.
     """
     payload = _payload(query)
+    if payload.get("scope") == "plugin":
+        from .plugin_preferences import inspect_alias
+
+        return inspect_alias(runtime, query, one=True)
     key = _required_text(payload, "key")
     scope = str(payload.get("scope") or "library").strip().lower()
     store = _preference_store(runtime, scope)
@@ -173,6 +184,10 @@ def preferences_set(
     :raises CoreDispatchError: If payload/scope is invalid, key is absent/blank, or value is absent.
     """
     payload = _payload(command)
+    if payload.get("scope") == "plugin":
+        from .plugin_preferences import change_alias
+
+        return change_alias(runtime, command, reset=False)
     key = _required_text(payload, "key")
     if "value" not in payload:
         raise CoreDispatchError("`value` is required.")
@@ -220,6 +235,10 @@ def preferences_delete(
     :raises CoreDispatchError: If payload/scope is invalid or key is absent/blank after text conversion.
     """
     payload = _payload(command)
+    if payload.get("scope") == "plugin":
+        from .plugin_preferences import change_alias
+
+        return change_alias(runtime, command, reset=True)
     key = _required_text(payload, "key")
     scope = str(payload.get("scope") or "library").strip().lower()
     store = _preference_store(runtime, scope)

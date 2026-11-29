@@ -2,6 +2,15 @@
 
 Reviewed **2026-11-23**; configuration closure follows the Core contract corrections in `7dc7d426`.
 
+**Plugin preferences extension, 2026-11-29:**
+[plugin preferences through Core](../plugins/preferences-through-core.md) supplies
+one API and scoped clients for shared application reads and plugin settings.
+Provider profiles retain canonical source revisions; other plugin profiles commit
+with receipts in the management component. Application INI writes now use atomic
+publication and revision checks. Queued Provider jobs capture effective plugin
+settings alongside application settings. Legacy component-file migration remains
+explicit; the supported host adapter preserves standalone format use.
+
 **Durable worker update, 2026-11-25:** `configuration.preferences_snapshot` and
 `CapturedPreferences` retain literal values, defaults and fixed component paths
 without pickle or application-file reloads. Tuples, sets, bytes and Paths retain

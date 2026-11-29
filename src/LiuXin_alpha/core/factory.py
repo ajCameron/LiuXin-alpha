@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from LiuXin_alpha.plugins.management.service import PluginManager
+    from LiuXin_alpha.plugins.preferences.schema import PreferenceDeclaration
 
 from LiuXin_alpha.configuration import (
     ConfigurationPaths,
@@ -61,6 +62,7 @@ def create_core(
     providers: Iterable[ProviderAPI] = (),
     provider_sources_directory: str | None = None,
     plugin_manager: PluginManager | None = None,
+    plugin_preference_declarations: Iterable[PreferenceDeclaration] = (),
 ) -> CoreRuntime:
     """
     Build a Core runtime around a borrowed library or an owned LibraryServices graph.
@@ -114,6 +116,7 @@ def create_core(
     :param providers: Borrowed source instances configured by the application/plugin owner; never automatically discovered or closed.
     :param provider_sources_directory: Optional trusted directory containing managed Provider configuration revisions and snapshots.
     :param plugin_manager: Optional plugin administration service with captured component scope.
+    :param plugin_preference_declarations: Passive host-approved settings schemas for non-Provider contributions; Providers use installed descriptors.
     :return: Initialized in-process runtime with named handlers registered and no HTTP server started.
     :raises ValueError: For conflicting/missing construction inputs or incompatible cache-selection arguments.
     """
@@ -256,6 +259,7 @@ def create_core(
             providers=providers,
             provider_sources_directory=provider_sources_directory,
             plugin_manager=plugin_manager,
+            plugin_preference_declarations=plugin_preference_declarations,
         )
         if durable_jobs is not None and start_jobs:
             durable_jobs.start()
