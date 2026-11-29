@@ -76,7 +76,13 @@ class _CheckedReader:
 class ProviderRegistry:
     """Bind unique configured IDs to borrowed implementations, with passive discovery."""
 
-    def __init__(self, providers: Iterable[ProviderAPI] = ()) -> None:
+    def __init__(
+        self,
+        providers: Iterable[ProviderAPI] = (),
+        *,
+        admission: Callable[[ProviderDescription], None] | None = None,
+    ) -> None:
+        self._admission = admission
         entries: dict[str, tuple[ProviderDescription, ProviderAPI]] = {}
         for provider in providers:
             description = provider.description
@@ -110,14 +116,19 @@ class ProviderRegistry:
 
     def describe(self, provider_id: str) -> ProviderDescription:
         """Describe one configured source; missing IDs have a typed outcome."""
-        return self._entry(provider_id)[0]
+        return self._entry(provider_id, admit=False)[0]
 
-    def _entry(self, provider_id: str) -> tuple[ProviderDescription, ProviderAPI]:
+    def _entry(
+        self, provider_id: str, *, admit: bool = True
+    ) -> tuple[ProviderDescription, ProviderAPI]:
         token(provider_id, "provider_id")
         try:
-            return self._entries[provider_id]
+            entry = self._entries[provider_id]
         except KeyError:
             raise ProviderNotFound("Provider instance is not configured.") from None
+        if admit and self._admission is not None:
+            self._admission(entry[0])
+        return entry
 
     def get_record(self, ref: ProviderRecordRef) -> SourceRecord:
         """Retrieve one exact identity and reject a mismatched source response."""

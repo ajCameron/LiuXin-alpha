@@ -1277,6 +1277,16 @@ class ConfigProxy(object):
         self.__config = config
         self.__opts = None
 
+    @property
+    def configuration_directory(self):
+        """Return the captured component directory without reading its settings."""
+        return self.__config.base_path
+
+    @property
+    def configuration_path(self):
+        """Return the captured settings file used by this proxy."""
+        return self.__config.config_file_path
+
     def defaults(self):
         """
         Perform the defaults utility operation under explicit compatibility rules.

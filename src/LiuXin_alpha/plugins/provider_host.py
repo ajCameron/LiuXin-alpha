@@ -153,6 +153,7 @@ def open_provider_plugins(
     configurations: Iterable[ProviderConfiguration],
     *,
     zip_plugins: Iterable[ProviderZipPlugin] = (),
+    admission: Callable[[str, str], None] | None = None,
 ) -> Generator[tuple[ProviderAPI, ...]]:
     """Open selected factories with rollback and reverse-order cleanup.
 
@@ -162,6 +163,9 @@ def open_provider_plugins(
     package installation or persisted configuration changes occur here.
     """
     configs = tuple(c for c in configurations if c.enabled)
+    if admission is not None:
+        for config in configs:
+            admission(config.plugin, config.provider_id)
     if len({c.provider_id for c in configs}) != len(configs):
         raise ValueError("Duplicate configured provider ID.")
     selected = {c.plugin for c in configs}
@@ -206,6 +210,12 @@ def open_provider_plugins(
                 if provider.description.provider_id != config.provider_id:
                     raise ValueError(
                         "Factory returned a different configured provider ID."
+                    )
+                if admission is not None:
+                    from LiuXin_alpha.providers.guarded import GuardedProvider
+
+                    provider = GuardedProvider(
+                        provider, partial(admission, config.plugin, config.provider_id)
                     )
                 providers.append(provider)
             except Exception as exc:

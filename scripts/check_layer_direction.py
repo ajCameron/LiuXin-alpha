@@ -48,6 +48,9 @@ PLUGIN_HOST_PREFIXES = tuple(
         "provider_host",
         "provider_sources",
         "provider_builtins",
+        "management.service",
+        "management.inventory",
+        "management.schema",
         "contracts",
         "archives",
         "builtins",
@@ -165,6 +168,14 @@ def direction_reason(edge: ImportEdge) -> str | None:
     plugin_reason = plugin_direction_reason(edge)
     if plugin_reason:
         return plugin_reason
+    # Administration adapts passive Storage declarations, never backend builders.
+    # Keep this one composition edge explicit instead of admitting Storage imports
+    # throughout the plugin host or its neutral policy/model foundations.
+    if (
+        edge.source == f"{PACKAGE_ROOT}.plugins.management.inventory"
+        and edge.target == f"{PACKAGE_ROOT}.storage.utils.backend_registry"
+    ):
+        return None
     if target_package in FORBIDDEN_TARGETS.get(source_package, ()):
         return f"{source_package} must not depend on {target_package}"
     return None

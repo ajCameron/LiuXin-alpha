@@ -99,6 +99,7 @@ exclude = [
 namespaces = true
 
 [tool.setuptools.package-data]
+"LiuXin_alpha.plugins.management" = ["*.json"]
 "LiuXin_alpha.providers" = ["py.typed"]
 "LiuXin_alpha.utils.calibre_compat.caches.search" = ["provenance.json"]
 "LiuXin_alpha.catalog" = ["py.typed"]
@@ -839,3 +840,7 @@ exclude = [
   "^dist/",
   "^working-memory/test-results/",
 ]
+
+[project.entry-points."liuxin.provider_descriptors"]
+opds = "LiuXin_alpha.plugins.management:opds.json"
+local-files = "LiuXin_alpha.plugins.management:local_files.json"
