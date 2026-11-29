@@ -19,6 +19,7 @@ from .api import (
     ProviderAPI,
     ProviderAssetRef,
     ProviderAssetStream,
+    ProviderBrowseAPI,
     ProviderByteReader,
     ProviderContractError,
     ProviderCursor,
@@ -97,6 +98,10 @@ class ProviderRegistry:
                 provider, AssetProviderAPI
             ):
                 raise ValueError("Asset-capable provider must implement open_asset.")
+            if description.capabilities.browse and not isinstance(
+                provider, ProviderBrowseAPI
+            ):
+                raise ValueError("Browsing provider must implement browse.")
         self._entries = MappingProxyType(entries)
 
     def descriptions(self) -> tuple[ProviderDescription, ...]:
@@ -214,6 +219,37 @@ class ProviderRegistry:
             if page.next_cursor == cursor:
                 raise ProviderContractError("Provider returned a non-advancing cursor.")
         return page
+
+    def browse(
+        self,
+        provider_id: str,
+        ref: ProviderRecordRef | None = None,
+        *,
+        cursor: ProviderCursor | None = None,
+        limit: int = 100,
+    ) -> ProviderPage[SourceRecord]:
+        """Navigate one source's hierarchy, preserving ordinary page validation."""
+        if ref is not None and (
+            not has_type(ref, ProviderRecordRef) or ref.provider_id != provider_id
+        ):
+            raise ValueError("Browse reference must belong to this provider.")
+
+        def call(provider: ProviderAPI) -> ProviderPage[SourceRecord]:
+            if not isinstance(provider, ProviderBrowseAPI):
+                raise ProviderUnsupported("Provider does not support browse.")
+            return provider.browse(ref, cursor=cursor, limit=limit)
+
+        return self._page(
+            provider_id,
+            "browse",
+            request_scope("root")
+            if ref is None
+            else request_scope("ref", ref.kind, ref.external_id),
+            cursor,
+            limit,
+            call,
+            SourceRecord,
+        )
 
     def search(
         self,

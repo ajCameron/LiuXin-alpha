@@ -67,6 +67,21 @@ class ProviderAPI(Protocol):
         ...
 
 
+@runtime_checkable
+class ProviderBrowseAPI(Protocol):
+    """Optional hierarchical navigation; a missing reference selects the root."""
+
+    def browse(
+        self,
+        ref: ProviderRecordRef | None = None,
+        *,
+        cursor: ProviderCursor | None = None,
+        limit: int = 100,
+    ) -> ProviderPage[SourceRecord]:
+        """Return bounded child records without recursively crawling a source."""
+        ...
+
+
 class BaseProvider:
     """Supply explicit unsupported defaults; override description and get_record.
 

@@ -1,6 +1,6 @@
 """Shared wheel/ZIP contribution; factories own all configured source lifetimes."""
 
-from collections.abc import Generator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -20,6 +20,7 @@ def open_provider(
         "main_mirror",
         "generated_mirror",
         "timeout",
+        "rdf_archive",
     }
     if unknown:
         raise ValueError("Unknown Gutenberg provider options.")
@@ -48,4 +49,24 @@ def open_provider(
         provider.close()
 
 
-plugin = ProviderPlugin("gutenberg", open_provider, api_version=1)
+def refresh(
+    provider_id: str,
+    options: Mapping[str, object],
+    destination: Path,
+    check: Callable[[], None] = lambda: None,
+) -> str:
+    """Import an explicitly configured local RDF export, without downloading it."""
+    from .catalogue import build_catalogue
+
+    archive = options.get("rdf_archive")
+    if not isinstance(archive, str) or not archive:
+        raise ValueError("Refresh requires a configured local rdf_archive.")
+    build_catalogue(Path(archive), destination, check=check)
+    with open_provider(
+        provider_id, {**options, "catalogue": str(destination)}
+    ) as provider:
+        assert provider.description.snapshot_id is not None
+        return provider.description.snapshot_id
+
+
+plugin = ProviderPlugin("gutenberg", open_provider, api_version=1, refresh=refresh)

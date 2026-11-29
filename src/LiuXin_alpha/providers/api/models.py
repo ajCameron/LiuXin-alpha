@@ -15,7 +15,7 @@ from typing import Literal
 
 API_VERSION = 1
 MAX_PAGE_SIZE = 1000
-type Operation = Literal["lookup", "search", "enumerate_records", "assets"]
+type Operation = Literal["lookup", "search", "enumerate_records", "assets", "browse"]
 type PageStatus = Literal["complete", "more", "truncated"]
 
 
@@ -87,6 +87,7 @@ class ProviderCapabilities:
     assets: bool = False
     remote: bool = False
     open_asset: bool = False
+    browse: bool = False
 
     def __post_init__(self) -> None:
         for name in (
@@ -96,6 +97,7 @@ class ProviderCapabilities:
             "assets",
             "remote",
             "open_asset",
+            "browse",
         ):
             if type(getattr(self, name)) is not bool:
                 raise ValueError(f"{name} must be a boolean.")
@@ -282,12 +284,22 @@ class ExternalAssetDescriptor:
     locations: tuple[ExternalLocation, ...] = ()
     suggested_filename: str | None = None
     media_type: str | None = None
+    roles: tuple[str, ...] = ()
+    revision: str | None = None
 
     def __post_init__(self) -> None:
         if not has_type(self.ref, ProviderAssetRef) or not has_type(
             self.record_ref, ProviderRecordRef
         ):
             raise ValueError("Assets require typed asset and record references.")
+        roles = tuple(self.roles)
+        for role in roles:
+            token(role, "asset role")
+        if len(set(roles)) != len(roles):
+            raise ValueError("Asset roles must be unique.")
+        object.__setattr__(self, "roles", roles)
+        if self.revision is not None:
+            text(self.revision, "asset revision")
         if self.ref.provider_id != self.record_ref.provider_id:
             raise ValueError("Asset and record must belong to the same provider.")
         if self.size_bytes is not None and (
@@ -314,17 +326,24 @@ class ProviderCursor:
     """
 
     provider_id: str
-    snapshot_id: str
+    snapshot_id: str | None
     operation: Operation
     scope: str
     token: str
 
     def __post_init__(self) -> None:
         token(self.provider_id, "provider_id")
-        text(self.snapshot_id, "snapshot_id")
+        if self.snapshot_id is not None:
+            text(self.snapshot_id, "snapshot_id")
         text(self.scope, "scope")
         text(self.token, "token")
-        if self.operation not in ("lookup", "search", "enumerate_records", "assets"):
+        if self.operation not in (
+            "lookup",
+            "search",
+            "enumerate_records",
+            "assets",
+            "browse",
+        ):
             raise ValueError("Unknown cursor operation.")
 
 
@@ -334,7 +353,8 @@ class ProviderPage[T: SourceRecord | ExternalAssetDescriptor]:
 
     complete: the request is exhausted in this snapshot. more: a bound cursor
     continues it. truncated: results are incomplete with no continuation. A page
-    without a stable snapshot may be complete for that call but cannot continue.
+    without a stable snapshot may continue a live service query; it does not
+    promise a stable record set across requests.
     """
 
     provider_id: str

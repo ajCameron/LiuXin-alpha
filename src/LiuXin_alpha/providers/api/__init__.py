@@ -31,7 +31,7 @@ from .models import (
     RecordRelation,
     SourceRecord,
 )
-from .provider import BaseProvider, ProviderAPI
+from .provider import BaseProvider, ProviderAPI, ProviderBrowseAPI
 from .streams import AssetProviderAPI, ProviderAssetStream, ProviderByteReader
 
 __all__ = [
@@ -52,6 +52,7 @@ __all__ = [
     "PageStatus",
     "PartialDate",
     "ProviderAPI",
+    "ProviderBrowseAPI",
     "ProviderAssetRef",
     "ProviderCapabilities",
     "ProviderContractError",

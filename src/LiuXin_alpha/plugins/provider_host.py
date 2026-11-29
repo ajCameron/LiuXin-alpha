@@ -12,6 +12,7 @@ from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import dataclass, field
 from functools import partial
 from importlib import metadata
+from pathlib import Path
 from types import MappingProxyType
 from typing import Protocol, runtime_checkable
 
@@ -37,11 +38,17 @@ class ProviderPlugin:
     ``name`` matches the entry-point name. Construction must be passive; the
     factory's context owns opening and closing configured source instances.
     Options are adapter-defined, never copied into discovery descriptions.
+    An optional ``refresh(provider_id, options, destination, check)`` builds an
+    atomic local snapshot and returns its content revision. It calls ``check``
+    between bounded units of work so a worker can cancel before activation.
     """
 
     name: str
     factory: ProviderFactory = field(repr=False)
     api_version: int = API_VERSION
+    refresh: (
+        Callable[[str, Mapping[str, object], Path, Callable[[], None]], str] | None
+    ) = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         token(self.name, "plugin name")
@@ -49,6 +56,24 @@ class ProviderPlugin:
             raise ValueError("Unsupported Provider plugin API version.")
         if not callable(self.factory):
             raise ValueError("Provider plugin factory must be callable.")
+        if self.refresh is not None and not callable(self.refresh):
+            raise ValueError("Provider refresh hook must be callable.")
+
+
+def load_provider_plugin(name: str) -> ProviderPlugin:
+    """Explicitly load one installed package for a managed worker operation."""
+    token(name, "plugin name")
+    entries = tuple(
+        ep for ep in metadata.entry_points(group=ENTRY_POINT_GROUP) if ep.name == name
+    )
+    if len(entries) != 1:
+        raise ProviderUnavailable(
+            "Managed provider requires exactly one installed package."
+        )
+    result = entries[0].load()
+    if not isinstance(result, ProviderPlugin) or result.name != name:
+        raise ProviderUnavailable("Installed provider specification is invalid.")
+    return result
 
 
 @dataclass(frozen=True, slots=True)

@@ -46,6 +46,8 @@ PLUGIN_HOST_PREFIXES = tuple(
     for name in (
         "application",
         "provider_host",
+        "provider_sources",
+        "provider_builtins",
         "contracts",
         "archives",
         "builtins",

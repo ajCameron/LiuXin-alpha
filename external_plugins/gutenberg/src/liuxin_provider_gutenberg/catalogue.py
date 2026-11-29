@@ -12,6 +12,7 @@ import re
 import sqlite3
 import tarfile
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import TypedDict
 from xml.etree import ElementTree as ET
@@ -122,7 +123,9 @@ def parse_record(data: bytes) -> CatalogueRecord:
     }
 
 
-def build_catalogue(archive: Path, destination: Path) -> int:
+def build_catalogue(
+    archive: Path, destination: Path, *, check: Callable[[], None] = lambda: None
+) -> int:
     """Stream a local RDF tar archive into a new snapshot and atomically publish it.
 
     The caller downloads the official export explicitly. Memory is bounded by one
@@ -167,6 +170,7 @@ def build_catalogue(archive: Path, destination: Path) -> int:
                 # headers; r|* alone only makes payload access sequential.
                 source.stream = True
                 for member in source:
+                    check()
                     if not member.isfile() or not member.name.endswith(".rdf"):
                         continue
                     if not 0 < member.size <= MAX_RDF_BYTES:

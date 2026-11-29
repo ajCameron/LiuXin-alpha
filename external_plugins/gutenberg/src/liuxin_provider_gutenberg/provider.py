@@ -31,6 +31,7 @@ from LiuXin_alpha.providers.api import (
     SourceRecord,
 )
 from LiuXin_alpha.providers.api.models import page_size, text
+from LiuXin_alpha.providers.http import HttpByteReader
 from LiuXin_alpha.providers.paging import check_cursor, request_scope
 
 from .catalogue import CATALOGUE_FORMAT, SCHEMA_VERSION, CatalogueAsset, CatalogueRecord
@@ -319,6 +320,6 @@ class GutenbergProvider(BaseProvider):
                     raise ProviderUnavailable(
                         "Mirror file size differs from this catalogue snapshot."
                     )
-            yield ProviderAssetStream(asset, response)
+            yield ProviderAssetStream(asset, HttpByteReader(response))
         finally:
             response.close()
