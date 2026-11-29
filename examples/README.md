@@ -6,6 +6,7 @@ The examples are grouped by the layer they demonstrate:
 - [`conversion/`](conversion/) — input-to-OEB and OEB-to-output conversions.
 - [`library/`](library/) — the application-facing `Library` facade.
 - [`metadata/`](metadata/) — online metadata and cover plugins.
+- [`providers/snapshot_core.py`](providers/snapshot_core.py) — external source records through Core without canonical writes.
 - [`storage/`](storage/) — drivers, Stores, managers, ingest, and DB reconciliation.
 - [`utilities/`](utilities/) — small reusable library helpers.
 

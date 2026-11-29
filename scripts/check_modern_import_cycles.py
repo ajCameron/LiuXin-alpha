@@ -73,6 +73,7 @@ LEGACY_CACHE_PREFIXES = (
     "LiuXin_alpha.utils.calibre_compat.metadata.field_adaptors",
 )
 PROTECTED_PREFIXES = (
+    "LiuXin_alpha.providers",
     "LiuXin_alpha.catalog.api",
     "LiuXin_alpha.catalog.catalog",
     "LiuXin_alpha.catalog.retrieval",

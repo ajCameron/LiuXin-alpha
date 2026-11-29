@@ -1,6 +1,7 @@
 # Top-level structure
 
 Reviewed: **2026-10-20**, against the working tree based on `fc5de7af`.
+Provider package and source-access boundary updated **2026-11-28**.
 This is an implementation overview of this checkout, not a statement about which
 branch or release has incorporated it. The consolidated package, tests and
 documentation use `plugins`; `customize` and `plugin_system` are retired namespaces.
@@ -44,6 +45,7 @@ flowchart TD
     C -->|library workflows| L[Library]
     C -->|named metadata operations| CA[Catalog]
     C -->|named file operations| ST[Storage]
+    C -->|foreign metadata queries| P[Providers]
     L --> CA
     L --> ST
     CA -->|pure value rules| M[Metadata]
@@ -64,8 +66,8 @@ remaining exceptions; the diagram does not imply that all old crossings are gone
 
 ## Package responsibilities
 
-Paths below are relative to `src/LiuXin_alpha/`. There are **16 top-level
-packages** at the reviewed checkpoint. The table is a quick index; each package's
+Paths below are relative to `src/LiuXin_alpha/`. There are **17 top-level
+packages** after the Provider addition. The table is a quick index; each package's
 section explains its role and points to its detailed contracts. The Python files
 beside these directories are covered under [root modules](#root-modules).
 
@@ -75,6 +77,7 @@ beside these directories are covered under [root modules](#root-modules).
 | [library](#library) | Workflows combining bibliographic records and files. |
 | [catalog](#catalog) | Metadata-aware persistence, identity and retrieval. |
 | [metadata](#metadata) | Metadata values, rules, codecs and providers. |
+| [providers](#providers) | Foreign records, asset advertisements and optional source byte streams. |
 | [databases](#databases) | Connections, schema, SQL and transactions. |
 | [storage](#storage) | Bytes, stores, replicas and recovery. |
 | [caches](#caches) | Derived reads and change reconciliation. |
@@ -157,6 +160,21 @@ text, number, boolean and date converters remain in `utils/adaptors.py`.
 Start with the [container guide][metadata-guide], `metadata/facade.py` for pure
 OPF/container transformations, and `metadata/file_sources/` for file metadata
 readers and writers. A metadata value object does not own a database transaction.
+
+### providers
+
+Providers expose foreign source records, claims, identifiers, relationships and
+asset descriptions through `providers.api`. The separate optional
+`AssetProviderAPI` opens selected source files; Storage owns retained bytes and
+verified local identity. Browsing a Provider neither promotes canonical metadata
+nor acquires files. Source-specific implementations live in independent plugin
+packages, outside the reusable host package.
+
+Core accepts configured instances and exposes serializable metadata queries.
+`plugins.provider_host` discovers wheel entry points and accepts contributions
+from the existing ZIP loader; its contexts own the instances Core borrows.
+See the [Provider guide](providers/README.md) for composition, permissions,
+stream lifetime and the Gutenberg example.
 
 ### databases
 

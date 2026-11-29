@@ -34,6 +34,14 @@ def test_repository_matches_reviewed_layer_baseline() -> None:
 @pytest.mark.parametrize(
     "source,target,allowed",
     (
+        ("providers.api.models", "catalog.api", False),
+        ("providers.registry", "core.runtime", False),
+        ("providers.snapshot", "metadata.local_sources.isfdb", False),
+        ("providers.api.models", "storage.api", False),
+        ("providers.registry", "plugins.application", False),
+        ("core.program_services.providers", "providers.registry", True),
+        ("plugins.provider_host", "providers.registry", True),
+        ("plugins.loading", "providers.api", False),
         ("caches.cache", "catalog.catalog", False),
         ("caches.read_cache", "caches.metadata.cache", False),
         ("caches.api.cache_api", "caches.metadata", False),
@@ -98,7 +106,7 @@ def test_plugin_package_merge_preserves_internal_layer_direction(
 
 
 @pytest.mark.parametrize("context", tuple(ImportKind))
-@pytest.mark.parametrize("source", ("metadata", "file_formats", "plugins"))
+@pytest.mark.parametrize("source", ("metadata", "file_formats", "plugins", "providers"))
 def test_new_backward_edge_fails_with_context(
     tmp_path: Path, context: ImportKind, source: str
 ) -> None:
