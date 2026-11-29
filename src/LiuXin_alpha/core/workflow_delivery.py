@@ -43,6 +43,33 @@ class WorkflowHandler(JobHandlerAPI):
     job_kind = KIND
     guarded_execution = True
 
+    def admission_reason(self, payload_json: str) -> str | None:
+        """Reopen captured provider policy before admitting a fresh workflow worker."""
+        payload = json.loads(payload_json)
+        if payload.get("function") not in (
+            "run_provider_acquire_job",
+            "run_provider_refresh_job",
+        ):
+            return None
+        from pathlib import Path
+
+        from LiuXin_alpha.plugins.management.policy import PluginPolicy
+        from LiuXin_alpha.plugins.provider_sources import ProviderSources
+
+        kwargs = payload["kwargs"]
+        sources = ProviderSources(kwargs["source_directory"])
+        config = sources.get(kwargs["provider_id"], kwargs["configuration_revision"])
+        path = kwargs.get("plugin_policy_path")
+        if path is None:
+            # Earlier jobs predate explicit policy capture. Prefer their captured
+            # component owner; a source-adjacent fallback covers older captures.
+            paths = payload.get("preferences", {}).get("paths") or {}
+            directory = (
+                paths.get("components") or Path(kwargs["source_directory"]).parent
+            )
+            path = Path(directory) / "plugins" / "management.sqlite"
+        return PluginPolicy(path).reason(config.plugin, config.provider_id)
+
     def execution_key(self, payload_json: str) -> str | None:
         payload = json.loads(payload_json)
         if payload["function"] == "run_provider_acquire_job":
@@ -124,9 +151,9 @@ class WorkflowHandler(JobHandlerAPI):
             workflow_context(run_context, self.library_uuid),
             operation_scope(run_context.raise_if_cancel_requested),
         ):
-            result = to_wire(
-                getattr(workflow_jobs, payload["function"])(**payload["kwargs"])
-            )
+            kwargs = dict(payload["kwargs"])
+            kwargs.pop("plugin_policy_path", None)
+            result = to_wire(getattr(workflow_jobs, payload["function"])(**kwargs))
         # Providers which use an event-like cancellation API return normally.
         # Acknowledgement belongs to the executor and must retain timeout state.
         if run_context.deadline_exceeded():

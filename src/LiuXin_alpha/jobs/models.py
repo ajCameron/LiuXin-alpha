@@ -187,6 +187,7 @@ class JobRun:
     retry_of_job_run_id: int | None = None
     timeout_s: float | None = None
     recovery_state: str | None = None
+    admission_reason: str | None = None
     worker_id: str | None = None
     lease_token: str | None = None
     payload_json: str | None = None
