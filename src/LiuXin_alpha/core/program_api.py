@@ -76,6 +76,7 @@ class CoreProgramAPI:
 
     capabilities_list = staticmethod(discovery.capabilities_list)
     providers_query = staticmethod(providers.providers_query)
+    providers_start = staticmethod(providers.providers_start)
     jobs_events = staticmethod(discovery.jobs_events)
     jobs_result = staticmethod(discovery.jobs_result)
     jobs_log_read = staticmethod(discovery.jobs_log_read)

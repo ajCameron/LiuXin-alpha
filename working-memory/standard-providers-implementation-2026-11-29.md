@@ -53,3 +53,9 @@ then Core durable operations and recovery coverage. The final documentation and
 this memory accompany the complete delivery. Further work should start from the
 documented verification limits rather than reintroduce implicit promotion,
 live calibre database access or automatic remote crawling.
+
+Provider infrastructure/adapters are committed as `038785a9`. The following Core
+integration commit completes the delivery and includes the architecture/review
+docs. The final 22 documentation checks and 35 cold-import budgets passed after
+staging all new documentation targets. Both are local commits on the existing review branch; no push or package
+publication has been performed for this implementation turn.

@@ -1,7 +1,48 @@
 """Declare Provider browsing, with explicit authority for source I/O."""
 
+from typing import TYPE_CHECKING
+
 from LiuXin_alpha.core.program_endpoints.common import ProgramEndpointRegistrar, field
 from LiuXin_alpha.core.program_endpoints.handlers import ProviderHandlers
+
+if TYPE_CHECKING:
+    from LiuXin_alpha.core.runtime import CoreRuntime
+
+
+def _managed_sources(runtime: CoreRuntime) -> str | None:
+    if runtime.provider_sources_directory is None:
+        return "Managed provider sources are not configured."
+    if getattr(runtime, "_durable_jobs", None) is None:
+        return "Provider workflows require the durable jobs ledger."
+    return None
+
+
+def install_commands(api: ProviderHandlers, runtime: ProgramEndpointRegistrar) -> None:
+    """Expose configured source workflows through existing Core command recovery."""
+    runtime.register_command_handler(
+        "providers.acquire.start",
+        api.providers_start,
+        summary="Acquire one selected source asset into an existing Store.",
+        payload_fields=(
+            field("ref", required=True, field_type="object"),
+            field("store_uuid", required=True, field_type="string"),
+            field("destination_key", required=True, field_type="string"),
+            field("expected_revision", field_type="string|null"),
+            field("max_bytes", field_type="integer"),
+        ),
+        tags=("providers", "jobs", "write"),
+        remote_capabilities=("execute",),
+        capability_check=_managed_sources,
+    )
+    runtime.register_command_handler(
+        "providers.refresh.start",
+        api.providers_start,
+        summary="Refresh a configured local source snapshot.",
+        payload_fields=(field("provider_id", required=True, field_type="string"),),
+        tags=("providers", "jobs", "write"),
+        remote_capabilities=("admin", "execute"),
+        capability_check=_managed_sources,
+    )
 
 
 def install_queries(api: ProviderHandlers, runtime: ProgramEndpointRegistrar) -> None:
@@ -43,6 +84,12 @@ def install_queries(api: ProviderHandlers, runtime: ProgramEndpointRegistrar) ->
             "search",
             (provider, field("query", required=True, field_type="string"), *paging),
             "Search foreign records without importing them.",
+            ("execute",),
+        ),
+        (
+            "browse",
+            (provider, field("ref", field_type="object|null"), *paging),
+            "Browse a source collection without crawling or acquiring files.",
             ("execute",),
         ),
         (

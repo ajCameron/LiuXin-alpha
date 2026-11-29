@@ -392,6 +392,8 @@ def install(runtime: Any) -> None:
         "sync.store.start",
         "metadata.identify.start",
         "metadata.covers.start",
+        "providers.acquire.start",
+        "providers.refresh.start",
         "ingest.disk.start",
         "ingest.remote-html.start",
         "ingest.web.start",
@@ -406,10 +408,12 @@ def install(runtime: Any) -> None:
         runtime._command_handlers[name] = replace(
             registration,
             description=replace(registration.description, recovery="submission"),
-            capability_check=lambda owner: (
-                None
-                if getattr(owner, "_durable_jobs", None) is not None
-                else "Requires a configured durable jobs ledger"
+            capability_check=lambda owner, prior=registration.capability_check: (
+                "Requires a configured durable jobs ledger"
+                if getattr(owner, "_durable_jobs", None) is None
+                else prior(owner)
+                if prior is not None
+                else None
             ),
         )
     from LiuXin_alpha.databases.database import Database

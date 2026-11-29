@@ -166,3 +166,10 @@ The reusable Provider layer remains independent of Catalog, Storage, Core and
 plugin discovery. Application hosts connect those domains. This keeps source
 access extensible while preserving separate owners for canonical metadata and
 durable bytes.
+
+## Standard provider delivery (2026-11-29)
+
+The [standard provider guide](providers/standard-providers.md) records the native
+local-file/OPDS adapters, separate service and read-only calibre distributions,
+managed configuration revisions, and recoverable acquire/refresh jobs. Source
+assertions remain separate from canonical metadata; Storage owns acquired bytes.

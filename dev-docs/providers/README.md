@@ -119,7 +119,8 @@ and stream lifetime; it sanitizes unexpected adapter errors. Unknown source size
 is valid. EOF and a matching length do not prove the source digest. Metadata
 queries and asset listing do not fetch bytes. Streams are local resources, so no
 `providers.open_asset` wire query is registered. Applications must authorize the
-acquisition separately; remote acquisition will need an explicit job command.
+acquisition separately. Managed sources use `providers.acquire.start`; see the
+[standard providers and recovery guide](standard-providers.md).
 
 The Provider resolves source-specific URLs/authentication. Storage accepts the
 stream through its staged-write API and owns publication and local verification.
@@ -175,7 +176,9 @@ Every page explicitly reports one of:
 | `truncated` | Results are incomplete and no continuation is available. |
 
 An empty complete page is a valid empty result. A continuing page must make
-progress, carry a snapshot ID and return a cursor. `total_hint` is optional; it
+progress and return a cursor. A snapshot-backed page carries its pinned snapshot
+ID; a live remote continuation has `snapshot_id=None` and can observe changes
+between requests. It must not claim a stable remote result set. `total_hint` is optional; it
 does not replace the status. A complete page without a snapshot describes one
 observation, not a durable guarantee that a changing source remains exhausted.
 
@@ -215,6 +218,7 @@ year/month/day objects, with unknown components represented by null.
 | `providers.lookup` | `provider_id`, `identifier` | `execute` |
 | `providers.enumerate` | `provider_id` | `execute` |
 | `providers.assets` | `ref` | `execute` |
+| `providers.browse` | `provider_id`, optional collection `ref` | `execute` |
 
 `ref` is an object with `provider_id`, `kind`, `external_id`. `identifier` has
 `namespace`, `value`. The four paged operations additionally accept `limit` and

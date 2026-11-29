@@ -42,6 +42,7 @@ from LiuXin_alpha.core.program_endpoints.database_schema import (
 )
 from LiuXin_alpha.core.program_endpoints.handlers import ProgramEndpointHandlers
 from LiuXin_alpha.core.program_endpoints.providers import (
+    install_commands as install_provider_commands,
     install_queries as install_provider_queries,
 )
 from LiuXin_alpha.core.program_endpoints.storage import (
@@ -68,6 +69,7 @@ _QUERY_PROVIDERS = (
     install_backup_maintenance_queries,
 )
 _COMMAND_PROVIDERS = (
+    install_provider_commands,
     install_system_jobs_commands,
     install_database_schema_commands,
     install_native_field_commands,

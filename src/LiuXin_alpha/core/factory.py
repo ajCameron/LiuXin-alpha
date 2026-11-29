@@ -56,6 +56,7 @@ def create_core(
     field_metadata: Any | None = None,
     maintenance: Any | None = None,
     providers: Iterable[ProviderAPI] = (),
+    provider_sources_directory: str | None = None,
 ) -> CoreRuntime:
     """
     Build a Core runtime around a borrowed library or an owned LibraryServices graph.
@@ -107,6 +108,7 @@ def create_core(
     :param field_metadata: Optional field-description service injected into CoreServices.
     :param maintenance: Optional maintenance facade injected independently of database-construction flags.
     :param providers: Borrowed source instances configured by the application/plugin owner; never automatically discovered or closed.
+    :param provider_sources_directory: Optional trusted directory containing managed Provider configuration revisions and snapshots.
     :return: Initialized in-process runtime with named handlers registered and no HTTP server started.
     :raises ValueError: For conflicting/missing construction inputs or incompatible cache-selection arguments.
     """
@@ -245,6 +247,7 @@ def create_core(
             close_cache_on_shutdown=None,
             library_services=library_services,
             providers=providers,
+            provider_sources_directory=provider_sources_directory,
         )
         if durable_jobs is not None and start_jobs:
             durable_jobs.start()

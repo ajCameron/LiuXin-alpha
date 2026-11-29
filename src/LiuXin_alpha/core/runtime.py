@@ -21,6 +21,7 @@ from collections.abc import Callable, Iterable, Mapping
 from contextlib import ExitStack, nullcontext
 from copy import deepcopy
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from LiuXin_alpha.configuration import use_preferences
@@ -129,6 +130,7 @@ class CoreRuntime(CoreAPI):
         close_job_manager_on_shutdown: bool | None = None,
         library_services: Any | None = None,
         providers: Iterable[ProviderAPI] = (),
+        provider_sources_directory: str | None = None,
     ) -> None:
         """
         Compose services, establish identity/locks, select a job manager, and install all endpoint families.
@@ -167,6 +169,7 @@ class CoreRuntime(CoreAPI):
             ``create_core``; when present its CoreServices instance is reused and
             shutdown closes the complete owned graph.
         :param providers: Explicit configured source instances, borrowed from their plugin owner; no discovery, startup or close is performed.
+        :param provider_sources_directory: Optional trusted managed-source directory captured by acquisition and refresh jobs.
         :return: ``None`` after successful composition and handler installation, without starting an HTTP server.
         """
         self._library_services = library_services
@@ -192,6 +195,11 @@ class CoreRuntime(CoreAPI):
             self._services = library_services.core_services
         try:
             self._providers = ProviderRegistry(providers)
+            self.provider_sources_directory = (
+                None
+                if provider_sources_directory is None
+                else str(Path(provider_sources_directory).absolute())
+            )
             self._initialize_runtime(
                 core_uuid=core_uuid,
                 core_version=core_version,
