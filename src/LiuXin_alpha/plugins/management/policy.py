@@ -7,7 +7,23 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
-from .models import plugin_id
+from .models import PluginManagementError, plugin_id
+
+
+def _check_tables(connection: sqlite3.Connection) -> set[str]:
+    """Distinguish an uninitialized component from loss of committed policy/receipts."""
+    names = {
+        row[0]
+        for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        )
+    }
+    if bool("policy" in names) != bool("commands" in names):
+        raise PluginManagementError(
+            "Plugin policy component is incomplete; restore its retained state.",
+            "plugin_policy_unavailable",
+        )
+    return names
 
 
 class PluginPolicy:
@@ -34,6 +50,7 @@ class PluginPolicy:
         connection = sqlite3.connect(self.path, timeout=30)
         connection.row_factory = sqlite3.Row
         try:
+            _check_tables(connection)
             connection.executescript("""
                 BEGIN IMMEDIATE;
                 CREATE TABLE IF NOT EXISTS policy (
@@ -62,9 +79,7 @@ class PluginPolicy:
             return {}
         connection = sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)
         try:
-            if not connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE name='policy'"
-            ).fetchone():
+            if "policy" not in _check_tables(connection):
                 return {}
             sql = "SELECT id, enabled, revision FROM policy"
             if identities is not None:
@@ -91,8 +106,6 @@ class PluginPolicy:
         """Refuse entry before loading plugin code or opening a source."""
         reason = self.reason(contribution, instance)
         if reason:
-            from .models import PluginManagementError
-
             raise PluginManagementError(reason, "plugin_disabled")
 
     def outcome(self, command_id: str) -> dict[str, object] | None:
@@ -101,7 +114,7 @@ class PluginPolicy:
             return None
         connection = sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)
         try:
-            if not connection.execute("SELECT 1 FROM sqlite_master WHERE name='commands'").fetchone():
+            if "commands" not in _check_tables(connection):
                 return None
             row = connection.execute(
                 "SELECT receipt FROM commands WHERE id=?", (command_id,)

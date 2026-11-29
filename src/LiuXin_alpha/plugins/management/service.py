@@ -464,7 +464,7 @@ class PluginManager:
                     "effective": "next_open",
                     "queued_jobs": "retain_captured_revision",
                 }
-            from LiuXin_alpha.plugins.configuration import config
+            from LiuXin_alpha.plugins.configuration import config, refresh_configuration
 
             if not self._legacy_scope_matches():
                 raise PluginManagementError(
@@ -472,6 +472,7 @@ class PluginManager:
                     "configuration_conflict",
                 )
             name = unquote(identity.removeprefix("application:"))
+            refresh_configuration()
             values = dict(config["plugin_customization"])
             revision = _digest(intent["customization"])
             if _digest(values.get(name, "")) not in (intent["previous"], revision):
@@ -484,13 +485,14 @@ class PluginManager:
             return {"revision": revision, "effective": "next_dispatch_or_reopen"}
         enabled = intent["operation"] == "enable"
         if intent["family"] == "application":
-            from LiuXin_alpha.plugins.configuration import config
+            from LiuXin_alpha.plugins.configuration import config, refresh_configuration
 
             if not self._legacy_scope_matches():
                 raise PluginManagementError(
                     "Legacy plugin configuration scope changed.",
                     "configuration_conflict",
                 )
+            refresh_configuration()
             enabled_names = set(config["enabled_plugins"])
             disabled = set(config["disabled_plugins"])
             (enabled_names.add if enabled else enabled_names.discard)(intent["name"])

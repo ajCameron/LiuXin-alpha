@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 from LiuXin_alpha.core.commands import CoreCommand
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.core.queries import CoreQuery
+from LiuXin_alpha.plugins.management.models import PluginManagementError
 from LiuXin_alpha.providers.api import (
     ExternalIdentifier,
     ProviderCursor,
@@ -56,6 +57,7 @@ def providers_start(runtime: CoreRuntime, command: CoreCommand) -> object:
         provider_id = ref.provider_id if ref is not None else payload["provider_id"]
         sources = ProviderSources(Path(directory))
         config = sources.get(provider_id)
+        runtime.plugin_manager.policy.require(config.plugin, provider_id)
         workflow_id = hashlib.sha256(
             (str(runtime.database.uuid) + ":" + command.command_id).encode()
         ).hexdigest()
@@ -65,6 +67,7 @@ def providers_start(runtime: CoreRuntime, command: CoreCommand) -> object:
             "workflow_id": workflow_id,
             "provider_id": provider_id,
             "configuration_revision": config.revision,
+            "plugin_policy_path": str(runtime.plugin_manager.policy.path),
         }
         if ref is not None:
             if (
@@ -113,7 +116,7 @@ def providers_start(runtime: CoreRuntime, command: CoreCommand) -> object:
             if acquire
             else "Refresh provider snapshot",
         )
-    except ProviderError as exc:
+    except (ProviderError, PluginManagementError) as exc:
         raise CoreDispatchError(str(exc), code=exc.code) from exc
     except (KeyError, TypeError, ValueError, OSError) as exc:
         raise CoreDispatchError(
@@ -184,7 +187,7 @@ def providers_query(runtime: CoreRuntime, query: CoreQuery) -> object:
                 ProviderRecordRef(**_object(payload, "ref")), cursor=cursor, limit=limit
             )
         raise CoreDispatchError("Unknown Provider query.")
-    except ProviderError as exc:
+    except (ProviderError, PluginManagementError) as exc:
         raise CoreDispatchError(str(exc), code=exc.code) from exc
     except (TypeError, ValueError, KeyError) as exc:
         # Adapter exceptions have already been classified by ProviderRegistry;

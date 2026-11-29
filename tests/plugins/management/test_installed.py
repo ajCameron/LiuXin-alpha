@@ -40,6 +40,14 @@ receipt = manager.change("configure", {"id":"source:books", "plugin":"openlibrar
 assert receipt["state"] == "succeeded"
 manager.change("disable", {"id":"provider:openlibrary"}, "installed-disable")
 assert not manager.describe("source:books").enabled
+import inspect
+from types import SimpleNamespace
+from LiuXin_alpha.core.factory import create_core
+from LiuXin_alpha.core.program_services.plugins import plugins_query
+assert "runtime" in inspect.signature(plugins_query).parameters
+with create_core(library=SimpleNamespace(database=object()), preferences={}, plugin_manager=manager) as core:
+    assert core.query("plugins.describe", {"id":"source:books"})["enabled"] is False
+    assert core.query("commands.outcome", {"command_id":"installed-create"})["state"] == "succeeded"
 print(json.dumps({"providers":len(providers), "rows":len(rows)}))
 """
     environment = {

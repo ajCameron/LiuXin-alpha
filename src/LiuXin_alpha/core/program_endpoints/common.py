@@ -93,6 +93,7 @@ class ProgramEndpointRegistrar(Protocol):
         remote_capabilities: tuple[str, ...] | None = None,
         requirements: tuple[str, ...] = (),
         capability_check: Callable[[CoreRuntime], str | None] | None = None,
+        recovery: str = "none",
     ) -> None:
         """
         Register a runtime-and-command callable with the metadata advertised to API clients.
@@ -114,6 +115,7 @@ class ProgramEndpointRegistrar(Protocol):
         :param requirements: Passive prerequisite descriptions, without readiness probes.
         :param capability_check: Passive callback returning an unavailable reason or None; must not open resources.
         :param transport_stable: Whether to advertise a stable transport-facing result contract.
+        :param recovery: Handler recovery contract; desired_state delegates to a domain receipt ledger.
         :return: None after the implementation has registered the command or raised an error.
         """
         ...

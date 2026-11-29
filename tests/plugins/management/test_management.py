@@ -130,6 +130,19 @@ def test_new_policy_file_has_private_permissions(manager):
         assert stat.S_IMODE(manager.policy.path.stat().st_mode) == 0o600
 
 
+@pytest.mark.parametrize("table", ["policy", "commands"])
+def test_partial_policy_loss_fails_closed(manager, table):
+    import sqlite3
+
+    manager.change("disable", {"id": "provider:example"}, "disable")
+    with sqlite3.connect(manager.policy.path) as connection:
+        connection.execute("DROP TABLE " + table)
+    with pytest.raises(PluginManagementError, match="incomplete"):
+        manager.policy.require("example")
+    with pytest.raises(PluginManagementError, match="incomplete"):
+        manager.change("enable", {"id": "provider:example"}, "enable")
+
+
 def test_config_cas_pinned_revision_and_historical_replay(manager):
     first = configure(manager)
     old = manager.sources.get("books")

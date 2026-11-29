@@ -321,6 +321,14 @@ def observe(
 def lookup(runtime: Any, query: Any) -> dict[str, Any]:
     """Read durable evidence without refreshing caches, executing work or installing schema."""
     command_id = identity(query.payload.get("command_id"))
+    manager = getattr(runtime, "plugin_manager", None)
+    if manager is not None:
+        plugin_outcome = manager.policy.outcome(command_id)
+        if plugin_outcome is not None:
+            _authorize(["admin"])
+            return {"command_id": command_id, "state": plugin_outcome["state"],
+                    "effects": "committed" if plugin_outcome["state"] == "succeeded" else "unknown",
+                    "result": plugin_outcome}
     database = runtime.catalog.db
     schema = getattr(database.driver, "schema", None)
     active = database.macros.current_transaction_connection()

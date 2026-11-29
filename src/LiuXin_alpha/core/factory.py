@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import pathlib
 from collections.abc import Iterable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from LiuXin_alpha.plugins.management.service import PluginManager
 
 from LiuXin_alpha.configuration import (
     ConfigurationPaths,
@@ -57,6 +60,7 @@ def create_core(
     maintenance: Any | None = None,
     providers: Iterable[ProviderAPI] = (),
     provider_sources_directory: str | None = None,
+    plugin_manager: PluginManager | None = None,
 ) -> CoreRuntime:
     """
     Build a Core runtime around a borrowed library or an owned LibraryServices graph.
@@ -109,6 +113,7 @@ def create_core(
     :param maintenance: Optional maintenance facade injected independently of database-construction flags.
     :param providers: Borrowed source instances configured by the application/plugin owner; never automatically discovered or closed.
     :param provider_sources_directory: Optional trusted directory containing managed Provider configuration revisions and snapshots.
+    :param plugin_manager: Optional plugin administration service with captured component scope.
     :return: Initialized in-process runtime with named handlers registered and no HTTP server started.
     :raises ValueError: For conflicting/missing construction inputs or incompatible cache-selection arguments.
     """
@@ -204,7 +209,9 @@ def create_core(
                 worker_connection = library_services.core_services.database_connection
                 assert worker_connection is not None
 
-                def open_worker_library(*, storage: bool = enable_storage_manager) -> LibraryServices:
+                def open_worker_library(
+                    *, storage: bool = enable_storage_manager
+                ) -> LibraryServices:
                     # Each worker owns this graph; no main connection crosses threads.
                     with use_preferences(preferences):
                         return LibraryServices.open(
@@ -248,6 +255,7 @@ def create_core(
             library_services=library_services,
             providers=providers,
             provider_sources_directory=provider_sources_directory,
+            plugin_manager=plugin_manager,
         )
         if durable_jobs is not None and start_jobs:
             durable_jobs.start()
