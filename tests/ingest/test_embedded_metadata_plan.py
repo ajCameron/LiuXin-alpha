@@ -540,8 +540,12 @@ def _build_catalogue(root: Path) -> tuple[str, Path]:
     (books / "shelf/frankenstein.fb2").write_bytes(
         fb2_bytes("Frankenstein", [("Mary", "Shelley")])
     )
+    # Identical bytes would be one Asset with two Replicas, so one file; this copy
+    # differs only in its description, keeping a separate book with the same title.
     (books / "other/frankenstein.epub").write_bytes(
-        epub_bytes("Frankenstein", ["Mary Shelley"], **details)
+        epub_bytes(
+            "Frankenstein", ["Mary Shelley"], description="Another copy.", **details
+        )
     )
     (books / "shelf/last_man.epub").write_bytes(
         epub_bytes("The Last Man", ["Mary Shelley"], series="Shelley", series_index=2)
@@ -565,12 +569,11 @@ def _build_catalogue(root: Path) -> tuple[str, Path]:
         report = lifecycle.library.register_unmanaged_disk(
             disk_path=str(books),
             store_name="shelf",
-            compute_hash=False,
             follow_symlinks=False,
             attach_store_links=True,
             refresh_storage_manager=False,
         )
-        assert report.inserted_files == 6
+        assert report.inserted_replicas == 6
     return database, books
 
 
@@ -687,7 +690,9 @@ def test_opening_a_catalogue_records_no_change(tmp_path: Path) -> None:
     assert _last_change(database) == before
 
 
-def test_core_service_submits_the_plan_job_with_normalised_options() -> None:
+def test_core_service_submits_the_plan_job_with_normalised_options(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """
     The Core service validates its options and submits the worker with byte limits.
 
@@ -695,36 +700,41 @@ def test_core_service_submits_the_plan_job_with_normalised_options() -> None:
         python -m pytest -q tests/ingest/test_embedded_metadata_plan.py
 
 
+    :param monkeypatch: Pytest monkeypatch fixture.
     :return: None.
     """
+    from LiuXin_alpha.core import command_recovery
+
     submitted: list[Any] = []
 
-    def submit(request: Any, **_kwargs: Any) -> str:
+    def submit(_owner: Any, **intent: Any) -> dict[str, Any]:
         """
-        Capture a job request.
+        Capture a durable workflow submission.
 
         Example:
-            >>> submit(object())  # doctest: +SKIP
+            >>> submit(object(), function_name="f", kwargs={})  # doctest: +SKIP
 
 
-        :param request: Job request.
-        :param _kwargs: Submission options.
-        :return: Job id.
+        :param _owner: Runtime submitting the workflow.
+        :param intent: Workflow name, worker kwargs and job options.
+        :return: An accepted receipt.
         """
-        submitted.append(request)
-        return "job-1"
+        submitted.append(SimpleNamespace(**intent))
+        return {"state": "accepted", "job_id": "job-1"}
 
+    # Workflows are durable submissions; the ledger itself is not under test.
+    monkeypatch.setattr(command_recovery, "submit_workflow", submit)
     runtime: Any = SimpleNamespace(
+        _durable_jobs=object(),
         database=SimpleNamespace(
             metadata={"database_path": "/lib/books.sqlite"}, type="SQLite"
         ),
-        job_manager=SimpleNamespace(submit=submit),
     )
     receipt = ingest_metadata_plan_start(
         runtime,
         CoreCommand(
             "ingest.metadata.plan",
-            {"store_id": "3", "extensions": ["epub"], "max_file_mb": 2},
+            {"store_id": 3, "extensions": ["epub"], "max_file_mb": 2},
         ),
     )
 
@@ -786,20 +796,21 @@ def test_terminal_command_requires_a_mode_and_shows_the_plan(tmp_path: Path) -> 
     :param tmp_path: Pytest temporary folder.
     :return: None.
     """
-    from LiuXin_alpha.databases.database import Database
+    from LiuXin_alpha.core.factory import create_core
     from LiuXin_alpha.surfaces.terminal.browser import TextDatabaseBrowser
 
     database, _books = _build_catalogue(tmp_path)
     output = io.StringIO()
     report = tmp_path / "plan.json"
-    with Database(
-        metadata={"database_path": database},
+    # The plan is a durable workflow, which needs a Core that owns the
+    # catalogue and its jobs ledger.
+    with create_core(
+        database_path=database,
         db_type="SQLite",
-        create=False,
-        backup=False,
         storage_startup_on_add=False,
-    ) as db:
-        shell = TextDatabaseBrowser(db, output=output)
+        enable_maintenance=False,
+    ) as core:
+        shell = TextDatabaseBrowser(core, output=output)
         with pytest.raises(
             ValueError, match="Pass `--dry-run` to plan, `--apply <plan>` to write"
         ):

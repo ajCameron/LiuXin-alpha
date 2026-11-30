@@ -41,7 +41,7 @@ class IngestFile:
         'novels'
 
 
-    :ivar file_id: ``files.file_id`` of the registered row.
+    :ivar file_id: ID of the file's Digital Asset.
     :ivar storage_key: Store-relative key used to open the bytes.
     :ivar extension: Lower-case extension without a dot, used to pick a reader.
     :ivar size_bytes: Recorded size, or None when the sync did not record one.

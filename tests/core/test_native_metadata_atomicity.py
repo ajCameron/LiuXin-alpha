@@ -69,8 +69,10 @@ def test_batch_respects_caller_transaction_and_reconciles_once(
         _ = runtime.services.metadata
         reload = None
         if mode in ("schema_backed", "numpy_vectorized"):
-            reload = Mock(wraps=runtime.cache.storage.reload)
-            monkeypatch.setattr(runtime.cache.storage, "reload", reload)
+            # A deferred write is published by one change-log catch-up on the
+            # next read, after commit or rollback.
+            reload = Mock(wraps=runtime.cache._catch_up_locked)
+            monkeypatch.setattr(runtime.cache, "_catch_up_locked", reload)
         try:
             with metadata_db.macros.transaction():
                 receipt = runtime.command(
@@ -218,6 +220,16 @@ def test_schema_verification_failure_preserves_committed_batch_receipt(
 
         with monkeypatch.context() as failed:
             failed.setattr(metadata_db.driver, "schema_read_scope", changed_schema)
+            if mode != "database_backed":
+                # Snapshots publish a committed write through the change-log
+                # catch-up, which needs no schema read; fail it the same way.
+                failed.setattr(
+                    runtime.cache,
+                    "catch_up",
+                    Mock(
+                        side_effect=OSError("schema changed before cache publication")
+                    ),
+                )
             with pytest.raises(ERRORS) as error:
                 client.command(
                     "metadata.batch",

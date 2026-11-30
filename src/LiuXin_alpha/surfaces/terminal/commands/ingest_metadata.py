@@ -24,6 +24,7 @@ from LiuXin_alpha.surfaces.terminal.commands.ingest_metadata_stream import (
     StreamOptions,
     run_stream,
     stream_sections,
+    submitted_job_id,
 )
 from LiuXin_alpha.surfaces.terminal.commands.sync import (
     _emit_job_log,
@@ -574,7 +575,7 @@ class IngestMetadataCommand(TerminalCommandAPI):
                 "label": f"ingest metadata plan:{store_id}",
             },
         )
-        job_id = str((submitted or {}).get("job_id") or "")
+        job_id = submitted_job_id(browser, submitted)
         if not job_id:
             raise RuntimeError("Core did not return a metadata plan job id.")
         if options.background:

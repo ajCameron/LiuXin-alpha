@@ -25,14 +25,8 @@ from LiuXin_alpha.ingest.embedded_metadata.reading import (
     read_file,
     select_files,
 )
+from LiuXin_alpha.ingest.embedded_metadata.store_files import store_file_rows
 
-_FILE_COLUMNS = (
-    "file_id",
-    "file_storage_key",
-    "file_extension",
-    "file_item_id",
-    "file_size_bytes",
-)
 _STORE_COLUMNS = (
     "store_id",
     "store_uuid",
@@ -75,8 +69,9 @@ def plan_store_metadata(
         12
 
 
-    :param database: Open database supporting ``get_row_from_id`` and ``search``.
-    :param library: Library whose ``get_store`` opens the Store by UUID.
+    :param database: Open database supporting ``get_row_from_id`` and ``macros.get_rows``.
+    :param library: Library whose ``get_store`` opens the Store by UUID and whose
+        ``storage`` lists its Replicas.
     :param catalog: Catalog used for read-only matching.
     :param store_id: ``stores.store_id`` of the Store to read.
     :param extensions: Optional extensions to read; None reads every readable one.
@@ -96,11 +91,9 @@ def plan_store_metadata(
     from LiuXin_alpha.metadata.file_sources.keywords import using_known_tags
 
     store_row = _store_row(database, store_id)
-    store = library.get_store(UUID(str(store_row["store_uuid"])))
-    rows = [
-        _columns(row, _FILE_COLUMNS)
-        for row in database.search("files", "file_store_id", store_id)
-    ]
+    store_ref = UUID(str(store_row["store_uuid"]))
+    store = library.get_store(store_ref)
+    rows = store_file_rows(database, library.storage, store_ref)
     files, skipped = select_files(
         rows,
         readable=set(known_metadata_file_types()),
