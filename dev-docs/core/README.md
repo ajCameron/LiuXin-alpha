@@ -32,4 +32,8 @@ choose other checks through [test streams](../hacking/test-streams.md).
 [Next tasks](next_tasks.md) records implemented contracts, remaining changes and
 completion checks.
 
+The [Core boundary](core-boundary.md) proposes the target, for agreement: Core is
+a black box, everything outside it talks to it through a client, and it is
+thread-safe.
+
 Return to the [developer index](../README.md).

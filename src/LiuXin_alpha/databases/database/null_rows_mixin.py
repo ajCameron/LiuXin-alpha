@@ -31,8 +31,10 @@ class DatabaseNullRowsMixin(DatabaseMixinState):
         When present, series ID 0 has a NULL display value. Prefer agents ID 0 with
         organisation type and AGENTS_NULL_CANONICAL_NAME; otherwise use publishers ID 0
         when that legacy table exists. With no all_tables cache, attempt series and
-        agents directly. The caller's bootstrap transaction reserves the check-and-insert
-        sequence across concurrent opens; backend errors propagate and roll back the unit.
+        agents directly. A sentinel that already holds its conventional values is left
+        untouched, so opening a catalogue records no change. The caller's bootstrap
+        transaction reserves the check-and-insert sequence across concurrent opens;
+        backend errors propagate and roll back the unit.
 
         Example:
             For an open writable database, db.ensure_null_rows() restores a changed
@@ -40,7 +42,7 @@ class DatabaseNullRowsMixin(DatabaseMixinState):
             organisation identity.
 
 
-        :return: None; existing sentinel rows may be updated even when already valid.
+        :return: None; a sentinel row is written only when missing or changed.
         """
         with self._database.macros.transaction(serialized=True):
             self._ensure_reserved_rows()
@@ -54,8 +56,9 @@ class DatabaseNullRowsMixin(DatabaseMixinState):
             if not series_0_row:
                 series_null_row = {"series_id": 0}
                 self._database.macros.insert_row("series", series_null_row)
-            else:
-                # Convention: the sentinel row's display value is NULL
+            elif series_0_row.get("series") is not None:
+                # Convention: the sentinel row's display value is NULL. Only a
+                # changed row is written, so opening a catalogue is not a change.
                 self._database.macros.update_row("series", 0, {"series": None})
 
         # Preferred (FRBR-first): ensure an organisation agent sentinel row
@@ -69,9 +72,12 @@ class DatabaseNullRowsMixin(DatabaseMixinState):
                     "agent_canonical_name": AGENTS_NULL_CANONICAL_NAME,
                 }
                 self._database.macros.insert_row("agents", agent_null_row)
-            else:
-                # Always repair/normalize the sentinel row's canonical name.
-                # (It's NOT NULL in schema, so we use a clearly intentional string.)
+            elif (
+                agent_0_row.get("agent_type") != "organisation"
+                or agent_0_row.get("agent_canonical_name") != AGENTS_NULL_CANONICAL_NAME
+            ):
+                # Repair the sentinel's type and canonical name only when they
+                # differ. (The name is NOT NULL in schema, so it is an intentional string.)
                 self._database.macros.update_row(
                     "agents",
                     0,
@@ -87,5 +93,5 @@ class DatabaseNullRowsMixin(DatabaseMixinState):
             if not pub_0_row:
                 pub_null_row = {"publisher_id": 0}
                 self._database.macros.insert_row("publishers", pub_null_row)
-            else:
+            elif pub_0_row.get("publisher") is not None:
                 self._database.macros.update_row("publishers", 0, {"publisher": None})

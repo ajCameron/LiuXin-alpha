@@ -18,7 +18,6 @@ from __future__ import annotations
 import typing as _typing
 
 import os
-import re
 import shutil
 import sys
 
@@ -37,6 +36,7 @@ from LiuXin_alpha.metadata.containers.calibre_like_book_metadata import (
     CalibreLikeLiuXinBookMetaData as Metadata,
 )
 from LiuXin_alpha.metadata.author_names import authors_to_sort_string
+from LiuXin_alpha.metadata.file_sources.keywords import keyword_splitting, split_keywords
 
 from LiuXin_alpha.utils.mine_types import guess_type
 from LiuXin_alpha.utils.localization import trans as _
@@ -180,12 +180,17 @@ def read_doc_props(raw: _typing.Any, mi: _typing.Any, XPath: _typing.Any) -> Non
         if subject.text and subject.text.strip():
             tags.append(subject.text.strip().replace(",", "_"))
     for keywords in XPath("//cp:keywords")(root):
-        if keywords.text and keywords.text.strip():
-            for x in keywords.text.split():
-                # When writing tags out this encoding is used to replace spaces - otherwise the above will split the
-                # tags on spaces
-                x = re.sub(r"_-_", " ", x)
-                tags.extend(y.strip() for y in x.split(",") if y.strip())
+        text = (keywords.text or "").strip()
+        if text:
+            # Split as the keyword_splitting preference says: by default against the
+            # library's known tags (see metadata.file_sources.keywords). "_-_" is how
+            # LiuXin once wrote a space inside a tag, so it is read after splitting;
+            # calibre's splitting keeps it.
+            how = keyword_splitting()
+            parts = split_keywords(text, how)
+            if how != "calibre":
+                parts = [part.replace("_-_", " ").strip() for part in parts]
+            tags.extend(part for part in parts if part)
     if tags:
         mi.tags = tags
 
