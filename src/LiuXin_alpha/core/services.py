@@ -682,8 +682,9 @@ class CoreServices:
         """
         Refresh an optional cache after an already committed write and add reconciliation status to its receipt.
 
-        Prefer ``reload_data`` for a falsey/missing ``schema_changed`` flag when
-        available; otherwise use full reload. Reload/selection exceptions become
+        For a falsey/missing ``schema_changed`` flag prefer ``catch_up``, which
+        re-reads only the rows the catalogue's change log names, then
+        ``reload_data``; otherwise use full reload. Reload/selection exceptions become
         CoreServiceReconciliationError with the original receipt, including
         failures while describing the refreshed cache. No write retry, cache dirty
         marking, or rollback is performed here. A preexisting receipt ``cache``
@@ -710,9 +711,11 @@ class CoreServices:
                         "cache": {"configured": False, "reconciled": False},
                     }
                 schema_changed = bool(receipt.get("schema_changed", False))
-                reload_data = getattr(cache, "reload_data", None)
-                if not schema_changed and callable(reload_data):
-                    reload_data()
+                refresh = getattr(cache, "catch_up", None)
+                if not callable(refresh):
+                    refresh = getattr(cache, "reload_data", None)
+                if not schema_changed and callable(refresh):
+                    refresh()
                 else:
                     cache.reload()
                 return {

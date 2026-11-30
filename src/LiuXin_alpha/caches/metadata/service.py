@@ -13,7 +13,7 @@ retain their result in MetadataReconciliationError and never retry persistence.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from contextvars import ContextVar
 from copy import deepcopy
@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Literal, cast, overload
 from LiuXin_alpha.caches.api import CacheConsistency, CacheQuery, CacheSort
 from LiuXin_alpha.caches.metadata.custom_fields import MetadataCustomFields
 from LiuXin_alpha.caches.metadata.reads import (
+    UNAVAILABLE,
     MetadataReadSource,
     MetadataValue,
     detached,
@@ -147,6 +148,94 @@ if TYPE_CHECKING:
     )
 
 
+def _snapshot_lacks(cache: ReadCache, rows: Iterable[tuple[str, int]]) -> bool:
+    """
+    Report whether a snapshot is missing any of the named rows.
+
+    A table the cache does not hold cannot show staleness, so it counts as present.
+
+    Example:
+        ``_snapshot_lacks(cache, (("tags", 7),))`` is True after another connection
+        created Tag 7 and the snapshot has not been reloaded.
+
+
+    :param cache: Loaded snapshot cache.
+    :param rows: ``(table, id)`` pairs that the database says exist.
+    :return: True when the cache answers a definite miss for at least one row.
+    """
+    for table, entity_id in rows:
+        try:
+            lookup = cache.get(table, entity_id)
+        except UNAVAILABLE:
+            continue
+        if lookup.complete and lookup.value is None:
+            return True
+    return False
+
+
+def _reconcile_cache(
+    cache: ReadCache,
+    *,
+    pending: bool,
+    changed: bool,
+    schema_changed: bool,
+    promised: Callable[[], Iterable[tuple[str, int]]] | None,
+) -> None:
+    """
+    Bring a cache up to date after one coordinated write.
+
+    Inside a caller's transaction, the next read refreshes once it completes:
+    from the change log, which holds the rows if it commits and nothing if it
+    rolls back, or in full after a schema change. A committed change catches
+    up at once. A committed no-change write catches up when the snapshot
+    lacks a row the result promises exists, such as a Tag that exact reuse
+    found after another connection created it. Otherwise it still settles any
+    dirty state a caught child rollback left behind, so the receipt never calls
+    a dirty cache current.
+
+    Example:
+        ``_reconcile_cache(cache, pending=False, changed=True, schema_changed=False, promised=None)``
+        re-reads the logged rows.
+
+
+    :param cache: Loaded cache of the written database.
+    :param pending: Whether the write awaits an outer transaction's completion.
+    :param changed: Whether the write changed anything.
+    :param schema_changed: Whether it changed the schema, which needs discovery.
+    :param promised: Rows the result promises exist, read only when needed.
+    :return: None; refreshes now or arranges the refresh after the transaction.
+    """
+    live = cache.capabilities.consistency == CacheConsistency.LIVE
+    if pending and changed:
+        # Thread-local macro depth alone cannot stop another thread from
+        # publishing an old snapshot before the outer commit.
+        if schema_changed:
+            cache._full_reload_required = True
+            cache._mark_dependencies_dirty((), (), ())
+        else:
+            cache._require_catch_up()
+        cache._defer_refresh_until_transaction_ends()
+    elif changed:
+        if schema_changed:
+            cache.reload()
+        else:
+            # Live caches only advance their generation, unless a nested write
+            # inside this unit left a full reload pending.
+            cache.catch_up()
+    elif (
+        not pending
+        and promised is not None
+        and not live
+        and _snapshot_lacks(cache, promised())
+    ):
+        cache.catch_up()
+    elif not pending:
+        # A caught child rollback can leave a conservative dirty guard even
+        # when no successful child changed canonical data. Retire it before
+        # describing this cache as current.
+        cache._refresh_dirty()
+
+
 class MetadataAPI:
     """
     Implement MetadataAPIInterface with one Catalog and optional loaded cache.
@@ -187,9 +276,9 @@ class MetadataAPI:
         self._database = catalog.db
         self._cache = cache
         self._fallback = allow_database_fallback
-        self._batch_changes: ContextVar[
-            list[tuple[bool, bool, Mapping[str, Sequence[int]] | None]] | None
-        ] = ContextVar("metadata_batch_changes", default=None)
+        self._batch_changes: ContextVar[list[bool] | None] = ContextVar(
+            "metadata_batch_changes", default=None
+        )
         self._shared_revision_readers: dict[
             str, Callable[[int], SharedMetadataSnapshot]
         ] = {}
@@ -489,7 +578,10 @@ class MetadataAPI:
         """
         if not isinstance(text, str) or not text.strip():
             raise ValueError("text must be a nonblank string")
-        return self._write(lambda: self._catalog.tags.ensure({"name": text}))
+        return self._write(
+            lambda: self._catalog.tags.ensure({"name": text}),
+            present=lambda tag_id: (("tags", tag_id),),
+        )
 
     def ensure_label(self, text: str) -> MetadataWriteReceipt[int]:
         """Reuse an exact label or create it; existing attributes stay unchanged.
@@ -499,7 +591,10 @@ class MetadataAPI:
         """
         if not isinstance(text, str) or not text.strip():
             raise ValueError("text must be a nonblank string")
-        return self._write(lambda: self._catalog.labels.ensure({"name": text}))
+        return self._write(
+            lambda: self._catalog.labels.ensure({"name": text}),
+            present=lambda label_id: (("labels", label_id),),
+        )
 
     def ensure_genre(
         self, text: str, *, parent_id: int | None = None
@@ -517,7 +612,7 @@ class MetadataAPI:
                 self._catalog.genres.require(parent_id)
             return self._catalog.genres.ensure({"name": text, "parent_id": parent_id})
 
-        return self._write(operation)
+        return self._write(operation, present=lambda genre_id: (("genres", genre_id),))
 
     def ensure_subject(
         self, text: str, *, parent_id: int | None = None
@@ -535,7 +630,9 @@ class MetadataAPI:
                 self._catalog.subjects.require(parent_id)
             return self._catalog.subjects.ensure({"name": text, "parent_id": parent_id})
 
-        return self._write(operation)
+        return self._write(
+            operation, present=lambda subject_id: (("subjects", subject_id),)
+        )
 
     def ensure_series(
         self, text: str, *, parent_id: int | None = None
@@ -553,7 +650,9 @@ class MetadataAPI:
                 self._catalog.series.require(parent_id)
             return self._catalog.series.ensure({"name": text, "parent_id": parent_id})
 
-        return self._write(operation)
+        return self._write(
+            operation, present=lambda series_id: (("series", series_id),)
+        )
 
     def ensure_rating(
         self, value: float, *, out_of: float, source: str
@@ -568,7 +667,8 @@ class MetadataAPI:
         return self._write(
             lambda: self._catalog.ratings.ensure(
                 {"value": value, "out_of": out_of, "source": source}
-            )
+            ),
+            present=lambda rating_id: (("ratings", rating_id),),
         )
 
     @property
@@ -700,8 +800,8 @@ class MetadataAPI:
 
         Child receipts remain pending. Caller-owned outer transactions retain commit
         ownership; cache reads after edits defer until completion. A successful outer
-        batch reconciles collected row or schema dependencies after commit,
-        not necessarily with one generation increment.
+        batch reconciles once: it catches up from the change log, or reloads in full
+        when a child changed the schema or the catalogue has no log.
 
         Example:
             >>> receipt = metadata.batch(lambda api: api.works.create({"title": "Dune"}).result)  # doctest: +SKIP
@@ -715,9 +815,6 @@ class MetadataAPI:
             persistence/cache state.
         """
 
-        schema_changes = False
-        row_changes: dict[str, list[int]] | None = {}
-
         def run() -> tuple[ResultT, bool]:
             """
             Collect child change flags for this callback and restore the enclosing batch.
@@ -729,32 +826,16 @@ class MetadataAPI:
             :return: Callback result paired with whether any successful child requested
                 a change.
             """
-            nonlocal schema_changes, row_changes
-            changes: list[tuple[bool, bool, Mapping[str, Sequence[int]] | None]] = []
+            changes: list[bool] = []
             token = self._batch_changes.set(changes)
             try:
                 result = operation(self)
-                schema_changes = any(
-                    changed and schema for changed, schema, _ in changes
-                )
-                for changed, _, ids in changes:
-                    if changed:
-                        if ids is None:
-                            row_changes = None
-                            break
-                        assert row_changes is not None
-                        for table, identities in ids.items():
-                            row_changes.setdefault(table, []).extend(identities)
-                return result, any(changed for changed, _, _ in changes)
+                return result, any(changes)
             finally:
                 self._batch_changes.reset(token)
 
-        return self._write(
-            run,
-            expected=tuple(expected),
-            schema_changed=lambda: schema_changes,
-            row_changes=lambda: row_changes,
-        )
+        # Children that change the schema require a full reload themselves.
+        return self._write(run, expected=tuple(expected))
 
     def _check_revisions(self, expected: Sequence[MetadataEditRevision]) -> None:
         """
@@ -829,10 +910,8 @@ class MetadataAPI:
         operation: Callable[[], tuple[ResultT, bool]],
         *,
         expected: Sequence[MetadataEditRevision] = (),
-        schema_changed: bool | Callable[[], bool] = False,
-        row_changes: Mapping[str, Sequence[int]]
-        | Callable[[], Mapping[str, Sequence[int]] | None]
-        | None = None,
+        schema_changed: bool = False,
+        present: Callable[[ResultT], Iterable[tuple[str, int]]] | None = None,
     ) -> MetadataWriteReceipt[ResultT]:
         """
         Apply one semantic operation and publish an accurate persistence/cache receipt.
@@ -840,6 +919,14 @@ class MetadataAPI:
         Borrowed raw transactions are refused because their completion is not observable.
         Nested managed operations defer refresh. Publication failures retain the completed
         result and dirty the cache; persistence is never retried here.
+
+        A committed change brings a snapshot up to date through ``catch_up``: with the
+        catalogue's change log only the logged rows are re-read, otherwise it reloads
+        in full. A committed no-change write normally leaves a snapshot alone. When
+        ``present`` names rows the result promises exist, such as the Tag that exact
+        reuse found, and the snapshot lacks one of them, another connection created it
+        since the last refresh; the snapshot catches up so a "current" receipt can be
+        read back.
 
         Example:
             If SQL commits and cache reload fails, the error retains a committed receipt.
@@ -850,8 +937,8 @@ class MetadataAPI:
             runs.
         :param schema_changed: Require a full schema/data reload after a committed
             change.
-        :param row_changes: Known changed table identities, or None when dependency
-            repair requires a full data refresh. A callable resolves after the operation.
+        :param present: Optional map from the result to ``(table, id)`` rows it promises
+            exist, checked only after an unchanged committed write.
         :return: Receipt describing committed or caller-pending persistence and cache
             visibility.
         """
@@ -887,13 +974,9 @@ class MetadataAPI:
             if completed is None:
                 raise RuntimeError("Metadata operation did not return a result")
             result, changed = completed
-            schema_changed = (
-                schema_changed() if callable(schema_changed) else schema_changed
-            )
-            row_changes = row_changes() if callable(row_changes) else row_changes
             batch_changes = self._batch_changes.get()
             if batch_changes is not None:
-                batch_changes.append((changed, schema_changed, row_changes))
+                batch_changes.append(changed)
             receipt = MetadataWriteReceipt(
                 result=result,
                 changed=changed,
@@ -919,38 +1002,13 @@ class MetadataAPI:
             if cache is None:
                 return receipt
             try:
-                if pending and changed:
-                    # Thread-local macro depth alone cannot stop another thread
-                    # from publishing an old snapshot before the outer commit.
-                    cache._full_reload_required = True
-                    cache._mark_dependencies_dirty((), (), ())
-                    cache._defer_refresh_until_transaction_ends()
-                elif not pending and changed:
-                    if schema_changed:
-                        cache.reload()
-                    elif (
-                        row_changes is not None
-                        and cache.capabilities.consistency != CacheConsistency.LIVE
-                    ):
-                        # Entry refreshed any pre-existing dirty state. Only our
-                        # successful nested edits installed the conservative guard.
-                        cache._full_reload_required = False
-                        cache.invalidate(ids=row_changes)
-                        cache._refresh_dirty()
-                    elif cache.capabilities.consistency == CacheConsistency.LIVE:
-                        if cache._full_reload_required:
-                            # Pending children dirty the shared facade even for a
-                            # live backend. Retire that guard before claiming ready.
-                            cache.reload_data()
-                        else:
-                            cache._advance_generation()
-                    else:
-                        cache.reload_data()
-                elif not pending:
-                    # A caught child rollback can leave a conservative dirty
-                    # guard even when no successful child changed canonical data.
-                    # Retire it before describing this cache as current.
-                    cache._refresh_dirty()
+                _reconcile_cache(
+                    cache,
+                    pending=pending,
+                    changed=changed,
+                    schema_changed=schema_changed,
+                    promised=None if present is None else (lambda: present(result)),
+                )
             except Exception as exc:
                 cache._full_reload_required = True
                 cache._mark_dependencies_dirty((), (), ())
@@ -1308,16 +1366,7 @@ class _Entity[MetadataT: MetadataValue](EntityRelationshipMethods):
             return entity_id, bool(data)
 
         return self._owner._write(
-            operation,
-            expected=self._expected(entity_id, expected_revision),
-            # FK edits also alter synthesized link views. Keep their full data
-            # refresh; scalar aliases change only this row and its projections.
-            row_changes={self._repository.table_name: (entity_id,)}
-            if all(
-                not self._repository.input_aliases.get(key, key).endswith("_id")
-                for key in data
-            )
-            else None,
+            operation, expected=self._expected(entity_id, expected_revision)
         )
 
     def delete(

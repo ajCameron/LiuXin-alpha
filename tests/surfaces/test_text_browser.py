@@ -133,6 +133,83 @@ def _search_tag_rows(db: Database, tag_text: str):
     return "labels", db.search("labels", "label_text_norm", norm)
 
 
+@contextmanager
+def _durable_browser(
+    db_path: Path, driver_spec, *, browser_class: type | None = None, **kwargs
+):
+    """
+    Open an owned Core with its durable jobs ledger and a text browser over it.
+
+    Store syncs and workflows are durable submissions, which need a Core that owns
+    its catalogue connection; a borrowed open Database has no ledger. The caller's
+    Database may stay open for setup and assertions. Jobs run on the ledger's
+    worker thread, so module-level patches of ``core_workflow_jobs`` apply.
+
+    :param db_path: SQLite catalogue already created by the test.
+    :param driver_spec: Pytest database-driver specification for that catalogue.
+    :param browser_class: TextDatabaseBrowser subclass to construct; the default is the base class.
+    :param kwargs: Further TextDatabaseBrowser options, such as ``output``.
+    :return: Context yielding ``(browser, core)``; Core shuts down on exit.
+    """
+    from LiuXin_alpha.core.factory import create_core
+
+    browser_class = browser_class or TextDatabaseBrowser
+    core = create_core(
+        database_path=db_path,
+        db_type=driver_spec.db_type,
+        storage_startup_on_add=False,
+    )
+    try:
+        yield browser_class(core, **kwargs), core
+    finally:
+        core.shutdown()
+
+
+def _native_replica_keys(db_path: Path, driver_spec) -> set[str]:
+    """
+    Read native Replica location keys through a fresh Core over the catalogue.
+
+    Disk scans record hashed Assets and Replica locations rather than legacy files
+    rows, and run in the durable worker's own library graph, so a new Core reads
+    the committed result.
+
+    :param db_path: SQLite catalogue the scan wrote to.
+    :param driver_spec: Pytest database-driver specification for that catalogue.
+    :return: Store-relative keys of every Replica in the catalogue.
+    """
+    from LiuXin_alpha.core.factory import create_core
+
+    with create_core(
+        database_path=db_path,
+        db_type=driver_spec.db_type,
+        start_jobs=False,
+        enable_maintenance=False,
+    ) as check:
+        return {
+            replica.location.key
+            for replica in check.library.storage.iter_replica_records()
+        }
+
+
+def _insert_file_rows(db: Database, store_id: int, keys: list[str]) -> None:
+    """
+    Record legacy files rows for a Store, as the store list/show/files commands read them.
+
+    :param db: Open fixture database with the surface asset tables.
+    :param store_id: Legacy Store row ID that owns the files.
+    :param keys: Store-relative storage keys, one row each.
+    """
+    for key in keys:
+        db.macros.insert_row(
+            "files",
+            {
+                "file_store_id": int(store_id),
+                "file_storage_key": key,
+                "file_name": key.rsplit("/", 1)[-1],
+            },
+        )
+
+
 def _insert_store_row(
     db: Database,
     *,
@@ -3160,28 +3237,21 @@ def test_text_browser_ingest_disk_registers_ebook_files(driver_spec, tmp_path: P
         storage_startup_on_add=False,
     ) as db:
         ensure_surface_asset_tables(db, include_file_store_links=True)
-        shell = TextDatabaseBrowser(db, output=output)
-        assert shell.run_commands(
-            [
-                'ingest disk "{}" --no-hash --no-refresh'.format(str(ingest_root)),
-            ]
-        ) == 0
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
+            assert shell.run_commands(
+                [
+                    'ingest disk "{}" --no-refresh'.format(str(ingest_root)),
+                ]
+            ) == 0
 
-        store_rows = db.search("stores", "store_root_uri", str(ingest_root.resolve()))
-        assert len(store_rows) == 1
-        store_id = int(store_rows[0]["store_id"])
-
-        file_rows = db.search("files", "file_store_id", store_id)
-        assert len(file_rows) == 2
-        keys = {str(row["file_storage_key"]) for row in file_rows}
-        assert "book1.epub" in keys
-        assert "nested/book2.mobi" in keys
-        assert "ignore.bin" not in keys
+            # The scan records native Replicas, not legacy files rows.
+            keys = _native_replica_keys(db_path, driver_spec)
+            assert keys == {"book1.epub", "nested/book2.mobi"}
 
     rendered = output.getvalue()
     assert "Ingest completed:" in rendered
     assert "Results" in rendered
-    assert "inserted_files" in rendered
+    assert "inserted_assets" in rendered
 
 
 def test_text_browser_ingest_disk_respects_extensions_filter(driver_spec, tmp_path: Path) -> None:
@@ -3215,20 +3285,15 @@ def test_text_browser_ingest_disk_respects_extensions_filter(driver_spec, tmp_pa
         storage_startup_on_add=False,
     ) as db:
         ensure_surface_asset_tables(db, include_file_store_links=True)
-        shell = TextDatabaseBrowser(db, output=output)
-        assert shell.run_commands(
-            [
-                'ingest disk "{}" --extensions pdf --no-hash --no-refresh'.format(str(ingest_root)),
-            ]
-        ) == 0
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
+            assert shell.run_commands(
+                [
+                    'ingest disk "{}" --extensions pdf --no-refresh'.format(str(ingest_root)),
+                ]
+            ) == 0
 
-        store_rows = db.search("stores", "store_root_uri", str(ingest_root.resolve()))
-        assert len(store_rows) == 1
-        store_id = int(store_rows[0]["store_id"])
-
-        file_rows = db.search("files", "file_store_id", store_id)
-        assert len(file_rows) == 1
-        assert str(file_rows[0]["file_storage_key"]) == "this.pdf"
+            # The scan records native Replicas, not legacy files rows.
+            assert _native_replica_keys(db_path, driver_spec) == {"this.pdf"}
 
 
 def test_text_browser_sync_group_lists_subcommands(driver_spec, tmp_path: Path) -> None:
@@ -3300,19 +3365,16 @@ def test_text_browser_sync_store_by_id_registers_ebook_files(driver_spec, tmp_pa
             is_read_only=1,
         )
 
-        shell = TextDatabaseBrowser(db, output=output)
-        assert shell.run_commands(
-            [
-                "sync store {} to-db --no-hash --no-refresh".format(store_id),
-            ]
-        ) == 0
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
+            assert shell.run_commands(
+                [
+                    "sync store {} to-db --no-refresh".format(store_id),
+                ]
+            ) == 0
 
-        file_rows = db.search("files", "file_store_id", store_id)
-        assert len(file_rows) == 2
-        keys = {str(row["file_storage_key"]) for row in file_rows}
-        assert "book1.epub" in keys
-        assert "nested/book2.mobi" in keys
-        assert "ignore.bin" not in keys
+            # The scan records native Replicas, not legacy files rows.
+            keys = _native_replica_keys(db_path, driver_spec)
+            assert keys == {"book1.epub", "nested/book2.mobi"}
 
     rendered = output.getvalue()
     assert "Sync completed:" in rendered
@@ -3356,16 +3418,14 @@ def test_text_browser_sync_store_compact_subcommand_ref(driver_spec, tmp_path: P
             is_read_only=1,
         )
 
-        shell = TextDatabaseBrowser(db, output=output)
-        assert shell.run_commands(
-            [
-                "sync store:{} --no-hash --no-refresh".format(store_id),
-            ]
-        ) == 0
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
+            assert shell.run_commands(
+                [
+                    "sync store:{} --no-refresh".format(store_id),
+                ]
+            ) == 0
 
-        file_rows = db.search("files", "file_store_id", store_id)
-        assert len(file_rows) == 1
-        assert str(file_rows[0]["file_storage_key"]) == "book.epub"
+            assert _native_replica_keys(db_path, driver_spec) == {"book.epub"}
 
     rendered = output.getvalue()
     assert "Sync completed:" in rendered
@@ -3401,7 +3461,7 @@ def test_text_browser_sync_store_by_name_respects_extensions_filter(driver_spec,
         backup=False,
         storage_startup_on_add=False,
     ) as db:
-        store_id = _insert_store_row(
+        _insert_store_row(
             db,
             name="sync-by-name-store",
             kind="on_disk_existing_unmanaged_drive",
@@ -3409,16 +3469,14 @@ def test_text_browser_sync_store_by_name_respects_extensions_filter(driver_spec,
             is_read_only=1,
         )
 
-        shell = TextDatabaseBrowser(db, output=output)
-        assert shell.run_commands(
-            [
-                'sync store "sync-by-name-store" to-db --extensions pdf --no-hash --no-refresh',
-            ]
-        ) == 0
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
+            assert shell.run_commands(
+                [
+                    'sync store "sync-by-name-store" to-db --extensions pdf --no-refresh',
+                ]
+            ) == 0
 
-        file_rows = db.search("files", "file_store_id", store_id)
-        assert len(file_rows) == 1
-        assert str(file_rows[0]["file_storage_key"]) == "second.pdf"
+            assert _native_replica_keys(db_path, driver_spec) == {"second.pdf"}
 
 
 def test_text_browser_sync_store_no_progress_suppresses_progress_lines(driver_spec, tmp_path: Path) -> None:
@@ -3457,12 +3515,12 @@ def test_text_browser_sync_store_no_progress_suppresses_progress_lines(driver_sp
             is_read_only=1,
         )
 
-        shell = TextDatabaseBrowser(db, output=output)
-        assert shell.run_commands(
-            [
-                "sync store {} --no-hash --no-refresh --no-progress".format(store_id),
-            ]
-        ) == 0
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
+            assert shell.run_commands(
+                [
+                    "sync store {} --no-refresh --no-progress".format(store_id),
+                ]
+            ) == 0
 
     rendered = output.getvalue()
     assert "Sync completed:" in rendered
@@ -3506,16 +3564,17 @@ def test_text_browser_sync_store_json_output_disables_progress_lines(driver_spec
             is_read_only=1,
         )
 
-        shell = TextDatabaseBrowser(db, output=output)
-        assert shell.run_commands(
-            [
-                "sync store {} --no-hash --no-refresh --json".format(store_id),
-            ]
-        ) == 0
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
+            assert shell.run_commands(
+                [
+                    "sync store {} --no-refresh --json".format(store_id),
+                ]
+            ) == 0
 
     rendered = output.getvalue().strip()
     assert rendered.startswith("{")
-    assert '"store_row_id"' in rendered
+    # A local scan reports its native Store UUID.
+    assert '"store_uuid"' in rendered
     assert "Sync started:" not in rendered
     assert "Sync progress:" not in rendered
 
@@ -3542,7 +3601,6 @@ def test_text_browser_sync_store_background_submits_job(driver_spec, tmp_path: P
     sync_root.mkdir(parents=True, exist_ok=True)
     (sync_root / "first.epub").write_bytes(b"epub")
 
-    manager = InMemoryJobManager(max_workers=1, default_backend="serial")
     captured_kwargs: dict[str, object] = {}
 
     def _fake_run_sync_store_job(**kwargs):
@@ -3564,33 +3622,30 @@ def test_text_browser_sync_store_background_submits_job(driver_spec, tmp_path: P
 
     monkeypatch.setattr(core_workflow_jobs, "run_sync_store_job", _fake_run_sync_store_job)
 
-    try:
-        with Database(
-            metadata={"database_path": str(db_path)},
-            db_type=driver_spec.db_type,
-            create=True,
-            backup=False,
-            storage_startup_on_add=False,
-        ) as db:
-            store_id = _insert_store_row(
-                db,
-                name="sync-background-store",
-                kind="on_disk_existing_unmanaged_drive",
-                root_uri=str(sync_root.resolve()),
-                is_read_only=1,
-            )
+    with Database(
+        metadata={"database_path": str(db_path)},
+        db_type=driver_spec.db_type,
+        create=True,
+        backup=False,
+        storage_startup_on_add=False,
+    ) as db:
+        store_id = _insert_store_row(
+            db,
+            name="sync-background-store",
+            kind="on_disk_existing_unmanaged_drive",
+            root_uri=str(sync_root.resolve()),
+            is_read_only=1,
+        )
 
-            shell = TextDatabaseBrowser(db, output=output, job_manager=manager)
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
             assert shell.execute_line(
-                "sync store {} --background --job-backend serial --job-timeout-s 5 --job-no-output".format(store_id)
+                "sync store {} --background --job-timeout-s 5 --job-no-output".format(store_id)
             )
 
-            jobs = manager.list()
+            jobs = core.durable_jobs.list()
             assert len(jobs) == 1
-            info = manager.wait(jobs[0].job_id, timeout=2.0)
+            info = core.durable_jobs.wait(jobs[0].job_id, timeout=10.0)
             assert info.state == "succeeded"
-    finally:
-        manager.shutdown(wait=True, cancel_pending=True)
 
     rendered = output.getvalue()
     assert "Sync job submitted:" in rendered
@@ -3623,7 +3678,6 @@ def test_text_browser_sync_store_background_job_panel_attaches(driver_spec, tmp_
     sync_root.mkdir(parents=True, exist_ok=True)
     (sync_root / "first.epub").write_bytes(b"epub")
 
-    manager = InMemoryJobManager(max_workers=1, default_backend="serial")
     captured_kwargs: dict[str, object] = {}
 
     def _fake_run_sync_store_job(**kwargs):
@@ -3645,34 +3699,31 @@ def test_text_browser_sync_store_background_job_panel_attaches(driver_spec, tmp_
 
     monkeypatch.setattr(core_workflow_jobs, "run_sync_store_job", _fake_run_sync_store_job)
 
-    try:
-        with Database(
-            metadata={"database_path": str(db_path)},
-            db_type=driver_spec.db_type,
-            create=True,
-            backup=False,
-            storage_startup_on_add=False,
-        ) as db:
-            store_id = _insert_store_row(
-                db,
-                name="sync-background-panel-store",
-                kind="on_disk_existing_unmanaged_drive",
-                root_uri=str(sync_root.resolve()),
-                is_read_only=1,
-            )
+    with Database(
+        metadata={"database_path": str(db_path)},
+        db_type=driver_spec.db_type,
+        create=True,
+        backup=False,
+        storage_startup_on_add=False,
+    ) as db:
+        store_id = _insert_store_row(
+            db,
+            name="sync-background-panel-store",
+            kind="on_disk_existing_unmanaged_drive",
+            root_uri=str(sync_root.resolve()),
+            is_read_only=1,
+        )
 
-            shell = _PanelAwareBrowser(db, output=output, job_manager=manager)
+        with _durable_browser(db_path, driver_spec, output=output, browser_class=_PanelAwareBrowser) as (shell, core):
             assert shell.execute_line(
-                "sync store {} --background --job-backend serial --job-timeout-s 5 --job-panel".format(store_id)
+                "sync store {} --background --job-timeout-s 5 --job-panel".format(store_id)
             )
 
-            jobs = manager.list()
+            jobs = core.durable_jobs.list()
             assert len(jobs) == 1
-            info = manager.wait(jobs[0].job_id, timeout=2.0)
+            info = core.durable_jobs.wait(jobs[0].job_id, timeout=10.0)
             assert info.state == "succeeded"
             assert shell.panel_job_id == jobs[0].job_id
-    finally:
-        manager.shutdown(wait=True, cancel_pending=True)
 
     rendered = output.getvalue()
     assert "output_panel" in rendered
@@ -3747,7 +3798,6 @@ def test_text_browser_sync_store_background_forwards_wget_incremental_flag(drive
     sync_root.mkdir(parents=True, exist_ok=True)
     (sync_root / "first.epub").write_bytes(b"epub")
 
-    manager = InMemoryJobManager(max_workers=1, default_backend="serial")
     captured_kwargs: dict[str, object] = {}
 
     def _fake_run_sync_store_job(**kwargs):
@@ -3769,34 +3819,31 @@ def test_text_browser_sync_store_background_forwards_wget_incremental_flag(drive
 
     monkeypatch.setattr(core_workflow_jobs, "run_sync_store_job", _fake_run_sync_store_job)
 
-    try:
-        with Database(
-            metadata={"database_path": str(db_path)},
-            db_type=driver_spec.db_type,
-            create=True,
-            backup=False,
-            storage_startup_on_add=False,
-        ) as db:
-            store_id = _insert_store_row(
-                db,
-                name="sync-background-wget-incremental-flag-store",
-                kind="on_disk_existing_unmanaged_drive",
-                root_uri=str(sync_root.resolve()),
-                is_read_only=1,
-            )
+    with Database(
+        metadata={"database_path": str(db_path)},
+        db_type=driver_spec.db_type,
+        create=True,
+        backup=False,
+        storage_startup_on_add=False,
+    ) as db:
+        store_id = _insert_store_row(
+            db,
+            name="sync-background-wget-incremental-flag-store",
+            kind="on_disk_existing_unmanaged_drive",
+            root_uri=str(sync_root.resolve()),
+            is_read_only=1,
+        )
 
-            shell = TextDatabaseBrowser(db, output=output, job_manager=manager)
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
             assert shell.execute_line(
-                "sync store {} --background --job-backend serial --crawler-no-incremental-db-writes".format(
+                "sync store {} --background --crawler-no-incremental-db-writes".format(
                     store_id
                 )
             )
-            jobs = manager.list()
+            jobs = core.durable_jobs.list()
             assert len(jobs) == 1
-            info = manager.wait(jobs[0].job_id, timeout=2.0)
+            info = core.durable_jobs.wait(jobs[0].job_id, timeout=10.0)
             assert info.state == "succeeded"
-    finally:
-        manager.shutdown(wait=True, cancel_pending=True)
 
     assert captured_kwargs.get("crawler_incremental_db_writes") is False
 
@@ -4021,20 +4068,20 @@ def test_text_browser_sync_store_rclone_uses_rate_limit_option(driver_spec, tmp_
             is_read_only=1,
         )
 
-        shell = TextDatabaseBrowser(db, output=output)
-        assert shell.run_commands(
-            [
-                "sync store {} to-db --max-http-requests-per-hour 10 "
-                "--job-backend serial --no-refresh".format(store_id),
-            ]
-        ) == 0
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
+            assert shell.run_commands(
+                [
+                    "sync store {} to-db --max-http-requests-per-hour 10 "
+                    "--no-refresh".format(store_id),
+                ]
+            ) == 0
 
-        file_rows = db.search("files", "file_store_id", store_id)
-        assert len(file_rows) == 1
-        assert str(file_rows[0]["file_storage_key"]) == "books/one.epub"
-        store_row = db.get_row_from_id("stores", store_id)
-        assert store_row is not None
-        assert int(store_row["store_supports_checksums"]) == 1
+            file_rows = db.search("files", "file_store_id", store_id)
+            assert len(file_rows) == 1
+            assert str(file_rows[0]["file_storage_key"]) == "books/one.epub"
+            store_row = db.get_row_from_id("stores", store_id)
+            assert store_row is not None
+            assert int(store_row["store_supports_checksums"]) == 1
 
     assert captured_extra_args
     tps_args = [arg for arg in captured_extra_args[0] if arg.startswith("--tpslimit=")]
@@ -4105,13 +4152,13 @@ def test_text_browser_sync_store_rclone_listing_flags_are_forwarded(driver_spec,
             is_read_only=1,
         )
 
-        shell = TextDatabaseBrowser(db, output=output)
-        assert shell.run_commands(
-            [
-                "sync store {} --rclone-http-no-slash --rclone-http-no-head "
-                "--job-backend serial --no-refresh".format(store_id),
-            ]
-        ) == 0
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
+            assert shell.run_commands(
+                [
+                    "sync store {} --rclone-http-no-slash --rclone-http-no-head "
+                    "--no-refresh".format(store_id),
+                ]
+            ) == 0
 
     assert captured_extra_args
     extra_args = captured_extra_args[0]
@@ -4182,16 +4229,16 @@ def test_text_browser_sync_store_rclone_plain_https_root_is_supported(driver_spe
             is_read_only=1,
         )
 
-        shell = TextDatabaseBrowser(db, output=output)
-        assert shell.run_commands(
-            [
-                "sync store:{} --job-backend serial --no-refresh".format(store_id),
-            ]
-        ) == 0
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
+            assert shell.run_commands(
+                [
+                    "sync store:{} --no-refresh".format(store_id),
+                ]
+            ) == 0
 
-        file_rows = db.search("files", "file_store_id", store_id)
-        assert len(file_rows) == 1
-        assert str(file_rows[0]["file_storage_key"]) == "books/plain.epub"
+            file_rows = db.search("files", "file_store_id", store_id)
+            assert len(file_rows) == 1
+            assert str(file_rows[0]["file_storage_key"]) == "books/plain.epub"
 
     assert captured_roots
     assert captured_roots[0] == ':http,url="https://www.fadedpage.com":'
@@ -4259,24 +4306,26 @@ def test_text_browser_sync_store_wget_uses_rate_limit_option(driver_spec, tmp_pa
             is_read_only=1,
         )
 
-        shell = TextDatabaseBrowser(db, output=output)
-        assert shell.run_commands(
-            [
-                "sync store {} to-db --max-http-requests-per-hour 30 "
-                "--job-backend serial --no-refresh".format(store_id),
-            ]
-        ) == 0
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
+            assert shell.run_commands(
+                [
+                    "sync store {} to-db --max-http-requests-per-hour 30 "
+                    "--no-refresh".format(store_id),
+                ]
+            ) == 0
 
-        file_rows = db.search("files", "file_store_id", store_id)
-        assert len(file_rows) == 1
-        assert str(file_rows[0]["file_storage_key"]) == "books/one.epub"
+            file_rows = db.search("files", "file_store_id", store_id)
+            assert len(file_rows) == 1
+            assert str(file_rows[0]["file_storage_key"]) == "books/one.epub"
 
     assert captured_wget_args
     assert "--wait=120.000" in captured_wget_args[0]
     assert "--no-verbose" not in captured_wget_args[0]
     assert captured_timeout_s and captured_timeout_s[0] is None
+    # Durable workflows keep no job log, so crawler progress lines are not
+    # replayed into the terminal after the job.
     rendered = output.getvalue()
-    assert "JOB sync: Spider mode enabled" in rendered
+    assert "Sync completed:" in rendered
 
 
 def test_text_browser_sync_store_wget_kind_takes_precedence_over_https_protocol(
@@ -4356,10 +4405,10 @@ def test_text_browser_sync_store_wget_kind_takes_precedence_over_https_protocol(
             is_read_only=1,
         )
 
-        shell = TextDatabaseBrowser(db, output=output)
-        assert shell.run_commands(
-            ["sync store:{} --job-backend serial --no-refresh".format(store_id)]
-        ) == 0
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
+            assert shell.run_commands(
+                ["sync store:{} --no-refresh".format(store_id)]
+            ) == 0
 
     assert captured_wget_calls["count"] >= 1
 
@@ -4423,16 +4472,16 @@ def test_text_browser_sync_store_wget_listing_flags_are_forwarded(driver_spec, t
             is_read_only=1,
         )
 
-        shell = TextDatabaseBrowser(db, output=output)
-        assert shell.run_commands(
-            [
-                "sync store {} --crawler-max-depth 2 --crawler-parent --crawler-span-hosts "
-                "--crawler-ignore-robots --crawler-user-agent 'LiuXinTest/1.0' --wget-verbose "
-                "--wget-arg=--timeout=5 --job-backend serial --no-refresh".format(
-                    store_id
-                ),
-            ]
-        ) == 0
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
+            assert shell.run_commands(
+                [
+                    "sync store {} --crawler-max-depth 2 --crawler-parent --crawler-span-hosts "
+                    "--crawler-ignore-robots --crawler-user-agent 'LiuXinTest/1.0' --wget-verbose "
+                    "--wget-arg=--timeout=5 --no-refresh".format(
+                        store_id
+                    ),
+                ]
+            ) == 0
 
     assert captured_args
     sync_call = captured_args[0]
@@ -4505,13 +4554,13 @@ def test_text_browser_sync_store_wget_no_verbose_flag_is_forwarded(driver_spec, 
             is_read_only=1,
         )
 
-        shell = TextDatabaseBrowser(db, output=output)
-        assert shell.run_commands(
-            [
-                "sync store {} --wget-no-verbose --job-backend serial "
-                "--no-refresh".format(store_id)
-            ]
-        ) == 0
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
+            assert shell.run_commands(
+                [
+                    "sync store {} --wget-no-verbose "
+                    "--no-refresh".format(store_id)
+                ]
+            ) == 0
 
     assert captured_args
     assert "--no-verbose" in captured_args[0]
@@ -4574,13 +4623,13 @@ def test_text_browser_sync_store_wget_timeout_option_is_forwarded(driver_spec, t
             is_read_only=1,
         )
 
-        shell = TextDatabaseBrowser(db, output=output)
-        assert shell.run_commands(
-            [
-                "sync store {} --crawler-timeout-s 1200 --job-backend serial "
-                "--no-refresh".format(store_id)
-            ]
-        ) == 0
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
+            assert shell.run_commands(
+                [
+                    "sync store {} --crawler-timeout-s 1200 "
+                    "--no-refresh".format(store_id)
+                ]
+            ) == 0
 
     assert captured_timeout_s
     assert captured_timeout_s[0] == 1200.0
@@ -4675,20 +4724,21 @@ def test_text_browser_sync_store_native_html_routes_via_native_backend(driver_sp
             is_read_only=1,
         )
 
-        shell = TextDatabaseBrowser(db, output=output)
-        assert shell.run_commands(
-            ["sync store {} --job-backend serial --no-refresh".format(store_id)]
-        ) == 0
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
+            assert shell.run_commands(
+                ["sync store {} --no-refresh".format(store_id)]
+            ) == 0
 
-        file_rows = db.search("files", "file_store_id", store_id)
-        assert len(file_rows) == 2
-        keys = {str(row["file_storage_key"]) for row in file_rows}
-        assert "files/one.epub" in keys
-        assert "files/two.mobi" in keys
+            file_rows = db.search("files", "file_store_id", store_id)
+            assert len(file_rows) == 2
+            keys = {str(row["file_storage_key"]) for row in file_rows}
+            assert "files/one.epub" in keys
+            assert "files/two.mobi" in keys
 
+    # Durable workflows keep no job log, so crawler progress lines are not
+    # replayed into the terminal after the job.
     rendered = output.getvalue()
     assert "crawler_urls_observed" in rendered
-    assert "JOB sync: native fetch depth=0 https://example.com/library/" in rendered
 
 
 def test_text_browser_sync_store_background_native_submits_job(driver_spec, tmp_path: Path, monkeypatch) -> None:
@@ -4710,7 +4760,6 @@ def test_text_browser_sync_store_background_native_submits_job(driver_spec, tmp_
     db_path = tmp_path / "browser_sync_store_background_native.sqlite"
     output = io.StringIO()
 
-    manager = InMemoryJobManager(max_workers=1, default_backend="serial")
     captured_kwargs: dict[str, object] = {}
 
     def _fake_run_sync_store_job(**kwargs):
@@ -4732,34 +4781,31 @@ def test_text_browser_sync_store_background_native_submits_job(driver_spec, tmp_
 
     monkeypatch.setattr(core_workflow_jobs, "run_sync_store_job", _fake_run_sync_store_job)
 
-    try:
-        with Database(
-            metadata={"database_path": str(db_path)},
-            db_type=driver_spec.db_type,
-            create=True,
-            backup=False,
-            storage_startup_on_add=False,
-        ) as db:
-            store_id = _insert_store_row(
-                db,
-                name="sync-background-native-store",
-                kind="native_html_readonly",
-                root_uri="https://example.com/library/",
-                access_protocol="native_html",
-                is_read_only=1,
-            )
+    with Database(
+        metadata={"database_path": str(db_path)},
+        db_type=driver_spec.db_type,
+        create=True,
+        backup=False,
+        storage_startup_on_add=False,
+    ) as db:
+        store_id = _insert_store_row(
+            db,
+            name="sync-background-native-store",
+            kind="native_html_readonly",
+            root_uri="https://example.com/library/",
+            access_protocol="native_html",
+            is_read_only=1,
+        )
 
-            shell = TextDatabaseBrowser(db, output=output, job_manager=manager)
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
             assert shell.execute_line(
-                "sync store {} --background --job-backend serial --job-timeout-s 5 --job-no-output".format(store_id)
+                "sync store {} --background --job-timeout-s 5 --job-no-output".format(store_id)
             )
 
-            jobs = manager.list()
+            jobs = core.durable_jobs.list()
             assert len(jobs) == 1
-            info = manager.wait(jobs[0].job_id, timeout=2.0)
+            info = core.durable_jobs.wait(jobs[0].job_id, timeout=10.0)
             assert info.state == "succeeded"
-    finally:
-        manager.shutdown(wait=True, cancel_pending=True)
 
     assert captured_kwargs.get("mode") == "native"
 
@@ -4826,10 +4872,10 @@ def test_text_browser_sync_store_wget_surfaces_crawler_observation_summary(
             is_read_only=1,
         )
 
-        shell = TextDatabaseBrowser(db, output=output)
-        assert shell.run_commands(
-            ["sync store {} --job-backend serial --no-refresh".format(store_id)]
-        ) == 0
+        with _durable_browser(db_path, driver_spec, output=output) as (shell, core):
+            assert shell.run_commands(
+                ["sync store {} --no-refresh".format(store_id)]
+            ) == 0
 
     rendered = output.getvalue()
     assert "Crawler" in rendered
@@ -4910,10 +4956,12 @@ def test_text_browser_store_view_commands(driver_spec, tmp_path: Path) -> None:
             is_read_only=1,
         )
 
+        # Store commands read legacy files rows, which native scans no longer
+        # write, so record them directly instead of syncing.
+        _insert_file_rows(db, store_id, ["alpha.epub", "nested/beta.mobi"])
         shell = TextDatabaseBrowser(db, output=output)
         assert shell.run_commands(
             [
-                "sync store {} --no-hash --no-refresh".format(store_id),
                 "store list",
                 'store show "store-view"',
                 "store files {} 20 0".format(store_id),
@@ -4975,7 +5023,7 @@ def test_text_browser_store_list_filters_and_sort(driver_spec, tmp_path: Path) -
             is_read_only=0,
             online_status="online",
         )
-        _insert_store_row(
+        unmanaged_id = _insert_store_row(
             db,
             name="unmanaged-one",
             kind="on_disk_existing_unmanaged_drive",
@@ -4992,12 +5040,14 @@ def test_text_browser_store_list_filters_and_sort(driver_spec, tmp_path: Path) -
             online_status="offline",
         )
 
+        # Store commands read legacy files rows, which native scans no longer
+        # write, so record them directly instead of syncing.
+        _insert_file_rows(db, managed_id, ["a.epub", "b.mobi"])
+        _insert_file_rows(db, unmanaged_id, ["c.epub"])
         shell = TextDatabaseBrowser(db, output=output)
         shell.get_terminal_width = lambda: 240  # type: ignore[method-assign]
         assert shell.run_commands(
             [
-                "sync store {} --no-hash --no-refresh".format(managed_id),
-                'sync store "unmanaged-one" --no-hash --no-refresh',
                 "store list --status online --sort files --desc",
                 "store list --kind on_disk_existing_unmanaged_drive --read-only --min-files 1",
             ]

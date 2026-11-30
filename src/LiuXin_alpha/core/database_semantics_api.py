@@ -499,7 +499,7 @@ class CoreDatabaseSemanticsAPI:
                 _field("table", required=True, field_type="string"),
                 _field("value_column", required=True, field_type="string"),
                 _field("value", required=True),
-                _field("scope_values", field_type="object"),
+                _field("scope_values", field_type="object|null"),
                 _field("id_column", field_type="string|null"),
             ),
             tags=("schema", "identity", "read"),

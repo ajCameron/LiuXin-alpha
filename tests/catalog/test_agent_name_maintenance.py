@@ -9,7 +9,7 @@ from contextlib import contextmanager
 import pytest
 
 from LiuXin_alpha.catalog.api.common import CatalogNotFoundError
-from LiuXin_alpha.core.errors import CoreHandlerError
+from LiuXin_alpha.core.errors import CoreDispatchError, CoreHandlerError
 from LiuXin_alpha.metadata.author_names import agent_name_to_sort
 from tests.catalog.test_write_boundary_parity import write_runtime as write_runtime
 
@@ -149,8 +149,9 @@ def test_agent_name_preflight_rejects_invalid_and_incomplete_batches(write_runti
         catalog.agents.repair_sort_names([agent, 999999])
     with pytest.raises(ValueError, match="nonblank"):
         catalog.agents.repair_sort_names([agent, blank])
+    # Declared field types are rejected before dispatch; 0 reaches the handler.
     for bad_id in (True, 1.5, "1", 0):
-        with pytest.raises(CoreHandlerError):
+        with pytest.raises((CoreDispatchError, CoreHandlerError)):
             runtime.command(
                 "catalog.agent.rename",
                 {"agent_id": bad_id, "name": "Wrong ID", "dry_run": False},

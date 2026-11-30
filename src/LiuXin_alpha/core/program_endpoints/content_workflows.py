@@ -211,6 +211,45 @@ def install_commands(
     )
 
     command(
+        "ingest.metadata.apply",
+        api.ingest_metadata_apply,
+        summary="Write a reviewed metadata plan into the catalogue, one book per transaction.",
+        payload_fields=(
+            field("plan_path", required=True, field_type="string"),
+            field("store_id", field_type="integer|null"),
+            field("limit", field_type="integer|null"),
+            field("report_path", field_type="string|null"),
+            field("books_in_result", field_type="boolean"),
+        ),
+        tags=("ingest", "metadata", "write"),
+        remote_capabilities=("write",),
+        requirements=("Requires a dry-run plan file readable by the Core process.",),
+    )
+
+    command(
+        "ingest.metadata.plan",
+        api.ingest_metadata_plan_start,
+        summary="Plan, without writing, the books a Store's unattached files would add.",
+        payload_fields=(
+            field("store_id", required=True, field_type="integer"),
+            field("extensions", field_type="array|null"),
+            field("limit", field_type="integer|null"),
+            field("max_file_mb", field_type="integer|null"),
+            field("report_path", field_type="string|null"),
+            field("progress_output", field_type="boolean"),
+            field("after_folder", field_type="string|null"),
+            field("first_index", field_type="integer|null"),
+            field("stream", field_type="string|null"),
+            field("batch", field_type="integer|null"),
+        ),
+        tags=("ingest", "metadata", "jobs"),
+        remote_capabilities=("execute",),
+        requirements=(
+            "Requires a path-backed database; remote Stores download each file through their rate limits.",
+        ),
+    )
+
+    command(
         "ingest.remote-html.start",
         api.ingest_remote_html_start,
         summary="Submit remote HTML source registration as a managed job.",

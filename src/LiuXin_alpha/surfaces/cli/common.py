@@ -592,7 +592,13 @@ def wait_for_job(
 def complete_command(
     core: Any, operation: str, payload: dict[str, Any], args: argparse.Namespace
 ) -> dict[str, Any]:
-    """Wait for a durable command when required and preserve its domain receipt."""
+    """Wait for a durable command when required and preserve its domain receipt.
+
+    A failed workflow that still returned its receipt is reported through that
+    receipt with ``ok`` false, beside the job outcome, so retained effects and
+    recovery evidence stay visible. Without a receipt, the submission and job
+    outcome are returned.
+    """
     submitted = dict(core.command(operation, payload))
     if submitted.get("state") != "accepted" or not submitted.get("command_id"):
         return submitted
@@ -607,8 +613,12 @@ def complete_command(
     )
     execution = completion.get("execution") or {}
     result = execution.get("result")
-    if execution.get("ok") and isinstance(result, dict):
-        return {**result, "command_id": submitted["command_id"], "job_id": job_id}
+    if isinstance(result, dict):
+        receipt = {**result, "command_id": submitted["command_id"], "job_id": job_id}
+        if execution.get("ok"):
+            return receipt
+        outcome = {key: value for key, value in execution.items() if key != "result"}
+        return {**receipt, "ok": False, "execution": outcome}
     return {"ok": False, "submission": submitted, **completion}
 
 

@@ -659,6 +659,34 @@ def get_file_type_metadata(
     return mi
 
 
+def _record_for_writer(plugin: Any, mi: Any) -> Any:
+    """
+    Give a writer whose format has one field for tags and subjects the subjects among the tags.
+
+    The record passed in is not changed. A plugin that sets ``writes_subjects`` gets
+    the record as it is. LiuXin's built-in writers fold the subjects themselves too,
+    so they write the same when called directly; folding twice changes nothing.
+
+    Example:
+        >>> from LiuXin_alpha.metadata.book.base import calibreMetadata
+        >>> book = calibreMetadata("Example")
+        >>> book.tags, book.subjects = ["to-read"], ["Sea stories"]
+        >>> given = _record_for_writer(object(), book)
+        >>> given.tags, given.subjects, book.tags
+        (['to-read', 'Sea stories'], [], ['to-read'])
+
+
+    :param plugin: The writer plugin.
+    :param mi: The record to write.
+    :return: The record the plugin should get.
+    """
+    if getattr(plugin, "writes_subjects", False):
+        return mi
+    from LiuXin_alpha.metadata.book.base import subjects_among_tags
+
+    return subjects_among_tags(mi)
+
+
 def set_file_type_metadata(
     stream: BinaryIO,
     mi: _typing.Any,
@@ -694,7 +722,7 @@ def set_file_type_metadata(
                     try:
                         plugin.apply_null = apply_null_metadata.apply_null
                         plugin.force_identifiers = force_identifiers.force_identifiers
-                        plugin.set_metadata(stream, mi, ftype.lower().strip())
+                        plugin.set_metadata(stream, _record_for_writer(plugin, mi), ftype.lower().strip())
                         break
                     except BaseException:
                         if report_error is None:

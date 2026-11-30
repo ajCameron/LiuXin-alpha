@@ -35,6 +35,12 @@ from LiuXin_alpha.metadata.constants import (
 from LiuXin_alpha.metadata.containers.calibre_like_book_metadata import (
     CalibreLikeLiuXinBookMetaData as MetaData,
 )
+from LiuXin_alpha.metadata.file_sources.subject_fields import (
+    reads_subjects,
+    set_subjects,
+    split_subjects,
+    subjects_of,
+)
 from LiuXin_alpha.metadata.utils import check_doi, check_isbn, string_to_authors
 from LiuXin_alpha.utils.libraries.cleantext import clean_xml_chars
 from LiuXin_alpha.utils.localization import trans as _
@@ -173,10 +179,13 @@ def _seekable_binary(stream) -> bool:
 
 def _read_pdf(target_file):
     """
-    Read a PDF's Info dictionary and XMP packet with the bounded object reader.
+    Read a PDF's Info dictionary and XMP packet with the bounded object reader, and a scanned first page's JPEG.
 
     Paths are opened and read range by range, as are seekable binary streams, whose
-    position is restored; anything else is read whole first.
+    position is restored; anything else is read whole first. The cover is the JPEG a
+    scanned first page draws over the whole page (see
+    :mod:`~LiuXin_alpha.file_formats.pdf.scanned_cover`); trouble finding it costs only
+    the cover.
 
     Example:
         Exercise  read pdf with pytest::
@@ -185,10 +194,11 @@ def _read_pdf(target_file):
 
 
     :param target_file: A path, bytes, or a readable stream.
-    :return: The :class:`~LiuXin_alpha.file_formats.pdf.objects.PdfMetadata` and the source name.
+    :return: The :class:`~LiuXin_alpha.file_formats.pdf.objects.PdfMetadata`, the cover's
+        JPEG or ``None``, and the source name.
     :raises PdfParseError: The payload is not a readable PDF, or is encrypted with a password.
     """
-    from LiuXin_alpha.file_formats.pdf.objects import PdfReadError, read_metadata
+    from LiuXin_alpha.file_formats.pdf.objects import PdfReadError
 
     source_name = _source_name(target_file)
     if isinstance(target_file, os.PathLike):
@@ -196,19 +206,52 @@ def _read_pdf(target_file):
     try:
         if isinstance(target_file, str):
             with open(target_file, "rb") as stream:
-                return read_metadata(stream), source_name
+                return (*_metadata_and_cover(stream), source_name)
         if _seekable_binary(target_file):
             position = target_file.tell()
             try:
-                return read_metadata(target_file), source_name
+                return (*_metadata_and_cover(target_file), source_name)
             finally:
                 target_file.seek(position)
         payload, source_name = _read_source_bytes(target_file)
         if not payload:
             raise PdfParseError("Empty PDF payload")
-        return read_metadata(payload), source_name
+        return (*_metadata_and_cover(payload), source_name)
     except PdfReadError as err:
         raise PdfParseError(str(err)) from err
+
+
+def _metadata_and_cover(target) -> tuple[Any, bytes | None]:
+    """
+    Read the metadata and a scanned first page's JPEG from one opening of the file.
+
+    Example:
+        >>> from LiuXin_alpha.file_formats.pdf.scanned_cover import scanned_pdf
+        >>> metadata, cover = _metadata_and_cover(scanned_pdf(b"\\xff\\xd8 page"))
+        >>> metadata.info["Title"], cover
+        ('Scan', b'\\xff\\xd8 page')
+
+
+    :param target: The PDF's bytes, or a seekable binary file.
+    :return: The metadata, and the cover's JPEG or ``None``.
+    :raises PdfReadError: The file is not a readable PDF.
+    """
+    from LiuXin_alpha.file_formats.pdf.errors import PdfNeedsPoppler
+    from LiuXin_alpha.file_formats.pdf.objects import PdfDocument, read_metadata
+    from LiuXin_alpha.file_formats.pdf.scanned_cover import first_page_jpeg
+
+    try:
+        document = PdfDocument(target)
+        metadata = document.metadata()
+    except PdfNeedsPoppler:
+        # read_metadata hands an AES file to poppler's pdfinfo; there is no cover then.
+        return read_metadata(target), None
+    try:
+        cover = first_page_jpeg(document)
+    except Exception as err:  # the reader raises several kinds for damaged pages
+        default_log.log_exception("Could not look for a scanned cover in a PDF.", err, "DEBUG")
+        cover = None
+    return metadata, cover
 
 
 def _default_metadata(source_name: str = "") -> MetaData:
@@ -260,6 +303,29 @@ def _field_values(raw: Any) -> list[str]:
         return [str(raw)]
 
 
+def _read_info_subject(md, value: str) -> None:
+    """
+    Read the Info Subject as LiuXin's earlier ``union`` rule does: subject headings, or a tag under calibre's reading.
+
+    The ``read_subject_fields_as`` preference chooses (see ``subject_fields``).
+
+    Example:
+        >>> md = _default_metadata()
+        >>> _read_info_subject(md, "Sea")
+        >>> list(md.subject) or list(md.tags)
+        ['Sea']
+
+
+    :param md: The record being read into.
+    :param value: The Subject's text.
+    :return: None.
+    """
+    if reads_subjects():
+        set_subjects(md, split_subjects(value))
+    else:
+        md.tags = value
+
+
 def process_key_value_pair(key, value, info_dict_keys, md):
     """
     Map one recognized PDF Info key into the destination metadata object.
@@ -288,10 +354,8 @@ def process_key_value_pair(key, value, info_dict_keys, md):
         return md, True
 
     if key in {"author", "authors"}:
-        for author in string_to_authors(value_str):
-            author = _normalize_text(author)
-            if author:
-                md.authors = author
+        # A list of names: assigned one by one as strings, "Smith && Sons" would split again.
+        md.authors = [name for name in (_normalize_text(a) for a in string_to_authors(value_str)) if name]
         return md, True
 
     if key in {"creator"}:
@@ -313,7 +377,7 @@ def process_key_value_pair(key, value, info_dict_keys, md):
         return md, True
 
     if key in {"subject"}:
-        md.tags = value_str
+        _read_info_subject(md, value_str)
         return md, True
 
     if key in {"keywords"}:
@@ -437,11 +501,13 @@ def process_xmp_metadata_dict(xmp_metadata_dict, metadata_return):
                 raw_data["authors"].clear()
         except Exception:
             pass
-        for creator in creators:
-            if isinstance(creator, str):
-                for author in string_to_authors(creator):
-                    if _normalize_text(author):
-                        metadata_return.authors = _normalize_text(author)
+        metadata_return.authors = [
+            name
+            for creator in creators
+            if isinstance(creator, str)
+            for name in (_normalize_text(a) for a in string_to_authors(creator))
+            if name
+        ]
 
     publisher = dc.get("publisher")
     if isinstance(publisher, str):
@@ -710,12 +776,13 @@ def _apply_fields(md, fields):
     """
     if fields.title:
         md.title = fields.title
-    for author in fields.authors:
-        md.authors = author
+    if fields.authors:
+        md.authors = list(fields.authors)
     if fields.comments:
         md.comments = fields.comments
     if fields.tags:
         md.tags = list(fields.tags)
+    set_subjects(md, fields.subjects)
     if fields.publisher:
         md.publisher = fields.publisher
     for producer in fields.producers:
@@ -753,7 +820,7 @@ def _apply_combined(md, pdf_metadata, source_name: str, policy: str):
 
     info = pdf_merge.PdfFields()
     try:
-        info = pdf_merge.info_fields(pdf_metadata.info or {}, subject_is_tag=policy == "calibre")
+        info = pdf_merge.info_fields(pdf_metadata.info or {}, subject_as_subjects=reads_subjects())
     except Exception as err:
         default_log.log_exception(
             "Failed while parsing PDF info dictionary.",
@@ -812,7 +879,7 @@ def get_metadata(stream, *, fallback_on_parse_error: bool = False, merge: str | 
     policy = merge_policy(merge)
     source_name = _source_name(stream)
     try:
-        pdf_metadata, source_name = _read_pdf(stream)
+        pdf_metadata, cover, source_name = _read_pdf(stream)
     except Exception as err:
         default_log.log_exception(
             "Failed to read PDF metadata source.",
@@ -870,6 +937,7 @@ def get_metadata(stream, *, fallback_on_parse_error: bool = False, merge: str | 
                     _set_identifier(md, scheme, found)
                     break
 
+    _set_cover(md, cover)
     try:
         md.finalize()
     except Exception:
@@ -880,6 +948,25 @@ def get_metadata(stream, *, fallback_on_parse_error: bool = False, merge: str | 
     if not getattr(md, "authors", None):
         md.authors = _("Unknown Author")
     return md
+
+
+def _set_cover(md, cover: bytes | None) -> None:
+    """
+    Give the record the cover's JPEG, if one was found.
+
+    Example:
+        >>> md = _default_metadata()
+        >>> _set_cover(md, b"\\xff\\xd8 page")
+        >>> md.to_calibre().cover_data
+        ('jpeg', b'\\xff\\xd8 page')
+
+
+    :param md: The record.
+    :param cover: The JPEG, or ``None``.
+    :return: None.
+    """
+    if cover:
+        md.cover_data = ("jpeg", cover)
 
 
 def get_metadata_inplace(target_file, *, fallback_on_parse_error: bool = False, merge: str | None = None):
@@ -982,11 +1069,14 @@ def _metadata_update(mi):
         series_index = _series_index(mi, series)
         if series_index:
             extra["/SeriesIndex"] = series_index
+    as_subjects = reads_subjects()
     return MetadataUpdate(
         title=_first_value(getattr(mi, "title", None)),
         authors=texts(getattr(mi, "authors", None)),
         comments=_first_value(getattr(mi, "comments", None)),
         tags=texts(getattr(mi, "tags", None)),
+        subjects=texts(subjects_of(mi)) if as_subjects else (),
+        subject_holds_subjects=as_subjects,
         producer=_first_value(getattr(mi, "producers", None)),
         publisher=_first_value(getattr(mi, "publisher", None)),
         extra=extra,
@@ -997,9 +1087,10 @@ def _metadata_to_pdf_dict(mi) -> dict[str, str]:
     """
     Serialize supported metadata fields into sanitized PDF Info dictionary strings.
 
-    The authors are joined as LiuXin's reader splits them (`` & ``); the comments are the
-    Subject. The author sort is not written: ``/Creator`` names the application that
-    made the PDF.
+    The authors are joined as LiuXin's reader splits them (`` & ``). The Subject holds
+    the subjects, or the comments under calibre's reading of it (the
+    ``read_subject_fields_as`` preference). The author sort is not written:
+    ``/Creator`` names the application that made the PDF.
 
     Example:
         Exercise metadata to pdf dict with pytest::

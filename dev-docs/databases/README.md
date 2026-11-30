@@ -99,6 +99,9 @@ meaning belongs to metadata/Catalog; physical storage policy belongs to storage.
   2026-11-01 progress/batch overhead measurements.
 - [Schema overview](<../03 - Database Schema.md>): current WEMI graph, assets,
   replicas, generated relations, compatibility views and schema source map.
+- [FRBR schema sketch](frbr-schema-sketch.md): every `table_sql` table by group,
+  declared foreign keys, requested link tables and aggregate views, generated from
+  the generator's sources by `scripts/generate_frbr_ascii_schema.py`.
 - [Worked link examples](wemi-link-examples.md): WEMI rows and paths, novels with
   introductions, omnibuses, shared editions, copy counts, primary selection,
   credits and payload attachments.
@@ -117,6 +120,8 @@ meaning belongs to metadata/Catalog; physical storage policy belongs to storage.
 - [Driver-wrapper reads and diagnostics](driver-wrapper-features-2026-11-04.md):
   native schema facts, connection ownership, resumable scans, backend capability
   reports, optional observations and hierarchy cycle detection.
+- [Catalogue change log](change-log.md): every changed row recorded in its own
+  transaction, so caches can refresh only changed rows; installing and reading it.
 - [Maintenance modes](maintenance-modes.md): transactional prompt effects,
   durable lazy delivery, Catalog consumers and explicit operator controls.
 - [Malformed-plugin and failure validation](maintenance-adversarial-validation-2026-11-03.md):
