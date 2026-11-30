@@ -15,8 +15,13 @@ if TYPE_CHECKING:
     from LiuXin_alpha.core.runtime import CoreRuntime
 
 
-def query(runtime: CoreRuntime, query: CoreQuery) -> dict[str, Any]:
-    """Inspect a declared scope without opening its plugin or a catalogue."""
+def plugin_preferences_query(runtime: CoreRuntime, query: CoreQuery) -> dict[str, Any]:
+    """Inspect a declared scope without opening its plugin or a catalogue.
+
+    :param runtime: Runtime holding the central plugin preferences service.
+    :param query: Named preference inspection with its scope selectors.
+    :return: The scoped preference description or snapshot.
+    """
     try:
         return runtime.plugin_preferences.query(query.name, dict(query.payload))
     except (PreferenceError, PluginManagementError) as error:
@@ -27,8 +32,15 @@ def query(runtime: CoreRuntime, query: CoreQuery) -> dict[str, Any]:
         ) from None
 
 
-def change(runtime: CoreRuntime, command: CoreCommand) -> dict[str, Any]:
-    """Persist a checked mutation; uncertain I/O outcomes remain inspectable by ID."""
+def plugin_preferences_change(
+    runtime: CoreRuntime, command: CoreCommand
+) -> dict[str, Any]:
+    """Persist a checked mutation; uncertain I/O outcomes remain inspectable by ID.
+
+    :param runtime: Runtime holding the central plugin preferences service.
+    :param command: Named preference mutation with its scope and command ID.
+    :return: The committed or replayed preference receipt.
+    """
     try:
         return runtime.plugin_preferences.command(
             command.name, dict(command.payload), command_id=command.command_id
@@ -56,7 +68,9 @@ def inspect_alias(
         for key in ("scope", "contribution", "instance", "profile")
         if key in payload
     }
-    state = query(runtime, CoreQuery("preferences.describe", selectors))
+    state = plugin_preferences_query(
+        runtime, CoreQuery("preferences.describe", selectors)
+    )
     if not one:
         return state
     key = _required_text(payload, "key")
@@ -88,7 +102,7 @@ def change_alias(
         name: value for name, value in payload.items() if name not in ("key", "value")
     }
     adapted.update({"keys": [key]} if reset else {"values": {key: payload["value"]}})
-    return change(
+    return plugin_preferences_change(
         runtime,
         CoreCommand(
             "preferences.reset" if reset else "preferences.update",

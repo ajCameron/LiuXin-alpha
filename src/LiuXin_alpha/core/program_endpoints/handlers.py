@@ -1925,10 +1925,29 @@ class PluginPreferenceHandlers(Protocol):
 
     def plugin_preferences_query(
         self, runtime: CoreRuntime, query: CoreQuery
-    ) -> object: ...
+    ) -> object:
+        """Inspect a declared scope without opening its plugin or a catalogue.
+
+        See :func:`LiuXin_alpha.core.program_services.plugin_preferences.plugin_preferences_query`.
+
+        :param runtime: Runtime holding the central plugin preferences service.
+        :param query: Named preference inspection with its scope selectors.
+        :return: The scoped preference description or snapshot.
+        """
+        ...
+
     def plugin_preferences_change(
         self, runtime: CoreRuntime, command: CoreCommand
-    ) -> object: ...
+    ) -> object:
+        """Persist a checked mutation; uncertain I/O outcomes remain inspectable by ID.
+
+        See :func:`LiuXin_alpha.core.program_services.plugin_preferences.plugin_preferences_change`.
+
+        :param runtime: Runtime holding the central plugin preferences service.
+        :param command: Named preference mutation with its scope and command ID.
+        :return: The committed or replayed preference receipt.
+        """
+        ...
 
 
 class ProgramEndpointHandlers(

@@ -189,7 +189,9 @@ def preferences_snapshot(preferences: Any) -> dict[str, Any]:
     read = getattr(preferences, "read_snapshot", None)
     state = read() if callable(read) else None
     values = state["values"] if state is not None else dict(preferences)
-    defaults = state["defaults"] if state is not None else getattr(preferences, "defaults", {})
+    defaults = (
+        state["defaults"] if state is not None else getattr(preferences, "defaults", {})
+    )
     if callable(defaults):
         defaults = defaults()
     if not isinstance(defaults, Mapping):
@@ -197,8 +199,7 @@ def preferences_snapshot(preferences: Any) -> dict[str, Any]:
     return {
         "encoding_version": 1,
         "values": {
-            key: _pack_preference(value, set())
-            for key, value in values.items()
+            key: _pack_preference(value, set()) for key, value in values.items()
         },
         "defaults": {
             key: _pack_preference(value, set()) for key, value in defaults.items()

@@ -24,9 +24,9 @@ from LiuXin_alpha.core.program_services import (
     ingest,
     maintenance,
     metadata,
+    plugin_preferences,
     plugins,
     preferences,
-    plugin_preferences,
     providers,
     schema,
     storage_evacuation,
@@ -78,8 +78,10 @@ class CoreProgramAPI:
 
     capabilities_list = staticmethod(discovery.capabilities_list)
     providers_query = staticmethod(providers.providers_query)
-    plugin_preferences_query = staticmethod(plugin_preferences.query)
-    plugin_preferences_change = staticmethod(plugin_preferences.change)
+    plugin_preferences_query = staticmethod(plugin_preferences.plugin_preferences_query)
+    plugin_preferences_change = staticmethod(
+        plugin_preferences.plugin_preferences_change
+    )
     plugins_query = staticmethod(plugins.plugins_query)
     plugins_change = staticmethod(plugins.plugins_change)
     providers_start = staticmethod(providers.providers_start)
