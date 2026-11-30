@@ -384,11 +384,13 @@ def test_batch_connected_creation_rollback_revisions_and_publication(
             if mode in (None, "database_backed"):
                 broken.setattr(runtime.catalog.works, "create", create_then_fail)
             else:
-                broken.setattr(
-                    runtime.cache,
-                    "reload_data",
-                    Mock(side_effect=OSError("batch cache refresh failed")),
-                )
+                # A committed batch publishes through the change-log catch-up.
+                for refresh in ("catch_up", "reload_data"):
+                    broken.setattr(
+                        runtime.cache,
+                        refresh,
+                        Mock(side_effect=OSError("batch cache refresh failed")),
+                    )
             with pytest.raises(ERRORS) as committed:
                 client.command(
                     "metadata.batch",

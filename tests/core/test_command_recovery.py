@@ -156,11 +156,13 @@ def test_committed_refresh_failure_remains_recoverable(metadata_db, monkeypatch)
         _ = runtime.services.metadata
         command = CoreCommand("metadata.create", {"data": {"title": "Committed"}})
         with monkeypatch.context() as broken:
-            broken.setattr(
-                runtime.cache,
-                "reload_data",
-                Mock(side_effect=OSError("publication fails")),
-            )
+            # A committed write publishes through the change-log catch-up.
+            for refresh in ("catch_up", "reload_data"):
+                broken.setattr(
+                    runtime.cache,
+                    refresh,
+                    Mock(side_effect=OSError("publication fails")),
+                )
             with pytest.raises(CoreError) as failure:
                 runtime.execute_command(command)
             assert failure.value.details["canonical_write_committed"] is True
