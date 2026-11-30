@@ -162,13 +162,17 @@ def test_caught_nested_rollback_refresh_failure_retains_unchanged_result(
         inner.works.update(identity, {"title": "Discarded"})
         raise ValueError("discard this nested edit")
 
-    def fail_refresh():
+    def fail_refresh(*_args, **_kwargs):
         raise OSError("refresh after rollback failed")
 
     def outer(metadata):
         with pytest.raises(ValueError, match="discard"):
             metadata.batch(rolled_back)
+        # The discarded child left a change-log catch-up pending. Fail it and the
+        # full-reload fallbacks, so the outer receipt must not call the cache current.
+        patch.setattr(cache, "_catch_up_locked", fail_refresh)
         patch.setattr(cache.storage, "reload", fail_refresh)
+        patch.setattr(cache.storage, "reload_data", fail_refresh)
         return identity
 
     with monkeypatch.context() as patch:
@@ -186,13 +190,15 @@ def test_nested_schema_change_keeps_full_publication(metadata_db, mode, monkeypa
     api, cache = service(metadata_db, mode)
     calls = []
     if cache is not None:
-        reload = cache.reload
+        # Count full reloads with schema discovery: the change-log catch-up runs
+        # them through the storage backend rather than the facade's reload().
+        reload = cache.storage.reload
 
-        def publish():
+        def publish(*args, **kwargs):
             calls.append(True)
-            return reload()
+            return reload(*args, **kwargs)
 
-        monkeypatch.setattr(cache, "reload", publish)
+        monkeypatch.setattr(cache.storage, "reload", publish)
     definition = api.batch(
         lambda outer: (
             outer.batch(
