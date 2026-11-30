@@ -1,0 +1,138 @@
+# Core boundary
+
+Proposed **2026-11-30**, for agreement. Nothing here is implemented yet.
+[Where `main` stands](#where-main-stands) lists what would have to change, and
+[Questions to settle](#questions-to-settle) lists the decisions still open.
+
+## The principle
+
+- **Core is a black box**, as far as possible.
+- **Inside Core, code may use Core's own data structures directly.** That
+  includes the threads Core runs itself.
+- **Everything outside Core talks to Core** through its client API. That holds
+  whether the caller is in the same process, another process or another machine.
+- **Core is thread-safe.** Any number of callers, on any threads or in any
+  processes, can use it at once. None of them can corrupt it or see a
+  half-finished change.
+
+## Inside and outside
+
+| Inside Core | Outside Core |
+| --- | --- |
+| `CoreRuntime` and the services it composes: LibraryServices, the Library, Catalog, the metadata API, the caches, the storage manager, the database driver and the job manager | Every surface: the terminal, the CLI, the web surfaces, the Tkinter GUI and remote HTTP clients |
+| Threads Core starts: HTTP request threads, event delivery, and jobs on the in-process (`serial`) backend | Job workers in other processes |
+| | Plugins and Providers, even when loaded into Core's process (see question 4) |
+| | Scripts, examples and other programs |
+
+Tests may reach inside Core to test it. Offline tools are question 5.
+
+## Rules
+
+1. **Outside code holds a Core client, never a Core object.** Locally that would
+   be an adapter that exposes only the client protocol. Remotely it's the HTTP
+   client, under the [transport permissions](transport_permissions.md).
+2. **Outside code doesn't open the catalogue, the caches or the database.** It
+   asks Core.
+3. **Writes happen inside Core.** A worker that finds changes returns them as data:
+   a plan, observations or a result. Core applies them. The ingest metadata dry
+   run and apply step already work this way.
+4. **Writes are named operations,** such as "attach this file to this Item", not
+   generic row edits. The generic row commands stay as an admin tool, behind admin
+   authority.
+5. **Long operations run as Core jobs** that commit in bounded steps, so no
+   caller waits behind a whole import.
+6. **Core reports progress as events.** Outside code subscribes rather than
+   polling.
+7. **One Core owns a catalogue at a time.** Other processes connect to it rather
+   than opening their own (see question 3).
+8. **Inside Core, code follows Core's locking rules.** Internal code may touch data
+   structures directly, but there is no back door that skips the locks.
+
+## What thread-safe means here
+
+- Any entry point can be called from any thread, and from other processes through
+  a client, at the same time.
+- Writes run one at a time, in bounded units. SQLite allows only one writer
+  anyway, and the write lock is never held for a whole import.
+- Reads don't wait for writes. They see the catalogue as of the last committed
+  write, never a half-applied one.
+- Core's own threads follow the same rules.
+
+Today Core is thread-safe by doing one thing at a time. One re-entrant lock
+serializes every command and almost every query, and only job waits and results
+skip it (see [job waiting](../jobs/core-wait-dispatch.md)). That is safe, but a
+long command blocks everything else until it finishes.
+
+## Where main stands
+
+As of 2026-11-30:
+
+| Area | Today on `main` | What changes |
+| --- | --- | --- |
+| Local clients | `core_client(runtime=...)` returns the `CoreRuntime` itself, so whoever holds it can reach Core's internals. CORE-05 left this open. | A restricted local adapter |
+| Who owns a catalogue | Each terminal or CLI session that opens a database builds its own Core over it (`SurfaceCoreSession.enclose_legacy_database`). Two sessions mean two Cores and two caches, and nothing stops this. | One owning Core; other processes connect to it |
+| Job workers | `sync store`, `ingest disk`, the persisted backup job and squashfs publishing open the catalogue in the worker process and write to it. The ingest metadata dry run opens it to read. The owning Core's cache sees those writes only when it next catches up from the [change log](../databases/change-log.md). | Workers return results and Core writes them |
+| CLI | The CLI's storage audit and ingest-run commands open `LibraryServices` directly; the audit also writes Store and file registrations. | Both go through Core |
+| Generic writes | The web read-write surface writes through `admin.row.create/update/delete` in 7 places. There is no named operation to attach a file to an Item; #234's apply step updates the `files` row itself. | Named operations |
+| Long operations | Some still run inside one command that holds the lock; [CORE-02](next_tasks.md) lists the rest. #234's apply step is one. That's why the metadata stream's loop (#235) lives in the terminal. | Core write jobs |
+| Concurrency | One command lock | Snapshot reads and bounded writes |
+| Events | In-process `subscribe` exists. Remote delivery with gap recovery is in the #226 stack. | Progress events from long jobs |
+
+The open #226 and #237–#239 stack changes several of these parts of Core: the
+native metadata API, durable workflows, event delivery and scoped plugin
+clients. This doc describes `main` and should be checked again once that stack
+lands.
+
+## Proposed work, in order
+
+- **CB-01, Core write jobs with progress.** Long writes run on a Core thread,
+  commit book by book or batch by batch, release the lock in between, and publish
+  progress events. The first users would be the ingest metadata apply step and
+  stream; this also covers CORE-02's remaining long operations.
+- **CB-02, named operations for generic writes.** Start with attaching a file to an
+  Item, then the web surface's `admin.row` writes.
+- **CB-03, workers stop writing.** Start with `sync store`, the largest writer, then
+  `ingest disk`, the persisted backup job and publishing. Each returns what it found, and
+  Core applies it through a CB-01 job.
+- **CB-04, a restricted local client.** This closes CORE-05. Surfaces, the CLI and
+  plugins get the adapter instead of `CoreRuntime`.
+- **CB-05, one Core per catalogue.** An ownership lock beside the catalogue (or in
+  the PostgreSQL schema), a way to find the running Core, and connect-or-start for
+  the terminal and CLI.
+- **CB-06, reads that don't wait.** Serve read queries from a committed snapshot
+  while a write job runs. This needs a cache design that lets readers continue
+  during a catch-up.
+- **CB-07, boundary checks.** An import rule that stops surfaces, workers and
+  plugins importing LibraryServices, the database or the caches, added to the
+  [layer-direction ratchet](../architectural_reviews/layer-direction-ratchet.md).
+
+## Questions to settle
+
+1. **Workers and the catalogue.** Should workers have no catalogue access at all,
+   taking their inputs from Core and handing results back? A worker would get a
+   Core client only when it must ask something mid-run. This is my
+   recommendation.
+2. **File contents.** May a worker read or write a Store's bytes directly, using a
+   handle Core issues for named files? Sending large files through Core's command
+   channel would be slow, and Core would still decide which files and keep all the
+   bookkeeping. My recommendation is yes.
+3. **One Core per catalogue.** Should this be enforced? On PostgreSQL, should
+   several Cores be allowed, each kept current through the change log?
+4. **Plugins and Providers.** Are they outside Core even when loaded into its
+   process, so they only ever get a scoped client?
+5. **Offline tools.** May restore, upgrade and recovery tools open a catalogue
+   directly when no Core is running? Or should they always go through a Core in a
+   [maintenance mode](../databases/maintenance-modes.md)?
+6. **Thread-safe.** Is "one writer at a time in bounded steps, and reads never
+   wait" the target? Or should writes run in parallel where PostgreSQL allows it?
+
+## What this changes in other docs
+
+Once agreed, this replaces a narrower rule in two places: the
+[caches review](../architectural_reviews/caches-review-2026-11-26.md) and the
+[embedded metadata](../ingest/embedded-metadata.md) doc. Both say that writes stay
+in the process that owns the cache and that workers only read. Under this
+principle, workers wouldn't open the catalogue at all. CORE-05's open question
+would also be settled, in favour of a restricted local adapter.
+
+Return to [Core](README.md).
