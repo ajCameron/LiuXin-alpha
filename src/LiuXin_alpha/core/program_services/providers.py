@@ -135,6 +135,50 @@ def _object(payload: Mapping[str, Any], name: str) -> dict[str, Any]:
     return dict(value)
 
 
+def _provider_page(registry: Any, name: str, payload: Mapping[str, Any]) -> object:
+    """Run one paged Provider read named by a normalized query name.
+
+    :param registry: Runtime Provider registry that classifies adapter failures.
+    :param name: Lowercased query name.
+    :param payload: Query payload with typed references and bounded page intent.
+    :return: A page of records, assertions or assets.
+    :raises CoreDispatchError: The name is not a Provider query.
+    """
+    cursor = (
+        None
+        if payload.get("cursor") is None
+        else ProviderCursor(**_object(payload, "cursor"))
+    )
+    limit = payload.get("limit", 100)
+    if name == "providers.browse":
+        ref = (
+            None
+            if payload.get("ref") is None
+            else ProviderRecordRef(**_object(payload, "ref"))
+        )
+        return registry.browse(payload["provider_id"], ref, cursor=cursor, limit=limit)
+    if name == "providers.search":
+        return registry.search(
+            payload["provider_id"], payload["query"], cursor=cursor, limit=limit
+        )
+    if name == "providers.lookup":
+        return registry.lookup(
+            payload["provider_id"],
+            ExternalIdentifier(**_object(payload, "identifier")),
+            cursor=cursor,
+            limit=limit,
+        )
+    if name == "providers.enumerate":
+        return registry.enumerate_records(
+            payload["provider_id"], cursor=cursor, limit=limit
+        )
+    if name == "providers.assets":
+        return registry.assets(
+            ProviderRecordRef(**_object(payload, "ref")), cursor=cursor, limit=limit
+        )
+    raise CoreDispatchError("Unknown Provider query.")
+
+
 def providers_query(runtime: CoreRuntime, query: CoreQuery) -> object:
     """Dispatch validated provider reads and preserve stable domain error codes.
 
@@ -152,41 +196,7 @@ def providers_query(runtime: CoreRuntime, query: CoreQuery) -> object:
             return registry.describe(payload["provider_id"])
         if name == "providers.get_record":
             return registry.get_record(ProviderRecordRef(**_object(payload, "ref")))
-        cursor = (
-            None
-            if payload.get("cursor") is None
-            else ProviderCursor(**_object(payload, "cursor"))
-        )
-        limit = payload.get("limit", 100)
-        if name == "providers.browse":
-            ref = (
-                None
-                if payload.get("ref") is None
-                else ProviderRecordRef(**_object(payload, "ref"))
-            )
-            return registry.browse(
-                payload["provider_id"], ref, cursor=cursor, limit=limit
-            )
-        if name == "providers.search":
-            return registry.search(
-                payload["provider_id"], payload["query"], cursor=cursor, limit=limit
-            )
-        if name == "providers.lookup":
-            return registry.lookup(
-                payload["provider_id"],
-                ExternalIdentifier(**_object(payload, "identifier")),
-                cursor=cursor,
-                limit=limit,
-            )
-        if name == "providers.enumerate":
-            return registry.enumerate_records(
-                payload["provider_id"], cursor=cursor, limit=limit
-            )
-        if name == "providers.assets":
-            return registry.assets(
-                ProviderRecordRef(**_object(payload, "ref")), cursor=cursor, limit=limit
-            )
-        raise CoreDispatchError("Unknown Provider query.")
+        return _provider_page(registry, name, payload)
     except (ProviderError, PluginManagementError) as exc:
         raise CoreDispatchError(str(exc), code=exc.code) from exc
     except (TypeError, ValueError, KeyError) as exc:

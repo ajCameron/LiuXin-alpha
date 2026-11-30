@@ -10,6 +10,8 @@ from LiuXin_alpha.ingest.native_disk import register_native_disk
 
 @pytest.mark.parametrize("backend", ["SQLite", "SQLite_apsw"])
 def test_disk_scan_reuses_assets_and_replica_claims(tmp_path, backend):
+    if backend == "SQLite_apsw":
+        pytest.importorskip("apsw")
     disk = tmp_path / "disk"
     disk.mkdir()
     (disk / "first.epub").write_bytes(b"same content")

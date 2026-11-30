@@ -762,9 +762,12 @@ class SyncStoreCommand(TerminalCommandAPI):
         )
         from LiuXin_alpha.core.submissions import wait_for_submission
 
+        receipt = result or {}
+        if not (receipt.get("job_id") or receipt.get("command_id")):
+            raise RuntimeError("Core sync command did not return a job id.")
         job_id = wait_for_submission(
             lambda name, payload: browser.execute_core_query(name, payload=payload),
-            result or {},
+            receipt,
         )
         if not job_id:
             raise RuntimeError("Core sync command did not return a job id.")

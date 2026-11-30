@@ -40,6 +40,7 @@ from LiuXin_alpha.metadata.file_sources.pdf_write import (
     updated_packet,
     write_metadata,
 )
+from tests.support.subject_reading import subject_reading
 
 pypdf = pytest.importorskip("pypdf")
 
@@ -359,19 +360,31 @@ def test_a_packet_that_cannot_be_edited_is_left_with_a_warning(
     assert read_metadata(written).info["Title"] == "Nouveau — Title"
 
 
-def test_a_file_without_a_packet_gets_none() -> None:
+def test_a_file_without_a_packet_gets_none_unless_there_are_comments() -> None:
     """
-    No packet is added to a file that had none.
+    No packet is added to a file that had none, unless there are comments to keep in it.
+
+    The comments go into the packet's ``dc:description`` alone, under either reading
+    of the Info Subject, so a file without a packet gets one for them, as calibre
+    always writes one. See also ``test_subject_field_reading.py``.
 
     Example:
-        >>> test_a_file_without_a_packet_gets_none()
+        >>> test_a_file_without_a_packet_gets_none_unless_there_are_comments()
 
 
-    :return: None after the report is checked.
+    :return: None after the reports are checked.
     """
-    written, report = _write(_corpus("plain"))
-    assert report.xmp == "none"
-    assert read_metadata(written).xmp is None
+    plain = MetaData()
+    plain.title = "Nouveau — Title"
+    for reading in ("calibre", "subjects"):
+        with subject_reading(reading):
+            stream = io.BytesIO(_corpus("plain"))
+            report = pdf.set_metadata(stream, plain)
+            assert report.xmp == "none"
+            assert read_metadata(stream.getvalue()).xmp is None
+            written, report = _write(_corpus("plain"))
+            assert report.xmp == "updated"
+            assert b"New description" in read_metadata(written).xmp
 
 
 def test_a_path_is_appended_to_in_place(tmp_path: Path) -> None:
@@ -752,9 +765,13 @@ def test_authors_survive_a_round_trip() -> None:
     pdf.set_metadata(stream, mi)
     info = read_metadata(stream.getvalue()).info
     assert info["Author"] == "Ann Writer & Smith && Sons & Carol"
-    # Read as fields; the metadata container splits "&" in a name again when it is set.
     assert pdf_merge.info_fields(info).authors == (
         "Ann Writer",
         "Smith & Sons",
         "Carol",
     )
+    assert list(pdf.get_metadata(io.BytesIO(stream.getvalue())).authors) == [
+        "Ann Writer",
+        "Smith & Sons",
+        "Carol",
+    ]

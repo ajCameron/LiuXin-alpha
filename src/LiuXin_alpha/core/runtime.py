@@ -326,9 +326,13 @@ class CoreRuntime(CoreAPI):
                 CorePayloadFieldDescription(
                     name="sync_kwargs", required=True, field_type="object"
                 ),
-                CorePayloadFieldDescription(name="job_timeout_s", field_type="number"),
+                CorePayloadFieldDescription(
+                    name="job_timeout_s", field_type="number|null"
+                ),
                 CorePayloadFieldDescription(name="job_no_output", field_type="boolean"),
-                CorePayloadFieldDescription(name="job_backend", field_type="string"),
+                CorePayloadFieldDescription(
+                    name="job_backend", field_type="string|null"
+                ),
                 CorePayloadFieldDescription(name="label", field_type="string"),
             ),
             tags=("sync", "jobs"),

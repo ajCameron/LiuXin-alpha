@@ -36,12 +36,13 @@ import os
 import shutil
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from lxml import etree  # type: ignore[import-untyped]
 
+from LiuXin_alpha.metadata.file_sources.subject_fields import join_subjects
 from LiuXin_alpha.metadata.utils import authors_to_string
 
 __all__ = [
@@ -105,17 +106,28 @@ class MetadataUpdate:
     publisher: str | None = None
     #: Info entries with no XMP counterpart, such as ``/Series``.
     extra: Mapping[str, str] = field(default_factory=dict)
+    #: Subject headings, for the ``/Subject`` when it holds them.
+    subjects: tuple[str, ...] = ()
+    #: Whether ``/Subject`` holds the subjects (the ``read_subject_fields_as``
+    #: preference's default). Otherwise it is left as it is, as calibre leaves it, and
+    #: read as a tag. The comments go into the packet's ``dc:description`` either way.
+    subject_holds_subjects: bool = False
 
     def info(self: MetadataUpdate) -> dict[str, str]:
         """
         Give the Info dictionary entries, mapped as LiuXin's reader reads them back.
 
-        The authors are joined with `` & `` (an ampersand in a name is doubled); the
-        comments are the ``Subject``, as the XMP specification maps it.
+        The authors are joined with `` & `` (an ampersand in a name is doubled). The
+        ``Subject`` holds the subjects, joined by semicolons, when
+        ``subject_holds_subjects`` says so; otherwise it is not written, as calibre
+        does not write it. The comments are not in the Info dictionary: they go into
+        the packet's ``dc:description``.
 
         Example:
             >>> MetadataUpdate(comments="About", tags=("a", "b")).info()
-            {'/Subject': 'About', '/Keywords': 'a, b'}
+            {'/Keywords': 'a, b'}
+            >>> MetadataUpdate(comments="About", subjects=("Sea",), subject_holds_subjects=True).info()
+            {'/Subject': 'Sea'}
 
 
         :return: The entries, by name with its slash.
@@ -125,8 +137,8 @@ class MetadataUpdate:
             out["/Title"] = self.title
         if self.authors:
             out["/Author"] = authors_to_string(self.authors)
-        if self.comments:
-            out["/Subject"] = self.comments
+        if self.subject_holds_subjects and self.subjects:
+            out["/Subject"] = join_subjects(self.subjects)
         if self.tags:
             out["/Keywords"] = ", ".join(self.tags)
         if self.producer:
@@ -482,6 +494,38 @@ class _Built:
     warnings: list[str] = field(default_factory=list)
 
 
+#: An XMP packet with nothing in it, for a file that has none.
+EMPTY_PACKET = (
+    b'<?xpacket begin="\xef\xbb\xbf" id="W5M0MpCehiHzreSzNTczkc9d"?>\n'
+    b'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+    b'<rdf:Description rdf:about=""/></rdf:RDF></x:xmpmeta>\n<?xpacket end="w"?>'
+)
+
+
+def _add_packet(writer: Any) -> Any:
+    """
+    Give a document an empty XMP packet, as its catalog's ``/Metadata``.
+
+    Example:
+        Give a pypdf writer a packet to fill::
+
+            reference = _add_packet(writer)
+
+
+    :param writer: A pypdf ``PdfWriter``.
+    :return: The reference to the new stream.
+    """
+    from pypdf.generic import DecodedStreamObject, NameObject
+
+    stream = DecodedStreamObject()
+    stream.set_data(EMPTY_PACKET)
+    stream[NameObject("/Type")] = NameObject("/Metadata")
+    stream[NameObject("/Subtype")] = NameObject("/XML")
+    reference = writer._add_object(stream)
+    writer.root_object[NameObject("/Metadata")] = reference
+    return reference
+
+
 def _build(
     original: bytes, update: MetadataUpdate, moment: datetime, *, append: bool
 ) -> _Built:
@@ -509,6 +553,10 @@ def _build(
     writer.add_metadata({**update.info(), "/ModDate": pdf_date(moment)})
     built = _Built(b"")
     reference = writer.root_object.get("/Metadata")
+    if reference is None and update.comments:
+        # The comments live only in the packet: give the file one rather than lose
+        # them, as calibre always writes one.
+        reference = _add_packet(writer)
     if reference is not None:
         built.has_packet = True
         try:
@@ -525,6 +573,56 @@ def _build(
     writer.write(out)
     built.payload = out.getvalue()
     return built
+
+
+def _has_packet(reader: Any) -> bool:
+    """
+    Tell whether a PDF's catalog names an XMP packet.
+
+    Example:
+        >>> from pypdf import PdfWriter
+        >>> out = io.BytesIO()
+        >>> _ = PdfWriter().write(out)
+        >>> from pypdf import PdfReader
+        >>> _has_packet(PdfReader(io.BytesIO(out.getvalue())))
+        False
+
+
+    :param reader: The file, opened with pypdf.
+    :return: True when the catalog has ``/Metadata``; False when it has not, or cannot be read.
+    """
+    try:
+        return reader.trailer["/Root"].get_object().get("/Metadata") is not None
+    except Exception:  # pypdf raises many kinds for damaged catalogs
+        return False
+
+
+def _appends_cleanly(original: bytes, update: MetadataUpdate, moment: datetime) -> bool:
+    """
+    Tell whether an appended update without a new XMP packet reads back from a file.
+
+    A file without a packet gets one when the comments have nowhere else to go, which
+    rewrites the catalog in the appended update. That can hide damaged cross-reference
+    data from the read-back check, so whether to append is decided as it would be
+    without the packet.
+
+    Example:
+        Decide whether to append::
+
+            if not _appends_cleanly(original, update, moment): ...
+
+
+    :param original: The file.
+    :param update: The fields to write.
+    :param moment: When the metadata changed.
+    :return: True when such an update appends and reads back.
+    """
+    plain = replace(update, comments=None)
+    try:
+        built = _build(original, plain, moment, append=True)
+    except Exception:  # pypdf raises many kinds for files it cannot parse
+        return False
+    return built.payload.startswith(original) and _reads_back(built.payload, plain, moment, built.packet)
 
 
 def _reads_back(
@@ -586,7 +684,8 @@ def write_metadata(
 
     moment = moment or datetime.now(UTC).replace(microsecond=0)
     try:
-        encrypted = PdfReader(io.BytesIO(original), strict=False).is_encrypted
+        reader = PdfReader(io.BytesIO(original), strict=False)
+        encrypted = reader.is_encrypted
     except Exception as error:  # pypdf raises many kinds for files it cannot parse
         raise PdfWriteError(f"pypdf cannot read the PDF: {error}") from error
     if encrypted:
@@ -594,7 +693,13 @@ def write_metadata(
             "LiuXin does not write metadata into encrypted PDFs: pypdf's updates to them do not "
             "read back reliably. The file is unchanged."
         )
-    for append in (True, False):
+    attempts = (True, False)
+    if update.comments and not _has_packet(reader) and not _appends_cleanly(original, update, moment):
+        # A new packet puts the catalog into the appended update, which can then read
+        # back even over damaged cross-reference data. Decide as the update would
+        # without one: rewrite whole a file that an appended update does not suit.
+        attempts = (False,)
+    for append in attempts:
         try:
             built = _build(original, update, moment, append=append)
         except Exception as error:  # as above; nothing has been written yet

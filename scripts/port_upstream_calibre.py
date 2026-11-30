@@ -4,11 +4,8 @@ Port calibre modules into ``LiuXin_alpha.metadata.upstream_calibre``.
 Each module is copied from a calibre source tree with its imports rewritten by
 the tables below: calibre modules that are ported whole map to their module in
 the package, and smaller helpers map to names in ``_compat``. Nothing else in
-the code changes, apart from mechanical edits so the copies also run on Python
-3.12 and 3.13: ``from __future__ import annotations`` is added, ``except``
-clauses naming several exceptions are parenthesised, and defaults are dropped
-from type parameters, which only type checkers read. A header comment records
-the source path and those changes.
+the code changes: LiuXin runs on Python 3.14, as calibre 9.18 does, so its syntax
+is kept. A header comment records the source path and those changes.
 
 Run it again on a newer calibre to bring its changes across. An import the
 tables do not cover stops the run, so each new dependency is a deliberate
@@ -79,11 +76,7 @@ PORTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "(_compat.html5_soup_parse); Beautiful Soup itself stays optional.",
         ),
     ),
-    (
-        "utils/localunzip.py",
-        "localunzip.py",
-        ("zlib is imported directly rather than through Python 3.14's compression package.",),
-    ),
+    ("utils/localunzip.py", "localunzip.py", ()),
     ("ebooks/metadata/epub.py", "epub.py", ()),
     ("ebooks/metadata/extz.py", "extz.py", ()),
     (
@@ -137,12 +130,118 @@ PORTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("ebooks/metadata/docx.py", "docx.py", ()),
     ("ebooks/metadata/xmp.py", "xmp.py", ()),
     ("ebooks/metadata/pdf.py", "pdf.py", ()),
+    (
+        "ebooks/metadata/meta.py",
+        "meta.py",
+        (
+            "calibre's plugin dispatch (customize.ui) is _readers.get_file_type_metadata, which",
+            "runs the ported readers; its preferences are calibre's defaults (_compat.prefs);",
+            "the regex package is used where installed, else _compat's stand-in on re.",
+        ),
+    ),
+    (
+        "libunzip.py",
+        "libunzip.py",
+        (
+            "ICU's numeric collation is _compat.numeric_sort_key, a natural sort on Python's case folding;",
+            "calibre's zipfile is Python's, which reads archives alike.",
+        ),
+    ),
+    ("utils/seven_zip.py", "seven_zip.py", ("py7zr, which it uses, is optional (the archives extra).",)),
+    (
+        "ebooks/metadata/archive.py",
+        "archive.py",
+        ("calibre.utils.unrar, which wraps the unrardll extension, is _unrar, on rarfile.",),
+    ),
+    ("ebooks/metadata/zip.py", "zip.py", ()),
+    (
+        "ebooks/metadata/rar.py",
+        "rar.py",
+        ("calibre.utils.unrar, which wraps the unrardll extension, is _unrar, on rarfile.",),
+    ),
+    ("ebooks/lit/__init__.py", "lit_package.py", ()),
+    ("ebooks/lit/mssha1.py", "lit_mssha1.py", ()),
+    ("ebooks/lit/maps/html.py", "lit_maps_html.py", ()),
+    ("ebooks/lit/maps/opf.py", "lit_maps_opf.py", ()),
+    ("ebooks/lit/maps/__init__.py", "lit_maps.py", ()),
+    (
+        "ebooks/lit/reader.py",
+        "lit_reader.py",
+        (
+            "calibre's lzx and msdes extensions come from LiuXin's utils plugins (_compat.lzx,",
+            "_compat.msdes): the compiled modules where installed, else pure-Python ports.",
+        ),
+    ),
+    ("ebooks/metadata/lit.py", "lit.py", ()),
+    (
+        "ebooks/chm/reader.py",
+        "chm_reader.py",
+        (
+            "pychm, the binding to chmlib it subclasses, is optional: without it _compat's",
+            "CHMFile refuses to open a file.",
+        ),
+    ),
+    ("ebooks/chm/metadata.py", "chm.py", ()),
 )
 
 # Modules of which only some top-level names are ported, by upstream path: the
 # rest is conversion code the metadata readers do not use. Imports the kept
 # names do not use are dropped with it.
 PARTS: dict[str, tuple[str, ...]] = {
+    "ebooks/lit/reader.py": (
+        "XML_DECL",
+        "OPF_DECL",
+        "HTML_DECL",
+        "DESENCRYPT_GUID",
+        "LZXCOMPRESS_GUID",
+        "CONTROL_TAG",
+        "CONTROL_WINDOW_SIZE",
+        "RESET_NENTRIES",
+        "RESET_HDRLEN",
+        "RESET_UCLENGTH",
+        "RESET_INTERVAL",
+        "FLAG_OPENING",
+        "FLAG_CLOSING",
+        "FLAG_BLOCK",
+        "FLAG_HEAD",
+        "FLAG_ATOM",
+        "u32",
+        "u16",
+        "int32",
+        "encint",
+        "msguid",
+        "read_utf8_char",
+        "consume_sized_utf8_string",
+        "encode",
+        "UnBinary",
+        "DirectoryEntry",
+        "ManifestItem",
+        "preserve",
+        "LitFile",
+        "LitContainer",
+    ),
+    "ebooks/metadata/meta.py": ("get_metadata", "_get_metadata", "metadata_from_filename", "opf_metadata"),
+    "libunzip.py": ("extract", "sort_key", "extract_member", "comic_exts", "name_ok", "extract_cover_image"),
+    "utils/seven_zip.py": (
+        "open_archive",
+        "names",
+        "DataSavingWriter",
+        "Writer",
+        "read_file",
+        "extract_member",
+        "extract_cover_image",
+        "extract",
+    ),
+    "ebooks/metadata/archive.py": (
+        "is_comic",
+        "archive_type",
+        "RAR",
+        "SevenZip",
+        "fname_ok",
+        "get_comic_book_info",
+        "parse_comic_comment",
+        "get_comic_metadata",
+    ),
     "ebooks/pdb/ereader/reader132.py": ("HeaderRecord",),
     "ebooks/pdb/plucker/reader.py": ("DATATYPE_METADATA", "MIBNUM_TO_NAME", "SectionHeader"),
     "ebooks/txt/processor.py": ("HTML_TEMPLATE", "opf_writer"),
@@ -345,10 +444,10 @@ from LiuXin_alpha.metadata.upstream_calibre import _linear_time  # LiuXin:
         (
             """            mi.cover_data = ('jpg', save_cover_data_to(data))
 """,
-            """            # LiuXin: keep the cover as the book stores it. calibre re-encodes it
-            # as a JPEG no larger than 1650x2200, which needs Qt; LiuXin names
-            # the format from the bytes instead.
-            mi.cover_data = ('jpg', data)  # LiuXin:
+            """            # LiuXin: the read_mobi_covers_as setting chooses the cover as the
+            # book holds it (the default) or calibre's re-encoded JPEG.
+            from LiuXin_alpha.metadata.file_sources import mobi_covers  # LiuXin:
+            mi.cover_data = mobi_covers.read_mobi_cover(data)  # LiuXin:
 """,
         ),
     ),
@@ -846,6 +945,22 @@ MODULES = {
     "calibre.ebooks.metadata.pdf": f"{PKG}.pdf",
     # Where poppler's tools are: LiuXin's helper module stands in for calibre's.
     "calibre.ebooks.pdf.pdftohtml": f"{PKG}._poppler",
+    "calibre.libunzip": f"{PKG}.libunzip",
+    "calibre.utils.seven_zip": f"{PKG}.seven_zip",
+    # calibre's binding to RARLAB's library: LiuXin's stand-in, on rarfile.
+    "calibre.utils.unrar": f"{PKG}._unrar",
+    "calibre.ebooks.metadata.archive": f"{PKG}.archive",
+    "calibre.ebooks.metadata.zip": f"{PKG}.zip",
+    "calibre.ebooks.metadata.rar": f"{PKG}.rar",
+    "calibre.ebooks.lit": f"{PKG}.lit_package",
+    "calibre.ebooks.lit.mssha1": f"{PKG}.lit_mssha1",
+    "calibre.ebooks.lit.maps": f"{PKG}.lit_maps",
+    "calibre.ebooks.lit.maps.html": f"{PKG}.lit_maps_html",
+    "calibre.ebooks.lit.maps.opf": f"{PKG}.lit_maps_opf",
+    "calibre.ebooks.lit.reader": f"{PKG}.lit_reader",
+    "calibre.ebooks.metadata.lit": f"{PKG}.lit",
+    "calibre.ebooks.chm.reader": f"{PKG}.chm_reader",
+    "calibre.ebooks.chm.metadata": f"{PKG}.chm",
 }
 
 # Helpers from modules that are not ported whole: the names _compat provides,
@@ -901,12 +1016,18 @@ NAMES: dict[str, dict[str, str]] = {
             "XLINK",
             "XPath",
             "OEBBook",
+            "urlnormalize",
         )
     },
     "calibre.ebooks.oeb.polish.utils": {"guess_type": "polish_guess_type"},
     "calibre.spell": {"parse_lang_code": "parse_lang_code", "DictionaryLocale": "DictionaryLocale"},
     "calibre.utils": {"StreamOrPath": "StreamOrPath"},
-    "calibre.utils.icu": {"lower": "icu_lower", "upper": "icu_upper", "sort_key": "sort_key"},
+    "calibre.utils.icu": {
+        "lower": "icu_lower",
+        "upper": "icu_upper",
+        "sort_key": "sort_key",
+        "numeric_sort_key": "numeric_sort_key",
+    },
     "calibre.utils.localization": {
         name: name
         for name in (
@@ -945,9 +1066,18 @@ NAMES: dict[str, dict[str, str]] = {
     },
     "calibre.utils.zipfile": {
         name: name
-        for name in ("ZipFile", "BadZipfile", "safe_replace", "ZIP_DEFLATED", "ZIP_STORED", "ZipInfo")
+        for name in (
+            "ZipFile",
+            "BadZipfile",
+            "safe_replace",
+            "ZIP_DEFLATED",
+            "ZIP_STORED",
+            "ZipInfo",
+            "stringFileHeader",
+        )
     },
     "calibre.ptempfile": {
+        "TemporaryFile": "TemporaryFile",
         "TemporaryDirectory": "TemporaryDirectory",
         "SpooledTemporaryFile": "SpooledTemporaryFile",
         "PersistentTemporaryFile": "PersistentTemporaryFile",
@@ -957,6 +1087,7 @@ NAMES: dict[str, dict[str, str]] = {
     "calibre.utils.formatter": {"TEMPLATE_ERROR": "TEMPLATE_ERROR"},
     "calibre.ebooks.metadata.book.formatter": {"SafeFormat": "SafeFormat"},
     "calibre.utils.filenames": {
+        "make_long_path_useable": "make_long_path_useable",
         "is_windows_reserved_filename": "is_windows_reserved_filename",
         "is_existing_subpath": "is_existing_subpath",
     },
@@ -972,7 +1103,6 @@ NAMES: dict[str, dict[str, str]] = {
 # Single names from elsewhere: C extensions, polyglot and standard-library
 # imports that LiuXin replaces. An empty module imports the name as a module.
 EXTERNAL: dict[tuple[str, str], tuple[str, str]] = {
-    ("compression", "zlib"): ("", "zlib"),
     ("dateutil.parser", "parse"): (COMPAT, "dateutil_parse"),
     ("html5_parser", "parse"): (COMPAT, "html5_parse"),
     ("html5_parser.soup", "parse"): (COMPAT, "html5_soup_parse"),
@@ -991,10 +1121,24 @@ EXTERNAL: dict[tuple[str, str], tuple[str, str]] = {
     ("tinycss.color4", "parse_color_string"): (COMPAT, "parse_color_string"),
     ("calibre_extensions.usbobserver", "date_format"): (COMPAT, "macos_date_format"),
     ("zoneinfo", "ZoneInfo"): (COMPAT, "ZoneInfo"),
+    ("calibre.utils.config", "prefs"): (COMPAT, "prefs"),
+    # calibre's plugin dispatch: the ported readers, run in process.
+    ("calibre.customize.ui", "get_file_type_metadata"): (f"{PKG}._readers", "get_file_type_metadata"),
+    ("calibre.customize.ui", "set_file_type_metadata"): (COMPAT, "set_file_type_metadata"),
+    # libunzip's kept functions only read archives, which Python's zipfile reads alike.
+    ("calibre.utils", "zipfile"): ("", "zipfile"),
+    ("calibre.ebooks.lit", "mssha1"): (PKG, "lit_mssha1"),
+    ("calibre_extensions", "lzx"): (COMPAT, "lzx"),
+    ("calibre_extensions", "msdes"): (COMPAT, "msdes"),
+    ("chm.chm", "CHMFile"): (COMPAT, "CHMFile"),
+    ("chm.chm", "chmlib"): (COMPAT, "chmlib"),
 }
 
 # Whole-module imports LiuXin replaces.
-IMPORT_MODULES = {"tzlocal": f"from {COMPAT} import tzlocal"}
+IMPORT_MODULES = {
+    "tzlocal": f"from {COMPAT} import tzlocal",
+    "regex": f"from {COMPAT} import regex",
+}
 
 # Imports left as they are: only functions the readers do not call use them.
 LEAVE = frozenset({"qt.core"})
@@ -1006,18 +1150,22 @@ REWRITTEN_ROOTS = frozenset(
         "calibre_extensions",
         "tzlocal",
         "zoneinfo",
-        "compression",
         "html5_parser",
         "odf",
         "dateutil",
         "tinycss",
+        "regex",
+        "chm",
     }
 )
 
 
 def parenthesise_excepts(source: str) -> str:
     """
-    Parenthesise ``except A, B:`` clauses (PEP 758) for Python before 3.14.
+    Parenthesise ``except A, B:`` clauses (PEP 758), so Python before 3.14 can parse the source.
+
+    The porter parses only such a copy; lines and imports are unchanged by it, and the
+    ported module keeps calibre's form.
 
     Example:
         >>> parenthesise_excepts("try:\\n    x\\nexcept A, B as e:\\n    y\\n").splitlines()[2]
@@ -1033,40 +1181,6 @@ def parenthesise_excepts(source: str) -> str:
         source,
         flags=re.M,
     )
-
-
-def drop_type_parameter_defaults(source: str) -> str:
-    """
-    Drop the defaults of type parameters (PEP 696) for Python before 3.13.
-
-    Only type checkers read them, so the code runs the same without them.
-
-    Example:
-        >>> drop_type_parameter_defaults("class A[T = str]:\\n    pass\\n").splitlines()[0]
-        'class A[T]:'
-
-
-    :param source: Python source, parsed with Python 3.13 or later.
-    :return: The source without type-parameter defaults.
-    :raises SystemExit: For a default not on one line with its ``=``.
-    """
-    lines = source.split("\n")
-    cuts: list[tuple[int, int, int]] = []
-    for node in ast.walk(ast.parse(source)):
-        default = getattr(node, "default_value", None)
-        if not isinstance(node, ast.TypeVar | ast.ParamSpec | ast.TypeVarTuple) or default is None:
-            continue
-        line = lines[default.lineno - 1]
-        encoded = line.encode()
-        start = len(encoded[: default.col_offset].decode())
-        if default.end_lineno != default.lineno or "=" not in line[:start]:
-            raise SystemExit(f"cannot drop the type-parameter default on line {default.lineno}")
-        end = len(encoded[: default.end_col_offset].decode())
-        cut = len(line[: line.rindex("=", 0, start)].rstrip())
-        cuts.append((default.lineno - 1, cut, end))
-    for row, cut, end in sorted(cuts, reverse=True):
-        lines[row] = lines[row][:cut] + lines[row][end:]
-    return "\n".join(lines)
 
 
 def _defined_names(node: ast.stmt) -> set[str]:
@@ -1117,6 +1231,30 @@ def _used_names(node: ast.AST) -> set[str]:
     return used
 
 
+def _names_type_aliases_use(nodes: list[ast.stmt], used: set[str]) -> set[str]:
+    """
+    Name what the ``type`` aliases among some statements use, following aliases of aliases.
+
+    Only the aliases named in ``used``, or by an alias that is, count.
+
+    Example:
+        >>> nodes = ast.parse("type A = list[B]\\ntype B = dict[K, V]\\ntype C = set[Z]").body
+        >>> sorted(_names_type_aliases_use(nodes, {"A"}))
+        ['B', 'K', 'V', 'dict', 'list']
+
+
+    :param nodes: Statements, such as the body of an ``if TYPE_CHECKING:`` block.
+    :param used: The names already in use.
+    :return: The names those aliases refer to that ``used`` does not hold.
+    """
+    aliases = {node.name.id: node for node in nodes if isinstance(node, ast.TypeAlias)}
+    found = set(used)
+    while more := {name for name in found & aliases.keys() if not _used_names(aliases[name]) <= found}:
+        for name in more:
+            found |= _used_names(aliases[name])
+    return found - used
+
+
 def keep_only(source: str, source_path: str, names: tuple[str, ...]) -> str:
     """
     Keep the named top-level definitions of a module and the imports they use.
@@ -1142,7 +1280,8 @@ def keep_only(source: str, source_path: str, names: tuple[str, ...]) -> str:
     :raises SystemExit: If a name is not defined, or a kept definition uses a
         module-level name that is not kept.
     """
-    tree = ast.parse(source)
+    # Parse with the clauses parenthesised, so Python before 3.14 can; lines are unchanged.
+    tree = ast.parse(parenthesise_excepts(source))
     lines = source.split("\n")
     wanted = set(names)
     kept = [node for node in tree.body if _defined_names(node) & wanted]
@@ -1169,12 +1308,20 @@ def keep_only(source: str, source_path: str, names: tuple[str, ...]) -> str:
             start -= 1
         return "\n".join(lines[start - 1 : node.end_lineno])
 
+    typing_nodes = [
+        child
+        for node in tree.body
+        if isinstance(node, ast.If) and getattr(node.test, "id", None) == "TYPE_CHECKING"
+        for child in node.body
+    ]
+    # Keep the type aliases the kept code uses (and those they use), with their imports.
+    used |= _names_type_aliases_use(typing_nodes, used)
     typing_block: list[str] = []
-    for node in tree.body:
-        if isinstance(node, ast.If) and getattr(node.test, "id", None) == "TYPE_CHECKING":
-            for child in node.body:
-                if isinstance(child, ast.Import | ast.ImportFrom) and (kept_import := pruned(child)):
-                    typing_block.append("    " + (text(child) .strip() if kept_import is child else ast.unparse(kept_import)))
+    for child in typing_nodes:
+        if isinstance(child, ast.Import | ast.ImportFrom) and (kept_import := pruned(child)):
+            typing_block.append("    " + (text(child).strip() if kept_import is child else ast.unparse(kept_import)))
+        elif isinstance(child, ast.TypeAlias) and child.name.id in used:
+            typing_block.append("    " + text(child, "    ").strip())
     if typing_block:
         used.add("TYPE_CHECKING")
 
@@ -1294,10 +1441,9 @@ def port_source(source: str, source_path: str, extra_header: tuple[str, ...] = (
     if source_path in PARTS:
         source = keep_only(source, source_path, PARTS[source_path])
     patched = apply_patches(source, source_path)
-    excepts_fixed = parenthesise_excepts(patched)
-    fixed = drop_type_parameter_defaults(excepts_fixed)
-    tree = ast.parse(fixed)
-    lines = fixed.split("\n")
+    # Parse with the clauses parenthesised, so Python before 3.14 can; lines are unchanged.
+    tree = ast.parse(parenthesise_excepts(patched))
+    lines = patched.split("\n")
     typing_lines: set[int] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.If) and getattr(node.test, "id", None) == "TYPE_CHECKING":
@@ -1318,24 +1464,13 @@ def port_source(source: str, source_path: str, extra_header: tuple[str, ...] = (
     for start, end, new in sorted(replacements, reverse=True):
         lines[start - 1 : end] = new
     text = "\n".join(lines)
-    if "from __future__ import annotations" not in text:
-        tree = ast.parse(text)
-        lines = text.split("\n")
-        first = tree.body[0] if tree.body else None
-        if isinstance(first, ast.Expr) and isinstance(getattr(first, "value", None), ast.Constant):
-            lines[first.end_lineno : first.end_lineno] = ["", "from __future__ import annotations"]  # type: ignore[index]
-        else:
-            at = next((i for i, row in enumerate(lines) if row.strip() and not row.startswith("#")), len(lines))
-            lines[at:at] = ["from __future__ import annotations", ""]
-        text = "\n".join(lines)
     lines = text.split("\n")
     at = 0
     while at < len(lines) and lines[at].startswith("#"):
         at += 1
     header = [
         f"# Ported from calibre (https://calibre-ebook.com) 9.18: src/calibre/{source_path}",
-        "# Changes from upstream: calibre imports point at upstream_calibre and its _compat, and",
-        "# 'from __future__ import annotations' is added.",
+        "# Changes from upstream: calibre imports point at upstream_calibre and its _compat.",
     ]
     if source_path in PARTS:
         kept = PARTS[source_path]
@@ -1343,17 +1478,13 @@ def port_source(source: str, source_path: str, extra_header: tuple[str, ...] = (
         verb, pronoun = ("is", "it uses") if len(kept) == 1 else ("are", "they use")
         header.append(f"# Only {listed} {verb} ported, with the imports {pronoun};")
         header.append("# the rest is conversion code the metadata readers do not use.")
-    if excepts_fixed != patched:
-        header.append("# Except clauses naming several exceptions are parenthesised, for Python before 3.14.")
-    if fixed != excepts_fixed:
-        header.append("# Type-parameter defaults are dropped, for Python before 3.13.")
     if patched != source:
         header.append("# LiuXin fixes are marked '# LiuXin:'.")
     header += [f"# {line}" for line in extra_header]
     header.append("# SPDX-License-Identifier: GPL-3.0-only")
     lines[at:at] = header
     out = "\n".join(lines)
-    ast.parse(out)
+    ast.parse(parenthesise_excepts(out))
     return out
 
 

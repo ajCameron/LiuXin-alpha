@@ -20,7 +20,16 @@ from pathlib import Path, PurePosixPath
 from typing import Any, BinaryIO
 from urllib.parse import unquote, urlparse
 
-from LiuXin_alpha.storage import api
+from LiuXin_alpha.storage.api.errors import (
+    StoreIntegrityError,
+    StorePreconditionFailed,
+)
+from LiuXin_alpha.storage.api.storage_manager_api.errors import NoReadableReplica
+from LiuXin_alpha.storage.api.storage_manager_api.models import (
+    ReplicaMode,
+    ReplicaState,
+    Reproducibility,
+)
 
 
 def restore_asset(
@@ -37,33 +46,33 @@ def restore_asset(
         # Restoration must work when only a backup, archive or adopted source
         # remains. Normal foreground reads deliberately select active copies.
         for source_mode in (
-            api.ReplicaMode.ACTIVE,
-            api.ReplicaMode.BACKUP,
-            api.ReplicaMode.ARCHIVE,
-            api.ReplicaMode.UNMANAGED,
-            api.ReplicaMode.CACHE,
-            api.ReplicaMode.TRANSIENT,
+            ReplicaMode.ACTIVE,
+            ReplicaMode.BACKUP,
+            ReplicaMode.ARCHIVE,
+            ReplicaMode.UNMANAGED,
+            ReplicaMode.CACHE,
+            ReplicaMode.TRANSIENT,
         ):
             try:
                 source_replica_id = manager.select_replica(
                     asset_id, mode=source_mode
                 ).replica_id
                 break
-            except api.NoReadableReplica:
+            except NoReadableReplica:
                 continue
         if source_replica_id is None:
-            raise api.NoReadableReplica(
+            raise NoReadableReplica(
                 f"Digital Asset {asset_id} has no readable restoration source"
             )
     replica = manager.replicate_digital_asset(
         asset_id,
         destination_store_ref=destination,
         source_replica_id=source_replica_id,
-        mode=api.ReplicaMode.ACTIVE,
+        mode=ReplicaMode.ACTIVE,
         verify=True,
     )
-    if replica.observation.state is not api.ReplicaState.VERIFIED:
-        raise api.StoreIntegrityError(
+    if replica.observation.state is not ReplicaState.VERIFIED:
+        raise StoreIntegrityError(
             "Restored replica did not verify; retain publication for inspection"
         )
     return replica
@@ -101,16 +110,16 @@ def _copy_verified(
             if total > max_bytes or (
                 expected_size is not None and total > expected_size
             ):
-                raise api.StoreIntegrityError(
+                raise StoreIntegrityError(
                     "Recipe material exceeds its expected size or budget"
                 )
             output.write(chunk)
             for hasher in hashers.values():
                 hasher.update(chunk)
     if expected_size is not None and total != expected_size:
-        raise api.StoreIntegrityError("Recipe material has the wrong size")
+        raise StoreIntegrityError("Recipe material has the wrong size")
     if any(hashers[item.algorithm].hexdigest() != item.value for item in digests):
-        raise api.StoreIntegrityError("Recipe material digest changed")
+        raise StoreIntegrityError("Recipe material digest changed")
     return total
 
 
@@ -148,9 +157,7 @@ def recreate_asset(
         raise ValueError("max_bytes must be a positive integer")
     plan = manager.plan_digital_asset_recreation(asset_id)
     if not plan.can_recreate_exactly or len(plan.steps) > max_steps:
-        raise api.StorePreconditionFailed(
-            "No bounded exact recreation plan is available"
-        )
+        raise StorePreconditionFailed("No bounded exact recreation plan is available")
     completed = []
     consumed = 0
     for step in plan.steps:
@@ -159,13 +166,11 @@ def recreate_asset(
         if (
             recipe is None
             or not recipe.complete
-            or recipe.reproducibility is not api.Reproducibility.EXACT
+            or recipe.reproducibility is not Reproducibility.EXACT
         ):
-            raise api.StorePreconditionFailed(
-                "Recreation requires a complete exact recipe"
-            )
+            raise StorePreconditionFailed("Recreation requires a complete exact recipe")
         if recipe.executor is None or not recipe.command or recipe.output_path is None:
-            raise api.StorePreconditionFailed(
+            raise StorePreconditionFailed(
                 "Recipe is missing its executor, command or output"
             )
         with tempfile.TemporaryDirectory(prefix="liuxin-recreation-") as workspace:
@@ -242,7 +247,7 @@ def recreate_asset(
                 or not output.is_file()
                 or not output.resolve().is_relative_to(root)
             ):
-                raise api.StoreIntegrityError(
+                raise StoreIntegrityError(
                     "Recipe did not produce a confined regular output"
                 )
             record = manager.get_digital_asset_record(
@@ -268,11 +273,11 @@ def recreate_asset(
                     verify=True,
                 )
             if result.asset_record.digital_asset_id != record.digital_asset_id:
-                raise api.StoreIntegrityError(
+                raise StoreIntegrityError(
                     "Recreated output resolved to a different registered Asset"
                 )
-            if result.replica_record.state is not api.ReplicaState.VERIFIED:
-                raise api.StoreIntegrityError(
+            if result.replica_record.state is not ReplicaState.VERIFIED:
+                raise StoreIntegrityError(
                     "Recreated output was published without successful verification"
                 )
             completed.append(int(step.digital_asset_derivation_id))
