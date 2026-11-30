@@ -113,7 +113,6 @@ def _catalogue(root: Path) -> str:
         lifecycle.library.register_unmanaged_disk(
             disk_path=str(root / "books"),
             store_name="shelf",
-            compute_hash=False,
             follow_symlinks=False,
             attach_store_links=True,
             refresh_storage_manager=False,
@@ -164,6 +163,7 @@ def _apply(database: str, plan: dict[str, Any], **options: Any) -> applying.Appl
             metadata=services.metadata,
             catalog=services.catalog,
             database=lifecycle.database,
+            storage=lifecycle.library.storage,
             **options,
         )
 
@@ -224,8 +224,14 @@ def test_apply_writes_the_plan_and_keeps_the_cache_current(tmp_path: Path) -> No
     by_title = {book.title: book for book in report.books}
     frankenstein, last_man = by_title["Frankenstein"], by_title["The Last Man"]
     assert last_man.not_stored == ("series_position: 2",)
+    # Only the broken file's Asset is left without an Item.
     assert (
-        _count(database, "SELECT COUNT(*) FROM files WHERE file_item_id IS NULL") == 1
+        _count(
+            database,
+            "SELECT COUNT(*) FROM digital_assets WHERE digital_asset_id NOT IN"
+            " (SELECT digital_asset_item_link_digital_asset_id FROM digital_asset_item_links)",
+        )
+        == 1
     )
     with sqlite3.connect(database) as connection:
         authors = [
@@ -292,12 +298,10 @@ def test_apply_skips_books_marked_skip_or_whose_files_changed(tmp_path: Path) ->
     database = _catalogue(tmp_path)
     plan = _plan(database, tmp_path / "plan.json")
     _book(plan, "Frankenstein")["action"] = "skip"
-    moved = _book(plan, "The Last Man")["formats"][0]["file"]["file_id"]
-    with sqlite3.connect(database) as connection:
-        connection.execute(
-            "UPDATE files SET file_storage_key = 'elsewhere.epub' WHERE file_id = ?",
-            (moved,),
-        )
+    # The plan names a key at which the file's Asset has no Replica.
+    moved_file = _book(plan, "The Last Man")["formats"][0]["file"]
+    moved = moved_file["file_id"]
+    moved_file["storage_key"] = "elsewhere.epub"
     works = _count(database, "SELECT COUNT(*) FROM works")
 
     report = _apply(database, plan)
@@ -408,9 +412,56 @@ def test_apply_rolls_back_a_book_that_fails_part_way(
         == 0
     )
     assert (
-        _count(database, "SELECT COUNT(*) FROM files WHERE file_item_id IS NOT NULL")
+        _count(
+            database,
+            "SELECT COUNT(DISTINCT digital_asset_item_link_digital_asset_id)"
+            " FROM digital_asset_item_links",
+        )
         == 1
     )
+
+
+def test_apply_rolls_back_asset_links_with_their_book(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    A book that fails after linking its Items to their Assets leaves no links.
+
+    Example:
+        python -m pytest -q tests/ingest/test_embedded_metadata_apply.py
+
+
+    :param tmp_path: Pytest temporary folder.
+    :param monkeypatch: Pytest monkeypatch fixture.
+    :return: None.
+    """
+    database = _catalogue(tmp_path)
+    plan = _plan(database, tmp_path / "plan.json")
+    finished = applying._book_result
+
+    def fail_after_links(book: Any, outcome: str, **values: Any) -> Any:
+        """
+        Fail Frankenstein once its files are linked, as the last step of its batch.
+
+        Example:
+            >>> fail_after_links({"title": "T"}, "skipped")  # doctest: +SKIP
+
+
+        :param book: Planned book.
+        :param outcome: The book's outcome.
+        :param values: Result values.
+        :return: The real result for every other book.
+        """
+        if book["title"] == "Frankenstein" and outcome == "created":
+            raise RuntimeError("after the links")
+        return finished(book, outcome, **values)
+
+    monkeypatch.setattr(applying, "_book_result", fail_after_links)
+    report = _apply(database, plan)
+
+    outcomes = {book.title: book.outcome for book in report.books}
+    assert outcomes == {"Frankenstein": "failed", "The Last Man": "created"}
+    assert _count(database, "SELECT COUNT(*) FROM digital_asset_item_links") == 1
 
 
 def test_apply_limit_leaves_the_rest_for_a_later_run(tmp_path: Path) -> None:
@@ -513,20 +564,21 @@ def test_terminal_applies_a_plan_and_checks_its_options(tmp_path: Path) -> None:
     :param tmp_path: Pytest temporary folder.
     :return: None.
     """
-    from LiuXin_alpha.databases.database import Database
+    from LiuXin_alpha.core.factory import create_core
     from LiuXin_alpha.surfaces.terminal.browser import TextDatabaseBrowser
 
     database = _catalogue(tmp_path)
     plan = tmp_path / "plan.json"
     output = io.StringIO()
-    with Database(
-        metadata={"database_path": database},
+    # The dry run is a durable workflow, which needs a Core that owns the
+    # catalogue and its jobs ledger.
+    with create_core(
+        database_path=database,
         db_type="SQLite",
-        create=False,
-        backup=False,
         storage_startup_on_add=False,
-    ) as db:
-        shell = TextDatabaseBrowser(db, output=output)
+        enable_maintenance=False,
+    ) as core:
+        shell = TextDatabaseBrowser(core, output=output)
         for line in (
             "ingest metadata shelf",
             f'ingest metadata shelf --dry-run --apply "{plan}"',

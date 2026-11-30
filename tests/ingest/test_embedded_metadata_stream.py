@@ -147,7 +147,6 @@ def _catalogue(root: Path) -> str:
         lifecycle.library.register_unmanaged_disk(
             disk_path=str(books),
             store_name="shelf",
-            compute_hash=False,
             follow_symlinks=False,
             attach_store_links=True,
             refresh_storage_manager=False,
@@ -183,18 +182,19 @@ def _shell(database: str, line: str) -> str:
     :param line: Command line.
     :return: Rendered output.
     """
-    from LiuXin_alpha.databases.database import Database
+    from LiuXin_alpha.core.factory import create_core
     from LiuXin_alpha.surfaces.terminal.browser import TextDatabaseBrowser
 
+    # Plan batches are durable workflows, which need a Core that owns the
+    # catalogue and its jobs ledger.
     output = io.StringIO()
-    with Database(
-        metadata={"database_path": database},
+    with create_core(
+        database_path=database,
         db_type="SQLite",
-        create=False,
-        backup=False,
         storage_startup_on_add=False,
-    ) as db:
-        TextDatabaseBrowser(db, output=output).execute_line(line)
+        enable_maintenance=False,
+    ) as core:
+        TextDatabaseBrowser(core, output=output).execute_line(line)
     return output.getvalue()
 
 
@@ -263,7 +263,12 @@ def test_stream_adds_books_batch_by_batch_and_a_rerun_adds_nothing(
     assert _count(database, "SELECT COUNT(*) FROM agents WHERE agent_id > 0") == 1
     assert _count(database, "SELECT COUNT(*) FROM tags") == 1
     assert (
-        _count(database, "SELECT COUNT(*) FROM files WHERE file_item_id IS NULL") == 1
+        _count(
+            database,
+            "SELECT COUNT(*) FROM digital_assets WHERE digital_asset_id NOT IN"
+            " (SELECT digital_asset_item_link_digital_asset_id FROM digital_asset_item_links)",
+        )
+        == 1
     )
     plans = sorted(folder.glob("batch-*.json"))
     assert [path.name for path in plans if ".applied-" not in path.name] == [
@@ -332,7 +337,9 @@ def test_stream_needs_one_mode_and_refuses_background(tmp_path: Path) -> None:
             _shell(database, line)
 
 
-def test_core_plan_start_passes_the_stream_options() -> None:
+def test_core_plan_start_passes_the_stream_options(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """
     The Core service keeps an empty cursor, defaults the first index, and checks the stream name.
 
@@ -340,30 +347,35 @@ def test_core_plan_start_passes_the_stream_options() -> None:
         python -m pytest -q tests/ingest/test_embedded_metadata_stream.py
 
 
+    :param monkeypatch: Pytest monkeypatch fixture.
     :return: None.
     """
+    from LiuXin_alpha.core import command_recovery
+
     submitted: list[Any] = []
 
-    def submit(request: Any, **_kwargs: Any) -> str:
+    def submit(_owner: Any, **intent: Any) -> dict[str, Any]:
         """
-        Capture a job request.
+        Capture a durable workflow submission.
 
         Example:
-            >>> submit(object())  # doctest: +SKIP
+            >>> submit(object(), function_name="f", kwargs={})  # doctest: +SKIP
 
 
-        :param request: Job request.
-        :param _kwargs: Submission options.
-        :return: Job id.
+        :param _owner: Runtime submitting the workflow.
+        :param intent: Workflow name, worker kwargs and job options.
+        :return: An accepted receipt.
         """
-        submitted.append(request)
-        return "job-1"
+        submitted.append(SimpleNamespace(**intent))
+        return {"state": "accepted", "job_id": "job-1"}
 
+    # Workflows are durable submissions; the ledger itself is not under test.
+    monkeypatch.setattr(command_recovery, "submit_workflow", submit)
     runtime: Any = SimpleNamespace(
+        _durable_jobs=object(),
         database=SimpleNamespace(
             metadata={"database_path": "/lib/books.sqlite"}, type="SQLite"
         ),
-        job_manager=SimpleNamespace(submit=submit),
     )
     ingest_metadata_plan_start(
         runtime,

@@ -20,6 +20,7 @@ KIND = "core.workflow.v1"
 FUNCTIONS = frozenset(
     (
         "run_ingest_disk_job",
+        "run_ingest_metadata_plan_job",
         "run_application_operation_job",
         "run_sync_store_job",
         "run_ingest_remote_html_job",
@@ -68,8 +69,11 @@ class WorkflowHandler(JobHandlerAPI):
                         services.library.db
                     ).load_checkpoint(kwargs["workflow_id"])
                     return can_resume_staging(checkpoint)
+        # These read or register idempotently, so an interrupted run can rerun;
+        # a metadata plan only reads the catalogue and rewrites its plan file.
         return payload["function"] in {
             "run_ingest_disk_job",
+            "run_ingest_metadata_plan_job",
             "run_metadata_identify_job",
             "run_metadata_cover_job",
         }

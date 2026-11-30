@@ -393,6 +393,7 @@ def install(runtime: Any) -> None:
         "metadata.identify.start",
         "metadata.covers.start",
         "ingest.disk.start",
+        "ingest.metadata.plan",
         "ingest.remote-html.start",
         "ingest.web.start",
         "conversion.start",

@@ -28,6 +28,33 @@ STOP_INTERRUPTED = "interrupted"
 STOP_FAILED = "failed"
 
 
+def submitted_job_id(browser: Any, submitted: Mapping[str, Any] | None) -> str:
+    """
+    Wait for a durable submission to reach the jobs ledger and return its job id.
+
+    A workflow is accepted under its command id and gets a job id once delivered;
+    a receipt naming neither gives an empty string.
+
+    Example:
+        >>> submitted_job_id(browser, {"job_id": "job-1"})  # doctest: +SKIP
+        'job-1'
+
+
+    :param browser: Host whose ``execute_core_query`` reads command outcomes.
+    :param submitted: Receipt from the submitting Core command.
+    :return: The job id, or an empty string.
+    """
+    from LiuXin_alpha.core.submissions import wait_for_submission
+
+    receipt = dict(submitted or {})
+    if not (receipt.get("job_id") or receipt.get("command_id")):
+        return ""
+    return wait_for_submission(
+        lambda name, payload: browser.execute_core_query(name, payload=payload),
+        receipt,
+    )
+
+
 @dataclasses.dataclass(frozen=True)
 class StreamOptions:
     """
@@ -338,7 +365,7 @@ def _read_batch(
             "label": f"ingest metadata stream:{options.store_id} batch {batch}",
         },
     )
-    job_id = str((submitted or {}).get("job_id") or "")
+    job_id = submitted_job_id(browser, submitted)
     if not job_id:
         raise RuntimeError(f"Core did not return a job id for stream batch {batch}.")
     try:

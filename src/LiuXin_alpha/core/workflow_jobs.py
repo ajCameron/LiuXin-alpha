@@ -509,6 +509,7 @@ def run_ingest_metadata_plan_job(
     *,
     database_path: str,
     db_type: str,
+    database_metadata: Mapping[str, Any] | None = None,
     store_id: int,
     extensions: list[str] | None = None,
     limit: int | None = None,
@@ -538,6 +539,7 @@ def run_ingest_metadata_plan_job(
 
     :param database_path: Existing catalogue location.
     :param db_type: Database driver selector.
+    :param database_metadata: Captured target/schema and backend connection options.
     :param store_id: Store whose files are read.
     :param extensions: Optional extensions to read; None reads every readable one.
     :param limit: Optional maximum number of files to read.
@@ -580,6 +582,7 @@ def run_ingest_metadata_plan_job(
     with _open_library_services(
         database_path=database_path,
         db_type=db_type,
+        database_metadata=database_metadata,
         create=False,
     ) as lifecycle:
         plan = plan_store_metadata(
@@ -1238,6 +1241,7 @@ __all__ = [
     "backup_workflow_spec_from_mapping",
     "run_conversion_job",
     "run_ingest_disk_job",
+    "run_ingest_metadata_plan_job",
     "run_ingest_remote_html_job",
     "run_ingest_web_job",
     "run_metadata_cover_job",
