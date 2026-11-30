@@ -97,7 +97,7 @@ class ProviderSources:
         self.admission = admission
 
     @contextmanager
-    def publication_lock(self):
+    def publication_lock(self) -> Generator[None]:
         """Serialize every source/profile pointer writer, including direct API users."""
         self.directory.mkdir(parents=True, exist_ok=True)
         connection = sqlite3.connect(
@@ -288,7 +288,7 @@ class ProviderSources:
         self,
         config: SourceConfiguration,
         document: Mapping[str, Any] | CapturedPluginPreferences | None,
-    ):
+    ) -> CapturedPluginPreferences:
         from .management.models import plugin_id
         from .preferences import CapturedPluginPreferences, PreferenceError
 

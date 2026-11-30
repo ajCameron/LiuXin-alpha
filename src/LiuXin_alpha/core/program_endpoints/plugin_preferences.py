@@ -1,10 +1,11 @@
 """Administrative settings endpoints shared by local and remote plugin clients."""
 
+from LiuXin_alpha.core.description import CorePayloadFieldDescription
 from LiuXin_alpha.core.program_endpoints.common import ProgramEndpointRegistrar, field
 from LiuXin_alpha.core.program_endpoints.handlers import PluginPreferenceHandlers
 
 
-def _scope():
+def _scope() -> tuple[CorePayloadFieldDescription, ...]:
     return (
         field("scope", required=True, field_type="string"),
         field("contribution", required=True, field_type="string"),

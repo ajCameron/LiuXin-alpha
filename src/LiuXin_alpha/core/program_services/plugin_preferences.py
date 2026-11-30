@@ -63,7 +63,7 @@ def inspect_alias(
     from .payloads import _required_text
 
     payload = dict(request.payload)
-    selectors = {
+    selectors: dict[str, Any] = {
         key: payload[key]
         for key in ("scope", "contribution", "instance", "profile")
         if key in payload
