@@ -395,6 +395,7 @@ def install(runtime: Any) -> None:
         "providers.acquire.start",
         "providers.refresh.start",
         "ingest.disk.start",
+        "ingest.metadata.plan",
         "ingest.remote-html.start",
         "ingest.web.start",
         "conversion.start",

@@ -114,9 +114,10 @@ def test_native_search_select_edit_save_and_readback(
                 # that is also used before persistence and during dirty marking.
                 broken.setattr(update, "side_effect", save_then_fail_publication)
             else:
+                # A committed update publishes through the change-log catch-up.
                 broken.setattr(
-                    runtime.cache.storage,
-                    "reload_ids",
+                    runtime.cache,
+                    "catch_up",
                     Mock(side_effect=OSError("refresh failed after commit")),
                 )
             with pytest.raises(error_type) as committed:
