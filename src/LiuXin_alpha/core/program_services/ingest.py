@@ -228,6 +228,7 @@ def ingest_metadata_apply(
         metadata=services.metadata,
         catalog=services.catalog,
         database=runtime.database,
+        storage=runtime.library.storage,
         plan_path=str(Path(plan_path).expanduser().resolve()),
         limit=limit,
     )

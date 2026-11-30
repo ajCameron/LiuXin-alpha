@@ -10,15 +10,16 @@ reconciles the cache once.
 Before writing a book, every decision is checked against the catalogue as it is
 now:
 
-* each file must still be registered in the plan's Store, at the same key, with
-  no Item; otherwise the book is skipped;
+* each file (a Digital Asset) must still have a readable Replica in the plan's
+  Store, at the same key, and no Item; otherwise the book is skipped;
 * a name planned as ``reuse`` must still exist, or the book is skipped;
 * a name planned as ``new`` or ``ambiguous`` is looked up again: a unique match
   (often one an earlier book in this run created) is reused, anything else
   creates a new row, keeping the agreed preference for a reviewable duplicate;
 * a language that is not seeded is never created, only reported.
 
-A book whose ``action`` is ``skip`` in the plan is left alone. What the catalogue
+Each new Item is linked to its file's Asset as the primary payload, inside the
+book's transaction. A book whose ``action`` is ``skip`` in the plan is left alone. What the catalogue
 cannot hold yet (series positions, extra languages, covers) is reported as not
 stored for that book.
 """
@@ -31,6 +32,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 from LiuXin_alpha.ingest.embedded_metadata.models import (
     DECISION_ERROR,
@@ -38,6 +40,11 @@ from LiuXin_alpha.ingest.embedded_metadata.models import (
     FLAG_PARTIAL_DATE,
 )
 from LiuXin_alpha.ingest.embedded_metadata.planning import NameResolver
+from LiuXin_alpha.ingest.embedded_metadata.store_files import (
+    attach,
+    linked_item,
+    replica_keys,
+)
 
 ORIGIN = "ingest.embedded_metadata"
 ACTION_CREATE = "create"
@@ -254,6 +261,7 @@ def apply_plan(
     metadata: Any,
     catalog: Any,
     database: Any,
+    storage: Any,
     plan_path: str = "",
     limit: int | None = None,
     progress: Progress | None = None,
@@ -266,7 +274,7 @@ def apply_plan(
     make their books skip.
 
     Example:
-        >>> report = apply_plan(plan, metadata=services.metadata, catalog=services.catalog, database=db)  # doctest: +SKIP
+        >>> report = apply_plan(plan, metadata=services.metadata, catalog=services.catalog, database=db, storage=library.storage)  # doctest: +SKIP
         >>> report.summary()["works_created"]  # doctest: +SKIP
         12
 
@@ -274,7 +282,9 @@ def apply_plan(
     :param plan: Plan from :func:`load_plan`.
     :param metadata: Cache-aware metadata API whose ``batch`` owns each book's transaction.
     :param catalog: Catalog used for read-only lookups.
-    :param database: Database whose macros attach files inside the transaction.
+    :param database: Database whose macros run on each book's transaction.
+    :param storage: StorageManager that links each Item to its file's Asset inside
+        the book's transaction.
     :param plan_path: Where the plan came from, for the report.
     :param limit: Optional maximum number of books to create.
     :param progress: Optional callback receiving books done and books planned.
@@ -282,7 +292,11 @@ def apply_plan(
     """
     store = dict(plan["store"])
     writer = _BookWriter(
-        metadata=metadata, catalog=catalog, database=database, store=store
+        metadata=metadata,
+        catalog=catalog,
+        database=database,
+        storage=storage,
+        store=store,
     )
     report = ApplyReport(store=store, plan_path=plan_path)
     books = list(plan["books"])
@@ -382,30 +396,41 @@ class _BookWriter:
     Check and write planned books against one catalogue and Store.
 
     Example:
-        >>> _BookWriter(metadata=api, catalog=catalog, database=db, store={"store_id": 1}).apply(book)  # doctest: +SKIP
+        >>> _BookWriter(metadata=api, catalog=catalog, database=db, storage=storage, store={"store_id": 1}).apply(book)  # doctest: +SKIP
     """
 
     def __init__(
-        self, *, metadata: Any, catalog: Any, database: Any, store: Mapping[str, Any]
+        self,
+        *,
+        metadata: Any,
+        catalog: Any,
+        database: Any,
+        storage: Any,
+        store: Mapping[str, Any],
     ) -> None:
         """
-        Bind the write API, lookups, database and the plan's Store.
+        Bind the write API, lookups, database, storage and the plan's Store.
 
         Example:
-            >>> _BookWriter(metadata=None, catalog=None, database=None, store={"store_id": 1})._store_id
+            >>> _BookWriter(metadata=None, catalog=None, database=None, storage=None, store={"store_id": 1})._store_id
             1
 
 
         :param metadata: Cache-aware metadata API.
         :param catalog: Catalog for lookups.
         :param database: Database whose macros run on the transaction's connection.
+        :param storage: StorageManager holding the Store's Replicas and the Item links.
         :param store: The plan's Store row.
         :return: None.
         """
         self._metadata = metadata
         self._catalog = catalog
         self._database = database
+        self._storage = storage
         self._store_id = int(store["store_id"])
+        self._store_ref = (
+            UUID(str(store["store_uuid"])) if store.get("store_uuid") else None
+        )
         self._store_name = str(store.get("store_name") or "")
 
     def apply(self, book: Mapping[str, Any]) -> AppliedBook:
@@ -490,9 +515,7 @@ class _BookWriter:
             self._attach_manifestation_values(api, manifestation_id, publisher, facts)
         file_ids = [file_id for _facts, file_id in formats]
         for file_id, item_id in zip(file_ids, item_ids, strict=True):
-            self._database.macros.update_row(
-                "files", file_id, {"file_item_id": item_id}
-            )
+            attach(self._storage, item_id, file_id)
         return _book_result(
             book,
             OUTCOME_CREATED,
@@ -510,6 +533,9 @@ class _BookWriter:
         """
         Confirm every planned file is still registered, unmoved and unattached.
 
+        A file is its Asset: it is still in the Store while a readable Replica of
+        that Asset is, and it has moved when none of them has the planned key.
+
         Example:
             >>> writer._checked_formats(book)  # doctest: +SKIP
 
@@ -522,19 +548,18 @@ class _BookWriter:
         for facts in _list(book, "formats"):
             planned = dict(facts.get("file") or {})
             file_id = int(planned["file_id"])
-            row = self._database.macros.get_row("files", file_id)
-            if row is None:
+            keys = replica_keys(self._storage, file_id, self._store_ref)
+            if not keys:
+                if replica_keys(self._storage, file_id):
+                    raise _SkipBook(
+                        f"file {file_id} is no longer in Store {self._store_id}"
+                    )
                 raise _SkipBook(f"file {file_id} is no longer registered")
-            if row.get("file_store_id") != self._store_id:
-                raise _SkipBook(
-                    f"file {file_id} is no longer in Store {self._store_id}"
-                )
-            if row.get("file_storage_key") != planned.get("storage_key"):
+            if planned.get("storage_key") not in keys:
                 raise _SkipBook(f"file {file_id} has moved")
-            if row.get("file_item_id") is not None:
-                raise _SkipBook(
-                    f"file {file_id} is already attached to Item {row['file_item_id']}"
-                )
+            item_id = linked_item(self._database, file_id)
+            if item_id is not None:
+                raise _SkipBook(f"file {file_id} is already attached to Item {item_id}")
             checked.append((facts, file_id))
         return checked
 
