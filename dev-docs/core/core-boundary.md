@@ -83,6 +83,49 @@ serializes every command and almost every query, and only job waits and results
 skip it (see [job waiting](../jobs/core-wait-dispatch.md)). That is safe, but a
 long command blocks everything else until it finishes.
 
+## What we take from VLC
+
+VLC's architecture is a good model for most of this. It is a long-lived core that
+several front ends drive at once. Its media library, an SQLite catalogue filled
+in the background, has already hit the problem we are designing around.
+
+**What we take:**
+- **A core with one public API.** VLC keeps its internals (libvlccore) behind
+  libvlc, the one API that every front end and embedding program uses. That is
+  Core and its client protocol.
+- **Front ends attach to one running core,** and several can run at once: the
+  Qt GUI, the web interface and the remote-control interfaces all drive the
+  same player. Here that is one Core, with the terminal, the web surfaces and the
+  GUI attached together.
+- **One instance.** In VLC's single-instance mode, a second launch hands its
+  request to the running VLC and exits. That is CB-05: a second Core is refused,
+  and its caller connects to the first.
+- **Plugins chosen by what they can do,** with a priority score when several can.
+  The Provider work in #237–#239 already has this shape.
+- **Threads owned by the core,** with defined hand-offs between stages. Here
+  those are Core-owned jobs.
+
+**The warning:** VLC's media library found that heavy background writes during
+indexing delayed the reads its interface needed. The fix was to give the
+interface's get and list requests priority over the indexer's writes
+([vlc!207](https://code.videolan.org/videolan/vlc/-/merge_requests/207)). Ingest
+running while someone browses will hit the same thing. That is why writes go in
+bounded steps and why reads that don't wait (CB-06) are part of the plan.
+
+**What we don't take:**
+- **Plugins in the core's process with full access to its internals.** In VLC a
+  faulty demuxer takes the whole player down, and file parsers are where most of
+  its security bugs have been. LiuXin also parses untrusted archive files, which is
+  why its readers run in worker processes. Plugins should get a restricted client
+  even when they are loaded into Core's process; that is the proposed answer to
+  question 1.
+- **Untyped shared state wired together with callbacks.** VLC's objects carry
+  string-named variables with callbacks attached. That is hard to follow and
+  prone to lock-ordering bugs. Core keeps named operations and typed events.
+- **A single instance that only forwards "open these files",** over a different
+  channel on each platform. Clients of a running Core need the whole client
+  protocol, over one transport.
+
 ## Where main stands
 
 As of 2026-11-30:
@@ -132,7 +175,8 @@ lands.
     allowance for workers Core itself started.
 - **CB-06, reads that don't wait.** Serve read queries from a committed snapshot
   while a write job runs. This needs a cache design that lets readers continue
-  during a catch-up.
+  during a catch-up. VLC's media library needed the same thing (see
+  [What we take from VLC](#what-we-take-from-vlc)).
 - **CB-07, boundary checks.** An import rule that stops surfaces, workers and
   plugins importing LibraryServices, the database or the caches, added to the
   [layer-direction ratchet](../architectural_reviews/layer-direction-ratchet.md).
@@ -140,7 +184,8 @@ lands.
 ## Questions to settle
 
 1. **Plugins and Providers.** Are they outside Core even when loaded into its
-   process, so they only ever get a scoped client?
+   process, so they only ever get a scoped client? Proposed answer: yes, for the
+   reasons in [What we take from VLC](#what-we-take-from-vlc).
 2. **Offline tools.** Should restore, upgrade and recovery tools take the same
    ownership lock, and so run only when no Core is running? Or should they always
    go through a Core in a [maintenance mode](../databases/maintenance-modes.md)?
