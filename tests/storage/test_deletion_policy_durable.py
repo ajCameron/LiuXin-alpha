@@ -212,15 +212,19 @@ def test_failed_reservation_rolls_back_before_external_effects(
 @pytest.mark.parametrize("route", ["core", "cli"])
 @pytest.mark.parametrize("failure", ["protected", "lost_acknowledgement"])
 def test_core_and_cli_preserve_manager_refusals_and_recovery(
-    durable_owners, monkeypatch, capsys, route, failure
+    durable_owners, monkeypatch, capsys, tmp_path, route, failure
 ):
-    """Use the real Core endpoint and CLI handler over the same manager policy owner."""
+    """Use the real Core endpoint and CLI handler over the same manager policy owner.
+
+    Evacuation is a durable workflow, so it runs on an owned Core's ledger worker,
+    which opens its own manager and Stores; failures are injected on the Store class.
+    """
     import argparse
     import json
     from contextlib import nullcontext
 
-    from LiuXin_alpha.core import CoreRuntime
-    from LiuXin_alpha.library import Library
+    from LiuXin_alpha.core.factory import create_core
+    from LiuXin_alpha.surfaces.cli.common import complete_command
     from LiuXin_alpha.surfaces.cli.storage_commands import administration
 
     first, _second, replica, other = durable_owners
@@ -239,22 +243,43 @@ def test_core_and_cli_preserve_manager_refusals_and_recovery(
             source_replica_id=replica.replica_id,
         )
     else:
-        original = source.delete
+        original = FilesystemStore.delete
+        source_ref = source.store_ref
 
-        def lost_acknowledgement(location, **kwargs):
+        def lost_acknowledgement(self, location, **kwargs):
             """Fail after physical deletion so a truthful recovery receipt is required."""
-            original(location, **kwargs)
-            raise OSError("acknowledgement lost")
+            original(self, location, **kwargs)
+            if self.store_ref == source_ref:
+                raise OSError("acknowledgement lost")
 
-        monkeypatch.setattr(source, "delete", lost_acknowledgement)
-    with CoreRuntime(library=Library(database=first.db, storage=first)) as runtime:
+        monkeypatch.setattr(FilesystemStore, "delete", lost_acknowledgement)
+    schema = getattr(first.db.driver, "schema", None)
+    if schema:
+        connection = {
+            "db_type": "PostgreSQL",
+            "database_metadata": {
+                "postgres_url": os.environ["LIUXIN_TEST_POSTGRES_URL"].strip(),
+                "schema": schema,
+            },
+            "durable_job_path": tmp_path / "jobs.sqlite",
+        }
+    else:
+        connection = {
+            "database_path": tmp_path / "catalog.sqlite",
+            "db_type": "SQLite",
+        }
+    with create_core(
+        **connection, enable_storage_manager=True, enable_maintenance=False
+    ) as runtime:
         if route == "core":
-            result = runtime.command(
+            result = complete_command(
+                runtime,
                 "storage.store.evacuate.apply",
                 {
                     "store": source.configuration.store_name,
                     "destination_store": destination.configuration.store_name,
                 },
+                argparse.Namespace(wait_timeout=60.0, poll_interval=0.05),
             )
         else:
             monkeypatch.setattr(
@@ -272,6 +297,8 @@ def test_core_and_cli_preserve_manager_refusals_and_recovery(
                     max_transfer_gib=1,
                     keep_source_bytes=False,
                     yes=True,
+                    wait_timeout=60.0,
+                    poll_interval=0.05,
                 )
             )
             result = json.loads(capsys.readouterr().out)

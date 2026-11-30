@@ -24,10 +24,10 @@ from LiuXin_alpha.core.program_services import (
     ingest,
     maintenance,
     metadata,
+    plugins,
     preferences,
     plugin_preferences,
     providers,
-    plugins,
     schema,
     storage_evacuation,
     storage_integrity,
@@ -340,6 +340,8 @@ class CoreProgramAPI:
 
     ingest_formats = staticmethod(ingest.ingest_formats)
     ingest_disk_start = staticmethod(ingest.ingest_disk_start)
+    ingest_metadata_apply = staticmethod(ingest.ingest_metadata_apply)
+    ingest_metadata_plan_start = staticmethod(ingest.ingest_metadata_plan_start)
     ingest_remote_html_start = staticmethod(ingest.ingest_remote_html_start)
     ingest_web_start = staticmethod(ingest.ingest_web_start)
     ingest_web_files = staticmethod(ingest.ingest_web_files)

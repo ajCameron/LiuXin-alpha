@@ -655,6 +655,46 @@ class ContentWorkflowsHandlers(Protocol):
         """
         ...
 
+    def ingest_metadata_apply(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Write a reviewed metadata plan into the catalogue, one book per transaction.
+
+        See :func:`LiuXin_alpha.core.program_services.ingest.ingest_metadata_apply`
+        for the maintained implementation's checks and failure boundaries.
+
+        Example:
+            >>> result = handler.ingest_metadata_apply(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying the metadata API, Catalog and database.
+        :param command: Command with plan_path and optional store_id, limit, report_path and books_in_result.
+        :return: Summary, report path, and samples of created and problem books, plus every book when asked.
+        :raises CoreDispatchError: If the plan cannot be read, is for another Store, or limit is not a positive integer.
+        """
+        ...
+
+    def ingest_metadata_plan_start(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Submit a read-only plan of the books a Store's unattached files would add.
+
+        See :func:`LiuXin_alpha.core.program_services.ingest.ingest_metadata_plan_start`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.ingest_metadata_plan_start(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying a path-backed database identity and job manager.
+        :param command: Command with store_id and optional extensions, limit, max_file_mb, report_path, progress_output, after_folder, first_index, stream and batch, plus shared job fields.
+        :return: run_ingest_metadata_plan_job submission receipt.
+        :raises CoreDispatchError: If store_id, limit, max_file_mb, first_index or batch is not a positive integer, stream is not a plain name, or no database path is available.
+        """
+        ...
+
     def ingest_remote_html_start(
         self, runtime: CoreRuntime, command: CoreCommand
     ) -> Mapping[str, object]:
@@ -793,7 +833,8 @@ class ContentWorkflowsHandlers(Protocol):
         :param runtime: Runtime supplying optional Item metadata hydration; arbitrary supplied paths are not confined here.
         :param command: Command with path or base64, optional/inferred file_type, and item_id or metadata for the writer.
         :return: Type, path-or-None, rewritten bytes for byte input or content=None for path input, byte size, and updated=True.
-        :raises CoreDispatchError: For input/type/base64/metadata validation, unavailable writers, or collected writer failures.
+        :raises CoreDispatchError: For input/type/base64/metadata validation, unavailable writers, collected writer
+            failures (the file is then unchanged), or a file that changed while being rewritten.
         """
         ...
 

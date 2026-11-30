@@ -31,12 +31,16 @@ def bounded_values(values: Iterable[Any], *, maximum: int = SCAN_ROWS) -> list[A
 def bounded_table_rows(
     source: Any, table: str, *, maximum: int = SCAN_ROWS
 ) -> list[Any]:
-    """Bound legacy table hydration, preferring the owner's lazy row iterator.
+    """Bound legacy table hydration.
 
-    An available count rejects oversized tables before materialization. Minimal
-    injected read sources can omit the count and are still bounded on consumption.
+    An available count rejects oversized tables before materialization, then the
+    table is read as one list: the same rows the count covers, sentinel rows
+    included. The lazy row iterator skips IDs at or below zero, so it is used only
+    for minimal injected read sources without a count, which are still bounded on
+    consumption.
     """
     count = getattr(source, "get_record_count", None)
+    lazy = not callable(count)
     if callable(count):
         total = count(table)
         if type(total) is not int or total < 0:
@@ -48,7 +52,7 @@ def bounded_table_rows(
                 details={"table": table, "max_rows": maximum},
             )
     try:
-        values = source.get_all_rows(table, iterator_return=True)
+        values = source.get_all_rows(table, iterator_return=lazy)
     except TypeError:
         values = source.get_all_rows(table)
     return bounded_values(values, maximum=maximum)

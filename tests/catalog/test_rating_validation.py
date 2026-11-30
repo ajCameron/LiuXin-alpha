@@ -10,7 +10,7 @@ import pytest
 from LiuXin_alpha.catalog.api.common import MetadataCandidate
 from LiuXin_alpha.catalog.row_mutations import create_row, persist_row
 from LiuXin_alpha.core.authorization import CoreTransportPolicy
-from LiuXin_alpha.core.errors import CoreHandlerError
+from LiuXin_alpha.core.errors import CoreDispatchError, CoreHandlerError
 from LiuXin_alpha.core.proxies.remote import RemoteCoreClient, RemoteProxyError
 from LiuXin_alpha.core.transport.http import CoreHttpDaemon
 from tests.catalog.test_write_boundary_parity import write_runtime as write_runtime
@@ -43,7 +43,8 @@ def test_rating_creation_routes_reject_invalid_pairs_without_writes(
                 "catalog.entity.create", {"repository": "ratings", "data": data}
             ),
         ):
-            with pytest.raises((ValueError, CoreHandlerError)):
+            # Non-finite JSON is rejected before dispatch, the rest by the handler.
+            with pytest.raises((ValueError, CoreDispatchError, CoreHandlerError)):
                 operation()
             assert db.macros.get_rows("ratings") == before
 
