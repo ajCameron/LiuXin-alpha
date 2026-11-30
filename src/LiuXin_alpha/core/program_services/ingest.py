@@ -10,6 +10,7 @@ validate that submitted paths/URLs are reachable.
 from __future__ import annotations
 
 import json
+import re
 from typing import TYPE_CHECKING, Any
 
 from LiuXin_alpha.core.errors import CoreDispatchError
@@ -18,7 +19,9 @@ from LiuXin_alpha.core.program_services.payloads import (
     _database_type,
     _job_submit,
     _mapping,
+    _optional_int,
     _payload,
+    _required_int,
     _required_text,
     _text_list,
 )
@@ -27,6 +30,9 @@ if TYPE_CHECKING:
     from LiuXin_alpha.core.commands import CoreCommand
     from LiuXin_alpha.core.queries import CoreQuery
     from LiuXin_alpha.core.runtime import CoreRuntime
+
+# A stream's name becomes one folder under ``ingest-plans``.
+_STREAM_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 
 
 def ingest_formats(runtime: CoreRuntime, query: CoreQuery) -> dict[str, Any]:
@@ -101,6 +107,134 @@ def ingest_disk_start(
         function_name="run_ingest_disk_job",
         kwargs=kwargs,
         default_label="ingest disk",
+    )
+
+
+def ingest_metadata_plan_start(
+    runtime: CoreRuntime,
+    command: CoreCommand,
+) -> dict[str, Any]:
+    """
+    Submit a read-only plan of the books a Store's unattached files would add.
+
+    The job reads each file's embedded metadata through its Store, matches it
+    against the catalogue and writes the plan as JSON; it creates no records.
+    Without ``report_path`` the plan goes to an ``ingest-plans`` folder beside
+    the catalogue; a stream's batch goes to ``ingest-plans/<stream>/``. A stream
+    plans one batch of whole folders after ``after_folder``, numbering its books
+    from ``first_index``. Store existence and file readability are checked by
+    the job.
+
+    Example:
+        >>> receipt = ingest_metadata_plan_start(runtime, command)  # doctest: +SKIP
+
+
+    :param runtime: Runtime supplying a path-backed database identity and job manager.
+    :param command: Command with store_id and optional extensions, limit, max_file_mb, report_path, progress_output, after_folder, first_index, stream and batch, plus shared job fields.
+    :return: run_ingest_metadata_plan_job submission receipt.
+    :raises CoreDispatchError: If store_id, limit, max_file_mb, first_index or batch is not a positive integer, stream is not a plain name, or no database path is available.
+    """
+    payload = _payload(command)
+    store_id = _required_int(payload, "store_id")
+    if store_id < 1:
+        raise CoreDispatchError("`store_id` must be >= 1.")
+    max_file_mb = _optional_int(payload, "max_file_mb", minimum=1)
+    report_path = str(payload.get("report_path") or "").strip() or None
+    after_folder = payload.get("after_folder")
+    stream = str(payload.get("stream") or "").strip() or None
+    if stream is not None and not _STREAM_NAME.fullmatch(stream):
+        raise CoreDispatchError(
+            "`stream` must be a plain name of letters, digits, dots, dashes or underscores."
+        )
+    kwargs = {
+        "database_path": _database_path(runtime),
+        "db_type": _database_type(runtime),
+        "store_id": store_id,
+        "extensions": (
+            _text_list(payload, "extensions")
+            if payload.get("extensions") is not None
+            else None
+        ),
+        "limit": _optional_int(payload, "limit", minimum=1),
+        "max_bytes": None if max_file_mb is None else max_file_mb * 1024 * 1024,
+        "report_path": report_path,
+        "progress_output": bool(payload.get("progress_output", True)),
+        "after_folder": None if after_folder is None else str(after_folder),
+        "first_index": _optional_int(payload, "first_index", minimum=1) or 1,
+        "stream": stream,
+        "batch": _optional_int(payload, "batch", minimum=1),
+    }
+    return _job_submit(
+        runtime,
+        payload,
+        function_name="run_ingest_metadata_plan_job",
+        kwargs=kwargs,
+        default_label=f"ingest metadata plan store {store_id}",
+    )
+
+
+def ingest_metadata_apply(
+    runtime: CoreRuntime,
+    command: CoreCommand,
+) -> dict[str, Any]:
+    """
+    Write a reviewed metadata plan into the catalogue, one book per transaction.
+
+    This runs in the Core process, which owns the cache: each book is one
+    metadata batch that rolls back on failure and reconciles once. Every planned
+    decision is re-checked first; books whose files or reused names changed are
+    skipped and reported. The full report goes beside the plan unless report_path
+    is given. With books_in_result the result also lists every book, as a stream
+    shows them.
+
+    Example:
+        >>> result = ingest_metadata_apply(runtime, command)  # doctest: +SKIP
+
+
+    :param runtime: Runtime supplying the metadata API, Catalog and database.
+    :param command: Command with plan_path and optional store_id, limit, report_path and books_in_result.
+    :return: Summary, report path, and samples of created and problem books, plus every book when asked.
+    :raises CoreDispatchError: If the plan cannot be read, is for another Store, or limit is not a positive integer.
+    """
+    from pathlib import Path
+
+    from LiuXin_alpha.ingest.embedded_metadata import (
+        PlanError,
+        apply_plan,
+        apply_result,
+        default_report_path,
+        load_plan,
+        write_report,
+    )
+
+    payload = _payload(command)
+    plan_path = _required_text(payload, "plan_path")
+    store_id = _optional_int(payload, "store_id", minimum=1)
+    limit = _optional_int(payload, "limit", minimum=1)
+    report_path = str(payload.get("report_path") or "").strip() or None
+    try:
+        plan = load_plan(plan_path)
+    except PlanError as exc:
+        raise CoreDispatchError(str(exc)) from exc
+    planned_store = int(plan["store"]["store_id"])
+    if store_id is not None and planned_store != store_id:
+        raise CoreDispatchError(
+            f"The plan is for Store {planned_store}, not Store {store_id}."
+        )
+    services = runtime.services
+    report = apply_plan(
+        plan,
+        metadata=services.metadata,
+        catalog=services.catalog,
+        database=runtime.database,
+        plan_path=str(Path(plan_path).expanduser().resolve()),
+        limit=limit,
+    )
+    target = Path(report_path) if report_path else default_report_path(plan_path)
+    return apply_result(
+        report,
+        write_report(report, target),
+        include_books=bool(payload.get("books_in_result", False)),
     )
 
 
