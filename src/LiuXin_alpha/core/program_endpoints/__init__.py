@@ -43,6 +43,8 @@ from LiuXin_alpha.core.program_endpoints.database_schema import (
 from LiuXin_alpha.core.program_endpoints.handlers import ProgramEndpointHandlers
 from LiuXin_alpha.core.program_endpoints.plugins import (
     install_commands as install_plugin_commands,
+)
+from LiuXin_alpha.core.program_endpoints.plugins import (
     install_queries as install_plugin_queries,
 )
 from LiuXin_alpha.core.program_endpoints.providers import (

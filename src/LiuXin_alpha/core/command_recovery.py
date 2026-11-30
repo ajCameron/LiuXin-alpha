@@ -326,9 +326,14 @@ def lookup(runtime: Any, query: Any) -> dict[str, Any]:
         plugin_outcome = manager.policy.outcome(command_id)
         if plugin_outcome is not None:
             _authorize(["admin"])
-            return {"command_id": command_id, "state": plugin_outcome["state"],
-                    "effects": "committed" if plugin_outcome["state"] == "succeeded" else "unknown",
-                    "result": plugin_outcome}
+            return {
+                "command_id": command_id,
+                "state": plugin_outcome["state"],
+                "effects": "committed"
+                if plugin_outcome["state"] == "succeeded"
+                else "unknown",
+                "result": plugin_outcome,
+            }
     database = runtime.catalog.db
     schema = getattr(database.driver, "schema", None)
     active = database.macros.current_transaction_connection()
