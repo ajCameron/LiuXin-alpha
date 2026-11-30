@@ -7,6 +7,11 @@ schema revision; on an ingest run that was most of the write time. Inside a
 managed transaction the declarations are now read on that transaction's own
 connection, which also means they are seen as the transaction sees them.
 Outside one, a read still opens a connection and closes it.
+
+Every backend must never read declarations on a separate connection inside a
+transaction. On SQLite that leaves a write with only its transaction's
+connection. PostgreSQL still opens short connections for other schema reads (its
+schema fingerprint), so the whole-write counts are checked on SQLite only.
 """
 
 from __future__ import annotations
@@ -120,7 +125,7 @@ def _postgres_catalogue() -> Any:
 
 class _Tracked:
     """
-    Wrap a connection to record whether it was closed.
+    Wrap a connection to record whether it was closed and what it was asked to run.
 
     Example:
         >>> _Tracked(object()).closed
@@ -141,6 +146,7 @@ class _Tracked:
         """
         self.connection = connection
         self.closed = False
+        self.statements: list[str] = []
 
     def __getattr__(self, name: str) -> Any:
         """
@@ -155,6 +161,41 @@ class _Tracked:
         :return: The real connection's attribute.
         """
         return getattr(self.connection, name)
+
+    def execute(self, sql: Any, *args: Any, **kwargs: Any) -> Any:
+        """
+        Record the statement, then run it on the real connection.
+
+        Example:
+            >>> import sqlite3
+            >>> _Tracked(sqlite3.connect(":memory:")).execute("select 1").fetchone()
+            (1,)
+
+
+        :param sql: Statement to run.
+        :param args: Positional arguments for the real ``execute``.
+        :param kwargs: Keyword arguments for the real ``execute``.
+        :return: Whatever the real ``execute`` returns.
+        """
+        self.statements.append(str(sql))
+        return self.connection.execute(sql, *args, **kwargs)
+
+    @property
+    def read_declarations(self) -> bool:
+        """
+        Say whether this connection read the normalized-identity declarations.
+
+        Example:
+            >>> _Tracked(object()).read_declarations
+            False
+
+
+        :return: True if any statement selected from ``normalized_identities``.
+        """
+        return any(
+            "from normalized_identities" in " ".join(statement.lower().split())
+            for statement in self.statements
+        )
 
     def close(self) -> None:
         """
@@ -203,11 +244,26 @@ def _count_connections(db: Any, monkeypatch: pytest.MonkeyPatch) -> list[_Tracke
     return opened
 
 
+def _is_postgres(db: Any) -> bool:
+    """
+    Say whether a Database runs on the PostgreSQL driver.
+
+    Example:
+        >>> _is_postgres(db)  # doctest: +SKIP
+        False
+
+
+    :param db: Open Database.
+    :return: True for PostgreSQL.
+    """
+    return "PostgreSQL" in type(db.driver).__module__
+
+
 def test_declaration_reads_borrow_the_active_transaction(
     db: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    Inside a managed transaction both readers open nothing and agree with a read outside it.
+    Inside a managed transaction no other connection reads declarations, and both readers agree with a read outside it.
 
     Example:
         python -m pytest -q tests/databases/test_normalized_identity_connections.py
@@ -222,7 +278,9 @@ def test_declaration_reads_borrow_the_active_transaction(
         opened = _count_connections(db, monkeypatch)
         inside = tuple(db.driver.direct_iter_normalized_identity_specs())
         tags = db.driver.direct_get_normalized_identity_spec("tags", "tag")
-        assert opened == []
+        assert not [connection for connection in opened if connection.read_declarations]
+        if not _is_postgres(db):
+            assert opened == []
     assert inside == outside
     assert tags is not None and tags in inside
 
@@ -231,7 +289,7 @@ def test_declaration_reads_outside_a_transaction_close_their_connection(
     db: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    Without a transaction each read opens one connection and closes it.
+    Without a transaction each read opens its own connection for the declarations and closes it.
 
     Example:
         python -m pytest -q tests/databases/test_normalized_identity_connections.py
@@ -247,8 +305,11 @@ def test_declaration_reads_outside_a_transaction_close_their_connection(
 
     assert [item.table for item in specs] == ["tags"]
     assert spec == specs[0]
-    assert len(opened) == 2
-    assert all(connection.closed for connection in opened)
+    readers = [connection for connection in opened if connection.read_declarations]
+    assert len(readers) == 2
+    assert all(connection.closed for connection in readers)
+    if not _is_postgres(db):
+        assert opened == readers
 
 
 def test_declarations_are_read_as_the_transaction_sees_them(db: Any) -> None:
@@ -282,7 +343,7 @@ def test_a_catalogue_write_opens_only_its_own_connection(
     db: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    Writing a WEMI stack with a tag through the metadata API opens one connection, its transaction's.
+    Writing a WEMI stack with a tag reads declarations only on its transaction; on SQLite that is its one connection.
 
     Example:
         python -m pytest -q tests/databases/test_normalized_identity_connections.py
@@ -319,4 +380,8 @@ def test_a_catalogue_write_opens_only_its_own_connection(
     work = api.batch(write).result
 
     assert work > 0
-    assert len(opened) == 1
+    assert (
+        len([connection for connection in opened if connection.read_declarations]) == 1
+    )
+    if not _is_postgres(db):
+        assert len(opened) == 1
