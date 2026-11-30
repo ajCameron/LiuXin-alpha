@@ -129,7 +129,7 @@ class FileFacts:
     :ivar tags: Tag names in file order.
     :ivar series: Series name, or None.
     :ivar series_index: Position in the series, or None.
-    :ivar has_comments: Whether a description was present.
+    :ivar comments: The description, as the file holds it (often HTML), or None.
     :ivar cover: ``(image extension, byte count)`` of an embedded cover, or None.
     :ivar notes: Flags raised while normalising this file.
     """
@@ -146,7 +146,7 @@ class FileFacts:
     tags: tuple[str, ...] = ()
     series: str | None = None
     series_index: float | None = None
-    has_comments: bool = False
+    comments: str | None = None
     cover: tuple[str, int] | None = None
     notes: tuple[str, ...] = ()
 
@@ -174,7 +174,7 @@ class FileFacts:
             "tags": list(self.tags),
             "series": self.series,
             "series_index": self.series_index,
-            "has_comments": self.has_comments,
+            "comments": self.comments,
             "cover": (
                 None
                 if self.cover is None
@@ -324,7 +324,8 @@ class PlannedBook:
     Describe one book the write phase would create, with its formats.
 
     The first file supplies the book-level values; every file becomes its own
-    Manifestation and Item under one Work and Expression.
+    Manifestation and Item under one Work and Expression. In the JSON plan each
+    book carries ``"action": "create"``; a reviewer can change it to ``"skip"``.
 
     Example:
         >>> book = PlannedBook(1, (FileFacts(IngestFile(1, "a.epub", "epub"), title="A"),))
@@ -383,6 +384,7 @@ class PlannedBook:
         primary = self.files[0]
         return {
             "index": self.index,
+            "action": "create",
             "title": primary.title,
             "pubdate": primary.pubdate,
             "series_index": primary.series_index,
@@ -411,9 +413,11 @@ class MetadataIngestPlan:
 
     :ivar store: Store id, name, kind and root URI.
     :ivar skipped: Counts of registered files not read, by reason.
-    :ivar books: Planned books in Store-key order.
+    :ivar books: Planned books in folder order.
     :ivar failures: Files that could not be read.
     :ivar files_read: Number of files read successfully.
+    :ivar after_folder: Folder this run started after, or None from the start.
+    :ivar last_folder: Folder of the last file chosen, or None when none was.
     """
 
     store: dict[str, Any]
@@ -421,6 +425,8 @@ class MetadataIngestPlan:
     books: list[PlannedBook] = field(default_factory=list)
     failures: list[FileFailure] = field(default_factory=list)
     files_read: int = 0
+    after_folder: str | None = None
+    last_folder: str | None = None
 
     def summary(self) -> dict[str, Any]:
         """
@@ -460,14 +466,18 @@ class MetadataIngestPlan:
 
         Example:
             >>> sorted(MetadataIngestPlan(store={}).to_dict())
-            ['books', 'dry_run', 'failures', 'store', 'summary']
+            ['books', 'dry_run', 'failures', 'selection', 'store', 'summary']
 
 
-        :return: Store, summary, every book and every failure.
+        :return: Store, the folders covered, summary, every book and every failure.
         """
         return {
             "dry_run": True,
             "store": dict(self.store),
+            "selection": {
+                "after_folder": self.after_folder,
+                "last_folder": self.last_folder,
+            },
             "summary": self.summary(),
             "books": [book.to_dict() for book in self.books],
             "failures": [failure.to_dict() for failure in self.failures],
