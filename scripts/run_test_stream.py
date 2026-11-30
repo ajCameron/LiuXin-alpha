@@ -45,6 +45,7 @@ SMOKE_SENTINELS_BY_AREA = {
     "jobs": "tests/jobs/test_jobs_repository.py",
     "library": "tests/library/test_unified_library.py",
     "preferences": "tests/preferences/test_preferences_regression.py",
+    "providers": "tests/providers/test_contract.py",
     "storage": "tests/storage/api/test_placement_hints_api.py",
     "surfaces": "tests/surfaces/test_catalog_api.py",
 }

@@ -701,7 +701,7 @@ def test_program_protocol_documentation_matches_its_service_owners() -> None:
                 inspect.signature(owner).parameters
             )
             checked += 1
-    assert checked == 94
+    assert checked == 96
     for name, alias in vars(CoreProgramAPI).items():
         if isinstance(alias, staticmethod):
             function = getattr(CoreProgramAPI, name)
