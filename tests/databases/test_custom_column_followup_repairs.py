@@ -12,6 +12,7 @@ from LiuXin_alpha.configuration import current_preferences
 from LiuXin_alpha.core.commands import CoreCommand
 from LiuXin_alpha.core.errors import CoreHandlerError
 from LiuXin_alpha.core.runtime import CoreRuntime
+from LiuXin_alpha.databases import command_journal
 from LiuXin_alpha.databases.custom_columns import (
     CustomFieldService,
 )
@@ -42,6 +43,16 @@ def _runtime(db):
         library=SimpleNamespace(database=db, storage=None),
         preferences=current_preferences(),
     )
+
+
+def _install_command_journal(db):
+    """Create Core's command journal before a schema-wide fingerprint is taken.
+
+    A rejected Core command retains its failed outcome, and the first command
+    installs the journal table, so its DDL would otherwise read as a field change.
+    """
+    with db.macros.transaction() as conn:
+        command_journal.install(conn, getattr(db.driver, "schema", None))
 
 
 def _metadata_edit(db, route, number, **changes):
@@ -80,6 +91,8 @@ def test_unsupported_storage_retirement_is_rejected(db, route, schema):
     service = CustomFieldService(db)
     notices = []
     service.subscribe(notices.append)
+    if route == "core":
+        _install_command_journal(db)
     with service.read() as conn:
         before = service.repository.fingerprint(conn)
     if route == "native":
@@ -125,6 +138,8 @@ def test_native_metadata_routes_preserve_enum_values_and_revisions(native, route
     )
     service.set_value(owner, field.id, "Ready")
     original = service.get_field(field.id)
+    if route != "wrapper":
+        _install_command_journal(service.db)
     with service.read() as conn:
         before = service.repository.fingerprint(conn)
     error = CustomFieldError if route == "wrapper" else CoreHandlerError

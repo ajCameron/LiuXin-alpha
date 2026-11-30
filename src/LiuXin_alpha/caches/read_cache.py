@@ -527,7 +527,9 @@ class ReadCache(CacheAPI):
             changed = rows.setdefault(entry.table, set())
             changed.add(entry.row_id)
             cached = main.get(entry.table)
-            id_column = getattr(cached, "id_column", None) if cached is not None else None
+            id_column = (
+                getattr(cached, "id_column", None) if cached is not None else None
+            )
             previous = (entry.old_ids or {}).get(id_column) if id_column else None
             if isinstance(previous, int):
                 changed.add(previous)
@@ -688,7 +690,10 @@ class ReadCache(CacheAPI):
         self._state = CacheState.READY
         self._catch_up_locked()
         if not (
-            self._dirty_tables or self._dirty_ids or self._dirty_links or self._dirty_fields
+            self._dirty_tables
+            or self._dirty_ids
+            or self._dirty_links
+            or self._dirty_fields
         ):
             return True
         self._state = CacheState.DIRTY

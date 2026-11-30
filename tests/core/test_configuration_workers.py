@@ -123,6 +123,8 @@ def test_unbound_jobs_pin_process_default_at_submission(tmp_path, monkeypatch, b
 def test_real_worker_graphs_keep_database_and_profile_together(
     tmp_path, monkeypatch, driver, backend
 ):
+    if driver == "SQLite_apsw":
+        pytest.importorskip("apsw")
     stores = [make_store(tmp_path / name) for name in ("first", "second")]
     runtimes = []
     manager = InMemoryJobManager(max_workers=1, default_backend=backend)
@@ -266,13 +268,13 @@ def test_live_postgres_profiles_reopen_their_original_schemas(
     """Use disposable schemas; exercise real spawned connections and durable reopen."""
     from uuid import uuid4
 
-    import psycopg2
-    from psycopg2 import sql
-    from psycopg2.extensions import parse_dsn
-
     url = os.environ.get("LIUXIN_TEST_POSTGRES_URL")
     if not url:
         pytest.skip("LIUXIN_TEST_POSTGRES_URL is not configured")
+    psycopg2 = pytest.importorskip("psycopg2")
+    from psycopg2 import sql
+    from psycopg2.extensions import parse_dsn
+
     service_name = "core_configuration_" + uuid4().hex
     service_file = tmp_path / "pg_service.conf"
     service_file.write_text(

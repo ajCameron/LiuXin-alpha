@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from LiuXin_alpha.catalog.duplicates import DuplicateScanLimit, find_duplicates
-from LiuXin_alpha.core.errors import CoreHandlerError
+from LiuXin_alpha.core.errors import CoreDispatchError, CoreHandlerError
 from LiuXin_alpha.core.factory import create_core
 from LiuXin_alpha.errors import DatabaseIntegrityError
 
@@ -23,6 +23,9 @@ def test_real_core_duplicate_inspection_is_scoped_bounded_and_read_only(
         create=True,
         enable_storage_manager=False,
         enable_maintenance=False,
+        # Queue delivery starts with Core by default; keep it off so the final
+        # assertion shows that read-only inspection does not start it.
+        start_jobs=False,
     ) as core:
         db, catalog = core.database, core.catalog
         ids = [
@@ -77,7 +80,8 @@ def test_real_core_duplicate_inspection_is_scoped_bounded_and_read_only(
             ({"table": "titles", "column": "title"}, "invalid_payload"),
             ({"where": []}, "invalid_payload"),
         ):
-            with pytest.raises(CoreHandlerError) as error:
+            # Declared field types fail before dispatch with the same code.
+            with pytest.raises((CoreDispatchError, CoreHandlerError)) as error:
                 core.query("maintenance.duplicates.find", {**payload, **overrides})
             assert error.value.code == code
 

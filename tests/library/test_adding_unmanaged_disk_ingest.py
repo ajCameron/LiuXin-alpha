@@ -170,21 +170,30 @@ def test_register_existing_disk_with_database_path_helper(
         database_path=provisioned.db_path,
         disk_path=disk_root,
         db_type=driver_spec.db_type,
-        compute_hash=False,
     )
 
-    assert report.inserted_files == 1
+    # Native registration records a hashed Asset and its Replica location, not a
+    # legacy files row.
+    assert report.inserted_assets == 1
+    assert report.inserted_replicas == 1
     assert report.errors == []
 
-    with Database(
-        metadata={"database_path": str(provisioned.db_path)},
+    import hashlib
+
+    from LiuXin_alpha.core.factory import create_core
+
+    with create_core(
+        database_path=provisioned.db_path,
         db_type=driver_spec.db_type,
-        create=False,
-        backup=False,
+        start_jobs=False,
+        enable_maintenance=False,
     ) as reopened:
-        files = reopened.search("files", "file_store_id", report.store_row_id)
-        assert len(files) == 1
-        assert files[0]["file_storage_key"] == "one.epub"
+        assert any(
+            digest.algorithm == "sha256"
+            and digest.value == hashlib.sha256(b"payload").hexdigest()
+            for asset in reopened.library.storage.iter_digital_asset_records()
+            for digest in asset.digests
+        )
 
 
 

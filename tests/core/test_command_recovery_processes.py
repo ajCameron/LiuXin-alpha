@@ -69,6 +69,8 @@ def launch(path, backend, mode, tmp_path, number):
 @pytest.mark.parametrize("backend", ["SQLite", "SQLite_apsw"])
 @pytest.mark.parametrize("mode", ["duplicate", "before_commit", "after_commit"])
 def test_process_duplicates_and_crashes(metadata_template, tmp_path, backend, mode):
+    if backend == "SQLite_apsw":
+        pytest.importorskip("apsw")
     path = tmp_path / "library.sqlite"
     copyfile(metadata_template, path)
     (tmp_path / "go").touch()
