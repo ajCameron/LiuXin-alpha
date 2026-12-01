@@ -333,6 +333,10 @@ class ReadCache(CacheAPI):
         A successful load also records the change-log cursor taken with it, when
         the log covers this snapshot; otherwise ``catch_up`` reloads in full.
 
+        The whole refresh also reuses one driver-verified schema scope, whose exit
+        check must succeed before READY is published. This shares schema discovery
+        across the refresh without changing its SQL transaction ownership.
+
         Example:
             A failed reload cannot leave the facade claiming a complete READY snapshot.
 
@@ -353,13 +357,22 @@ class ReadCache(CacheAPI):
         self._change_cursor = None
         self._query_engine.reset()
         try:
+            scope = None
             if final_state == CacheState.READY:
-                cursor = self._read_consistently(
-                    lambda: self._load_with_cursor(operation)
-                )
-            else:
-                cursor = None
-                operation()
+                driver = getattr(self.database, "driver", None)
+                scope = getattr(driver, "schema_read_scope", None)
+            with (
+                cast(AbstractContextManager[object], scope())
+                if callable(scope)
+                else nullcontext()
+            ):
+                if final_state == CacheState.READY:
+                    cursor = self._read_consistently(
+                        lambda: self._load_with_cursor(operation)
+                    )
+                else:
+                    cursor = None
+                    operation()
         except Exception:
             self._advance_generation()
             raise
@@ -514,7 +527,9 @@ class ReadCache(CacheAPI):
             changed = rows.setdefault(entry.table, set())
             changed.add(entry.row_id)
             cached = main.get(entry.table)
-            id_column = getattr(cached, "id_column", None) if cached is not None else None
+            id_column = (
+                getattr(cached, "id_column", None) if cached is not None else None
+            )
             previous = (entry.old_ids or {}).get(id_column) if id_column else None
             if isinstance(previous, int):
                 changed.add(previous)
@@ -675,7 +690,10 @@ class ReadCache(CacheAPI):
         self._state = CacheState.READY
         self._catch_up_locked()
         if not (
-            self._dirty_tables or self._dirty_ids or self._dirty_links or self._dirty_fields
+            self._dirty_tables
+            or self._dirty_ids
+            or self._dirty_links
+            or self._dirty_fields
         ):
             return True
         self._state = CacheState.DIRTY

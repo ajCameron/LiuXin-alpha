@@ -187,9 +187,11 @@ def _reconcile_cache(
     Inside a caller's transaction, the next read refreshes once it completes:
     from the change log, which holds the rows if it commits and nothing if it
     rolls back, or in full after a schema change. A committed change catches
-    up at once. A committed no-change write catches up only when the snapshot
+    up at once. A committed no-change write catches up when the snapshot
     lacks a row the result promises exists, such as a Tag that exact reuse
-    found after another connection created it.
+    found after another connection created it. Otherwise it still settles any
+    dirty state a caught child rollback left behind, so the receipt never calls
+    a dirty cache current.
 
     Example:
         ``_reconcile_cache(cache, pending=False, changed=True, schema_changed=False, promised=None)``
@@ -227,6 +229,11 @@ def _reconcile_cache(
         and _snapshot_lacks(cache, promised())
     ):
         cache.catch_up()
+    elif not pending:
+        # A caught child rollback can leave a conservative dirty guard even
+        # when no successful child changed canonical data. Retire it before
+        # describing this cache as current.
+        cache._refresh_dirty()
 
 
 class MetadataAPI:

@@ -124,6 +124,125 @@ def test_batch_commit_refresh_failure_retains_aggregate_result(
 
 
 @pytest.mark.parametrize("mode", MODES)
+def test_caught_nested_rollback_does_not_claim_a_dirty_cache_is_current(
+    metadata_db, mode
+):
+    from LiuXin_alpha.caches.api import CacheState
+
+    api, cache = service(metadata_db, mode)
+    identity = api.works.create({"title": "Retained"}).result
+
+    def rolled_back(inner):
+        inner.works.update(identity, {"title": "Discarded"})
+        raise ValueError("discard this nested edit")
+
+    def outer(metadata):
+        with pytest.raises(ValueError, match="discard"):
+            metadata.batch(rolled_back)
+        return identity
+
+    receipt = api.batch(outer)
+    assert not receipt.changed
+    assert receipt.persistence == "committed"
+    if cache is not None:
+        assert receipt.cache == "current"
+        assert cache.state is CacheState.READY
+    assert api.works.require(identity).work.work_title == "Retained"
+    if cache is not None:
+        cache.close()
+
+
+def test_caught_nested_rollback_refresh_failure_retains_unchanged_result(
+    metadata_db, monkeypatch
+):
+    api, cache = service(metadata_db, "schema_backed")
+    identity = api.works.create({"title": "Retained"}).result
+
+    def rolled_back(inner):
+        inner.works.update(identity, {"title": "Discarded"})
+        raise ValueError("discard this nested edit")
+
+    def fail_refresh(*_args, **_kwargs):
+        raise OSError("refresh after rollback failed")
+
+    def outer(metadata):
+        with pytest.raises(ValueError, match="discard"):
+            metadata.batch(rolled_back)
+        # The discarded child left a change-log catch-up pending. Fail it and the
+        # full-reload fallbacks, so the outer receipt must not call the cache current.
+        patch.setattr(cache, "_catch_up_locked", fail_refresh)
+        patch.setattr(cache.storage, "reload", fail_refresh)
+        patch.setattr(cache.storage, "reload_data", fail_refresh)
+        return identity
+
+    with monkeypatch.context() as patch:
+        with pytest.raises(MetadataReconciliationError) as error:
+            api.batch(outer)
+    receipt = error.value.receipt
+    assert receipt.result == identity and not receipt.changed
+    assert receipt.persistence == "committed" and receipt.cache == "dirty"
+    assert api.works.require(identity).work.work_title == "Retained"
+    cache.close()
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_nested_schema_change_keeps_full_publication(metadata_db, mode, monkeypatch):
+    api, cache = service(metadata_db, mode)
+    calls = []
+    if cache is not None:
+        # Count full reloads with schema discovery: the change-log catch-up runs
+        # them through the storage backend rather than the facade's reload().
+        reload = cache.storage.reload
+
+        def publish(*args, **kwargs):
+            calls.append(True)
+            return reload(*args, **kwargs)
+
+        monkeypatch.setattr(cache.storage, "reload", publish)
+    definition = api.batch(
+        lambda outer: (
+            outer.batch(
+                lambda inner: (
+                    inner.custom_fields.create_field("works", "batch_field").result
+                )
+            ).result
+        )
+    ).result
+    assert api.custom_fields.get_field(("works", "batch_field")).id == definition.id
+    if cache is not None:
+        assert len(calls) == 1
+        cache.close()
+
+
+@pytest.mark.parametrize("mode", ("schema_backed", "numpy_vectorized"))
+def test_scalar_batch_repairs_rows_and_projections_without_full_refresh(
+    metadata_db, mode, monkeypatch
+):
+    api, cache = service(metadata_db, mode)
+    work = api.works.create({"title": "Before"}).result
+    assert api.works.require(work).work.work_title == "Before"
+
+    def forbid():
+        raise AssertionError("scalar edit rebuilt the whole cache")
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(cache, "reload", forbid)
+        scoped.setattr(cache, "reload_data", forbid)
+        receipt = api.batch(
+            lambda outer: (
+                outer.batch(
+                    lambda inner: inner.works.update(work, {"title": "After"}).result
+                ).result
+            )
+        )
+        assert receipt.cache == "current"
+        assert api.works.require(work).work.work_title == "After"
+        assert [ref.entity_id for ref in api.search.find("work.title:After")] == [work]
+        assert not api.search.find("work.title:Before")
+    cache.close()
+
+
+@pytest.mark.parametrize("mode", MODES)
 @pytest.mark.parametrize("metadata_db", ("SQLite", "SQLite_apsw"), indirect=True)
 def test_optimistic_edits_use_authoritative_metadata_and_detect_relationship_changes(
     metadata_db, mode

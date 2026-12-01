@@ -17,6 +17,11 @@ See [next tasks](next_tasks.md).
 | [ingest.embedded_metadata](../../src/LiuXin_alpha/ingest/embedded_metadata) | Reads a synced Store's unattached files and plans the books their embedded metadata would add, then writes a reviewed plan, or streams both in batches. | Series positions, extra languages and covers aren't stored yet. See [embedded metadata](embedded-metadata.md). |
 | [ingest.adding](../../src/LiuXin_alpha/ingest/adding.py) | Retained filename grouping and legacy Calibre-style helpers. | Some integration paths reference absent metadata APIs; importability is not operational support. |
 
+The four local-disk/rclone/wget/native-HTML `*_with_database_path` conveniences
+live in [`core.store_registration`](../../src/LiuXin_alpha/core/store_registration.py).
+Ingest and storage accept open handles; they no longer open graphs through Core
+or reexport the path helpers. See the [caller migration](../architectural_reviews/lifecycle-opening-path-review-2026-10-09.md#registration-caller-migration).
+
 ## Boundaries and recovery
 
 For a bibliographic import, turn extracted facts into an explicit metadata

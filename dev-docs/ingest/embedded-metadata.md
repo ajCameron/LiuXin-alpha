@@ -8,10 +8,14 @@ with no review in between. This is the first caller for
 
 ## What it does
 
-`sync store` registers a Store's files in `files`, but those rows have no
-`file_item_id`, so no Work, Expression, Manifestation or Item exists for them
-yet. The dry run reads each of those files' embedded metadata and plans the books
-it would add, without creating anything:
+`sync store` registers each of a Store's files as a hashed Digital Asset with a
+Replica in that Store, but no Item is linked to those Assets, so no Work,
+Expression, Manifestation or Item exists for them yet. Ingest treats each Asset
+with a readable Replica in the Store as one file: its `file_id` in a plan is the
+Asset ID, and its storage key is the Replica's key. An Asset whose bytes appear
+at several keys is one file, at its first key in sort order. The dry run reads
+each unlinked file's embedded metadata and plans the books it would add, without
+creating anything:
 
 ```text
 ingest metadata <store_id|store_name> --dry-run [--extensions epub,mobi]
@@ -166,9 +170,10 @@ log.
 
 ### Checks before each book
 
-- **Files.** Each file must still be registered in the plan's Store, at the same
-  storage key, with no Item. Otherwise the book is skipped, so applying a plan
-  twice skips what the first run attached.
+- **Files.** Each file's Asset must still have a readable Replica in the plan's
+  Store at the same storage key, and no linked Item. Otherwise the book is
+  skipped, so applying a plan twice skips what the first run attached. The Item
+  links are written inside the book's transaction, so a failed book leaves none.
 - **Reused names.** A name planned as `reuse` must still exist, or the book is
   skipped.
 - **New or ambiguous names.** These are looked up again. A unique match is
@@ -185,7 +190,7 @@ as `not_attempted`, so a large plan can be applied in runs.
 | From the plan | Written as |
 | --- | --- |
 | The book | One Work (title, sort title, creator sort) and one Expression (first language) |
-| Each format | Its own Manifestation (ebook, format, publication year and date) and Item (digital, with source path and Store name), and its file attached through `file_item_id` |
+| Each format | Its own Manifestation (ebook, format, publication year and date) and Item (digital, with source path and Store name), and its file's Asset linked to the Item as its `primary_payload` |
 | Authors | `aut` credits on the Work, in file order |
 | Publisher | `pbl` credit on every Manifestation of the book |
 | Identifiers | On each format's own Manifestation |
@@ -251,8 +256,9 @@ Books already added stay, and the book being written is rolled back. The
 summary leaves out the interrupted batch, whose apply report isn't written.
 
 The command waits for the whole stream, like `--apply`, so `--background` is
-refused. `--job-backend` and `--job-timeout-s` apply to each read job. If a read
-job fails, the stream stops and says after which folder; the summary of what was
+refused. Each read job is a durable workflow, so it needs a Core that owns the
+catalogue and its jobs ledger; `--job-backend` accepts only `durable`, and
+`--job-timeout-s` applies to each read job. If a read job fails, the stream stops and says after which folder; the summary of what was
 added is shown first.
 
 Every batch's plan and apply report are kept, in
@@ -273,7 +279,8 @@ Measured on 200 one-file books in 100 folders, against 100 existing Works:
 | Stream, `--batch 50` (the default) | 0.26 s |
 | Stream, `--batch 25` | 0.30 s |
 
-Each read job costs about 1.5 s to start and open the catalogue. A stream also
+Each read job costs about 1.5 s to start and open the catalogue. These figures
+were measured before read jobs became durable workflows and files native Assets. A stream also
 matches each batch against a catalogue that has grown during the run, so the
 Work matcher's cost (see [Known limits](#known-limits)) rises as it goes. With
 the default batch, books land every 10 to 15 seconds.
