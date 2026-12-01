@@ -11,18 +11,21 @@ import json
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote, urlparse
 
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.storage.api import Location
 from LiuXin_alpha.storage.utils.store_configuration import store_configuration_from_row
 
+if TYPE_CHECKING:
+    from LiuXin_alpha.core.runtime import CoreRuntime
+    from LiuXin_alpha.storage.api.storage_manager_api import StorageRouterAPI
+
 CHUNK_BYTES = 1024 * 1024
 
 
-# Todo: We can type manager better...
-def read_small_location(manager: Any, location: Location) -> bytes:
+def read_small_location(manager: StorageRouterAPI, location: Location) -> bytes:
     """
     Read one complete small managed resource without an unbounded byte helper.
 
@@ -70,9 +73,8 @@ def _version(stat: os.stat_result) -> str:
     return hashlib.sha256(json.dumps(facts).encode("ascii")).hexdigest()
 
 
-# Todo: We should be able to type runtime better - in utils
 def read_range(
-    runtime: Any,
+    runtime: CoreRuntime,
     *,
     kind: str,
     row: Mapping[str, Any],
@@ -111,7 +113,7 @@ def read_range(
 
 # Todo: Could be public - could be in utils
 def _read_range(
-    runtime: Any,
+    runtime: CoreRuntime,
     *,
     kind: str,
     row: Mapping[str, Any],

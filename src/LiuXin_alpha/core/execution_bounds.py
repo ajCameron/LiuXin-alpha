@@ -10,13 +10,13 @@ SCAN_ROWS = 10_000
 PAGE_ROWS = 1000
 
 
-def bounded_values(values: Iterable[Any], *, maximum: int = SCAN_ROWS) -> list[Any]:
+def bounded_values[T](values: Iterable[T], *, maximum: int = SCAN_ROWS) -> list[T]:
     """Buffer at most the scan budget, failing before projecting a partial result.
 
     Read one lookahead value to distinguish an exact-size result from overflow.
     The iterable owner retains responsibility for its own upstream buffering.
     """
-    result: list[Any] = []
+    result: list[T] = []
     for value in values:
         if len(result) == maximum:
             raise CoreDispatchError(
@@ -78,7 +78,7 @@ def bounded_dispatch(function: Callable[..., Any]) -> Callable[..., Any]:
     return call
 
 
-def validate_input(value: Any) -> None:
+def validate_input(value: object) -> None:
     """Apply the wire budgets before effects and expose a structured rejection."""
     from LiuXin_alpha.core.wire import CoreWireError, to_wire
 

@@ -468,7 +468,7 @@ def metadata_file_write(
 
     errors: list[str] = []
 
-    def report_error(_metadata: Any, _file_type: str, trace: str) -> None:
+    def report_error(_metadata: object, _file_type: str, trace: str) -> None:
         """
         Accumulate a stringified writer error trace without interrupting the current rewrite.
 

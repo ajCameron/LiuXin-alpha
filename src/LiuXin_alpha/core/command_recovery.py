@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from LiuXin_alpha.catalog.api.metadata_results import MetadataReconciliationError
 from LiuXin_alpha.core.commands import CoreCommand
@@ -23,8 +23,16 @@ from LiuXin_alpha.core.program_services.native_metadata.common import copy_input
 from LiuXin_alpha.core.wire import to_wire
 from LiuXin_alpha.databases import command_journal as journal
 
-_command: ContextVar[Any] = ContextVar("core_active_command", default=None)
-_required: ContextVar[Any] = ContextVar("core_active_command_authority", default=None)
+if TYPE_CHECKING:
+    from LiuXin_alpha.core.queries import CoreQuery
+    from LiuXin_alpha.core.runtime import CoreRuntime
+
+_command: ContextVar[CoreCommand | None] = ContextVar(
+    "core_active_command", default=None
+)
+_required: ContextVar[tuple[str, ...] | None] = ContextVar(
+    "core_active_command_authority", default=None
+)
 
 _authority: ContextVar[frozenset[str] | None] = ContextVar(
     "command_outcome_authority", default=None
@@ -58,7 +66,7 @@ def require_capability(capability: str) -> None:
         )
 
 
-def identity(value: Any) -> str:
+def identity(value: object) -> str:
     """Accept existing caller keys as well as UUIDs without changing their spelling."""
     if (
         not isinstance(value, str)
@@ -106,7 +114,7 @@ def _authorize(required: list[str] | None) -> None:
 
 
 def execute(
-    runtime: Any,
+    runtime: CoreRuntime,
     command: CoreCommand,
     handler: Callable[..., Any],
     required: tuple[str, ...] | None,
@@ -241,7 +249,7 @@ def execute(
 
 
 def observe(
-    runtime: Any,
+    runtime: CoreRuntime,
     command: CoreCommand,
     handler: Callable[..., Any],
     required: tuple[str, ...] | None,
@@ -327,7 +335,7 @@ def observe(
     return result
 
 
-def lookup(runtime: Any, query: Any) -> dict[str, Any]:
+def lookup(runtime: CoreRuntime, query: CoreQuery) -> dict[str, Any]:
     """Read durable evidence without refreshing caches, executing work or installing schema."""
     command_id = identity(query.payload.get("command_id"))
     manager = getattr(runtime, "plugin_manager", None)
@@ -405,7 +413,7 @@ def prune(runtime: Any, command: CoreCommand) -> dict[str, Any]:
     return {"pruned": pruned, "identities_retained": True}
 
 
-def install(runtime: Any) -> None:
+def install(runtime: CoreRuntime) -> None:
     """Register outcome inspection without opening the catalogue journal."""
     from LiuXin_alpha.core.workflow_operations import install as install_operations
 
@@ -483,13 +491,13 @@ def install(runtime: Any) -> None:
 
 
 def submit_workflow(
-    runtime: Any,
+    runtime: CoreRuntime,
     *,
     function_name: str,
     kwargs: dict[str, Any],
     label: str,
     timeout: float | None,
-    backend: Any,
+    backend: str | None,
     no_output: bool,
 ) -> dict[str, Any]:
     """Accept a workflow and its receipt atomically before delivery to the jobs ledger."""

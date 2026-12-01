@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
 
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.core.payloads import integer_value
@@ -12,15 +13,20 @@ from LiuXin_alpha.core.program_services.store_resolution import _store
 from LiuXin_alpha.core.wire import to_wire
 from LiuXin_alpha.core.workflow_context import checkpoint
 
+if TYPE_CHECKING:
+    from LiuXin_alpha.core.commands import CoreCommand
+    from LiuXin_alpha.core.queries import CoreQuery
+    from LiuXin_alpha.core.runtime import CoreRuntime
 
-def _positive(value: Any, name: str) -> int:
+
+def _positive(value: object, name: str) -> int:
     number = integer_value(value, name)
     if number < 1:
         raise CoreDispatchError(f"{name} must be positive", code="invalid_payload")
     return number
 
 
-def plan(runtime: Any, request: Any) -> dict[str, Any]:
+def plan(runtime: CoreRuntime, request: CoreCommand | CoreQuery) -> dict[str, Any]:
     """Retain the selected recipes and current availability in a review fingerprint."""
     asset_id = _positive(request.payload.get("asset_id"), "asset_id")
     selected = runtime.library.storage.plan_digital_asset_recreation(asset_id)
@@ -35,7 +41,7 @@ def plan(runtime: Any, request: Any) -> dict[str, Any]:
     }
 
 
-def _destination(runtime: Any, payload: dict[str, Any]) -> Any:
+def _destination(runtime: CoreRuntime, payload: Mapping[str, Any]) -> Any:
     reference = payload.get("store")
     return (
         None
@@ -44,7 +50,7 @@ def _destination(runtime: Any, payload: dict[str, Any]) -> Any:
     )
 
 
-def restore(runtime: Any, command: Any) -> dict[str, Any]:
+def restore(runtime: CoreRuntime, command: CoreCommand) -> dict[str, Any]:
     """Stream and verify a new active copy, retaining the original Asset identity."""
     from LiuXin_alpha.storage.workflows.recreation import restore_asset
 
@@ -68,7 +74,7 @@ def restore(runtime: Any, command: Any) -> dict[str, Any]:
     return {"ok": True, "asset_id": asset_id, "replica": to_wire(replica)}
 
 
-def recreate(runtime: Any, command: Any) -> dict[str, Any]:
+def recreate(runtime: CoreRuntime, command: CoreCommand) -> dict[str, Any]:
     """Require the reviewed plan before invoking pinned privileged recipe execution."""
     from LiuXin_alpha.storage.workflows.recreation import recreate_asset
 

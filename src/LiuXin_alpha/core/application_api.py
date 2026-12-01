@@ -36,6 +36,7 @@ from LiuXin_alpha.core.payloads import required_int as _required_int
 from LiuXin_alpha.core.payloads import required_text as _required_text
 
 if TYPE_CHECKING:
+    from LiuXin_alpha.caches.api import CachePredicate, CacheQuery
     from LiuXin_alpha.core.commands import CoreCommand
     from LiuXin_alpha.core.queries import CoreQuery
     from LiuXin_alpha.core.runtime import CoreRuntime
@@ -172,7 +173,7 @@ def _row_values(row: Any) -> dict[str, Any]:
     )
 
 # Todo: Definitely a util of some sort - possibly in core.utils. But not here
-def _sort_value(value: Any) -> tuple[int, Any]:
+def _sort_value(value: object) -> tuple[int, Any]:
     """
     Build an ascending sort key grouping bools, numbers, text, sequences, fallback objects, then None.
 
@@ -202,7 +203,7 @@ def _sort_value(value: Any) -> tuple[int, Any]:
 
 
 # Todo: Now this is very definitely a util - we have, afact, a text utils section for it
-def _flatten_text(value: Any) -> str:
+def _flatten_text(value: object) -> str:
     """
     Join Mapping values and non-string Sequences into casefolded text, using empty text for None.
 
@@ -1151,7 +1152,7 @@ class CoreApplicationAPI:
     #  I start to see the logic - everything is a mapping because it's very close to the wire - and text is coming in in
     #  that form. I suppose that does make sense. There's an efficiency/clarity/typing trade off. We may be able to make the typing better with protocols
     @staticmethod
-    def _cache_query(payload: Mapping[str, Any]) -> Any:
+    def _cache_query(payload: Mapping[str, Any]) -> CacheQuery:
         """
         Normalize a request into the shared structured-query records without executing it.
 
@@ -1278,7 +1279,7 @@ class CoreApplicationAPI:
         )
 
     @staticmethod
-    def _matches(value: Any, predicate: Any) -> bool:
+    def _matches(value: Any, predicate: CachePredicate) -> bool:
         """
         Evaluate one structured predicate against a database-side field value.
 
@@ -1341,7 +1342,7 @@ class CoreApplicationAPI:
     def _database_query(
         self,
         runtime: "CoreRuntime",
-        spec: Any,
+        spec: CacheQuery,
     ) -> dict[str, Any]:
         """
         Materialize, filter, order, and page rows when the read source has no structured-query method.

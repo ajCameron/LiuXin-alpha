@@ -52,7 +52,7 @@ SUGGEST_KINDS = (
     "languages",
 )
 type Payload = Mapping[str, Any]
-type Handler = Callable[[MetadataAPIInterface, Payload], Any]
+type Handler = Callable[[MetadataAPIInterface, Payload], object]
 
 
 def choice(value: object, name: str, choices: tuple[str, ...]) -> str:
@@ -204,11 +204,11 @@ def expected(payload: Payload, *, shared_record: bool = False) -> Any:
     return token
 
 
-def copy_input(value: Any) -> Any:
+def copy_input(value: object) -> Any:
     """Detach bounded JSON input and reject cycles, opaque objects and nonfinite values."""
     remaining = MAX_INPUT_VALUES
 
-    def visit(item: Any, depth: int) -> Any:
+    def visit(item: object, depth: int) -> Any:
         nonlocal remaining
         remaining -= 1
         if remaining < 0 or depth > MAX_DEPTH:
@@ -248,7 +248,7 @@ class Route:
                 "payload", f"contains unknown fields: {', '.join(sorted(unknown))}."
             )
 
-    def execute(self, api: MetadataAPIInterface, payload: Payload) -> Any:
+    def execute(self, api: MetadataAPIInterface, payload: Payload) -> object:
         """Run a checked operation against the already bound metadata authority."""
         self.validate(payload)
         return self.handler(api, payload)

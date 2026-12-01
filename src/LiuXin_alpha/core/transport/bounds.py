@@ -8,6 +8,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
+from io import BufferedIOBase
 from typing import Any
 
 
@@ -35,7 +36,9 @@ class BufferBudget:
 class DeadlineReader:
     """Give all reads in one protocol phase a single monotonic deadline."""
 
-    def __init__(self, reader: Any, connection: socket.socket, seconds: float) -> None:
+    def __init__(
+        self, reader: BufferedIOBase, connection: socket.socket, seconds: float
+    ) -> None:
         self.reader = reader
         self.connection = connection
         self.reset(seconds)

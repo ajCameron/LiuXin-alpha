@@ -63,13 +63,15 @@ from LiuXin_alpha.utils.jobs import default_job_manager
 from LiuXin_alpha.utils.jobs.manager import JobManagerAPI, JobState
 
 if TYPE_CHECKING:
+    from types import TracebackType
+
     from LiuXin_alpha.core.durable_jobs import DurableJobService
     from LiuXin_alpha.plugins.management.service import PluginManager
     from LiuXin_alpha.plugins.preferences.schema import PreferenceDeclaration
 
 
-CommandHandler = Callable[["CoreRuntime", CoreCommand], Any]
-QueryHandler = Callable[["CoreRuntime", CoreQuery], Any]
+CommandHandler = Callable[["CoreRuntime", CoreCommand], object]
+QueryHandler = Callable[["CoreRuntime", CoreQuery], object]
 EventSubscriber = Callable[[CoreEvent], None]
 CapabilityCheck = Callable[["CoreRuntime"], str | None]
 
@@ -846,7 +848,12 @@ class CoreRuntime(CoreAPI):
         """
         return self
 
-    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
         """
         Request shutdown on context exit without deliberately suppressing the block's exception.
 
@@ -865,7 +872,7 @@ class CoreRuntime(CoreAPI):
         self.shutdown()
 
     @staticmethod
-    def _doc_summary(obj: Any) -> str:
+    def _doc_summary(obj: object) -> str:
         """
         Extract the first stripped line of inspect.getdoc's cleaned, possibly inherited documentation.
 
@@ -2180,7 +2187,7 @@ class CoreRuntime(CoreAPI):
         )
 
     @staticmethod
-    def _preview_value(value: Any, *, max_len: int = 400) -> str:
+    def _preview_value(value: object, *, max_len: int = 400) -> str:
         """
         Render repr in full, then shorten displayed text with an ellipsis when it exceeds the requested character limit.
 

@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from LiuXin_alpha.core.commands import CoreCommand
+
+if TYPE_CHECKING:
+    from LiuXin_alpha.core.runtime import CoreRuntime
 
 
 def handlers() -> dict[str, Any]:
@@ -70,7 +73,7 @@ def submit(runtime: Any, command: CoreCommand) -> dict[str, Any]:
     )
 
 
-def install(runtime: Any) -> None:
+def install(runtime: CoreRuntime) -> None:
     """Retain public route names while advertising durable submission receipts."""
     from LiuXin_alpha.core.description import CorePayloadFieldDescription as Field
     from LiuXin_alpha.core.program_services import storage_recreation

@@ -90,7 +90,7 @@ def storage_store_get(
     }
 
 
-def _update_field_value(public_name: str, value: Any) -> Any:
+def _update_field_value(public_name: str, value: object) -> Any:
     """
     Normalize a Store edit value according to its public field category, without validating field membership.
 

@@ -24,7 +24,7 @@ from contextlib import ExitStack
 from copy import deepcopy
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from LiuXin_alpha.core.authorization import CoreAuthorizationError, CoreTransportPolicy
 from LiuXin_alpha.core.commands import CoreCommand
@@ -38,6 +38,9 @@ from LiuXin_alpha.core.transport.bounds import (
     DeadlineReader,
 )
 from LiuXin_alpha.core.wire import to_wire
+
+if TYPE_CHECKING:
+    from types import TracebackType
 
 
 class CoreHttpDaemon:
@@ -1065,9 +1068,9 @@ class CoreHttpDaemon:
 
     def __exit__(
         self,
-        exc_type: Any,
-        exc: Any,
-        tb: Any,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
     ) -> None:
         """
         Stop the transport on context exit without suppressing the with block's exception.

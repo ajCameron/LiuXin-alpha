@@ -59,19 +59,19 @@ def tree_input(value: object, maximum: int) -> VocabularyTreeInput:
     return visit(value, 0)
 
 
-def roots(api: MetadataAPIInterface, payload: Payload) -> Any:
+def roots(api: MetadataAPIInterface, payload: Payload) -> object:
     """Return roots in sibling order."""
     return {"records": service(api, payload).roots(**page(payload))}
 
 
-def children(api: MetadataAPIInterface, payload: Payload) -> Any:
+def children(api: MetadataAPIInterface, payload: Payload) -> object:
     """Require a parent and return its immediate children in sibling order."""
     return {
         "records": service(api, payload).children(identity(payload), **page(payload))
     }
 
 
-def ancestors(api: MetadataAPIInterface, payload: Payload) -> Any:
+def ancestors(api: MetadataAPIInterface, payload: Payload) -> object:
     """Return the complete root-to-parent chain within the explicit budget."""
     return {
         "records": service(api, payload).ancestors(
@@ -80,7 +80,7 @@ def ancestors(api: MetadataAPIInterface, payload: Payload) -> Any:
     }
 
 
-def subtree(api: MetadataAPIInterface, payload: Payload) -> Any:
+def subtree(api: MetadataAPIInterface, payload: Payload) -> object:
     """Return a complete root-inclusive preorder traversal."""
     return {
         "records": service(api, payload).subtree(
@@ -89,7 +89,7 @@ def subtree(api: MetadataAPIInterface, payload: Payload) -> Any:
     }
 
 
-def ensure_path(api: MetadataAPIInterface, payload: Payload) -> Any:
+def ensure_path(api: MetadataAPIInterface, payload: Payload) -> object:
     """Reuse an exact scoped path, preserving ambiguity refusal and no-op receipts."""
     maximum = budget(payload)
     names = sequence(payload["names"], "names", maximum)
@@ -100,7 +100,7 @@ def ensure_path(api: MetadataAPIInterface, payload: Payload) -> Any:
     )
 
 
-def create(api: MetadataAPIInterface, payload: Payload) -> Any:
+def create(api: MetadataAPIInterface, payload: Payload) -> object:
     """Create every supplied node atomically, returning root-first identities."""
     maximum = budget(payload)
     node = tree_input(payload["node"], maximum)
@@ -109,7 +109,7 @@ def create(api: MetadataAPIInterface, payload: Payload) -> Any:
     )
 
 
-def move(api: MetadataAPIInterface, payload: Payload) -> Any:
+def move(api: MetadataAPIInterface, payload: Payload) -> object:
     """Move a branch under an explicit parent/root and optional destination sibling."""
     return service(api, payload).move(
         identity(payload),
@@ -118,7 +118,7 @@ def move(api: MetadataAPIInterface, payload: Payload) -> Any:
     )
 
 
-def reorder(api: MetadataAPIInterface, payload: Payload) -> Any:
+def reorder(api: MetadataAPIInterface, payload: Payload) -> object:
     """Supply every destination sibling once; Catalog validates the full set."""
     return service(api, payload).reorder(
         parent_id=optional_identity(payload, "parent_id"),
@@ -126,7 +126,7 @@ def reorder(api: MetadataAPIInterface, payload: Payload) -> Any:
     )
 
 
-def delete_subtree(api: MetadataAPIInterface, payload: Payload) -> Any:
+def delete_subtree(api: MetadataAPIInterface, payload: Payload) -> object:
     """Delete descendants before parents, with explicit reference detachment."""
     return service(api, payload).delete_subtree(
         identity(payload),

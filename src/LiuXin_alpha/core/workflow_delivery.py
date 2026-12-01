@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from LiuXin_alpha.configuration import CapturedPreferences, use_preferences
 from LiuXin_alpha.core.wire import to_wire
@@ -15,6 +15,9 @@ from LiuXin_alpha.jobs.handler_api import (
     JobRunContext,
 )
 from LiuXin_alpha.jobs.models import JobDefinition, JobResultPolicy
+
+if TYPE_CHECKING:
+    from LiuXin_alpha.core.durable_jobs import DurableJobService
 
 KIND = "core.workflow.v1"
 FUNCTIONS = frozenset(
@@ -191,7 +194,7 @@ class WorkflowHandler(JobHandlerAPI):
         return result
 
 
-def publish(service: Any, *, limit: int = 32) -> list[str]:
+def publish(service: DurableJobService, *, limit: int = 32) -> list[str]:
     """Deliver committed intents idempotently, retaining undelivered work on failure."""
     opener = getattr(service, "_open_outbox_library", service._open_library)
     with opener() as services:

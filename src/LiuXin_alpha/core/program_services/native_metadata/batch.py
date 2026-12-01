@@ -60,7 +60,7 @@ def reference(value: Mapping[str, Any], available: set[str]) -> tuple[str, list[
     return key, path
 
 
-def check_references(value: Any, available: set[str]) -> None:
+def check_references(value: object, available: set[str]) -> None:
     """Walk detached bounded input, rejecting invalid references before mutation."""
     if isinstance(value, Mapping):
         if "$ref" in value:
@@ -136,7 +136,7 @@ def batch_route(routes: tuple[Route, ...]) -> Route:
     """Bind a private immutable-by-construction allowlist of metadata mutation routes."""
     allowed = {item.name: item for item in routes if item.write}
 
-    def execute(api: MetadataAPIInterface, payload: Payload) -> Any:
+    def execute(api: MetadataAPIInterface, payload: Payload) -> object:
         steps = prepare(payload, allowed)
         tokens = tuple(
             revision(value)

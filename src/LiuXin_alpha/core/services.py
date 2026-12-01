@@ -741,7 +741,7 @@ class CoreServices:
             self._closed = True
         failures: list[BaseException] = []
 
-        def attempt(closer: Callable[[], Any]) -> None:
+        def attempt(closer: Callable[[], object]) -> None:
             try:
                 closer()
             except BaseException as error:

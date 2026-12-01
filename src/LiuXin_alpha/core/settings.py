@@ -648,7 +648,7 @@ def _secret_key(key: str) -> bool:
     return any(marker in token for marker in _SECRET_MARKERS)
 
 
-def _diagnostic_value(value: Any, active: set[int], depth: int = 0) -> Any:
+def _diagnostic_value(value: object, active: set[int], depth: int = 0) -> Any:
     """Copy a diagnostic tree, masking cycles, excessive depth and opaque values."""
     if depth > _MAX_REDACTION_DEPTH:
         return _REDACTED
@@ -697,7 +697,7 @@ def redacted_manifest(values: Mapping[str, Any]) -> dict[str, Any]:
     return _diagnostic_value(values, set())
 
 
-def _manifest_path_value(manifest: Path, value: Any) -> Path:
+def _manifest_path_value(manifest: Path, value: str | os.PathLike[str]) -> Path:
     """
     Expand a path-like value and resolve relative paths against a manifest's parent directory.
 

@@ -78,11 +78,7 @@ def _payload(envelope: Any) -> dict[str, Any]:
     return dict(raw)
 
 
-
-
-
-
-def _plain(value: Any) -> Any:
+def _plain(value: object) -> Any:
     """
     Recursively project identity reports into basic containers, stringifying otherwise unsupported objects.
 
@@ -1031,7 +1027,10 @@ class CoreDatabaseSemanticsAPI:
                     repository.update(child_id, {parent_column: parent_id})
                 else:
                     macros.update_row(
-                        table, child_id, {parent_column: parent_id}, id_column=id_column,
+                        table,
+                        child_id,
+                        {parent_column: parent_id},
+                        id_column=id_column,
                     )
         return runtime.services.reconcile(
             {

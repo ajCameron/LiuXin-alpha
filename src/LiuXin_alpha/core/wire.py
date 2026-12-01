@@ -35,7 +35,7 @@ class CoreWireError(TypeError):
 
 
 def to_wire(
-    value: Any,
+    value: object,
     *,
     _path: str = "$",
     max_bytes: int = 8 * 1024 * 1024,

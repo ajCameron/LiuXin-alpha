@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from LiuXin_alpha.core.commands import CoreCommand
     from LiuXin_alpha.core.queries import CoreQuery
     from LiuXin_alpha.core.runtime import CoreRuntime
+    from LiuXin_alpha.databases.maintenance.runtime import MaintenanceRuntime
 
 
 def maintenance_status(
@@ -214,7 +215,7 @@ def maintenance_run(
 
 def _prune_history(
     runtime: CoreRuntime,
-    durable: Any,
+    durable: MaintenanceRuntime,
     action: str,
     payload: Mapping[str, Any],
     limit: int,

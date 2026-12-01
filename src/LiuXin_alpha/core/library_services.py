@@ -14,10 +14,13 @@ from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager, ExitStack
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, Self
 
 from LiuXin_alpha.configuration import capture_preferences, use_preferences
 from LiuXin_alpha.core.connections import resolve_database_connection
+
+if TYPE_CHECKING:
+    from types import TracebackType
 
 
 @dataclass
@@ -42,7 +45,7 @@ class LibraryServicesCloseError(RuntimeError):
 def _capture_close(
     failures: list[tuple[str, BaseException]],
     name: str,
-    closer: Callable[[], Any],
+    closer: Callable[[], object],
 ) -> None:
     """Run one closer and retain its failure so later closers still run."""
 
@@ -232,7 +235,7 @@ class LibraryServices:
             failures: list[tuple[str, BaseException]] = []
             core_services = None
 
-            def own(name: str, closer: Callable[[], Any]) -> None:
+            def own(name: str, closer: Callable[[], object]) -> None:
                 stack.callback(_capture_close, failures, name, closer)
 
             try:
@@ -246,7 +249,11 @@ class LibraryServices:
                     )
                     metadata = connection["database_metadata"]
                     db_type = connection["db_type"]
-                    if create and db_type.casefold() not in {"postgres", "postgresql", "pg"}:
+                    if create and db_type.casefold() not in {
+                        "postgres",
+                        "postgresql",
+                        "pg",
+                    }:
                         pathlib.Path(connection["database_path"]).parent.mkdir(
                             parents=True, exist_ok=True
                         )
@@ -442,10 +449,17 @@ class LibraryServices:
             raise RuntimeError("Library services are closed")
         scope = _LibraryPreferenceScope(use_preferences(self.preferences))
         scope.context.__enter__()
-        scope.token = self._preference_scopes.set((*self._preference_scopes.get(), scope))
+        scope.token = self._preference_scopes.set(
+            (*self._preference_scopes.get(), scope)
+        )
         return self
 
-    def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
         """Close the complete owned graph when its context exits."""
 
         scopes = self._preference_scopes.get()
