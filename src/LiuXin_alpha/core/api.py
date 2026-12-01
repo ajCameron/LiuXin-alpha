@@ -27,6 +27,21 @@ class CoreClientAPI(Protocol):
     behavioral guarantees. Identity properties may perform remote I/O. Event
     delivery timing and shutdown resource ownership depend on the implementation.
 
+    Operations are reached by name through ``command`` and ``query``, not by a
+    method each, so that every call takes one route. Local and HTTP calls both end
+    in ``CoreRuntime.execute_command`` or ``execute_query``. There, the
+    operation's single registration drives remote authorization, payload
+    validation against its declared fields, the recovery policy (journaling and
+    replay by command ID) and the events that carry its command and correlation
+    IDs. ``describe_api`` lists those same registrations, so it is the full
+    listing of operations.
+
+    A method per operation would have to be written into every ``CoreAPI``
+    implementation (the runtime and the local, remote and read-only clients) for
+    each new operation, and could not reach operations registered after startup.
+    For typed calls, build a facade over ``command`` and ``query`` instead. It adds
+    types and editor completion while every call still passes the same checks.
+
     Example:
         >>> from LiuXin_alpha.core.factory import core_client
         >>> client: CoreClientAPI = core_client(endpoint="http://127.0.0.1:8080")
@@ -99,8 +114,6 @@ class CoreClientAPI(Protocol):
         """
         ...
 
-    # Todo: I get the instinct to make this API compact, but I think it's better if we expose these functions more
-    #       directly - easier to audit, reason about and type
     def command(
         self,
         name: str,
@@ -111,6 +124,10 @@ class CoreClientAPI(Protocol):
     ) -> Any:
         """
         Execute a named command and expose its handler result without requiring an explicit envelope.
+
+        This is the entry point for every registered command, rather than one method
+        per command; the class docstring explains why. For typed calls, wrap it in a
+        facade rather than adding per-command methods to this protocol.
 
         Example:
             >>> result = client.command("jobs.cancel", {"job_id": "job-1"})  # doctest: +SKIP
@@ -267,12 +284,16 @@ class CoreAPI(abc.ABC):
         :return: API version text; compatibility negotiation is outside this property contract.
         """
 
-    # Todo: Again, there is risk of bloat, but I think it's better to expose these commands explicitly -
-    #       if nothing else, for full listing
     @abc.abstractmethod
     def execute_command(self, command: CoreCommand) -> CoreCommandResult:
         """
         Dispatch a command envelope through the implementation's handler and failure boundaries.
+
+        Every command, local or remote, ends in the runtime's implementation of
+        this method, so authorization, validation, recovery and events are applied
+        in one place for all of them. That is why ``CoreAPI`` has no per-command
+        methods. ``describe_api`` gives the full listing from the same
+        registrations, and ``CoreClientAPI`` explains the reasoning.
 
         Example:
             >>> response = client.execute_command(CoreCommand("jobs.cancel", {"job_id": "job-1"}))  # doctest: +SKIP
