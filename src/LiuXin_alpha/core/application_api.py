@@ -34,6 +34,7 @@ from LiuXin_alpha.core.execution_bounds import (
 from LiuXin_alpha.core.payloads import boolean, integer_value, optional_int
 from LiuXin_alpha.core.payloads import required_int as _required_int
 from LiuXin_alpha.core.payloads import required_text as _required_text
+from LiuXin_alpha.core.payloads import wemi_level as _wemi_level
 
 if TYPE_CHECKING:
     from LiuXin_alpha.caches.api import CachePredicate, CacheQuery
@@ -43,7 +44,6 @@ if TYPE_CHECKING:
 
 
 _CATALOG_REPOSITORIES = frozenset(CATALOG_REPOSITORY_NAMES)
-_WEMI_LEVELS = frozenset({"work", "expression", "manifestation", "item"})
 _MATCHABLE_REPOSITORIES = _CATALOG_REPOSITORIES - {"titles"}
 _PARENT_SCOPED_REPOSITORIES = frozenset(
     {
@@ -1706,11 +1706,7 @@ class CoreApplicationAPI:
         :return: Retriever's bundle without an additional adapter projection.
         """
         payload = _payload(query)
-        level = _required_text(
-            payload,
-            "level",
-            choices=_WEMI_LEVELS,
-        )
+        level = _wemi_level(payload, "level")
         entity_id = _required_int(payload, "entity_id")
         retriever = getattr(
             runtime.services.catalog.retrieval.bundles,
@@ -2391,17 +2387,9 @@ class CoreApplicationAPI:
         if raw_primary is not None and not isinstance(raw_primary, bool):
             raise CoreDispatchError("`primary` must be a boolean or null.")
         receipt = runtime.services.catalog.mutations.writer.link_wemi(
-            parent_level=_required_text(
-                payload,
-                "parent_level",
-                choices=_WEMI_LEVELS,
-            ),
+            parent_level=_wemi_level(payload, "parent_level"),
             parent_id=_required_int(payload, "parent_id"),
-            child_level=_required_text(
-                payload,
-                "child_level",
-                choices=_WEMI_LEVELS,
-            ),
+            child_level=_wemi_level(payload, "child_level"),
             child_id=_required_int(payload, "child_id"),
             primary=raw_primary,
             priority=_optional_int(
@@ -2433,17 +2421,9 @@ class CoreApplicationAPI:
         :return: Reconciled endpoint identifiers and writer result as unlinked, without boolean coercion.
         """
         payload = _payload(command)
-        parent_level = _required_text(
-            payload,
-            "parent_level",
-            choices=_WEMI_LEVELS,
-        )
+        parent_level = _wemi_level(payload, "parent_level")
         parent_id = _required_int(payload, "parent_id")
-        child_level = _required_text(
-            payload,
-            "child_level",
-            choices=_WEMI_LEVELS,
-        )
+        child_level = _wemi_level(payload, "child_level")
         child_id = _required_int(payload, "child_id")
         unlinked = runtime.services.catalog.mutations.writer.unlink_wemi(
             parent_level=parent_level,
@@ -2483,11 +2463,7 @@ class CoreApplicationAPI:
         :return: Reconciled level/entity_id receipt with attached=True after successful delegation.
         """
         payload = _payload(command)
-        level = _required_text(
-            payload,
-            "level",
-            choices=_WEMI_LEVELS,
-        )
+        level = _wemi_level(payload, "level")
         entity_id = _required_int(payload, "entity_id")
         runtime.services.catalog.mutations.writer.attach_metadata(
             level=level,
@@ -2523,11 +2499,7 @@ class CoreApplicationAPI:
         :return: Reconciled level/entity_id receipt with replaced=True after the writer returns.
         """
         payload = _payload(command)
-        level = _required_text(
-            payload,
-            "level",
-            choices=_WEMI_LEVELS,
-        )
+        level = _wemi_level(payload, "level")
         entity_id = _required_int(payload, "entity_id")
         runtime.services.catalog.mutations.writer.replace_metadata(
             level=level,
@@ -2565,11 +2537,7 @@ class CoreApplicationAPI:
         :return: Complete preview or committed receipt, including conflicts and attribution.
         """
         payload = _payload(command)
-        level = _required_text(
-            payload,
-            "level",
-            choices=_WEMI_LEVELS,
-        )
+        level = _wemi_level(payload, "level")
         source_id = _required_int(payload, "source_id")
         target_id = _required_int(payload, "target_id")
         result = runtime.services.catalog.mutations.writer.merge_entities(

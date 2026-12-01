@@ -26,6 +26,7 @@ from LiuXin_alpha.core.payloads import integer_value
 from LiuXin_alpha.core.payloads import required_int as _required_int
 from LiuXin_alpha.core.payloads import required_text as _required_text
 from LiuXin_alpha.core.services import CoreServiceReconciliationError
+from LiuXin_alpha.storage.api import DigitalAssetID
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.commands import CoreCommand
@@ -1447,17 +1448,17 @@ class CoreStorageGraphAPI:
         revision = payload.get("if_revision")
         if len(assignments) == 2:
             record = manager.set_digital_asset_policies(
-                asset_id, if_revision=revision, **assignments
+                DigitalAssetID(asset_id), if_revision=revision, **assignments
             )
         elif "replication_policy_id" in assignments:
             record = manager.set_digital_asset_replication_policy(
-                asset_id,
+                DigitalAssetID(asset_id),
                 assignments["replication_policy_id"],
                 if_revision=revision,
             )
         else:
             record = manager.set_digital_asset_backup_policy(
-                asset_id,
+                DigitalAssetID(asset_id),
                 assignments["backup_policy_id"],
                 if_revision=revision,
             )

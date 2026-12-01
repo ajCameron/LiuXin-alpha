@@ -644,8 +644,9 @@ for scope, explicit exclusions, scan budgets, Core names and CLI examples.
 
 Core exposes the same conveniences as named transport-stable operations. The
 same payload works through the local `CoreRuntime` and `RemoteCoreClient`.
-`core_client(runtime=...)` returns that runtime; there is no separate
-`LocalCoreClient` wrapper. Transport-stable describes encoding, not authorization:
+`core_client(runtime=...)` wraps that runtime in a `LocalCoreClient`, which
+forwards the same named operations. Transport-stable describes encoding, not
+authorization:
 
 ```python
 runtime.command(

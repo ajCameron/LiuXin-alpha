@@ -101,5 +101,34 @@ snapshot (CB-06).
 - **2026-12-01:** the review TODOs are committed. A first typing pass cut `Any`
   in Core from 924 to 822. `api.py` explains why Core keeps one generic command
   route rather than a method per operation.
+- **2026-12-01, step 1:** `CoreRuntime`, `CoreServices`, `LibraryServices` and
+  `create_core` now carry the real collaborator types, and `core_client(runtime=...)`
+  returns a `LocalCoreClient`. `Any` in Core is down to 771. Type checker results
+  are unchanged apart from one fewer pyright error.
+
+### Mismatches the checker found
+
+Typing the composition root showed where code and its declared interfaces
+disagree. Core fixes its own side; the rest are cast at Core's boundary with a
+comment, and belong to the packages that own them:
+
+- **Fixed in Core.** Storage IDs are `NewType`s, but several calls passed plain
+  `int`s; they are now wrapped. WEMI levels checked against a set are now read
+  with `payloads.wemi_level`, which returns the `WemiLevel` type. Runtime health
+  read two private `ReadCache` flags on any cache; it now tolerates other caches.
+  `command_recovery` uses `runtime.database` rather than `runtime.catalog.db`,
+  which is the same object with a narrower type.
+- **Catalog's `DatabaseHandle` requires `metadata_sql()` to return a value**, but
+  `Database.metadata_sql()` may return `None` before binding or after cleanup.
+- **`MetadataReadSourceAPI.get_row_from_id` promises `SupportsRowMapping`**, whose
+  `table` is text, but both built-in read sources return `Row`, whose `table` may
+  be `None`.
+- **`CatalogCache` needs a `ReadCache`**, but Core accepts any `CacheAPI`.
+  `field_writer` already distinguishes the two; `metadata` doesn't.
+- **The command journal and outbox take `RowSQLConnection`**, positional rows,
+  but `Database`'s transactions hand out `QueryConnection`, whose rows may be
+  mappings.
+- **Catalog's agent rename and sort repair are typed for validated values** while
+  Core deliberately passes raw request values for Catalog to validate.
 
 Return to [Core](README.md).

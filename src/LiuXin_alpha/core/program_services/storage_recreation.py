@@ -12,6 +12,7 @@ from LiuXin_alpha.core.payloads import integer_value
 from LiuXin_alpha.core.program_services.store_resolution import _store
 from LiuXin_alpha.core.wire import to_wire
 from LiuXin_alpha.core.workflow_context import checkpoint
+from LiuXin_alpha.storage.api import DigitalAssetID
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.commands import CoreCommand
@@ -29,7 +30,9 @@ def _positive(value: object, name: str) -> int:
 def plan(runtime: CoreRuntime, request: CoreCommand | CoreQuery) -> dict[str, Any]:
     """Retain the selected recipes and current availability in a review fingerprint."""
     asset_id = _positive(request.payload.get("asset_id"), "asset_id")
-    selected = runtime.library.storage.plan_digital_asset_recreation(asset_id)
+    selected = runtime.library.storage.plan_digital_asset_recreation(
+        DigitalAssetID(asset_id)
+    )
     facts = to_wire(selected)
     fingerprint = hashlib.sha256(
         json.dumps(facts, sort_keys=True).encode("utf-8")

@@ -20,6 +20,7 @@ from LiuXin_alpha.core.program_services.payloads import (
     _required_int,
     plain,
 )
+from LiuXin_alpha.storage.api import DigitalAssetID, ReplicaID
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.commands import CoreCommand
@@ -92,7 +93,7 @@ def storage_replica_verify(
     payload = _payload(command)
     replica_id = _required_int(payload, "replica_id")
     report = runtime.library.storage.verify_replica(
-        replica_id,
+        ReplicaID(replica_id),
         calculate_digests=boolean(payload, "calculate_digests", True),
     )
     return {
@@ -126,7 +127,9 @@ def storage_asset_verify(
     """
     payload = _payload(command)
     asset_id, verify_options = asset_verification_options(payload)
-    report = runtime.library.storage.verify_digital_asset(asset_id, **verify_options)
+    report = runtime.library.storage.verify_digital_asset(
+        DigitalAssetID(asset_id), **verify_options
+    )
     return {
         "asset_id": asset_id,
         "healthy": bool(report.readable),

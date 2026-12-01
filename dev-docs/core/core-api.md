@@ -18,16 +18,19 @@ StorageManager, metadata plugin, conversion plugin, or job manager.
 The supported call paths are:
 
 ```text
-surface ──> CoreRuntime (implements CoreClientAPI directly)
+surface ──> LocalCoreClient ──> CoreRuntime
    │
    └──────> RemoteCoreClient ──HTTP RPC──> CoreRuntime
 ```
 
 Named stable operations use the same handlers and wire conversion in both modes.
-`core_client(runtime=...)` returns that runtime unchanged; it does not wrap it in a
-restricted local client. Python callers can still access runtime attributes, and
-the generic `invoke` escape hatch is not wire-stable. Treat `CoreClientAPI` as the
-interface dependency contract, not an authorization mechanism. Presentation,
+Since 2026-12-01, `core_client(runtime=...)` wraps the runtime in a
+`LocalCoreClient`, which exposes only the client protocol: holding it gives no
+access to the runtime's library, database or other internals. This is protocol
+discipline rather than isolation, because in-process code can still reach the
+runtime by other means, and the generic `invoke` escape hatch is not wire-stable.
+Treat `CoreClientAPI` as the interface dependency contract, not an
+authorization mechanism. Presentation,
 HTTP response construction and GUI state remain outside Core.
 
 Use `create_core(...)` to compose the basic local implementation. Use

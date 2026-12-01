@@ -21,7 +21,17 @@ from LiuXin_alpha.configuration import capture_preferences, use_preferences
 from LiuXin_alpha.core.connections import capture_database_connection
 
 if TYPE_CHECKING:
+    from LiuXin_alpha.caches.api import CacheAPI, StorageCacheAPI
+    from LiuXin_alpha.caches.field_metadata import FieldMetadata
+    from LiuXin_alpha.caches.read_cache import ReadCache
+    from LiuXin_alpha.catalog.api.common import DatabaseHandle
     from LiuXin_alpha.catalog.api.metadata_access import MetadataAPIInterface
+    from LiuXin_alpha.catalog.api.retrieval.hydration import MetadataReadSourceAPI
+    from LiuXin_alpha.catalog.catalog import Catalog
+    from LiuXin_alpha.databases.api.maintenance_api import DatabaseMaintainerAPI
+    from LiuXin_alpha.databases.database import Database
+    from LiuXin_alpha.databases.dbprefs import DBPrefs
+    from LiuXin_alpha.library import Library
 
 
 class CoreServiceReconciliationError(RuntimeError):
@@ -83,16 +93,16 @@ class CoreServices:
     def __init__(
         self,
         *,
-        library: Any,
-        catalog: Any | None = None,
-        cache: Any | None = None,
+        library: Library,
+        catalog: Catalog | None = None,
+        cache: CacheAPI | StorageCacheAPI | None = None,
         cache_type: str | None = None,
         cache_kwargs: Mapping[str, Any] | None = None,
-        read_source: Any | None = None,
+        read_source: MetadataReadSourceAPI | None = None,
         preferences: Any | None = None,
-        library_preferences: Any | None = None,
-        field_metadata: Any | None = None,
-        maintenance: Any | None = None,
+        library_preferences: DBPrefs | None = None,
+        field_metadata: FieldMetadata | None = None,
+        maintenance: DatabaseMaintainerAPI | None = None,
         enable_maintenance: bool = True,
         cache_allow_database_fallback: bool = True,
         close_cache_on_shutdown: bool | None = None,
@@ -145,7 +155,7 @@ class CoreServices:
             raise ValueError("Provide either `cache` or `cache_type`, not both.")
 
         self.library = library
-        self.database = database
+        self.database: Database = database
         self._database_connection = capture_database_connection(database)
         self._catalog = catalog
         self._metadata: MetadataAPIInterface | None = None
@@ -221,7 +231,7 @@ class CoreServices:
         )
 
     @property
-    def catalog(self) -> Any:
+    def catalog(self) -> Catalog:
         """
         Return the injected Catalog facade or construct and retain one for the library database.
 
@@ -238,11 +248,12 @@ class CoreServices:
             if self._catalog is None:
                 from LiuXin_alpha.catalog.catalog import Catalog
 
-                self._catalog = Catalog(self.database)
+                # Catalog's handle requires metadata_sql, which a bound Database has.
+                self._catalog = Catalog(cast("DatabaseHandle", self.database))
             return self._catalog
 
     @property
-    def cache(self) -> Any | None:
+    def cache(self) -> CacheAPI | None:
         """
         Expose the prepared optional cache without constructing one on access.
 
@@ -254,10 +265,11 @@ class CoreServices:
 
         :return: Attached cache facade, or ``None`` when no cache was configured.
         """
-        return self._cache
+        # Construction wraps a raw storage backend, so only a CacheAPI remains.
+        return cast("CacheAPI | None", self._cache)
 
     @property
-    def field_writer(self) -> Any:
+    def field_writer(self) -> Catalog | MetadataAPIInterface | CacheAPI:
         """Select the schema-directed writer without adding writes to generic caches.
 
         Native caches use the shared CatalogCache metadata composition. With no
@@ -284,7 +296,7 @@ class CoreServices:
             return self.cache
 
     @property
-    def read_source(self) -> Any:
+    def read_source(self) -> MetadataReadSourceAPI:
         """
         Return the injected read source or lazily choose a cache/database metadata adapter.
 
@@ -319,7 +331,9 @@ class CoreServices:
                         self.database,
                         allow_database_fallback=self.cache_allow_database_fallback,
                     )
-            return self._read_source
+            # Both built-in sources return Row, whose table may be None; the
+            # protocol's SupportsRowMapping requires text.
+            return cast("MetadataReadSourceAPI", self._read_source)
 
     @property
     def metadata(self) -> MetadataAPIInterface:
@@ -337,7 +351,8 @@ class CoreServices:
                     if self.cache is None
                     else CatalogCache(
                         self.catalog,
-                        cache=self.cache,
+                        # CatalogCache relies on ReadCache's change-log catch-up.
+                        cache=cast("ReadCache", self.cache),
                         allow_database_fallback=self.cache_allow_database_fallback,
                     )
                 )
@@ -372,7 +387,7 @@ class CoreServices:
             return self._preferences
 
     @property
-    def library_preferences(self) -> Any:
+    def library_preferences(self) -> DBPrefs:
         """
         Return injected library preferences or create and retain a DBPrefs facade for this database.
 
@@ -394,7 +409,7 @@ class CoreServices:
             return self._library_preferences
 
     @property
-    def field_metadata(self) -> Any:
+    def field_metadata(self) -> FieldMetadata:
         """
         Return injected metadata or build the native schema/custom-field registry.
 
@@ -438,7 +453,7 @@ class CoreServices:
                 self._field_metadata = candidate
             return self._field_metadata
 
-    def refresh_field_metadata(self) -> Any:
+    def refresh_field_metadata(self) -> FieldMetadata:
         """
         Discard the current field metadata reference and immediately rebuild it from database definitions.
 
@@ -457,7 +472,7 @@ class CoreServices:
             return self.field_metadata
 
     @property
-    def maintenance(self) -> Any:
+    def maintenance(self) -> DatabaseMaintainerAPI:
         """
         Use injected/database maintenance when present, otherwise construct and own a Maintainer.
 

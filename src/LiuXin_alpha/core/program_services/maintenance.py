@@ -23,6 +23,7 @@ from LiuXin_alpha.core.program_services.payloads import (
 )
 
 if TYPE_CHECKING:
+    from LiuXin_alpha.catalog.api.common import DatabaseHandle
     from LiuXin_alpha.core.commands import CoreCommand
     from LiuXin_alpha.core.queries import CoreQuery
     from LiuXin_alpha.core.runtime import CoreRuntime
@@ -65,6 +66,8 @@ def maintenance_status(
     )
     db = runtime.database
     dirty = getattr(db, "get_dirtied_count", None)
+    main_queue = getattr(maintenance, "main_table_dirtied_queue", None)
+    interlink_queue = getattr(maintenance, "interlink_dirtied_queue", None)
     return {
         "service": type(maintenance).__name__,
         "plugins": [
@@ -75,15 +78,9 @@ def maintenance_status(
             for plugin in plugins
         ],
         "dirty_count": (int(cast(Any, dirty())) if callable(dirty) else None),
-        "main_queue_size": (
-            maintenance.main_table_dirtied_queue.qsize()
-            if hasattr(maintenance, "main_table_dirtied_queue")
-            else None
-        ),
+        "main_queue_size": None if main_queue is None else main_queue.qsize(),
         "interlink_queue_size": (
-            maintenance.interlink_dirtied_queue.qsize()
-            if hasattr(maintenance, "interlink_dirtied_queue")
-            else None
+            None if interlink_queue is None else interlink_queue.qsize()
         ),
     }
 
@@ -120,7 +117,7 @@ def maintenance_duplicates_find(
     column = _required_text(payload, "column")
     try:
         return find_duplicates(
-            runtime.database,
+            cast("DatabaseHandle", runtime.database),
             table,
             column,
             comparison=payload.get("comparison", "identity"),

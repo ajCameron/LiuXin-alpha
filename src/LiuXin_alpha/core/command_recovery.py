@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from LiuXin_alpha.catalog.api.metadata_results import MetadataReconciliationError
 from LiuXin_alpha.core.commands import CoreCommand
@@ -26,6 +26,8 @@ from LiuXin_alpha.databases import command_journal as journal
 if TYPE_CHECKING:
     from LiuXin_alpha.core.queries import CoreQuery
     from LiuXin_alpha.core.runtime import CoreRuntime
+    from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection
+
 
 _command: ContextVar[CoreCommand | None] = ContextVar(
     "core_active_command", default=None
@@ -121,7 +123,7 @@ def execute(
 ) -> Any:
     """Execute once in the metadata owner's transaction, or return its prior result."""
     api = runtime.services.metadata
-    database = runtime.catalog.db
+    database = runtime.database
     macros = database.macros
     schema = getattr(database.driver, "schema", None)
     digest = fingerprint(command)
@@ -129,7 +131,10 @@ def execute(
 
     def apply(bound: Any) -> dict[str, Any]:
         nonlocal replayed
-        connection = macros.current_transaction_connection()
+        # The journal reads rows by position, as the catalogue's drivers return them.
+        connection = cast(
+            "RowSQLConnection | None", macros.current_transaction_connection()
+        )
         if connection is None:
             raise RuntimeError(
                 "Recoverable commands require an active managed transaction"
@@ -260,7 +265,7 @@ def observe(
     catalogue transaction. A crash after acceptance requires domain inspection.
     Native metadata uses execute instead, coupling mutation and outcome atomically.
     """
-    database = runtime.catalog.db
+    database = runtime.database
     schema = getattr(database.driver, "schema", None)
     digest = fingerprint(command)
     with database.macros.transaction(
@@ -351,7 +356,7 @@ def lookup(runtime: CoreRuntime, query: CoreQuery) -> dict[str, Any]:
                 else "unknown",
                 "result": plugin_outcome,
             }
-    database = runtime.catalog.db
+    database = runtime.database
     schema = getattr(database.driver, "schema", None)
     active = database.macros.current_transaction_connection()
     pending = active is not None
@@ -360,7 +365,7 @@ def lookup(runtime: CoreRuntime, query: CoreQuery) -> dict[str, Any]:
         if pending
         else database.macros.read_transaction() as connection
     ):
-        saved = journal.read(connection, command_id, schema)
+        saved = journal.read(cast("RowSQLConnection", connection), command_id, schema)
     if saved is None:
         return {"command_id": command_id, "state": "not_found", "effects": "unknown"}
     _authorize(saved["authority"])
@@ -371,7 +376,9 @@ def lookup(runtime: CoreRuntime, query: CoreQuery) -> dict[str, Any]:
         if pending
         else database.macros.read_transaction() as connection
     ):
-        delivered_job = command_outbox.job_id(connection, command_id, schema)
+        delivered_job = command_outbox.job_id(
+            cast("RowSQLConnection", connection), command_id, schema
+        )
     outcome = {
         "command_id": command_id,
         "operation": saved["operation"],
@@ -402,7 +409,7 @@ def prune(runtime: Any, command: CoreCommand) -> dict[str, Any]:
             "command_ids must contain 1 to 1000 identities", code="invalid_payload"
         )
     identities = tuple(dict.fromkeys(identity(value) for value in values))
-    database = runtime.catalog.db
+    database = runtime.database
     schema = getattr(database.driver, "schema", None)
     with database.macros.transaction(
         serialized=True, require_outermost=True
@@ -527,7 +534,7 @@ def submit_workflow(
             "job_timeout_s must be positive and finite, or -1", code="invalid_payload"
         )
     timeout = None if timeout == -1 else timeout
-    database = runtime.catalog.db
+    database = runtime.database
     schema = getattr(database.driver, "schema", None)
     digest = fingerprint(command)
     with database.macros.transaction(
