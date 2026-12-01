@@ -1096,9 +1096,12 @@ class Source(Plugin):
             above.
         """
         if self._config_obj is None:
-            from LiuXin_alpha.utils.config.config_tools import JSONConfig
-
-            self._config_obj = JSONConfig(f"metadata_sources/{self.name}.json")
+            if self.settings is not None:
+                from LiuXin_alpha.plugins.preferences.host import LegacyPreferencesAdapter
+                self._config_obj = LegacyPreferencesAdapter(self.settings)
+            else:
+                from LiuXin_alpha.utils.config.config_tools import JSONConfig
+                self._config_obj = JSONConfig(f"metadata_sources/{self.name}.json")
         return self._config_obj
 
     # }}}

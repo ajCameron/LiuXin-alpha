@@ -168,3 +168,14 @@ Earlier live attempts on 2026-11-28 received HTTP 503 from the main RDF endpoint
 and a mirror timeout. See the [Provider validation notes](../../dev-docs/providers/README.md)
 for subsequent results. A successful single-book probe does not establish
 full-size official-corpus import coverage or compatibility with every mirror.
+
+## Core preferences context
+
+With the corresponding LiuXin host, this plugin supports the scoped preferences
+context before factory initialization and during refresh. The installed descriptor
+explicitly allows the shared `network_timeout` application setting; it supplies the
+timeout default when present, and a named plugin profile can override it. Managed
+workers retain the captured timeout, profile and configuration revision. Standalone
+explicit options retain the 30-second default and cannot persist preference edits.
+The example uses `plugins.preferences` contracts and does not import Core assembly
+or a global application preference store.

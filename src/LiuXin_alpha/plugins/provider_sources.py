@@ -10,8 +10,7 @@ from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
-from urllib.parse import parse_qsl, urlsplit
+from typing import TYPE_CHECKING, Any
 
 from LiuXin_alpha.providers.api import (
     ProviderAPI,
@@ -20,8 +19,18 @@ from LiuXin_alpha.providers.api import (
 )
 from LiuXin_alpha.providers.api.models import token
 from LiuXin_alpha.providers.registry import ProviderRegistry
+from LiuXin_alpha.utils.config.secret_references import (
+    validate_secret_references as _validate_options,
+)
 
-from .provider_host import load_provider_plugin
+if TYPE_CHECKING:
+    from .preferences import CapturedPluginPreferences
+
+from .provider_host import (
+    load_provider_plugin,
+    open_provider_factory,
+    standalone_preferences,
+)
 
 _UNSPECIFIED = object()
 
@@ -59,65 +68,6 @@ def read_json(path: Path, *, limit: int = 65536) -> dict[str, Any]:
     return result
 
 
-def _validate_options(options: dict[str, Any]) -> None:
-    for key, value in options.items():
-        if not isinstance(key, str):
-            raise ValueError("Provider option names must be strings.")
-        lowered = key.lower()
-        secret = any(
-            word in lowered
-            for word in (
-                "password",
-                "secret",
-                "api_key",
-                "authorization",
-                "access_token",
-                "credential",
-                "cookie",
-                "token",
-            )
-        )
-        if secret and not key.endswith("_env"):
-            raise ValueError(
-                "Managed provider credentials must use environment references."
-            )
-        if key.endswith("_env"):
-            if (
-                not isinstance(value, str)
-                or not value
-                or not value.replace("_", "a").isalnum()
-                or value[0].isdigit()
-            ):
-                raise ValueError(
-                    "Credential reference must name an environment variable."
-                )
-        elif isinstance(value, dict):
-            _validate_options(value)
-        elif isinstance(value, list):
-            for item in value:
-                _validate_options({"item": item})
-        elif isinstance(value, str) and value.startswith(("http:", "https:")):
-            parsed = urlsplit(value)
-            search_template = (
-                key == "search_url"
-                and value.count("{searchTerms}") == 1
-                and all(
-                    v == "{searchTerms}"
-                    for _, v in parse_qsl(parsed.query, keep_blank_values=True)
-                )
-            )
-            if (
-                parsed.username is not None
-                or parsed.password is not None
-                or parsed.query
-                and not search_template
-                or parsed.fragment
-            ):
-                raise ValueError(
-                    "Configured source URLs cannot contain credentials or queries."
-                )
-
-
 @dataclass(frozen=True, slots=True)
 class SourceConfiguration:
     """Stable managed identity plus a content revision; no credential values."""
@@ -146,14 +96,24 @@ class ProviderSources:
         self.directory = Path(directory).resolve()
         self.admission = admission
 
-    def configure(
-        self,
-        provider_id: str,
-        plugin: str,
-        options: Mapping[str, object],
-        *,
-        expected_revision: str | None | object = _UNSPECIFIED,
+    @contextmanager
+    def publication_lock(self) -> Generator[None]:
+        """Serialize every source/profile pointer writer, including direct API users."""
+        self.directory.mkdir(parents=True, exist_ok=True)
+        connection = sqlite3.connect(
+            self.directory / ".configuration-lock.sqlite", timeout=30
+        )
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            yield
+            connection.commit()
+        finally:
+            connection.close()
+
+    def retain(
+        self, provider_id: str, plugin: str, options: Mapping[str, object]
     ) -> SourceConfiguration:
+        """Retain an immutable revision without selecting it or changing a profile."""
         token(provider_id, "provider_id")
         token(plugin, "plugin")
         copied = json.loads(json.dumps(dict(options), allow_nan=False))
@@ -170,31 +130,42 @@ class ProviderSources:
             json.dumps(document, sort_keys=True).encode()
         ).hexdigest()
         document["revision"] = revision
-        base = self.directory / provider_id
-        self.directory.mkdir(parents=True, exist_ok=True)
-        # Every configure caller shares this publication lock, including direct
-        # API users. The immutable revision remains the recovery evidence when a
-        # process dies between pointer publication and its administrative receipt.
-        connection = sqlite3.connect(
-            self.directory / ".configuration-lock.sqlite", timeout=30
+        atomic_json(
+            self.directory / provider_id / "configurations" / f"{revision}.json",
+            document,
         )
-        try:
-            connection.execute("BEGIN IMMEDIATE")
+        return self.get(provider_id, revision)
+
+    def configure(
+        self,
+        provider_id: str,
+        plugin: str,
+        options: Mapping[str, object],
+        *,
+        expected_revision: str | None | object = _UNSPECIFIED,
+    ) -> SourceConfiguration:
+        """Replace options in the selected profile, retaining its canonical history."""
+        config = self.retain(provider_id, plugin, options)
+        base = self.directory / provider_id
+        with self.publication_lock():
             try:
                 current = self.get(provider_id).revision
             except FileNotFoundError:
                 current = None
             if expected_revision is not _UNSPECIFIED and current not in (
                 expected_revision,
-                revision,
+                config.revision,
             ):
                 raise ValueError("Provider configuration revision changed.")
-            atomic_json(base / "configurations" / f"{revision}.json", document)
-            atomic_json(base / "active.json", {"revision": revision})
-            connection.commit()
-        finally:
-            connection.close()
-        return self.get(provider_id, revision)
+            if (base / "profiles.json").exists() or (
+                base / "profiles-adopted.json"
+            ).exists():
+                from .management.preference_profiles import update_selected
+
+                update_selected(base, config.revision)
+            else:
+                atomic_json(base / "active.json", {"revision": config.revision})
+        return config
 
     def get(
         self, provider_id: str, revision: str | None = None, snapshot: str | None = None
@@ -202,7 +173,19 @@ class ProviderSources:
         token(provider_id, "provider_id")
         base = self.directory / provider_id
         if revision is None:
-            revision = read_json(base / "active.json")["revision"]
+            if (base / "profiles.json").exists() or (
+                base / "profiles-adopted.json"
+            ).exists():
+                from .management.preference_profiles import read_index
+
+                index = read_index(base)
+                revision = index["profiles"][index["selected"]]["revision"]
+                if revision is None:
+                    raise FileNotFoundError(
+                        "Provider profile has no configuration revision."
+                    )
+            else:
+                revision = read_json(base / "active.json")["revision"]
         if (
             not isinstance(revision, str)
             or len(revision) != 64
@@ -233,8 +216,10 @@ class ProviderSources:
             provider_id, value["plugin"], revision, value["options"], snapshot
         )
 
-    def _options(self, config: SourceConfiguration) -> dict[str, object]:
-        result = dict(config.options)
+    def _options(
+        self, config: SourceConfiguration, effective: Mapping[str, object] | None = None
+    ) -> dict[str, object]:
+        result = dict(config.options if effective is None else effective)
         for name in tuple(result):
             if name.endswith("_env"):
                 variable = str(result.pop(name))
@@ -262,14 +247,23 @@ class ProviderSources:
 
     @contextmanager
     def open(
-        self, provider_id: str, revision: str | None = None, snapshot: str | None = None
+        self,
+        provider_id: str,
+        revision: str | None = None,
+        snapshot: str | None = None,
+        *,
+        preferences: Mapping[str, Any] | CapturedPluginPreferences | None = None,
     ) -> Generator[ProviderAPI]:
         config = self.get(provider_id, revision, snapshot)
         if self.admission is not None:
             self.admission(config.plugin, provider_id)
-        spec = load_provider_plugin(config.plugin)
         try:
-            with spec.factory(provider_id, self._options(config)) as provider:
+            captured = self._preferences(config, preferences)
+            spec = load_provider_plugin(config.plugin)
+            options = self._options(config, captured.snapshot().values)
+            with open_provider_factory(
+                spec, provider_id, options, captured
+            ) as provider:
                 ProviderRegistry((provider,))
                 if provider.description.provider_id != provider_id:
                     raise ProviderUnavailable(
@@ -290,20 +284,55 @@ class ProviderSources:
                 "Managed provider could not be opened; inspect its configuration."
             ) from None
 
+    def _preferences(
+        self,
+        config: SourceConfiguration,
+        document: Mapping[str, Any] | CapturedPluginPreferences | None,
+    ) -> CapturedPluginPreferences:
+        from .management.models import plugin_id
+        from .preferences import CapturedPluginPreferences, PreferenceError
+
+        if document is None:
+            return standalone_preferences(
+                config.plugin,
+                config.provider_id,
+                config.options,
+                revision=config.revision,
+            )
+        captured = (
+            document
+            if isinstance(document, CapturedPluginPreferences)
+            else CapturedPluginPreferences(document)
+        )
+        if (
+            captured.scope.contribution != plugin_id("provider", config.plugin)
+            or captured.scope.instance != config.provider_id
+            or captured.snapshot().revision != config.revision
+        ):
+            raise PreferenceError(
+                "Captured settings do not match the pinned provider revision."
+            )
+        return captured
+
     def refresh(
         self,
         provider_id: str,
         revision: str | None = None,
         *,
         operation_id: str | None = None,
+        preferences: Mapping[str, Any] | CapturedPluginPreferences | None = None,
         check: Callable[[], None] = lambda: None,
     ) -> dict[str, Any]:
         check()
         config = self.get(provider_id, revision)
         if self.admission is not None:
             self.admission(config.plugin, provider_id)
+        captured = self._preferences(config, preferences)
+        settings_revision = (
+            captured.snapshot().fingerprint() if preferences is not None else None
+        )
         spec = load_provider_plugin(config.plugin)
-        if spec.refresh is None:
+        if spec.refresh is None and spec.context_refresh is None:
             raise ProviderUnsupported("This source has no snapshot refresh operation.")
         destination = self.directory / provider_id / "snapshots" / config.revision
         destination.mkdir(parents=True, exist_ok=True)
@@ -314,6 +343,10 @@ class ProviderSources:
         pointer_path = destination / "active.json"
         if receipt_path.exists():
             receipt = read_json(receipt_path)
+            if receipt.get("settings_revision") != settings_revision:
+                raise ProviderUnavailable(
+                    "Refresh settings differ from the retained operation receipt."
+                )
             if not path.is_file():
                 raise ProviderUnavailable(
                     "Refreshed snapshot is missing; recovery requires review."
@@ -330,9 +363,14 @@ class ProviderSources:
             read_json(pointer_path).get("snapshot") if pointer_path.exists() else None
         )
         try:
-            content_revision = spec.refresh(
-                provider_id, self._options(config), path, check
-            )
+            options = self._options(config, captured.snapshot().values)
+            if spec.context_refresh is not None:
+                content_revision = spec.context_refresh(
+                    provider_id, options, path, check, captured
+                )
+            else:
+                assert spec.refresh is not None
+                content_revision = spec.refresh(provider_id, options, path, check)
             if (
                 not path.is_file()
                 or not isinstance(content_revision, str)
@@ -348,6 +386,8 @@ class ProviderSources:
                 "content_revision": content_revision,
                 "previous_snapshot": previous,
             }
+            if settings_revision is not None:
+                receipt["settings_revision"] = settings_revision
             check()
             atomic_json(receipt_path, receipt)
             atomic_json(destination / "active.json", receipt)

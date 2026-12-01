@@ -19,7 +19,9 @@
       "type": "number",
       "default": 30,
       "minimum": 0.001,
-      "description": "Timeout."
+      "description": "Timeout.",
+      "application_default": "network_timeout",
+      "operation_override": true
     }
   },
   "capabilities": [
@@ -33,5 +35,8 @@
   ],
   "conditional_capabilities": {
     "open_asset": "Requires a configured mirror."
-  }
+  },
+  "application_keys": [
+    "network_timeout"
+  ]
 }

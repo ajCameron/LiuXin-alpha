@@ -23,6 +23,9 @@ from LiuXin_alpha.providers.index import IndexedProvider, build_index
         {"api_key": "secret"},
         {"nested": [{"access_token": "secret"}]},
         {"url": "https://user:pass@example.test/"},
+        {"url": "HTTPS://user:pass@example.test/"},
+        {"url": " \tHTTPS://example.test/?token=secret"},
+        {"url": "//user:pass@example.test/"},
         {"url": "https://example.test/?token=secret"},
         {"password_env": "NOT VALID"},
     ],
@@ -185,3 +188,35 @@ def test_refresh_recovers_receipt_saved_before_activation(tmp_path, monkeypatch)
     assert sources.get("books").snapshot == second["snapshot"]
     with sources.open("books") as source:
         assert len(source.enumerate_records().items) == 1
+
+
+def test_refresh_receipt_is_bound_to_captured_settings(tmp_path, monkeypatch):
+    from LiuXin_alpha.plugins.provider_host import standalone_preferences
+    from LiuXin_alpha.plugins.provider_builtins import local_files
+
+    root = tmp_path / "books"
+    root.mkdir()
+    (root / "book.txt").write_text("One\n\nText.")
+    sources = ProviderSources(tmp_path / "managed")
+    config = sources.configure("books", "local-files", {"root": str(root)})
+    saved = (
+        standalone_preferences(
+            "local-files", "books", config.options, revision=config.revision
+        )
+        .snapshot()
+        .document()
+    )
+    monkeypatch.setattr(
+        "LiuXin_alpha.plugins.provider_sources.load_provider_plugin",
+        lambda name: local_files,
+    )
+    receipt = sources.refresh("books", preferences=saved, operation_id="captured")
+    assert (
+        sources.refresh("books", preferences=saved, operation_id="captured") == receipt
+    )
+    with pytest.raises(ProviderUnavailable):
+        sources.refresh(
+            "books",
+            preferences={**saved, "application": {"language": "de"}},
+            operation_id="captured",
+        )

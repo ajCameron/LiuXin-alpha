@@ -128,3 +128,32 @@ class PluginPolicy:
             )
         finally:
             connection.close()
+
+    def replay(self, command_id: str, fingerprint: str) -> dict[str, object] | None:
+        """Return a completed matching receipt without consulting current schemas."""
+        if not self.path.exists():
+            return None
+        connection = sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)
+        try:
+            if "commands" not in _check_tables(connection):
+                return None
+            row = connection.execute(
+                "SELECT fingerprint,receipt FROM commands WHERE id=?", (command_id,)
+            ).fetchone()
+            if row is None:
+                return None
+            if row[0] != fingerprint:
+                raise PluginManagementError(
+                    "Command identity already names different input.",
+                    "command_conflict",
+                )
+            if row[1] is None:
+                return None
+            receipt = json.loads(row[1])
+            if receipt["state"] == "failed":
+                raise PluginManagementError(
+                    receipt["error"]["message"], receipt["error"]["code"]
+                )
+            return {**receipt, "replayed": True}
+        finally:
+            connection.close()

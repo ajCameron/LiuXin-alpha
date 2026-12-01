@@ -49,6 +49,15 @@ def authority_scope(
         _authority.reset(token)
 
 
+def require_capability(capability: str) -> None:
+    """Check server-bound authority for a payload-dependent administrative scope."""
+    capabilities = _authority.get()
+    if capabilities is not None and capability not in capabilities:
+        raise CoreDispatchError(
+            "This preferences scope requires administrator authority.", code="forbidden"
+        )
+
+
 def identity(value: Any) -> str:
     """Accept existing caller keys as well as UUIDs without changing their spelling."""
     if (
@@ -536,6 +545,20 @@ def submit_workflow(
                     code="command_result_pruned",
                 )
         else:
+            captured_application = preferences_snapshot(runtime.services.preferences)
+            plugin_settings = kwargs.get("plugin_preferences")
+            if plugin_settings is not None:
+                from LiuXin_alpha.configuration import CapturedPreferences
+
+                captured_values = CapturedPreferences(**captured_application)
+                if any(
+                    key not in captured_values or captured_values[key] != value
+                    for key, value in plugin_settings["application"].items()
+                ):
+                    raise CoreDispatchError(
+                        "Application settings changed during workflow capture.",
+                        code="configuration_conflict",
+                    )
             intent = {
                 "version": 1,
                 "library_uuid": str(database.uuid),
@@ -543,7 +566,7 @@ def submit_workflow(
                 "kwargs": to_wire(kwargs),
                 "label": label,
                 "timeout_s": timeout,
-                "preferences": preferences_snapshot(runtime.services.preferences),
+                "preferences": captured_application,
             }
             command_outbox.add(connection, command.command_id, intent, schema)
             result = {

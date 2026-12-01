@@ -256,3 +256,22 @@ def test_destination_change_after_receipt_requires_review(acquisition):
     store.write_bytes(store.location("book.bin"), b"foreign", mode=WriteMode.REPLACE)
     with pytest.raises(workflow.ProviderReviewRequired):
         workflow.acquire(**kwargs)
+
+
+def test_recovery_rejects_a_different_captured_preferences_context(acquisition):
+    from LiuXin_alpha.plugins.provider_host import standalone_preferences
+
+    source, kwargs = acquisition
+    saved = (
+        standalone_preferences(
+            "test", "source", {}, revision=kwargs["configuration_revision"]
+        )
+        .snapshot()
+        .document()
+    )
+    kwargs["plugin_preferences"] = saved
+    assert workflow.acquire(**kwargs)["state"] == "complete"
+    assert workflow.acquire(**kwargs)["reconciled"]
+    changed = {**saved, "application": {"network_timeout": 99}}
+    with pytest.raises(workflow.ProviderReviewRequired):
+        workflow.acquire(**{**kwargs, "plugin_preferences": changed})

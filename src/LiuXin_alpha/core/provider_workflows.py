@@ -96,6 +96,7 @@ def acquire(
     store_fingerprint: str,
     expected_revision: str | None = None,
     max_bytes: int = 1024 * 1024 * 1024,
+    plugin_preferences: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Stream into create-only staging, close the source, journal, then publish.
 
@@ -117,6 +118,12 @@ def acquire(
         "expected_revision": expected_revision,
         "max_bytes": max_bytes,
     }
+    if plugin_preferences is not None:
+        from LiuXin_alpha.plugins.preferences import PreferenceSnapshot
+
+        identity["settings_revision"] = PreferenceSnapshot(
+            plugin_preferences
+        ).fingerprint()
     if configuration_fingerprint(store) != store_fingerprint:
         raise ProviderReviewRequired("Destination Store configuration changed.")
     if not (
@@ -165,7 +172,12 @@ def acquire(
     sources = ProviderSources(Path(source_directory))
     with ExitStack() as reading:
         provider = reading.enter_context(
-            sources.open(provider_id, configuration_revision, snapshot)
+            sources.open(
+                provider_id,
+                configuration_revision,
+                snapshot,
+                preferences=plugin_preferences,
+            )
         )
         source = reading.enter_context(
             ProviderRegistry((provider,)).open_asset(
@@ -307,6 +319,7 @@ def run_refresh(
     workflow_id: str,
     provider_id: str,
     configuration_revision: str,
+    plugin_preferences: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     from LiuXin_alpha.core.workflow_jobs import _open_library_services
 
@@ -320,6 +333,7 @@ def run_refresh(
             provider_id,
             configuration_revision,
             operation_id=workflow_id,
+            preferences=plugin_preferences,
             check=checkpoint,
         )
         return {"state": "complete", **result}

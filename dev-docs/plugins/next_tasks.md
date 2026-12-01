@@ -5,6 +5,10 @@ Status: **proposed follow-up**. The package merger, namespace retirement, shared
 priority rules and passive startup are implemented. The
 [composition contract](plugin-composition.md) remains the supported behaviour.
 
+**Priority update, 2026-11-29:** the central API and host adapter in PL-05 are
+implemented for review; migrate remaining legacy component owners explicitly. PL-01 through PL-04 remain outstanding;
+their original ordering below predates this update.
+
 ## PL-01 — Report provider availability explicitly
 
 2026-11-29: [unified management](management.md) now exposes installed distributions,
@@ -13,7 +17,7 @@ bounded passive descriptors and observed loader/utility failures. It deliberatel
 leaves unprobed availability unknown. Import failures inside the older bundled
 composition functions still need structured reporting at their owning boundary.
 
-**First; architecture A13.** Add a structured discovery/initialization outcome
+**Architecture A13.** Add a structured discovery/initialization outcome
 containing provider identity, capability and failure reason. Start with unsupported
 device registrations, whose removed dependency is currently tolerated during
 registry assembly. Distinguish disabled, unavailable and failed providers from an
@@ -60,6 +64,22 @@ lifetime changes coordinated here.
 Done when a changed provider runs through both intended hosts, neutral import
 budgets remain bounded, and real standalone conversion succeeds without application
 startup. An expanded count budget must not conceal a forbidden dependency.
+
+## PL-05 — Centralize plugin preferences through Core
+
+**Core API and explicit host integration implemented for review, 2026-11-29.**
+[Plugin preferences through Core](preferences-through-core.md) describes the neutral
+SDK, admin-authorized local/HTTP routes, schema/default inheritance, instance and
+profile scopes, revisions, atomic updates and recovery. Providers share their
+canonical source history with management; captured workers preserve settings on
+retry. The installed Gutenberg example consumes its injected context and shared
+`network_timeout`. Standalone adapters report that they cannot persist writes.
+
+The supported legacy mapping adapter is opt-in at construction. Remaining work is
+per-plugin migration of existing component files/declarations and supplying this
+same context to future CLI contributions. Preserve captured legacy owners until a
+reviewed migration; do not silently copy credentials into settings. Per-plugin
+remote credentials and sandboxing remain separate work. Coordinate with CORE-06.
 
 ## Validation and close-out
 

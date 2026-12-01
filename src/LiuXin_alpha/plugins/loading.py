@@ -10,10 +10,14 @@ import os
 import sys
 import time
 import traceback
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from threading import RLock
+from typing import TYPE_CHECKING
 
 from LiuXin_alpha.plugins.base import Plugin
+
+if TYPE_CHECKING:
+    from LiuXin_alpha.plugins.preferences import CapturedPluginPreferences
 
 _observations: dict[str, tuple[str, str | None]] = {}
 _observation_lock = RLock()
@@ -37,6 +41,8 @@ def build_plugins(
     *,
     families: tuple[type[Plugin], ...] = (Plugin,),
     perf: bool = False,
+    preferences: Callable[[type[Plugin]], CapturedPluginPreferences | None]
+    | None = None,
 ) -> list[Plugin]:
     """Initialize providers in stable descending priority order.
 
@@ -75,8 +81,12 @@ def build_plugins(
             continue
         started = time.monotonic()
         try:
-            plugin = provider(path)
-            plugin.initialize()
+            from LiuXin_alpha.plugins.preferences.host import initialization_preferences
+
+            supplied = preferences(provider) if preferences is not None else None
+            with initialization_preferences(supplied):
+                plugin = provider(path)
+                plugin.initialize()
             plugins.append(plugin)
             _observe(provider.name, "initialized")
         except Exception as error:

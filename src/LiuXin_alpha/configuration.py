@@ -18,7 +18,7 @@ from contextvars import ContextVar
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,7 +186,14 @@ class CapturedPreferences(dict[str, Any]):
 def preferences_snapshot(preferences: Any) -> dict[str, Any]:
     """Capture values and defaults for a durable worker without reloading settings."""
     paths = getattr(preferences, "paths", None)
-    defaults = getattr(preferences, "defaults", {})
+    read = getattr(preferences, "read_snapshot", None)
+    state: Mapping[str, Any] | None = None
+    if callable(read):
+        state = cast("Mapping[str, Any]", read())
+    values = state["values"] if state is not None else dict(preferences)
+    defaults = (
+        state["defaults"] if state is not None else getattr(preferences, "defaults", {})
+    )
     if callable(defaults):
         defaults = defaults()
     if not isinstance(defaults, Mapping):
@@ -194,8 +201,7 @@ def preferences_snapshot(preferences: Any) -> dict[str, Any]:
     return {
         "encoding_version": 1,
         "values": {
-            key: _pack_preference(value, set())
-            for key, value in dict(preferences).items()
+            key: _pack_preference(value, set()) for key, value in values.items()
         },
         "defaults": {
             key: _pack_preference(value, set()) for key, value in defaults.items()

@@ -88,6 +88,12 @@ FORMAT_PROVIDER_FORBIDDEN_MODULES = (
 )
 
 IMPORT_BUDGETS = (
+    ImportBudget(
+        "LiuXin_alpha.plugins.preferences",
+        6,
+        PLUGIN_CONTRACT_FORBIDDEN_DOMAINS,
+        PLUGIN_HOST_PREFIXES,
+    ),
     ImportBudget("LiuXin_alpha", 1),
     ImportBudget(
         "LiuXin_alpha.providers",
@@ -226,7 +232,7 @@ IMPORT_BUDGETS = (
     ),
     ImportBudget(
         "LiuXin_alpha.metadata.utils",
-        30,
+        31,  # Includes the neutral atomic application-preferences persistence helper.
         (ISOLATED_DOMAINS - {"metadata"}) | {"databases", "surfaces"},
     ),
     ImportBudget(

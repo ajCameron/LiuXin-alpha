@@ -17,20 +17,28 @@ Example:
 """
 
 import configparser as ConfigParser
-
+import io
 import json
 import os
 import re
 import shutil
+import threading
 import uuid
-from collections.abc import Iterator, MutableMapping
-from pathlib import Path
+from collections.abc import Callable, Iterator, MutableMapping
+from contextlib import contextmanager, nullcontext
 from copy import deepcopy
 from functools import partial
-
-from typing import Optional, Any, Callable
+from pathlib import Path
+from typing import Any
 
 from LiuXin_alpha.configuration import ConfigurationPaths, preferences
+from LiuXin_alpha.utils.config.persistence import (
+    ConfigurationConflict,
+    content_revision,
+    publish_bytes,
+    read_optional,
+    serialized_file,
+)
 
 
 class EncodeError(Exception):
@@ -90,8 +98,8 @@ class Preferences(MutableMapping[str, Any]):
 
     def __init__(
         self,
-        backup_folder: Optional[str] = None,
-        cont_backup: Optional[bool] = True,
+        backup_folder: str | None = None,
+        cont_backup: bool | None = True,
         *,
         upgrade_on_load: bool = True,
         paths: ConfigurationPaths | None = None,
@@ -111,6 +119,7 @@ class Preferences(MutableMapping[str, Any]):
         :param paths: Fixed deployment/application and component paths, resolved before opening resources.
         :return: None; validated state is stored on the receiving object.
         """
+        self._mutation_lock = threading.RLock()
         self.paths = paths if paths is not None else ConfigurationPaths.resolve()
         self.continuous_backup = cont_backup
 
@@ -167,12 +176,19 @@ class Preferences(MutableMapping[str, Any]):
         return {
             key: value
             for key, value in self.__dict__.items()
-            if key not in {"liuxin_json", "val_to_str_plugins", "str_to_val_plugins"}
+            if key
+            not in {
+                "liuxin_json",
+                "val_to_str_plugins",
+                "str_to_val_plugins",
+                "_mutation_lock",
+            }
         }
 
     def __setstate__(self, state: dict[str, Any]) -> None:
         """Rebuild codecs without re-reading files or reselecting the worker profile."""
         self.__dict__.update(state)
+        self._mutation_lock = threading.RLock()
         from LiuXin_alpha.utils.libraries.liuxin_json import LiuXinJSON
 
         self.liuxin_json = LiuXinJSON()
@@ -216,49 +232,56 @@ class Preferences(MutableMapping[str, Any]):
             )
 
     def __iter__(self) -> Iterator[str]:
-        return iter(self._active_variables)
+        with self._mutation_lock:
+            return iter(tuple(self._active_variables))
 
     def __len__(self) -> int:
         return len(self._active_variables)
 
     def __delitem__(self, key: str) -> None:
-        section = self.get_section(key)
-        self.config.remove_option(section, key)
-        del self._active_variables[key]
-        self._variable_type.pop(key, None)
-        self.keys_dict = self.load_keys_dict(self.config)
-        if self.continuous_backup:
-            self.save()
+        with self._editing():
+            if key in self.frozen_options:
+                raise KeyError("Preference is frozen")
+            section = self.get_section(key)
+            self.config.remove_option(section, key)
+            del self._active_variables[key]
+            self._variable_type.pop(key, None)
+            self.keys_dict = self.load_keys_dict(self.config)
+            if self.continuous_backup:
+                self.save()
 
     def defaults(self) -> dict[str, Any]:
         """Return independent default values for the unified application store."""
-        return deepcopy(self._defaults)
+        with self._mutation_lock:
+            return deepcopy(self._defaults)
 
     def refresh(self) -> None:
         """Reload the same fixed paths, without rewriting files."""
-        self.load(upgrade_on_load=False)
+        with self._mutation_lock:
+            self.load(upgrade_on_load=False)
 
     def restore_tweak_defaults(self) -> None:
         """Reset only tweak settings, persisting once if enabled."""
-        for key in self._tweak_keys:
-            value = self._defaults[key]
-            section = next(
-                (
-                    section
-                    for section in self.config.sections()
-                    if self.config.has_option(section, key)
-                ),
-                self.misc_section,
-            )
-            self.type_set(
-                section,
-                key,
-                deepcopy(value),
-                ("none" if value is None else type(value).__name__),
-            )
-        self.keys_dict = self.load_keys_dict(self.config)
-        if self.continuous_backup:
-            self.save()
+        with self._editing():
+            for key in self._tweak_keys:
+                value = self._defaults[key]
+                section = next(
+                    (
+                        section
+                        for section in self.config.sections()
+                        if self.config.has_option(section, key)
+                    ),
+                    self.misc_section,
+                )
+                self.type_set(
+                    section,
+                    key,
+                    deepcopy(value),
+                    ("none" if value is None else type(value).__name__),
+                )
+            self.keys_dict = self.load_keys_dict(self.config)
+            if self.continuous_backup:
+                self.save()
 
     def _open_text(self, path, mode):
         """
@@ -296,16 +319,43 @@ class Preferences(MutableMapping[str, Any]):
         :return: The normalized value, metadata record, path, stream result or collection
             described above.
         """
+        raw = Path(path).read_bytes()
+        self._file_revision = content_revision(raw)
         cfg = ConfigParser.RawConfigParser()
-        with self._open_text(path, "r") as f:
-            # ConfigParser.read() expects a filename list; for file objects use read_file/readfp
-            if hasattr(cfg, "read_file"):
-                cfg.read_file(f)
-            else:
-                cfg.readfp(f)
+        cfg.read_string(raw.decode("utf-8"))
         return cfg
 
     def load(self, upgrade_on_load: bool = True) -> None:
+        """Replace the loaded view atomically; preserve it if reading/repair fails.
+
+        :param upgrade_on_load: Permit explicit creation or repair of the INI.
+        :return: None after the complete view is loaded.
+        """
+        names = (
+            "config",
+            "_active_variables",
+            "_variable_type",
+            "keys_dict",
+            "_file_revision",
+            "config_file_exists",
+            "_defaults",
+            "_tweak_keys",
+        )
+        with self._mutation_lock:
+            before = {
+                name: deepcopy(getattr(self, name))
+                for name in names
+                if hasattr(self, name)
+            }
+            try:
+                self._load(upgrade_on_load=upgrade_on_load)
+            except BaseException:
+                for name in names:
+                    self.__dict__.pop(name, None)
+                self.__dict__.update(before)
+                raise
+
+    def _load(self, upgrade_on_load: bool = True) -> None:
         """
         Load preferences from disk.
 
@@ -367,10 +417,15 @@ class Preferences(MutableMapping[str, Any]):
         disk_options = set()
 
         disk_cfg = None
+        self._file_revision = None
         if self.config_file_exists:
             try:
                 disk_cfg = self._read_config_from_path(self.config_file_path)
             except Exception:
+                if not upgrade_on_load:
+                    raise ParseError(
+                        "Application preferences could not be read; explicit repair is required."
+                    ) from None
                 # Backup broken file, then regenerate from defaults
                 if upgrade_on_load:
                     try:
@@ -403,6 +458,10 @@ class Preferences(MutableMapping[str, Any]):
                     try:
                         val_type, value = self.str_to_val(raw)
                     except Exception:
+                        if not upgrade_on_load:
+                            raise ParseError(
+                                "Application preference encoding is invalid; explicit repair is required."
+                            ) from None
                         # Keep default if present; drop unreadable key otherwise
                         needs_save = True
                         continue
@@ -439,14 +498,84 @@ class Preferences(MutableMapping[str, Any]):
         :return: None; the operation mutates state, writes output or performs cleanup in
             place.
         """
-        folder = os.path.dirname(self.config_file_path)
-        if folder and not os.path.isdir(folder):
+        with self._mutation_lock, serialized_file(self.config_file_path):
+            current = content_revision(read_optional(Path(self.config_file_path)))
+            if current != self._file_revision:
+                raise ConfigurationConflict(
+                    "Application preferences changed; refresh before retrying."
+                )
+            output = io.StringIO()
+            self.config.write(output)
+            content = output.getvalue().encode("utf-8")
+            publish_bytes(self.config_file_path, content)
+            self._file_revision = content_revision(content)
+            self.config_file_exists = True
+
+    @property
+    def revision(self) -> str | None:
+        """Return the exact file revision retained by this loaded view."""
+        return self._file_revision
+
+    def read_snapshot(self) -> dict[str, Any]:
+        """Capture independent values, defaults and revision from one memory state."""
+        with self._mutation_lock:
+            return {
+                "values": deepcopy(self._active_variables),
+                "defaults": deepcopy(self._defaults),
+                "revision": self.revision,
+            }
+
+    @contextmanager
+    def _editing(self) -> Iterator[None]:
+        """Restore memory on a rejected/failed mutation and serialize persistent edits."""
+        with (
+            self._mutation_lock,
+            (
+                serialized_file(self.config_file_path)
+                if self.continuous_backup
+                else nullcontext()
+            ),
+        ):
+            names = (
+                "config",
+                "_active_variables",
+                "_variable_type",
+                "keys_dict",
+                "_file_revision",
+                "config_file_exists",
+            )
+            previous = {name: deepcopy(getattr(self, name)) for name in names}
             try:
-                os.makedirs(folder)
-            except OSError:
-                pass
-        with self._open_text(self.config_file_path, "w") as cfgfile:
-            self.config.write(cfgfile)
+                yield
+            except BaseException:
+                self.__dict__.update(previous)
+                raise
+
+    def update(self, *args, **kwargs) -> None:
+        """Validate and publish a complete batch once, rolling back failed batches."""
+        values = dict(*args, **kwargs)
+        with self._editing():
+            persistent = self.continuous_backup
+            self.continuous_backup = False
+            try:
+                for key, value in values.items():
+                    self[key] = value
+            finally:
+                self.continuous_backup = persistent
+            if persistent:
+                self.save()
+
+    def update_revision(
+        self, values: dict[str, Any], *, expected_revision: str | None
+    ) -> str | None:
+        """Publish an atomic batch only from the explicitly reviewed loaded revision."""
+        with self._editing():
+            if self.revision != expected_revision:
+                raise ConfigurationConflict(
+                    "Application preference revision differs from the reviewed value."
+                )
+            self.update(values)
+            return self.revision
 
     @staticmethod
     def is_64(type_str: str) -> bool:
@@ -495,7 +624,7 @@ class Preferences(MutableMapping[str, Any]):
         """
         try:
             self.to_json(val)
-        except:
+        except Exception:
             return False
         return True
 
@@ -514,7 +643,7 @@ class Preferences(MutableMapping[str, Any]):
         """
         try:
             self.liuxin_to_json(val)
-        except:
+        except Exception:
             return False
         return True
 
@@ -630,7 +759,8 @@ class Preferences(MutableMapping[str, Any]):
         :return: The normalized value, metadata record, path, stream result or collection
             described above.
         """
-        return deepcopy(self._active_variables[item])
+        with self._mutation_lock:
+            return deepcopy(self._active_variables[item])
 
     def __setitem__(self, key: str, value) -> None:
         """
@@ -647,56 +777,62 @@ class Preferences(MutableMapping[str, Any]):
         :return: None; the operation mutates state, writes output or performs cleanup in
             place.
         """
-        if key in self.frozen_options:
-            raise KeyError("cannot update {} - option is designated frozen".format(key))
+        with self._editing():
+            value = deepcopy(value)
+            if key in self.frozen_options:
+                raise KeyError(
+                    f"cannot update {key} - option is designated frozen"
+                )
 
-        # Check to see if the variable is known - if it is then we need to update that value
-        if key in self._active_variables.keys():
+            # Check to see if the variable is known - if it is then we need to update that value
+            if key in self._active_variables.keys():
+                # Locate the section the option is in for update
+                section = self.get_section(key)
 
-            # Locate the section the option is in for update
-            section = self.get_section(key)
+                new_val_type = "none" if value is None else type(value).__name__
+                if new_val_type not in self.known_types:
+                    raise NotImplementedError(
+                        f"cannot update {key} with value {value} - unsupported type"
+                    )
 
-            new_val_type = "none" if value is None else type(value).__name__
-            if new_val_type not in self.known_types:
-                raise NotImplementedError("cannot update {} with value {} - unsupported type".format(key, value))
-
-            old_key_type = self._variable_type[key]
-            # Detect if the old variable was stored in base 64 form - if it was use that if available - otherwise use
-            # the standard form
-            if not self.is_64(old_key_type):
-                self.type_set(section, key, value, new_val_type)
-            elif self.is_64(old_key_type) and self.has_64_version(new_val_type):
-                new_val_type += "_64"
-                self.type_set(section, key, value, new_val_type)
-            elif self.is_64(old_key_type) and not self.has_64_version(new_val_type):
-                self.type_set(section, key, value, new_val_type)
-            else:
-                raise NotImplementedError("this position should never be reached")
-
-        else:
-
-            section = self.misc_section
-
-            new_val_type = "none" if value is None else type(value).__name__
-            if new_val_type not in self.known_types:
-                raise NotImplementedError("cannot update {} with value {} - unsupported type".format(key, value))
-
-            # If the standard form of JSON serialization is okay the it can be used - else fall back on base64 encoding.
-            if self.is_json_okay(value):
-                self.type_set(section, key, value, new_val_type)
-            else:
-                if self.has_64_version(new_val_type) and self.is_json_okay(value):
+                old_key_type = self._variable_type[key]
+                # Detect if the old variable was stored in base 64 form - if it was use that if available - otherwise use
+                # the standard form
+                if not self.is_64(old_key_type):
+                    self.type_set(section, key, value, new_val_type)
+                elif self.is_64(old_key_type) and self.has_64_version(new_val_type):
                     new_val_type += "_64"
                     self.type_set(section, key, value, new_val_type)
+                elif self.is_64(old_key_type) and not self.has_64_version(new_val_type):
+                    self.type_set(section, key, value, new_val_type)
                 else:
-                    raise NotImplementedError("object cannot be serialized")
+                    raise NotImplementedError("this position should never be reached")
 
-        self._active_variables[key] = value
-        self._variable_type[key] = new_val_type
+            else:
+                section = self.misc_section
 
-        self.keys_dict = self.load_keys_dict(self.config)
-        if self.continuous_backup:
-            self.save()
+                new_val_type = "none" if value is None else type(value).__name__
+                if new_val_type not in self.known_types:
+                    raise NotImplementedError(
+                        f"cannot update {key} with value {value} - unsupported type"
+                    )
+
+                # If the standard form of JSON serialization is okay the it can be used - else fall back on base64 encoding.
+                if self.is_json_okay(value):
+                    self.type_set(section, key, value, new_val_type)
+                else:
+                    if self.has_64_version(new_val_type) and self.is_json_okay(value):
+                        new_val_type += "_64"
+                        self.type_set(section, key, value, new_val_type)
+                    else:
+                        raise NotImplementedError("object cannot be serialized")
+
+            self._active_variables[key] = value
+            self._variable_type[key] = new_val_type
+
+            self.keys_dict = self.load_keys_dict(self.config)
+            if self.continuous_backup:
+                self.save()
 
     def get_section(self, option):
         """
@@ -716,7 +852,7 @@ class Preferences(MutableMapping[str, Any]):
             if option in key_set:
                 return self.keys_dict[key_set]
 
-        raise KeyError("{} not found in config".format(option))
+        raise KeyError(f"{option} not found in config")
 
     def get_raw_option_str(self, option):
         """
@@ -777,7 +913,7 @@ class Preferences(MutableMapping[str, Any]):
         full_val_str = self.val_to_str(value, val_type)
         self.config.set(section, option, full_val_str)
 
-    def set(self, section: str, option: str, value: Optional[Any] = None) -> None:
+    def set(self, section: str, option: str, value: Any | None = None) -> None:
         """
         Raw set - sets an option in the underlying configuration.
 
@@ -795,7 +931,7 @@ class Preferences(MutableMapping[str, Any]):
         """
         self.type_set(section, option, value=value, val_type="str")
 
-    def get(self, option: str, default: Optional[Any] = None) -> Any:
+    def get(self, option: str, default: Any | None = None) -> Any:
         """
         Try and get from the internal cache.
 
@@ -810,7 +946,8 @@ class Preferences(MutableMapping[str, Any]):
         :return: The normalized value, metadata record, path, stream result or collection
             described above.
         """
-        return self._active_variables.get(option, default)
+        with self._mutation_lock:
+            return deepcopy(self._active_variables.get(option, default))
 
     # Todo: Remove this function from the codebase - here for legacy reasons
     def parse(self, key, rtn_value_type, default=None):
@@ -847,7 +984,9 @@ class Preferences(MutableMapping[str, Any]):
             return str(key_value)
 
         else:
-            raise NotImplementedError("rtn_value_type {} not recognized".format(rtn_value_type))
+            raise NotImplementedError(
+                f"rtn_value_type {rtn_value_type} not recognized"
+            )
 
     #
     # ----------------------------------------------------------------------------------------------------------------------
@@ -902,8 +1041,12 @@ class Preferences(MutableMapping[str, Any]):
         self.type_set("Import", "use_ic_decompress_files", True, val_type="bool")
         # config.set('Import', 'use_ic_new_books', 'true')
         self.type_set("Import", "import_cache_size", 50000000000, val_type="int")
-        self.type_set("Import", "allow_forbidden_stores_override", False, val_type="bool")
-        self.type_set("Import", "prompt_forbidden_stores_override", False, val_type="bool")
+        self.type_set(
+            "Import", "allow_forbidden_stores_override", False, val_type="bool"
+        )
+        self.type_set(
+            "Import", "prompt_forbidden_stores_override", False, val_type="bool"
+        )
         # If false will fill from a random store
         self.type_set("Import", "fill_from_first_folder_store", False, val_type="bool")
         self.type_set("Import", "group_creators", True, val_type="bool")
@@ -949,7 +1092,9 @@ class Preferences(MutableMapping[str, Any]):
         # - use_scratch_as_cache -
         self.add_section("Folder_Stores")
 
-        self.type_set("Folder_Stores", "default_cache_folder_store", None, val_type="none")
+        self.type_set(
+            "Folder_Stores", "default_cache_folder_store", None, val_type="none"
+        )
         self.type_set("Folder_Stores", "leave_space_free", 1000000000, val_type="int")
 
         # Storage preferences
@@ -1043,12 +1188,12 @@ class Preferences(MutableMapping[str, Any]):
             described above.
         """
         if val is None:
-            return "{}:none".format(val_type)
+            return f"{val_type}:none"
 
         val_type = val_type.lower()
 
         handler = self.val_to_str_plugins[val_type]
-        return "{}:{}".format(val_type, handler(val))
+        return f"{val_type}:{handler(val)}"
 
     def str_to_val(self, val_str):
         """
@@ -1067,8 +1212,8 @@ class Preferences(MutableMapping[str, Any]):
         val_type = re.match(r"(^[a-zA-Z0-9_]+):", val_str).group(1).lower()
         if val_type not in Preferences.known_types:
             err_str = "Unable to parse value - value type not recongized for load\n"
-            err_str += "val_type: {}\n".format(val_type)
-            err_str += "val_str: {}\n".format(val_str)
+            err_str += f"val_type: {val_type}\n"
+            err_str += f"val_str: {val_str}\n"
             raise ParseError(err_str)
 
         raw_val_str = re.sub(r"(^[a-zA-Z0-9_]+):", "", val_str)
@@ -1097,11 +1242,10 @@ class Preferences(MutableMapping[str, Any]):
             described above.
         """
         err = list(["Parsing the given raw_val_str into the provided type has failed"])
-        err.append("val_type: {}".format(val_type))
-        err.append("raw_val_str: {}".format(raw_val_str))
-        err.append("val_str: {}".format(val_str))
+        err.append(f"val_type: {val_type}")
+        err.append(f"raw_val_str: {raw_val_str}")
+        err.append(f"val_str: {val_str}")
         return "\n".join(err)
-
 
     @staticmethod
     def _json_bytes_to_str(obj):
@@ -1121,12 +1265,15 @@ class Preferences(MutableMapping[str, Any]):
         if isinstance(obj, (bytes, bytearray, memoryview)):
             b = bytes(obj)
             try:
-                return b.decode('utf-8', errors='surrogateescape')
+                return b.decode("utf-8", errors="surrogateescape")
             except Exception:
                 # Fallback: latin-1 is a reversible 1:1 mapping for 0-255
-                return b.decode('latin-1', errors='strict')
+                return b.decode("latin-1", errors="strict")
         if isinstance(obj, dict):
-            return {Preferences._json_bytes_to_str(k): Preferences._json_bytes_to_str(v) for k, v in obj.items()}
+            return {
+                Preferences._json_bytes_to_str(k): Preferences._json_bytes_to_str(v)
+                for k, v in obj.items()
+            }
         if isinstance(obj, list):
             return [Preferences._json_bytes_to_str(v) for v in obj]
         if isinstance(obj, tuple):
@@ -1184,7 +1331,9 @@ class Preferences(MutableMapping[str, Any]):
             described above.
         """
         # Split off as a function to provide for easy customization of sotrage later
-        return json.dumps(Preferences._json_bytes_to_str(val), ensure_ascii=False, **kwargs)
+        return json.dumps(
+            Preferences._json_bytes_to_str(val), ensure_ascii=False, **kwargs
+        )
 
     @staticmethod
     def from_json(val):
@@ -1225,7 +1374,9 @@ def bool_to_str(val):
     """
     val = str(val).lower()
     if val not in ["true", "false"]:
-        raise NotImplementedError("cannot parse val - couldn't convert it to bool - val {}".format(val))
+        raise NotImplementedError(
+            f"cannot parse val - couldn't convert it to bool - val {val}"
+        )
     return val
 
 
@@ -1245,7 +1396,9 @@ def none_to_str(val):
     """
     val = str(val).lower()
     if val != "none":
-        raise NotImplementedError("cannot parse val - couldn't convert it to bool - val {}".format(val))
+        raise NotImplementedError(
+            f"cannot parse val - couldn't convert it to bool - val {val}"
+        )
     return val
 
 
@@ -1287,7 +1440,7 @@ def bool_str_to_bool(bool_str):
     elif bool_str.lower() == "false":
         return False
     else:
-        raise NotImplementedError("Cannot convert {} to a bool".format(bool_str))
+        raise NotImplementedError(f"Cannot convert {bool_str} to a bool")
 
 
 def none_str_to_none(none_str):
@@ -1307,7 +1460,7 @@ def none_str_to_none(none_str):
     if none_str.lower() == "none":
         return None
     else:
-        raise NotImplementedError("Cannot convert {} to a None".format(none_str))
+        raise NotImplementedError(f"Cannot convert {none_str} to a None")
 
 
 def set_str_to_set(set_str, handler=json.loads):

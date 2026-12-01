@@ -178,3 +178,13 @@ or GUI has been added. Database, Storage, utility, maintenance and terminal life
 mutation remain with their existing domain owners.
 
 The private Provider handoff ZIP remains excluded from Git and build inputs.
+
+## Preferences through Core
+
+[Plugin preferences through Core](preferences-through-core.md) documents the
+central API, scoped SDK, named profiles and captured worker settings. Configuration
+administration and the new API share ProviderSources' canonical revision owner and
+publication lock. `plugins.configure` edits the selected Provider profile; earlier
+revisions remain available to queued jobs. General plugin settings commit with
+receipts in the existing management component. Legacy customization keeps its
+captured owner until explicit migration to the supplied mapping adapter.

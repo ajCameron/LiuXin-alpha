@@ -65,6 +65,7 @@ from LiuXin_alpha.utils.jobs.manager import JobManagerAPI, JobState
 if TYPE_CHECKING:
     from LiuXin_alpha.core.durable_jobs import DurableJobService
     from LiuXin_alpha.plugins.management.service import PluginManager
+    from LiuXin_alpha.plugins.preferences.schema import PreferenceDeclaration
 
 
 CommandHandler = Callable[["CoreRuntime", CoreCommand], Any]
@@ -133,6 +134,7 @@ class CoreRuntime(CoreAPI):
         providers: Iterable[ProviderAPI] = (),
         provider_sources_directory: str | None = None,
         plugin_manager: PluginManager | None = None,
+        plugin_preference_declarations: Iterable[PreferenceDeclaration] = (),
     ) -> None:
         """
         Compose services, establish identity/locks, select a job manager, and install all endpoint families.
@@ -173,6 +175,7 @@ class CoreRuntime(CoreAPI):
         :param providers: Explicit configured source instances, borrowed from their plugin owner; no discovery, startup or close is performed.
         :param provider_sources_directory: Optional trusted managed-source directory captured by acquisition and refresh jobs.
         :param plugin_manager: Optional explicitly scoped plugin administration service.
+        :param plugin_preference_declarations: Passive host-approved settings schemas for non-Provider contributions; Providers use installed descriptors.
         :return: ``None`` after successful composition and handler installation, without starting an HTTP server.
         """
         self._library_services = library_services
@@ -225,6 +228,13 @@ class CoreRuntime(CoreAPI):
             )
             self.plugin_manager.observe_providers(self._providers.descriptions())
             self.provider_sources_directory = str(self.plugin_manager.sources.directory)
+            from LiuXin_alpha.core.plugin_preferences import PluginPreferencesService
+
+            self.plugin_preferences = PluginPreferencesService(
+                self.plugin_manager,
+                self.services.preferences,
+                plugin_preference_declarations,
+            )
             self._initialize_runtime(
                 core_uuid=core_uuid,
                 core_version=core_version,
