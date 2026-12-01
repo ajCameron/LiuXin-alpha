@@ -59,6 +59,20 @@ def run_application_operation_job(**kwargs: Any) -> dict[str, Any]:
     return run(**kwargs)
 
 
+def run_provider_acquire_job(**kwargs: Any) -> dict[str, Any]:
+    """Reopen the captured source and destination, then reconcile acquisition."""
+    from LiuXin_alpha.core.provider_workflows import run_acquire
+
+    return run_acquire(**kwargs)
+
+
+def run_provider_refresh_job(**kwargs: Any) -> dict[str, Any]:
+    """Build a managed source snapshot through its installed refresh hook."""
+    from LiuXin_alpha.core.provider_workflows import run_refresh
+
+    return run_refresh(**kwargs)
+
+
 def _plain(value: Any) -> Any:
     """
     Recursively unpack recognized report containers without requiring JSON-compatible leaves.

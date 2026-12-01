@@ -32,6 +32,8 @@ FUNCTIONS = frozenset(
         "run_persisted_backup_job",
         "run_metadata_identify_job",
         "run_metadata_cover_job",
+        "run_provider_acquire_job",
+        "run_provider_refresh_job",
     )
 )
 
@@ -44,6 +46,20 @@ class WorkflowHandler(JobHandlerAPI):
 
     def execution_key(self, payload_json: str) -> str | None:
         payload = json.loads(payload_json)
+        if payload["function"] == "run_provider_acquire_job":
+            kwargs = payload["kwargs"]
+            target = hashlib.sha256(
+                (kwargs["store_uuid"] + ":" + kwargs["destination_key"]).encode()
+            ).hexdigest()
+            return "provider-acquire:" + target
+        if payload["function"] == "run_provider_refresh_job":
+            kwargs = payload["kwargs"]
+            return (
+                "provider-refresh:"
+                + hashlib.sha256(
+                    (kwargs["source_directory"] + ":" + kwargs["provider_id"]).encode()
+                ).hexdigest()
+            )
         if payload["function"] == "run_persisted_backup_job":
             return f"backup:{self.library_uuid}:{payload['kwargs']['workflow_id']}"
         return None
@@ -51,6 +67,12 @@ class WorkflowHandler(JobHandlerAPI):
     def can_resume(self, payload_json: str) -> bool:
         self.validate_payload(payload_json)
         payload = json.loads(payload_json)
+        if payload["function"] == "run_provider_acquire_job":
+            from LiuXin_alpha.core.provider_workflows import can_resume
+
+            return can_resume(payload["kwargs"])
+        if payload["function"] == "run_provider_refresh_job":
+            return True
         if payload["function"] == "run_persisted_backup_job":
             from LiuXin_alpha.core.workflow_jobs import _open_library_services
             from LiuXin_alpha.storage.backup import BackupWorkflowRepository

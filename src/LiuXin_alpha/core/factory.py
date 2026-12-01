@@ -8,7 +8,7 @@ client selection only configures a client and does not start or probe a server.
 from __future__ import annotations
 
 import pathlib
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from LiuXin_alpha.configuration import (
@@ -20,6 +20,7 @@ from LiuXin_alpha.core.api import CoreClientAPI
 from LiuXin_alpha.core.connections import is_sqlite, resolve_database_connection
 from LiuXin_alpha.core.proxies.remote import RemoteCoreClient
 from LiuXin_alpha.core.runtime import CoreRuntime
+from LiuXin_alpha.providers.api import ProviderAPI
 
 
 def create_core(
@@ -54,6 +55,8 @@ def create_core(
     library_preferences: Any | None = None,
     field_metadata: Any | None = None,
     maintenance: Any | None = None,
+    providers: Iterable[ProviderAPI] = (),
+    provider_sources_directory: str | None = None,
 ) -> CoreRuntime:
     """
     Build a Core runtime around a borrowed library or an owned LibraryServices graph.
@@ -104,6 +107,8 @@ def create_core(
     :param library_preferences: Optional per-library preference service injected into CoreServices.
     :param field_metadata: Optional field-description service injected into CoreServices.
     :param maintenance: Optional maintenance facade injected independently of database-construction flags.
+    :param providers: Borrowed source instances configured by the application/plugin owner; never automatically discovered or closed.
+    :param provider_sources_directory: Optional trusted directory containing managed Provider configuration revisions and snapshots.
     :return: Initialized in-process runtime with named handlers registered and no HTTP server started.
     :raises ValueError: For conflicting/missing construction inputs or incompatible cache-selection arguments.
     """
@@ -199,7 +204,7 @@ def create_core(
                 worker_connection = library_services.core_services.database_connection
                 assert worker_connection is not None
 
-                def open_worker_library(*, storage: bool = enable_storage_manager):
+                def open_worker_library(*, storage: bool = enable_storage_manager) -> LibraryServices:
                     # Each worker owns this graph; no main connection crosses threads.
                     with use_preferences(preferences):
                         return LibraryServices.open(
@@ -241,6 +246,8 @@ def create_core(
             close_library_on_shutdown=False,
             close_cache_on_shutdown=None,
             library_services=library_services,
+            providers=providers,
+            provider_sources_directory=provider_sources_directory,
         )
         if durable_jobs is not None and start_jobs:
             durable_jobs.start()

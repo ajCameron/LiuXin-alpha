@@ -41,6 +41,12 @@ from LiuXin_alpha.core.program_endpoints.database_schema import (
     install_queries as install_database_schema_queries,
 )
 from LiuXin_alpha.core.program_endpoints.handlers import ProgramEndpointHandlers
+from LiuXin_alpha.core.program_endpoints.providers import (
+    install_commands as install_provider_commands,
+)
+from LiuXin_alpha.core.program_endpoints.providers import (
+    install_queries as install_provider_queries,
+)
 from LiuXin_alpha.core.program_endpoints.storage import (
     install_commands as install_storage_commands,
 )
@@ -55,6 +61,7 @@ from LiuXin_alpha.core.program_endpoints.system_jobs import (
 )
 
 _QUERY_PROVIDERS = (
+    install_provider_queries,
     install_system_jobs_queries,
     install_database_schema_queries,
     install_native_field_queries,
@@ -64,6 +71,7 @@ _QUERY_PROVIDERS = (
     install_backup_maintenance_queries,
 )
 _COMMAND_PROVIDERS = (
+    install_provider_commands,
     install_system_jobs_commands,
     install_database_schema_commands,
     install_native_field_commands,
@@ -80,8 +88,8 @@ def install_program_endpoints(
     """
     Register all query families, then all command families, using the supplied handler facade.
 
-    Within each phase, order is system/jobs, database/schema, catalog/search,
-    storage, content workflows, then backup/maintenance. Errors propagate and
+    Queries begin with external Providers, followed by the existing system/jobs,
+    database/schema, native fields, catalog/search, storage and workflow families. Errors propagate and
     leave earlier registrations intact; duplicate-name policy belongs to runtime.
 
     Example:

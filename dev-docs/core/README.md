@@ -1,6 +1,6 @@
 # Core
 
-Updated **2026-11-25** with command recovery and durable execution.
+Updated **2026-11-28** with explicit external Provider composition.
 
 Core owns application composition, configuration, lifecycle and the command/query
 boundary. LibraryServices supplies collaborators; domain rules stay with their
@@ -9,6 +9,9 @@ Catalog, metadata and storage owners.
 - [Whole-Core review and completion plan](review-and-completion-plan-2026-11-23.md):
   strengths, functional coverage, evidenced weaknesses and ordered sign-off work.
 - [Core API](core-api.md): named operations, clients, read sources and failure contracts.
+- [External record Providers](../providers/README.md): configured source instances,
+  foreign records, snapshot paging, package/ZIP composition and optional local
+  source streams. File streams are not wire query results.
 - [Recovery and operations](recovery-operations.md): command identities, durable
   acceptance, held effects, cancellation, bounds, events and operator recovery.
 - [Recovery completion evidence](recovery-completion-2026-11-25.md): accepted scope

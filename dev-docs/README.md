@@ -42,6 +42,7 @@ place for detailed API guarantees and operational flags.
 | Topic | Start here |
 | --- | --- |
 | Application operations, lifecycle and configuration | [Core](core/README.md) |
+| Foreign records, source claims, installed plugins and explicit source file access | [Providers](providers/README.md) |
 | Durable execution, job state and worker lifetimes | [Jobs](jobs/README.md) |
 | Discovery, acquisition and resumable ingest | [Ingest](ingest/README.md) |
 | Derived catalogue state, freshness and backend choice | [Caches](caches/README.md) |

@@ -29,14 +29,14 @@ historical, not compatibility APIs.
 
 ## Proposals and design guidance
 
-These notes are design inputs, not implementation claims. The provider proposal
-refines the earlier storage sketch by separating external knowledge from byte
-access; existing subsystem contracts continue to describe shipped behaviour.
+These notes distinguish design inputs from implemented decisions. The Provider
+note records the adopted source-access boundary and explicitly identifies future
+promotion/recovery work. Subsystem contracts describe the available APIs.
 
 | Document | Status and purpose |
 | --- | --- |
 | [Stores, objects and claims](../liuxin_architecture_note.md) | Candidate archive architecture covering content identity, locations, immutable packs and distributed availability. |
-| [Providers and external assets](../towards_adding_providers.md) | Proposed separation of provider discovery, explicit catalogue promotion and Store byte access. |
+| [Providers and external assets](../towards_adding_providers.md) | Implemented Provider discovery/file access and Storage retention boundary; explicit future promotion/recovery work. |
 | [Typing host-dependent mixins](../typing_mixins.md) | Design guidance and illustrative capability protocols; examples must be aligned with concrete driver contracts. |
 
 ## Dated findings

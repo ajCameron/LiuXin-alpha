@@ -1868,7 +1868,34 @@ class NativeFieldHandlers(Protocol):
         ...
 
 
+class ProviderHandlers(Protocol):
+    """Require the source-neutral Provider read dispatcher."""
+
+    def providers_start(self, runtime: CoreRuntime, command: CoreCommand) -> object:
+        """Capture a managed provider refresh or create-only acquisition workflow.
+
+        See :func:`LiuXin_alpha.core.program_services.providers.providers_start`.
+
+        :param runtime: Runtime with managed source configuration and durable jobs.
+        :param command: Selected source reference and bounded acquisition intent.
+        :return: Durable job acceptance receipt, not a completed acquisition.
+        """
+        ...
+
+    def providers_query(self, runtime: CoreRuntime, query: CoreQuery) -> object:
+        """Dispatch validated provider reads and preserve stable domain error codes.
+
+        See :func:`LiuXin_alpha.core.program_services.providers.providers_query`.
+
+        :param runtime: Runtime holding explicitly configured, borrowed providers.
+        :param query: Named Provider query with typed references and bounded page intent.
+        :return: Passive descriptors, a source record, or a page of source assertions.
+        """
+        ...
+
+
 class ProgramEndpointHandlers(
+    ProviderHandlers,
     NativeFieldHandlers,
     BackupMaintenanceHandlers,
     CatalogSearchHandlers,
@@ -1879,7 +1906,7 @@ class ProgramEndpointHandlers(
     Protocol,
 ):
     """
-    Combine all six endpoint-family handler requirements for type-checked program installation.
+    Combine all endpoint-family handler requirements for type-checked program installation.
 
     A complete CoreProgramAPI satisfies this structural contract. Inheritance
     collects the named methods without adding registration, request validation,

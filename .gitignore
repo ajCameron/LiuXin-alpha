@@ -1,3 +1,7 @@
+# Private provider handoff belongs to a separate plugin repository; never commit it here.
+liuxin_provider_codex_handoff*.zip
+liuxin_provider_codex_handoff*/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

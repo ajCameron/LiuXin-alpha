@@ -89,6 +89,12 @@ The manager owns Digital Asset identity and Replica evidence. A Store translates
 one stable Store configuration into file operations. A driver knows endpoint
 mechanics, but never bibliography, replication policy, or database transactions.
 
+For external sources, an optional [Provider stream](../providers/README.md#explicit-source-file-access)
+owns source-specific URL resolution and file access. The application transfers
+those bytes into Storage, which owns retained copies, verification and publication.
+A source does not need a Store facade simply to provide a downloadable asset;
+Provider metadata queries do not acquire files.
+
 Creation APIs consistently offer two levels: `add(...)`/`replace(...)` accept
 ordinary values, while `add_from_declaration(...)` and
 `replace_from_declaration(...)` preserve exact declaration-shaped control. See

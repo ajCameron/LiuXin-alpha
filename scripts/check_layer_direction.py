@@ -45,6 +45,9 @@ PLUGIN_HOST_PREFIXES = tuple(
     f"{PACKAGE_ROOT}.plugins.{name}"
     for name in (
         "application",
+        "provider_host",
+        "provider_sources",
+        "provider_builtins",
         "contracts",
         "archives",
         "builtins",
@@ -62,6 +65,7 @@ PLUGIN_FOUNDATION_FORBIDDEN_DOMAINS = frozenset(
         "jobs",
         "library",
         "metadata",
+        "providers",
         "storage",
         "surfaces",
     }
@@ -71,6 +75,23 @@ PLUGIN_FOUNDATION_FORBIDDEN_DOMAINS = frozenset(
 # Only caches.metadata may depend on Catalog; lower caches and Catalog itself
 # cannot import that orchestration package, including through deferred imports.
 FORBIDDEN_TARGETS: Mapping[str, frozenset[str]] = {
+    "providers": frozenset(
+        {
+            "caches",
+            "catalog",
+            "core",
+            "databases",
+            "file_formats",
+            "ingest",
+            "jobs",
+            "library",
+            "metadata",
+            "plugins",
+            "storage",
+            "surfaces",
+            "utils",
+        }
+    ),
     "file_formats": frozenset(
         {
             "caches",

@@ -25,6 +25,7 @@ from LiuXin_alpha.core.program_services import (
     maintenance,
     metadata,
     preferences,
+    providers,
     schema,
     storage_evacuation,
     storage_integrity,
@@ -46,7 +47,7 @@ class CoreProgramAPI:
     """
     Present stateless program handlers through class/instance aliases and a small compatibility-wrapper surface.
 
-    Installation adds the six program endpoint families to the supplied runtime;
+    Installation adds the program endpoint families to the supplied runtime;
     it does not create a database, storage manager, or job manager. Services own
     workflow state and lifecycle. Other Core API installers still supply the base
     application, schema, storage-graph, and browse endpoints.
@@ -59,7 +60,7 @@ class CoreProgramAPI:
 
     def install(self, runtime: CoreRuntime) -> None:
         """
-        Register the six program endpoint families using this instance as their handler provider.
+        Register the program endpoint families using this instance as their handler provider.
 
         Families install sequentially; lookup/registration errors propagate without
         facade rollback. Installation registers handlers but does not execute them.
@@ -74,6 +75,8 @@ class CoreProgramAPI:
         install_program_endpoints(self, runtime)
 
     capabilities_list = staticmethod(discovery.capabilities_list)
+    providers_query = staticmethod(providers.providers_query)
+    providers_start = staticmethod(providers.providers_start)
     jobs_events = staticmethod(discovery.jobs_events)
     jobs_result = staticmethod(discovery.jobs_result)
     jobs_log_read = staticmethod(discovery.jobs_log_read)

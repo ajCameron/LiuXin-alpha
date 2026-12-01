@@ -24,6 +24,7 @@ The following non-Python files are runtime-owned package data:
 
 - FRBR database-generator table, trigger, aggregate SQL, and TOML specs;
 - `catalog/py.typed`;
+- `providers/py.typed` for the external record Provider contract;
 - legacy startup folder descriptors;
 - the ISO-639 lookup corpus and bundled dateutil zoneinfo archive;
 - OEB display/polish CoffeeScript sources used by dynamic compilation paths.

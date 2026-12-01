@@ -2,6 +2,7 @@
 
 Decision date: **2026-10-11**. Implementation checked: **2026-10-20**, against
 the working tree based on `fc5de7af`.
+Provider source-access ownership updated **2026-11-28**.
 
 Status: **Current ownership policy; remaining migrations are listed below.**
 
@@ -20,6 +21,7 @@ new code to do so.
 | Bibliographic values, normalization and pure validation | Metadata | Catalog invokes those rules before persistence. |
 | Record identity, matching, relationships and semantic mutations | Catalog | Databases enforce structural integrity and transactions. |
 | Connections, SQL, schema, rows and constraints | Databases | Raw persistence is outside the Catalog semantic-validity guarantee. |
+| Foreign metadata and explicit source file access | Providers | Source-specific discovery and streams; no canonical writes or durable Replica ownership. |
 | Bytes, stores, replicas, placement and recovery | Storage | Configured Stores expose driver capabilities; managers coordinate durable state. |
 | Derived reads, invalidation and reconciliation | Caches | Writable conveniences delegate to Catalog; the read facade is Catalog-independent. |
 | Application category selection and counts | Core browse queries | Surface read models adapt their results for presentation and transport. |
@@ -32,6 +34,13 @@ These are ownership relationships, not a claim that every operation traverses a
 single chain of facades. Core can dispatch a named Catalog operation directly or
 invoke a Library workflow when several domains participate. Standalone callers
 can use domain APIs with explicit resource ownership.
+
+Provider file access is optional. A Provider resolves a selected external asset
+and opens its stream; an application workflow hands those bytes to Storage for
+verification and retention. Catalog owns any deliberate metadata promotion.
+Metadata browsing performs neither acquisition nor promotion. See the
+[Provider ownership decision](towards_adding_providers.md) and
+[implemented API](providers/README.md).
 
 ## Composition, lifecycle and configuration
 

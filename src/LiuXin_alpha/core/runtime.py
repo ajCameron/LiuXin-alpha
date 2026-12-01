@@ -17,10 +17,11 @@ from __future__ import annotations
 import inspect
 import threading
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from contextlib import ExitStack, nullcontext
 from copy import deepcopy
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from LiuXin_alpha.configuration import use_preferences
@@ -56,6 +57,8 @@ from LiuXin_alpha.core.payloads import (
 from LiuXin_alpha.core.queries import CoreQuery, CoreQueryResult
 from LiuXin_alpha.core.services import CoreServices
 from LiuXin_alpha.core.wire import to_wire
+from LiuXin_alpha.providers.api import ProviderAPI
+from LiuXin_alpha.providers.registry import ProviderRegistry
 from LiuXin_alpha.utils.jobs import default_job_manager
 from LiuXin_alpha.utils.jobs.manager import JobManagerAPI, JobState
 
@@ -126,6 +129,8 @@ class CoreRuntime(CoreAPI):
         close_library_on_shutdown: bool = False,
         close_job_manager_on_shutdown: bool | None = None,
         library_services: Any | None = None,
+        providers: Iterable[ProviderAPI] = (),
+        provider_sources_directory: str | None = None,
     ) -> None:
         """
         Compose services, establish identity/locks, select a job manager, and install all endpoint families.
@@ -163,6 +168,8 @@ class CoreRuntime(CoreAPI):
         :param library_services: Optional precomposed per-library owner supplied by
             ``create_core``; when present its CoreServices instance is reused and
             shutdown closes the complete owned graph.
+        :param providers: Explicit configured source instances, borrowed from their plugin owner; no discovery, startup or close is performed.
+        :param provider_sources_directory: Optional trusted managed-source directory captured by acquisition and refresh jobs.
         :return: ``None`` after successful composition and handler installation, without starting an HTTP server.
         """
         self._library_services = library_services
@@ -187,6 +194,12 @@ class CoreRuntime(CoreAPI):
                 raise ValueError("library must be the LibraryServices-owned facade.")
             self._services = library_services.core_services
         try:
+            self._providers = ProviderRegistry(providers)
+            self.provider_sources_directory = (
+                None
+                if provider_sources_directory is None
+                else str(Path(provider_sources_directory).absolute())
+            )
             self._initialize_runtime(
                 core_uuid=core_uuid,
                 core_version=core_version,
@@ -633,6 +646,15 @@ class CoreRuntime(CoreAPI):
         """
 
         return self._services
+
+    @property
+    def providers(self) -> ProviderRegistry:
+        """Return this runtime's immutable registry of borrowed source instances.
+
+        Direct access bypasses named endpoint authorization, as other local
+        facades do. Plugin owners retain resource cleanup responsibility.
+        """
+        return self._providers
 
     @property
     def database(self) -> Any:

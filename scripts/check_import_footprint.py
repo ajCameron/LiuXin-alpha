@@ -53,6 +53,7 @@ PLUGIN_NAMESPACE_FORBIDDEN_DOMAINS = frozenset(
         "jobs",
         "library",
         "metadata",
+        "providers",
         "storage",
         "surfaces",
     }
@@ -69,6 +70,7 @@ PLUGIN_CONTRACT_FORBIDDEN_DOMAINS = frozenset(
         "jobs",
         "library",
         "metadata",
+        "providers",
         "storage",
         "surfaces",
     }
@@ -87,6 +89,26 @@ FORMAT_PROVIDER_FORBIDDEN_MODULES = (
 
 IMPORT_BUDGETS = (
     ImportBudget("LiuXin_alpha", 1),
+    ImportBudget(
+        "LiuXin_alpha.providers",
+        2,
+        ISOLATED_DOMAINS | {"plugins", "databases", "surfaces"},
+    ),
+    ImportBudget(
+        "LiuXin_alpha.providers.api",
+        7,  # Includes the optional, source-neutral streams contract.
+        ISOLATED_DOMAINS | {"plugins", "databases", "surfaces"},
+    ),
+    ImportBudget(
+        "LiuXin_alpha.providers.registry",
+        9,
+        ISOLATED_DOMAINS | {"plugins", "databases", "surfaces"},
+    ),
+    ImportBudget(
+        "LiuXin_alpha.providers.snapshot",
+        9,
+        ISOLATED_DOMAINS | {"plugins", "databases", "surfaces"},
+    ),
     # Pure configuration leaves add one module to constants consumers; constrain
     # the leaves themselves rather than allowing eager preference/store loading.
     ImportBudget("LiuXin_alpha.configuration", 2, ISOLATED_DOMAINS),

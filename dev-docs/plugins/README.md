@@ -23,6 +23,7 @@ and external ZIP-plugin callers of the retired namespace.
 | Persisted plugin customization and enabled state | `plugins.configuration` |
 | ZIP loading and shared initialization/ordering policy | `plugins.zipplugin`, `plugins.loading` |
 | Application startup, lookups and installation/removal | `plugins.application` |
+| External record Provider package discovery and ZIP contribution bridge | `plugins.provider_host` |
 | Application plugin families and bundled catalogue | `plugins.contracts`, `plugins.builtins` |
 | Conversion contracts, implementations and standalone dispatch | `file_formats.conversion`, `file_formats.plugin_runtime` |
 | File metadata readers and writers | `metadata.file_sources` |
@@ -50,6 +51,11 @@ plugin settings are a component namespace within the broader
 [configuration model](../core/configuration-ownership.md).
 
 ## Remaining work
+
+External record Providers now have a separate
+[wheel-first composition contract](../providers/README.md#installing-and-composing-external-plugins).
+The [Gutenberg example](../../external_plugins/gutenberg/README.md) is an independent
+package with an optional ZIP adapter; it is not a bundled metadata-file plugin.
 
 The moved `cache`, `folder_store_driver` and abstract `api` modules retain legacy
 contracts. Unsupported device providers still refer to the removed device
