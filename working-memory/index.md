@@ -1,5 +1,13 @@
 # Working Memory Index
 
+- [Plugin surface composition requirement — 2026-11-28](plugin-surface-composition-requirement-2026-11-28.md):
+  user-requested public contribution mechanism for external plugin CLI commands
+  and future application-surface extensions.
+
+- [Plugin preference API requirement — 2026-11-28](plugin-preference-api-requirement-2026-11-28.md):
+  user-requested generic follow-up for namespaced, profile-scoped plugin settings
+  access and updates, including persistence and worker lifetime semantics.
+
 Cache milestone commit checkpoint, **2026-11-21**, on `cache-review`.
 The user requested committing the completed metadata package regrouping,
 generic Cache / CatalogCache separation, core metadata operations, vocabulary
