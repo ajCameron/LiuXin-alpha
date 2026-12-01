@@ -21,7 +21,7 @@ from LiuXin_alpha.jobs.handler_api import (
     JobOutcomeFailure,
     JobRunContext,
 )
-from LiuXin_alpha.jobs.models import JobProgressUpdate, now_ep_k
+from LiuXin_alpha.jobs.models import JobProgressUpdate, JobRun, now_ep_k
 from LiuXin_alpha.jobs.repository import JobLeaseLost, JobRepository
 from LiuXin_alpha.utils.errors import exception_message
 
@@ -48,6 +48,33 @@ class JobWorker:
         self.lease_for_s = repository._lease_milliseconds(lease_for_s) / 1000
         self.job_kinds = job_kinds
         self._stop = threading.Event()
+        self._admission_cursor = 0
+
+    def _admission_reason(self, run: JobRun) -> str | None:
+        """Fail closed without publishing payloads or exception text to the ledger."""
+        try:
+            handler = self.handlers.get(run.job_kind)
+        except KeyError:
+            return None  # Preserve failure for an unregistered handler.
+        try:
+            reason = handler.admission_reason(run.payload_json or "")
+            if reason is not None and (
+                not isinstance(reason, str) or not reason or len(reason) > 1000
+            ):
+                return "Handler returned an invalid admission decision"
+            return reason
+        except Exception:
+            return "Handler admission could not be established"
+
+    def _refresh_admission_holds(self) -> None:
+        page = self.repository.admission_holds_page(self._admission_cursor)
+        for run in page:
+            assert run.job_run_id is not None
+            if self.job_kinds is None or run.job_kind in self.job_kinds:
+                self.repository.set_admission_hold(
+                    run.job_run_id, self._admission_reason(run)
+                )
+        self._admission_cursor = (page[-1].job_run_id or 0) if page else 0
 
     def stop(self) -> None:
         """Stop polling after current work; this does not cancel an active handler."""
@@ -61,6 +88,7 @@ class JobWorker:
         recovery records uncertain effects rather than replaying the handler.
         Cancellation is checked before execution and when accepting the receipt.
         """
+        self._refresh_admission_holds()
         leased = self.repository.lease_next_run(
             worker_id=self.worker_id,
             lease_for_s=self.lease_for_s,
@@ -68,9 +96,14 @@ class JobWorker:
         )
         if leased is None:
             return False
-        run_id = int(leased.job_run_id)
+        assert leased.job_run_id is not None
+        run_id = leased.job_run_id
         claim = {"worker_id": self.worker_id, "lease_token": str(leased.lease_token)}
         try:
+            reason = self._admission_reason(leased)
+            if reason is not None:
+                self.repository.set_admission_hold(run_id, reason, **claim)
+                return True
             run = self.repository.mark_running(run_id, **claim)
         except JobLeaseLost:
             # Cancellation or recovery may win between leasing and starting.
@@ -132,6 +165,10 @@ class JobWorker:
                 # Recheck after acquiring exclusion: an expired predecessor may
                 # have paused before reaching this region and later survived.
                 context.raise_if_cancel_requested()
+                reason = self._admission_reason(run)
+                if reason is not None:
+                    self.repository.set_admission_hold(run_id, reason, **claim)
+                    return True
                 result = handler.run(payload_json=payload, run_context=context)
             if lease_lost.is_set():
                 raise JobLeaseLost(f"Lease renewal failed for run {run_id}")

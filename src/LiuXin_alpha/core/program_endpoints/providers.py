@@ -10,7 +10,10 @@ if TYPE_CHECKING:
 
 
 def _managed_sources(runtime: CoreRuntime) -> str | None:
-    if runtime.provider_sources_directory is None:
+    from pathlib import Path
+
+    directory = getattr(runtime, "provider_sources_directory", None)
+    if not directory or not Path(directory).is_dir():
         return "Managed provider sources are not configured."
     if getattr(runtime, "_durable_jobs", None) is None:
         return "Provider workflows require the durable jobs ledger."

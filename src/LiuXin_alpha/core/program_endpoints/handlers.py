@@ -1894,7 +1894,34 @@ class ProviderHandlers(Protocol):
         ...
 
 
+class PluginHandlers(Protocol):
+    """Administrative plugin service handlers."""
+
+    def plugins_query(self, runtime: CoreRuntime, query: CoreQuery) -> object:
+        """Inspect passive plugin evidence or validate proposed configuration.
+
+        See :func:`LiuXin_alpha.core.program_services.plugins.plugins_query`.
+
+        :param runtime: Runtime with a captured plugin administration service.
+        :param query: Named inventory or configuration inspection request.
+        :return: Passive descriptions or a redacted configuration/validation result.
+        """
+        ...
+
+    def plugins_change(self, runtime: CoreRuntime, command: CoreCommand) -> object:
+        """Persist desired plugin state with command identity and revision checks.
+
+        See :func:`LiuXin_alpha.core.program_services.plugins.plugins_change`.
+
+        :param runtime: Runtime with a captured plugin administration service.
+        :param command: Enable, disable or configure intent, including its command ID.
+        :return: Historical or newly committed receipt, including effective timing.
+        """
+        ...
+
+
 class ProgramEndpointHandlers(
+    PluginHandlers,
     ProviderHandlers,
     NativeFieldHandlers,
     BackupMaintenanceHandlers,

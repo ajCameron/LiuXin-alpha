@@ -7,6 +7,12 @@ priority rules and passive startup are implemented. The
 
 ## PL-01 — Report provider availability explicitly
 
+2026-11-29: [unified management](management.md) now exposes installed distributions,
+contributions and configured instances, missing/duplicate package evidence,
+bounded passive descriptors and observed loader/utility failures. It deliberately
+leaves unprobed availability unknown. Import failures inside the older bundled
+composition functions still need structured reporting at their owning boundary.
+
 **First; architecture A13.** Add a structured discovery/initialization outcome
 containing provider identity, capability and failure reason. Start with unsupported
 device registrations, whose removed dependency is currently tolerated during

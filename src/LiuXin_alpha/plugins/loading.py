@@ -11,8 +11,23 @@ import sys
 import time
 import traceback
 from collections.abc import Iterable, Mapping
+from threading import RLock
 
 from LiuXin_alpha.plugins.base import Plugin
+
+_observations: dict[str, tuple[str, str | None]] = {}
+_observation_lock = RLock()
+
+
+def loading_observations() -> dict[str, tuple[str, str | None]]:
+    """Copy completed initialization observations without importing any provider."""
+    with _observation_lock:
+        return dict(_observations)
+
+
+def _observe(name: str, state: str, error: Exception | None = None) -> None:
+    with _observation_lock:
+        _observations[name] = state, None if error is None else type(error).__name__
 
 
 def build_plugins(
@@ -29,6 +44,7 @@ def build_plugins(
     name shadows an installed entry without deleting its files or configuration.
     Ordinary provider failures are isolated; interrupts propagate to the host.
     """
+    from LiuXin_alpha.plugins.configuration import name_is_disabled
     from LiuXin_alpha.plugins.zipplugin import loader
 
     providers = list(bundled)
@@ -37,7 +53,7 @@ def build_plugins(
     candidates: list[tuple[type[Plugin], str | None]] = []
     plugins: list[Plugin] = []
     for name, stored_path in installed.items():
-        if name in names:
+        if name in names or name_is_disabled(name):
             continue
         path = os.path.join(plugin_dir, name + ".zip")
         if not os.path.exists(path):
@@ -46,7 +62,8 @@ def build_plugins(
             provider = loader.load(path)
             if issubclass(provider, families):
                 candidates.append((provider, path))
-        except Exception:
+        except Exception as error:
+            _observe(name, "load_failed", error)
             print(f"Failed to load plugin: {name}", file=stderr)
             traceback.print_exc(file=stderr)
         finally:
@@ -54,12 +71,16 @@ def build_plugins(
 
     candidates.extend((provider, None) for provider in providers)
     for provider, path in candidates:
+        if name_is_disabled(provider.name):
+            continue
         started = time.monotonic()
         try:
             plugin = provider(path)
             plugin.initialize()
             plugins.append(plugin)
-        except Exception:
+            _observe(provider.name, "initialized")
+        except Exception as error:
+            _observe(provider.name, "initialization_failed", error)
             print(f"Failed to initialize plugin: {provider.name}", file=stderr)
             traceback.print_exc(file=stderr)
         finally:

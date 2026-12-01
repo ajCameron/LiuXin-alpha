@@ -24,6 +24,7 @@ from LiuXin_alpha.core.program_services import (
     ingest,
     maintenance,
     metadata,
+    plugins,
     preferences,
     providers,
     schema,
@@ -76,6 +77,8 @@ class CoreProgramAPI:
 
     capabilities_list = staticmethod(discovery.capabilities_list)
     providers_query = staticmethod(providers.providers_query)
+    plugins_query = staticmethod(plugins.plugins_query)
+    plugins_change = staticmethod(plugins.plugins_change)
     providers_start = staticmethod(providers.providers_start)
     jobs_events = staticmethod(discovery.jobs_events)
     jobs_result = staticmethod(discovery.jobs_result)

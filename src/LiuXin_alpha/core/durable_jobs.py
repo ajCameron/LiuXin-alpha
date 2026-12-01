@@ -375,6 +375,7 @@ class DurableJobService:
                 "attempt_number": run.attempt_number,
                 "cancel_requested": run.cancel_requested,
                 "recovery_state": run.recovery_state,
+                "admission_reason": run.admission_reason,
                 "progress": {
                     "current": run.progress_current,
                     "total": run.progress_total,

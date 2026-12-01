@@ -1388,6 +1388,7 @@ def test_ingest_runs_list_show_issues_and_refuse_discovery_resume(
     The .epub fixture contains arbitrary bytes; the discovery pass need not
     parse a valid book. History is read from generated logs/reports, and the
     empty issue projection must not turn discovery into a resumable ingest.
+    Resource checks use the fixture volume, independent of WSL host disk usage.
 
     Example:
         >>> test_ingest_runs_list_show_issues_and_refuse_discovery_resume(tmp_path, capsys)  # doctest: +SKIP
@@ -1414,6 +1415,8 @@ def test_ingest_runs_list_show_issues_and_refuse_discovery_resume(
                 str(logs),
                 "--run-id",
                 run_id,
+                "--host-space-path",
+                str(tmp_path),
                 "--no-console-progress",
             ]
         )

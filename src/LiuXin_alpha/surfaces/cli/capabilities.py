@@ -74,9 +74,10 @@ def build_plugins_parser(
     subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
 ) -> None:
     """
-    Register plugins/capabilities inspect/list aliases without running probes.
+    Register passive plugin administration and explicit capability probes.
 
-    Each accepted spelling selects the same handler and connection/JSON flags.
+    Plugins inspect and capabilities inspect/list retain the active probe handler;
+    plugins list and the management commands use the scoped administration service.
 
     Example:
         >>> root = argparse.ArgumentParser()
@@ -91,16 +92,24 @@ def build_plugins_parser(
     """
     parser = subparsers.add_parser(
         "plugins",
-        aliases=["capabilities"],
         help="Inspect installed adapters and optional operational capabilities.",
     )
     commands = parser.add_subparsers(dest="plugins_command", required=True)
     inspect = commands.add_parser(
-        "inspect", aliases=["list"], help="Probe all public capability families."
+        "inspect", help="Probe all public capability families."
     )
     add_connection_arguments(inspect)
     add_json_output(inspect)
     inspect.set_defaults(handler=cmd_plugins_inspect)
+    from LiuXin_alpha.surfaces.cli.plugins import add_management_commands
+
+    add_management_commands(commands)
+    capabilities = subparsers.add_parser("capabilities", help="Probe operational capabilities.")
+    probes = capabilities.add_subparsers(dest="plugins_command", required=True)
+    probe = probes.add_parser("inspect", aliases=["list"])
+    add_connection_arguments(probe)
+    add_json_output(probe)
+    probe.set_defaults(handler=cmd_plugins_inspect)
 
 
 __all__ = ["build_plugins_parser"]

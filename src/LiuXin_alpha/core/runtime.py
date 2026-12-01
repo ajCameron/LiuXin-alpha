@@ -64,6 +64,7 @@ from LiuXin_alpha.utils.jobs.manager import JobManagerAPI, JobState
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.durable_jobs import DurableJobService
+    from LiuXin_alpha.plugins.management.service import PluginManager
 
 
 CommandHandler = Callable[["CoreRuntime", CoreCommand], Any]
@@ -131,6 +132,7 @@ class CoreRuntime(CoreAPI):
         library_services: Any | None = None,
         providers: Iterable[ProviderAPI] = (),
         provider_sources_directory: str | None = None,
+        plugin_manager: PluginManager | None = None,
     ) -> None:
         """
         Compose services, establish identity/locks, select a job manager, and install all endpoint families.
@@ -170,6 +172,7 @@ class CoreRuntime(CoreAPI):
             shutdown closes the complete owned graph.
         :param providers: Explicit configured source instances, borrowed from their plugin owner; no discovery, startup or close is performed.
         :param provider_sources_directory: Optional trusted managed-source directory captured by acquisition and refresh jobs.
+        :param plugin_manager: Optional explicitly scoped plugin administration service.
         :return: ``None`` after successful composition and handler installation, without starting an HTTP server.
         """
         self._library_services = library_services
@@ -194,12 +197,34 @@ class CoreRuntime(CoreAPI):
                 raise ValueError("library must be the LibraryServices-owned facade.")
             self._services = library_services.core_services
         try:
-            self._providers = ProviderRegistry(providers)
-            self.provider_sources_directory = (
-                None
-                if provider_sources_directory is None
-                else str(Path(provider_sources_directory).absolute())
+            from LiuXin_alpha.configuration import configuration_paths
+            from LiuXin_alpha.plugins.management.service import PluginManager
+
+            paths = (
+                getattr(self.services.preferences, "paths", None)
+                or configuration_paths()
             )
+            self.plugin_manager = (
+                plugin_manager
+                if plugin_manager is not None
+                else PluginManager(
+                    paths.components,
+                    source_directory=provider_sources_directory,
+                )
+            )
+            if (
+                provider_sources_directory is not None
+                and Path(provider_sources_directory).resolve()
+                != self.plugin_manager.sources.directory
+            ):
+                raise ValueError(
+                    "Provider source directory conflicts with the supplied plugin manager."
+                )
+            self._providers = ProviderRegistry(
+                providers, admission=self.plugin_manager.admit_provider
+            )
+            self.plugin_manager.observe_providers(self._providers.descriptions())
+            self.provider_sources_directory = str(self.plugin_manager.sources.directory)
             self._initialize_runtime(
                 core_uuid=core_uuid,
                 core_version=core_version,
@@ -911,6 +936,8 @@ class CoreRuntime(CoreAPI):
         :param requirements: Passive prerequisite descriptions, without readiness probes.
         :param capability_check: Passive callback returning an unavailable reason or None; must not open resources.
         :param transport_stable: Truth-converted flag selecting result wire conversion during execution.
+        :param recovery: Journal or domain desired-state recovery contract; none opts out.
+        :param serialized: Serialize handler dispatch with other catalogue commands.
         :return: None after replacing one immutable command registration under the state lock.
         :raises ValueError: If the normalized route name is blank.
         """
@@ -923,7 +950,13 @@ class CoreRuntime(CoreAPI):
                 raise ValueError("Unknown transport capability.")
         if type(serialized) is not bool:
             raise TypeError("serialized must be a bool")
-        if recovery not in ("none", "transactional", "submission", "observed"):
+        if recovery not in (
+            "none",
+            "transactional",
+            "submission",
+            "observed",
+            "desired_state",
+        ):
             raise ValueError("Unknown command recovery policy")
         if recovery != "none" and not serialized:
             raise ValueError("Catalogue recovery requires serialized dispatch")

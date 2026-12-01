@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import sqlite3
 import tempfile
 import uuid
 from collections.abc import Callable, Generator, Mapping
@@ -21,6 +22,8 @@ from LiuXin_alpha.providers.api.models import token
 from LiuXin_alpha.providers.registry import ProviderRegistry
 
 from .provider_host import load_provider_plugin
+
+_UNSPECIFIED = object()
 
 
 def atomic_json(path: Path, value: object) -> None:
@@ -134,11 +137,22 @@ class ProviderSources:
     Snapshots are retained until an explicit administrative cleanup is introduced.
     """
 
-    def __init__(self, directory: str | Path) -> None:
+    def __init__(
+        self,
+        directory: str | Path,
+        *,
+        admission: Callable[[str, str], None] | None = None,
+    ) -> None:
         self.directory = Path(directory).resolve()
+        self.admission = admission
 
     def configure(
-        self, provider_id: str, plugin: str, options: Mapping[str, object]
+        self,
+        provider_id: str,
+        plugin: str,
+        options: Mapping[str, object],
+        *,
+        expected_revision: str | None | object = _UNSPECIFIED,
     ) -> SourceConfiguration:
         token(provider_id, "provider_id")
         token(plugin, "plugin")
@@ -157,8 +171,29 @@ class ProviderSources:
         ).hexdigest()
         document["revision"] = revision
         base = self.directory / provider_id
-        atomic_json(base / "configurations" / f"{revision}.json", document)
-        atomic_json(base / "active.json", {"revision": revision})
+        self.directory.mkdir(parents=True, exist_ok=True)
+        # Every configure caller shares this publication lock, including direct
+        # API users. The immutable revision remains the recovery evidence when a
+        # process dies between pointer publication and its administrative receipt.
+        connection = sqlite3.connect(
+            self.directory / ".configuration-lock.sqlite", timeout=30
+        )
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                current = self.get(provider_id).revision
+            except FileNotFoundError:
+                current = None
+            if expected_revision is not _UNSPECIFIED and current not in (
+                expected_revision,
+                revision,
+            ):
+                raise ValueError("Provider configuration revision changed.")
+            atomic_json(base / "configurations" / f"{revision}.json", document)
+            atomic_json(base / "active.json", {"revision": revision})
+            connection.commit()
+        finally:
+            connection.close()
         return self.get(provider_id, revision)
 
     def get(
@@ -183,6 +218,8 @@ class ProviderSources:
             != revision
         ):
             raise ProviderUnavailable("Managed source configuration changed.")
+        if not isinstance(value.get("options"), dict):
+            raise ProviderUnavailable("Managed source options are invalid.")
         _validate_options(value["options"])
         if snapshot is None:
             pointer = base / "snapshots" / revision / "active.json"
@@ -228,6 +265,8 @@ class ProviderSources:
         self, provider_id: str, revision: str | None = None, snapshot: str | None = None
     ) -> Generator[ProviderAPI]:
         config = self.get(provider_id, revision, snapshot)
+        if self.admission is not None:
+            self.admission(config.plugin, provider_id)
         spec = load_provider_plugin(config.plugin)
         try:
             with spec.factory(provider_id, self._options(config)) as provider:
@@ -236,7 +275,16 @@ class ProviderSources:
                     raise ProviderUnavailable(
                         "Provider factory returned a different instance."
                     )
-                yield provider
+                if self.admission is None:
+                    yield provider
+                else:
+                    from functools import partial
+
+                    from LiuXin_alpha.providers.guarded import GuardedProvider
+
+                    yield GuardedProvider(
+                        provider, partial(self.admission, config.plugin, provider_id)
+                    )
         except KeyError, OSError, ValueError:
             raise ProviderUnavailable(
                 "Managed provider could not be opened; inspect its configuration."
@@ -252,6 +300,8 @@ class ProviderSources:
     ) -> dict[str, Any]:
         check()
         config = self.get(provider_id, revision)
+        if self.admission is not None:
+            self.admission(config.plugin, provider_id)
         spec = load_provider_plugin(config.plugin)
         if spec.refresh is None:
             raise ProviderUnsupported("This source has no snapshot refresh operation.")

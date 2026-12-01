@@ -62,6 +62,14 @@ class JobHandlerAPI(ABC):
 
     guarded_execution = False
 
+    def admission_reason(self, payload_json: str) -> str | None:
+        """Return a persistent hold reason, or None to admit new execution.
+
+        This hook must be bounded and side-effect free. It is rechecked before
+        execution; a hold does not consume an attempt or cancel admitted work.
+        """
+        return None
+
     def execution_key(self, payload_json: str) -> str | None:
         """Optionally exclude different commands operating on one durable domain object."""
         return None

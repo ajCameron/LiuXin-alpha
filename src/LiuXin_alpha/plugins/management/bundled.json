@@ -1,0 +1,632 @@
+[
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.mobi_output.AZW3Output",
+    "name": "AZW3 Output",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.azw4_input.AZW4Input",
+    "name": "AZW4 Input",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.web_sources.amazon.Amazon",
+    "name": "Amazon.com",
+    "version": [
+      1,
+      0,
+      0
+    ]
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.archive.ArchiveExtract",
+    "name": "Archive Extract",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.web_sources.big_book_search.BigBookSearch",
+    "name": "Big Book Search",
+    "version": [
+      1,
+      0,
+      2
+    ]
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.chm_input.CHMInput",
+    "name": "CHM Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.comic_input.ComicInput",
+    "name": "Comic Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.djvu_input.DJVUInput",
+    "name": "DJVU Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.docx_input.DOCXInput",
+    "name": "DOCX Input",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.web_sources.douban.Douban",
+    "name": "Douban Books",
+    "version": [
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.epub_input.EPUBInput",
+    "name": "EPUB Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.epub_output.EPUBOutput",
+    "name": "EPUB Output",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.web_sources.edelweiss.Edelweiss",
+    "name": "Edelweiss",
+    "version": [
+      2,
+      0,
+      1
+    ]
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.fb2_input.FB2Input",
+    "name": "FB2 Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.fb2_output.FB2Output",
+    "name": "FB2 Output",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.web_sources.google.GoogleBooks",
+    "name": "Google",
+    "version": [
+      1,
+      1,
+      4
+    ]
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.web_sources.google_images.GoogleImages",
+    "name": "Google Images",
+    "version": [
+      1,
+      0,
+      7
+    ]
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.htmlz_input.HTMLZInput",
+    "name": "HTLZ Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.html_input.HTMLInput",
+    "name": "HTML Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.html_output.HTMLOutput",
+    "name": "HTML Output",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.file_formats.html.to_zip.HTML2ZIP",
+    "name": "HTML to ZIP",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.htmlz_output.HTMLZOutput",
+    "name": "HTMLZ Output",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.web_sources.isbndb.ISBNDB",
+    "name": "ISBNDB",
+    "version": [
+      2,
+      0,
+      0
+    ]
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.local_sources.isfdb.ISFDB",
+    "name": "ISFDB",
+    "version": [
+      1,
+      0,
+      0
+    ]
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.lit_input.LITInput",
+    "name": "LIT Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.lit_output.LITOutput",
+    "name": "LIT Output",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.lrf_input.LRFInput",
+    "name": "LRF Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.lrf_output.LRFOutput",
+    "name": "LRF Output",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.mobi_input.MOBIInput",
+    "name": "MOBI Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.mobi_output.MOBIOutput",
+    "name": "MOBI Output",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.odt_input.ODTInput",
+    "name": "ODT Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.oeb_output.OEBOutput",
+    "name": "OEB Output",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.web_sources.ozon.Ozon",
+    "name": "OZON.ru",
+    "version": [
+      2,
+      0,
+      0
+    ]
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.web_sources.openlibrary.OpenLibrary",
+    "name": "Open Library",
+    "version": [
+      1,
+      0,
+      2
+    ]
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.web_sources.overdrive.OverDrive",
+    "name": "OverDrive",
+    "version": [
+      2,
+      0,
+      0
+    ]
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.pdb_input.PDBInput",
+    "name": "PDB Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.pdb_output.PDBOutput",
+    "name": "PDB Output",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.pdf_input.PDFInput",
+    "name": "PDF Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.pdf_output.PDFOutput",
+    "name": "PDF Output",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.pdf_output_headless.PDFHeadlessOutput",
+    "name": "PDF Output (Headless)",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.pdf_output_qt.PDFQtOutput",
+    "name": "PDF Output (Qt)",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.pml_input.PMLInput",
+    "name": "PML Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.pml_output.PMLOutput",
+    "name": "PML Output",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.file_formats.import_plugins.PML2PMLZ",
+    "name": "PML to PMLZ",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.rb_input.RBInput",
+    "name": "RB Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.rb_output.RBOutput",
+    "name": "RB Output",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.rtf_input.RTFInput",
+    "name": "RTF Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.rtf_output.RTFOutput",
+    "name": "RTF Output",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.CHMMetadataReader",
+    "name": "Read CHM metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.DocXMetadataReader",
+    "name": "Read DOCX metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.EPUBMetadataReader",
+    "name": "Read EPUB metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.FB2MetadataReader",
+    "name": "Read FB2 metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.HTMLMetadataReader",
+    "name": "Read HTML metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.HTMLZMetadataReader",
+    "name": "Read HTMLZ metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.IMPMetadataReader",
+    "name": "Read IMP metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.LITMetadataReader",
+    "name": "Read LIT metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.LRFMetadataReader",
+    "name": "Read LRF metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.LRXMetadataReader",
+    "name": "Read LRX metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.MOBIMetadataReader",
+    "name": "Read MOBI metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.ODTMetadataReader",
+    "name": "Read ODT metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.OPFMetadataReader",
+    "name": "Read OPF metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.PDBMetadataReader",
+    "name": "Read PDB metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.PDFMetadataReader",
+    "name": "Read PDF metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.PDFMetadataReaderUnion",
+    "name": "Read PDF metadata (Info and XMP together)",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.PDFMetadataReaderCalibre",
+    "name": "Read PDF metadata (calibre's rule)",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.PDFMetadataReaderNewest",
+    "name": "Read PDF metadata (newest source wins)",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.PMLMetadataReader",
+    "name": "Read PML metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.RARMetadataReader",
+    "name": "Read RAR metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.RBMetadataReader",
+    "name": "Read RB metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.RTFMetadataReader",
+    "name": "Read RTF metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.SNBMetadataReader",
+    "name": "Read SNB metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.TXTMetadataReader",
+    "name": "Read TXT metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.TXTZMetadataReader",
+    "name": "Read TXTZ metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.TOPAZMetadataReader",
+    "name": "Read Topaz metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.ZipMetadataReader",
+    "name": "Read ZIP metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_readers.ComicMetadataReader",
+    "name": "Read comic metadata",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.recipe_input.RecipeInput",
+    "name": "Recipe Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.snb_input.SNBInput",
+    "name": "SNB Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.snb_output.SNBOutput",
+    "name": "SNB Output",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_writers.DocXMetadataWriter",
+    "name": "Set DOCX metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_writers.EPUBMetadataWriter",
+    "name": "Set EPUB metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_writers.FB2MetadataWriter",
+    "name": "Set FB2 metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_writers.HTMLZMetadataWriter",
+    "name": "Set HTMLZ metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_writers.LRFMetadataWriter",
+    "name": "Set LRF metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_writers.MOBIMetadataWriter",
+    "name": "Set MOBI metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_writers.PDBMetadataWriter",
+    "name": "Set PDB metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_writers.PDFMetadataWriter",
+    "name": "Set PDF metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_writers.RTFMetadataWriter",
+    "name": "Set RTF metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_writers.TOPAZMetadataWriter",
+    "name": "Set TOPAZ metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_writers.TXTZMetadataWriter",
+    "name": "Set TXTZ metadata",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.tcr_input.TCRInput",
+    "name": "TCR Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.tcr_output.TCROutput",
+    "name": "TCR Output",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.txt_input.TXTInput",
+    "name": "TXT Input",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.txt_output.TXTOutput",
+    "name": "TXT Output",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.file_formats.import_plugins.TXT2TXTZ",
+    "name": "TXT to TXTZ",
+    "version": null
+  },
+  {
+    "can_disable": false,
+    "declaration": "LiuXin_alpha.file_formats.conversion.plugins.txt_output.TXTZOutput",
+    "name": "TXTZ Output",
+    "version": null
+  },
+  {
+    "can_disable": true,
+    "declaration": "LiuXin_alpha.plugins.base.Plugin",
+    "name": "Trivial Plugin",
+    "version": [
+      1,
+      0,
+      0
+    ]
+  }
+]

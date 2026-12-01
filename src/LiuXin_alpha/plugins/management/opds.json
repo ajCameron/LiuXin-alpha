@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "name": "opds",
+  "fields": {
+    "url": {
+      "type": "string",
+      "required": true,
+      "description": "Catalogue URL."
+    },
+    "search_url": {
+      "type": "string",
+      "description": "Optional template containing {searchTerms}."
+    },
+    "allowed_origins": {
+      "type": "array",
+      "default": [],
+      "description": "Allowed origins."
+    },
+    "username": {
+      "type": "string",
+      "description": "Username."
+    },
+    "password_env": {
+      "type": "string",
+      "secret_reference": true,
+      "description": "Password env."
+    }
+  },
+  "capabilities": [
+    "get_record",
+    "browse",
+    "search",
+    "assets",
+    "open_asset",
+    "remote"
+  ],
+  "conditional_capabilities": {
+    "search": "Requires search_url."
+  }
+}

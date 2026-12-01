@@ -8,6 +8,9 @@ plugin registries. Application preferences remain separately context-scoped.
 
 from __future__ import annotations
 
+from pathlib import Path
+from threading import RLock
+
 from LiuXin_alpha.plugins.base import Plugin
 from LiuXin_alpha.utils.config.config_base import Config, ConfigProxy
 from LiuXin_alpha.utils.localization import trans as _
@@ -40,6 +43,38 @@ def _config() -> ConfigProxy:
 
 
 config = _config()
+_configuration_stamp: tuple[object, ...] | None = None
+_configuration_lock = RLock()
+
+
+def refresh_configuration() -> None:
+    """Notice external edits while retaining this process's captured file owner."""
+    global _configuration_stamp
+    path = getattr(config, "configuration_path", None)
+    if path is None:
+        return
+    with _configuration_lock:
+        try:
+            stat = Path(path).stat()
+            stamp = (id(config), path, stat.st_mtime_ns, stat.st_size, stat.st_ino)
+        except FileNotFoundError:
+            stamp = (id(config), path, None)
+        if stamp != _configuration_stamp:
+            config.refresh()
+            _configuration_stamp = stamp
+
+
+def configuration_directory() -> str:
+    """Return this process registry's captured owner, independent of Core scopes."""
+    return str(config.configuration_directory)
+
+
+def name_is_disabled(name: str) -> bool:
+    """Check policy before importing or initializing a named contribution."""
+    refresh_configuration()
+    return name not in config["enabled_plugins"] and (
+        name in config["disabled_plugins"] or name in default_disabled_plugins
+    )
 
 
 default_disabled_plugins = frozenset(
@@ -71,12 +106,7 @@ def is_disabled(plugin: Plugin) -> bool:
     :param plugin: Value supplied for plugin under the utility contract.
     :return: True when the documented condition holds; otherwise False.
     """
-    if plugin.name in config["enabled_plugins"]:
-        return False
-    return (
-        plugin.name in config["disabled_plugins"]
-        or plugin.name in default_disabled_plugins
-    )
+    return name_is_disabled(plugin.name)
 
 
 def customize_plugin(plugin: Plugin, custom: str) -> None:
@@ -113,4 +143,5 @@ def plugin_customization(plugin: Plugin) -> str:
     :return: The normalized value, metadata record, path, stream result or collection
         described above.
     """
+    refresh_configuration()
     return config["plugin_customization"].get(plugin.name, "")

@@ -14,6 +14,10 @@ provider ordering, refresh and failure handling. Its
 [import migration table](plugin-composition.md#import-migration) covers repository
 and external ZIP-plugin callers of the retired namespace.
 
+[Unified management](management.md) documents passive inventory, deployment and
+process scopes, Provider policy, recoverable configuration, queue admission and
+the administrative Core/CLI routes added on 2026-11-29.
+
 ## Where changes belong
 
 | Change | Owner |
@@ -24,6 +28,7 @@ and external ZIP-plugin callers of the retired namespace.
 | ZIP loading and shared initialization/ordering policy | `plugins.zipplugin`, `plugins.loading` |
 | Application startup, lookups and installation/removal | `plugins.application` |
 | External record Provider package discovery and ZIP contribution bridge | `plugins.provider_host` |
+| Shared inventory, policy and configuration administration | `plugins.management` |
 | Application plugin families and bundled catalogue | `plugins.contracts`, `plugins.builtins` |
 | Conversion contracts, implementations and standalone dispatch | `file_formats.conversion`, `file_formats.plugin_runtime` |
 | File metadata readers and writers | `metadata.file_sources` |

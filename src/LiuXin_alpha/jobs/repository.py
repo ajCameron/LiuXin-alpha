@@ -188,6 +188,7 @@ class JobRepository:
                 "retry_of_job_run_id": "INTEGER",
                 "timeout_s": "REAL",
                 "recovery_state": "TEXT",
+                "admission_reason": "TEXT",
             }
             for name, sql_type in additions.items():
                 if name not in columns:
@@ -668,6 +669,82 @@ class JobRepository:
             (key, request, run.job_run_id),
         )
 
+    def admission_holds_page(
+        self, after_run_id: int = 0, limit: int = 100
+    ) -> list[JobRun]:
+        """Inspect a bounded page of queued holds without acquiring execution leases."""
+        if (
+            type(limit) is not int
+            or not 1 <= limit <= 1000
+            or type(after_run_id) is not int
+            or after_run_id < 0
+        ):
+            raise ValueError(
+                "Admission pages require limit 1..1000 and a nonnegative cursor"
+            )
+        with self._connection() as conn:
+            rows = conn.execute(
+                "SELECT * FROM job_runs WHERE state='queued' AND admission_reason IS NOT NULL "
+                "AND job_run_id>? ORDER BY job_run_id LIMIT ?",
+                (after_run_id, limit),
+            ).fetchall()
+        return [self._run_from_row(row) for row in rows]
+
+    def set_admission_hold(
+        self,
+        job_run_id: int,
+        reason: str | None,
+        *,
+        worker_id: str | None = None,
+        lease_token: str | None = None,
+    ) -> None:
+        """Hold queued work, or return this live claim to its queue before effects.
+
+        Only the current claim can release leased/running work. Cancellation wins;
+        definition state and captured payload remain unchanged. Unchanged polling
+        emits no events and does not increment attempts or reset retry timing.
+        """
+        if reason is not None and (
+            not isinstance(reason, str) or not reason or len(reason) > 1000
+        ):
+            raise ValueError("Admission reasons must be bounded, nonempty strings")
+        if (worker_id is None) != (lease_token is None):
+            raise ValueError("Admission claim requires both worker ID and lease token")
+        with self._connection(write=True) as conn:
+            if worker_id is not None and lease_token is not None:
+                row = self._require_claim(conn, job_run_id, worker_id, lease_token)
+                if row["cancel_requested"]:
+                    self._finish(
+                        conn,
+                        row,
+                        JobRunState.CANCELLED,
+                        error_text="Cancelled before admission",
+                    )
+                    return
+                conn.execute(
+                    "UPDATE job_runs SET state='queued', worker_id=NULL, lease_token=NULL, "
+                    "lease_expires_timestamp_ep_k=NULL, heartbeat_timestamp_ep_k=NULL, "
+                    "started_timestamp_ep_k=NULL, progress_current=NULL, progress_total=NULL, "
+                    "progress_unit=NULL, progress_message=NULL WHERE job_run_id=?",
+                    (job_run_id,),
+                )
+            else:
+                row = self._run_row(conn, job_run_id)
+                if row["state"] != "queued":
+                    return
+            if row["admission_reason"] == reason:
+                return
+            conn.execute(
+                "UPDATE job_runs SET admission_reason=? WHERE job_run_id=?",
+                (reason, job_run_id),
+            )
+            self._append_event(
+                conn,
+                job_run_id,
+                JobEventKind.LOG,
+                "Admission hold released" if reason is None else reason,
+            )
+
     def lease_next_run(
         self,
         *,
@@ -718,6 +795,7 @@ class JobRepository:
                     ON d.job_definition_id=r.job_definition_id WHERE (
                     r.state='queued' OR (r.state='leased' AND r.lease_expires_timestamp_ep_k <= ?)
                 ) AND (r.not_before_timestamp_ep_k IS NULL OR r.not_before_timestamp_ep_k <= ?)
+                AND r.admission_reason IS NULL AND d.state='enabled'
                 """
                 + kind_filter
                 + " ORDER BY d.priority DESC, r.job_run_id LIMIT 1",
@@ -1570,6 +1648,7 @@ class JobRepository:
             retry_of_job_run_id=row["retry_of_job_run_id"],
             timeout_s=row["timeout_s"],
             recovery_state=row["recovery_state"],
+            admission_reason=row["admission_reason"],
             job_kind=str(row["job_kind"]),
             trigger_kind=JobTriggerKind(str(row["trigger_kind"])),
             state=JobRunState(str(row["state"])),

@@ -100,7 +100,7 @@ def test_refresh_keeps_pinned_snapshots_and_replays_without_rebuilding(
         assert len(calls) == 2
     with sources.open("source") as current:
         assert current.enumerate_records().items[0].ref.external_id == "2"
-    assert len(list(tmp_path.rglob("*.sqlite"))) == 2
+    assert len(list((tmp_path / "source" / "snapshots").rglob("*.sqlite"))) == 2
     sources.refresh("source", operation_id="first")
     assert sources.get("source").snapshot == "second"
 
@@ -128,7 +128,9 @@ def test_cancelled_refresh_preserves_previous_snapshot(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="cancelled"):
         sources.refresh("books", operation_id="second", check=cancel)
     assert sources.get("books").snapshot == original["snapshot"]
-    assert len(list((tmp_path / "state").rglob("*.sqlite"))) == 1
+    assert (
+        len(list((tmp_path / "state" / "books" / "snapshots").rglob("*.sqlite"))) == 1
+    )
 
 
 def test_opds_search_template_is_a_safe_configured_option(tmp_path):
@@ -173,7 +175,9 @@ def test_refresh_recovers_receipt_saved_before_activation(tmp_path, monkeypatch)
     with pytest.raises(OSError, match="activation"):
         sources.refresh("books", operation_id="second")
     assert sources.get("books").snapshot == first["snapshot"]
-    assert len(list((tmp_path / "state").rglob("*.sqlite"))) == 2
+    assert (
+        len(list((tmp_path / "state" / "books" / "snapshots").rglob("*.sqlite"))) == 2
+    )
     # Remove the input: successful replay must use the finished snapshot/receipt.
     (root / "book.txt").unlink()
     monkeypatch.setattr(provider_sources, "atomic_json", real_write)
