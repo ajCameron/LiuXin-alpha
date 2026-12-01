@@ -1,3 +1,7 @@
+
+# Todo: We have two files named api - we want an api submodule
+# Todo: This file has grown monsterous and needs to be broken down
+
 """
 Adapt named Core application requests to composed database, read-source, Catalog, metadata, cache, and storage services.
 
@@ -53,6 +57,7 @@ _DETACH_GUARDED_REPOSITORIES = frozenset({"tags", "labels", "ratings", "agents"}
 _TREE_REPOSITORIES = frozenset({"genres", "subjects", "series"})
 
 
+# Todo: Should this be in an API?
 def _field(
     name: str,
     *,
@@ -82,6 +87,7 @@ def _field(
     )
 
 
+# Todo: Should not be in an API
 def _payload(envelope: Any) -> dict[str, Any]:
     """
     Shallow-copy a Mapping payload, treating missing or None payload as an empty request.
@@ -105,14 +111,13 @@ def _payload(envelope: Any) -> dict[str, Any]:
 
 
 
-
-
-
+# Todo: Definitely a util of some sort - possibly in core.utils. But not here
 def _optional_int(payload: Mapping[str, Any], name: str, *, default: int | None, minimum: int = 0) -> int | None:
     """Read an optional strict integer with this API's nonnegative default bound."""
     return optional_int(payload, name, default=default, minimum=minimum)
 
 
+# Todo: Definitely a util of some sort - possibly in core.utils. But not here
 def _mapping(payload: Mapping[str, Any], name: str) -> dict[str, Any]:
     """
     Require a Mapping-valued request field and copy it shallowly without normalizing its keys or values.
@@ -133,6 +138,7 @@ def _mapping(payload: Mapping[str, Any], name: str) -> dict[str, Any]:
     return dict(value)
 
 
+# Todo: Definitely a util of some sort - possibly in core.utils. But not here
 def _row_values(row: Any) -> dict[str, Any]:
     """
     Copy row fields from Mapping, row_dict, or keys/__getitem__ support in that precedence order.
@@ -165,7 +171,7 @@ def _row_values(row: Any) -> dict[str, Any]:
         "Read source returned a non-row value: {}.".format(type(row).__name__)
     )
 
-
+# Todo: Definitely a util of some sort - possibly in core.utils. But not here
 def _sort_value(value: Any) -> tuple[int, Any]:
     """
     Build an ascending sort key grouping bools, numbers, text, sequences, fallback objects, then None.
@@ -195,6 +201,7 @@ def _sort_value(value: Any) -> tuple[int, Any]:
     return (4, repr(value))
 
 
+# Todo: Now this is very definitely a util - we have, afact, a text utils section for it
 def _flatten_text(value: Any) -> str:
     """
     Join Mapping values and non-string Sequences into casefolded text, using empty text for None.
@@ -255,6 +262,7 @@ class CoreApplicationAPI:
 
         install_native_metadata(runtime)
 
+        # Todo: Some explanation here as to what this is doing? I think I understand it, but clearer comments would be good
         query(
             "schema.tables",
             self.schema_tables,
@@ -490,6 +498,7 @@ class CoreApplicationAPI:
             remote_capabilities=("read",),
         )
 
+        # Todo: Explanations as to what these are and do - think I understand, but be good to check
         command(
             "catalog.entity.create",
             self.catalog_entity_create,
@@ -810,6 +819,7 @@ class CoreApplicationAPI:
             remote_capabilities=("admin",),
         )
 
+    # Todo: We should be able to do better for the typing, possibly with seperate methods for each name repo
     @staticmethod
     def _repository(runtime: "CoreRuntime", payload: Mapping[str, Any]) -> Any:
         """
@@ -836,10 +846,12 @@ class CoreApplicationAPI:
         resolver = getattr(repositories, "for_name", None)
         if callable(resolver):
             return resolver(name)
+
         # Lightweight alternate Core test/composition adapters may predate the
         # registry convenience while still exposing the declared attributes.
         return getattr(repositories, name)
 
+    # Todo: This should not be a matter for an API - in general API code and appliance code is very mixed
     @staticmethod
     def _array(
         payload: Mapping[str, Any],
@@ -866,6 +878,8 @@ class CoreApplicationAPI:
             raise CoreDispatchError("`{}` must be an array.".format(name))
         return tuple(raw)
 
+    # Todo@ Should be typeable
+    # Todo: Facility for multiple matches?
     @staticmethod
     def _catalog_candidate(
         payload: Mapping[str, Any],
@@ -917,6 +931,9 @@ class CoreApplicationAPI:
             hints=dict(hints_raw),
         )
 
+    # Todo: Simple dict might not be the best to characterize the schema for a table? This should be a solved problem in one of the orm libraries.
+    # Todo: Find one MIT liscenced and use their code?
+    # Todo: General review - do all these methods need to be semi private?
     @staticmethod
     def _schema_for_table(
         runtime: "CoreRuntime",
@@ -1019,6 +1036,7 @@ class CoreApplicationAPI:
             "count": len(tables),
         }
 
+    # Todo: Same problem - we need a better return class for this?
     def schema_table(
         self,
         runtime: "CoreRuntime",
@@ -1046,6 +1064,7 @@ class CoreApplicationAPI:
             include_relations=True,
         )
 
+    # Todo: Surely we have either a better class for the return of this, or we should create a better class for this in databases
     @staticmethod
     def _row_record(
         runtime: "CoreRuntime",
@@ -1097,6 +1116,8 @@ class CoreApplicationAPI:
             "values": values,
         }
 
+    # Todo: Likewise - perhaps even a CoreRowReturn class if there's nothing suitable in the DB
+    # Todo: Overuse of mappings in general, where dataclasses would be better
     def rows_get(
         self,
         runtime: "CoreRuntime",
@@ -1126,6 +1147,9 @@ class CoreApplicationAPI:
             "source": ("cache" if runtime.services.cache is not None else "database"),
         }
 
+    # Todo: We need a class to represent a query?
+    #  I start to see the logic - everything is a mapping because it's very close to the wire - and text is coming in in
+    #  that form. I suppose that does make sense. There's an efficiency/clarity/typing trade off. We may be able to make the typing better with protocols
     @staticmethod
     def _cache_query(payload: Mapping[str, Any]) -> Any:
         """
@@ -1693,6 +1717,7 @@ class CoreApplicationAPI:
         )
         return retriever(entity_id)
 
+    # Todo: There seems to be a loooott of buisness logic in this here API
     def catalog_graph_get(
         self,
         runtime: "CoreRuntime",
@@ -1734,6 +1759,7 @@ class CoreApplicationAPI:
             default=1000,
             minimum=0,
         )
+        # Todo: Assertion error needs an error message
         assert max_expressions is not None
         assert max_manifestations is not None
         assert max_items is not None

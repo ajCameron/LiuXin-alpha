@@ -99,6 +99,8 @@ class CoreClientAPI(Protocol):
         """
         ...
 
+    # Todo: I get the instinct to make this API compact, but I think it's better if we expose these functions more
+    #       directly - easier to audit, reason about and type
     def command(
         self,
         name: str,
@@ -112,7 +114,6 @@ class CoreClientAPI(Protocol):
 
         Example:
             >>> result = client.command("jobs.cancel", {"job_id": "job-1"})  # doctest: +SKIP
-
 
         :param name: Registered command route.
         :param payload: Optional command arguments; omission represents an empty payload.
@@ -145,6 +146,7 @@ class CoreClientAPI(Protocol):
         """
         ...
 
+    # Todo: We must be able to type this better
     def health(self) -> Mapping[str, Any]:
         """
         Request the named health result, including the runtime's advertised identity and status fields.
@@ -157,6 +159,7 @@ class CoreClientAPI(Protocol):
         """
         ...
 
+    # Todo: This is good!
     def describe_api(
         self,
         *,
@@ -264,6 +267,8 @@ class CoreAPI(abc.ABC):
         :return: API version text; compatibility negotiation is outside this property contract.
         """
 
+    # Todo: Again, there is risk of bloat, but I think it's better to expose these commands explicitly -
+    #       if nothing else, for full listing
     @abc.abstractmethod
     def execute_command(self, command: CoreCommand) -> CoreCommandResult:
         """
@@ -356,6 +361,7 @@ class CoreAPI(abc.ABC):
         ``ok`` or ``error`` and supplies no additional wire conversion; failures
         raised by envelope execution propagate.
 
+        # Todo: I ... know this is a hard one to example - but I'm not sure this is helpful
         Example:
             >>> from unittest.mock import Mock
             >>> host = Mock()
@@ -380,6 +386,7 @@ class CoreAPI(abc.ABC):
             kwargs["command_id"] = str(command_id)
         return self.execute_command(CoreCommand(**kwargs)).result
 
+    # Todo: As a general rule, I think if we're using mock in an example we're failing
     def query(
         self,
         name: str,
@@ -389,6 +396,7 @@ class CoreAPI(abc.ABC):
         correlation_id: str | None = None,
     ) -> Any:
         """
+        # Todo: Not clear what a query envelope is - need to make sure jargon is explained - or linked to an explanation
         Build a query envelope, call ``execute_query``, and return its result field unchanged.
 
         No success-flag check or transport conversion is added here. A concrete

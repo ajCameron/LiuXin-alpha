@@ -20,6 +20,9 @@ See ``dev-docs/04 - Seperation of Concerns.md``.
 
 from __future__ import annotations
 
+# Todo: Let's shift away from relative imports
+# Todo: One good idea from mewbot - not being dependent on the entire main program - just being able to download a
+#       helper library and then develop plugins based off that (you shouldn't have to depend on LiuXin_alpha - perhaps LiuXin_alpha_plugins
 from .api import CoreAPI, CoreClientAPI
 from .application_api import CoreApplicationAPI
 from .authorization import CoreAuthorizationError, CoreTransportPolicy
