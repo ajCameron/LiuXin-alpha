@@ -13,7 +13,7 @@ import dataclasses
 from typing import Any
 
 
-def _normalize_jsonish(value: Any) -> Any:
+def _normalize_jsonish(value: object) -> Any:
     """
     Render a callable default using simple containers and repr fallbacks for unfamiliar values.
 
@@ -43,7 +43,7 @@ def _normalize_jsonish(value: Any) -> Any:
     return repr(value)
 
 
-def _annotation_text(annotation: Any) -> str | None:
+def _annotation_text(annotation: object) -> str | None:
     """
     Prefer an annotation's short name, falling back to text while hiding absence sentinels.
 

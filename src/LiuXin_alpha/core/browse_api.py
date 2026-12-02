@@ -491,7 +491,7 @@ def _primary_text(table: str, row: Mapping[str, Any]) -> str:
     )
 
 
-def _flatten(value: Any) -> str:
+def _flatten(value: object) -> str:
     """
     Flatten Mapping values and non-string Sequences into space-joined, casefolded search text.
 

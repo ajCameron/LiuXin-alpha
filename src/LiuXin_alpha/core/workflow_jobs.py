@@ -73,7 +73,7 @@ def run_provider_refresh_job(**kwargs: Any) -> dict[str, Any]:
     return run_refresh(**kwargs)
 
 
-def _plain(value: Any) -> Any:
+def _plain(value: object) -> Any:
     """
     Recursively unpack recognized report containers without requiring JSON-compatible leaves.
 
@@ -714,7 +714,7 @@ def backup_workflow_spec_from_mapping(payload: Mapping[str, Any]) -> Any:
         Location,
     )
 
-    def reference(value: Any) -> str | Location:
+    def reference(value: object) -> str | Location:
         """
         Build a managed Location from a mapping, or stringify a nonmapping reference.
 

@@ -1082,7 +1082,11 @@ def test_core_factory_and_client_selector_preserve_one_contract() -> None:
         core_uuid="factory-core",
     )
 
-    assert core_client(runtime=runtime) is runtime
+    client = core_client(runtime=runtime)
+    assert isinstance(client, LocalCoreClient)
+    assert isinstance(client, CoreClientAPI)
+    assert client.core_uuid == "factory-core"
+    assert not hasattr(client, "library") and not hasattr(client, "services")
     assert isinstance(runtime, CoreClientAPI)
     with pytest.raises(ValueError):
         core_client()

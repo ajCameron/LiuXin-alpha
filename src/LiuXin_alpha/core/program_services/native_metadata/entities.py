@@ -95,12 +95,12 @@ def read_for_edit(api: MetadataAPIInterface, payload: Payload) -> dict[str, Any]
     }
 
 
-def create(api: MetadataAPIInterface, payload: Payload) -> Any:
+def create(api: MetadataAPIInterface, payload: Payload) -> object:
     """Create an entity without implicit matching or compatibility metadata."""
     return entities(api, level(payload)).create(mapping(payload["data"], "data"))
 
 
-def update(api: MetadataAPIInterface, payload: Payload) -> Any:
+def update(api: MetadataAPIInterface, payload: Payload) -> object:
     """Apply only supplied aliases with optional optimistic protection."""
     return entities(api, level(payload)).update(
         identity(payload),
@@ -109,14 +109,14 @@ def update(api: MetadataAPIInterface, payload: Payload) -> Any:
     )
 
 
-def delete(api: MetadataAPIInterface, payload: Payload) -> Any:
+def delete(api: MetadataAPIInterface, payload: Payload) -> object:
     """Delegate deletion constraints and cache reconciliation to the metadata owner."""
     return entities(api, level(payload)).delete(
         identity(payload), expected_revision=expected(payload)
     )
 
 
-def create_stack(api: MetadataAPIInterface, payload: Payload) -> Any:
+def create_stack(api: MetadataAPIInterface, payload: Payload) -> object:
     """Create a connected WEMI path atomically, optionally reusing an existing Work."""
     return api.mutations.create_wemi_stack(
         work=mapping(payload["work"], "work"),
@@ -131,7 +131,7 @@ def create_stack(api: MetadataAPIInterface, payload: Payload) -> Any:
     )
 
 
-def attach(api: MetadataAPIInterface, payload: Payload) -> Any:
+def attach(api: MetadataAPIInterface, payload: Payload) -> object:
     """Attach supported groups under Catalog cardinality and omission rules."""
     return api.mutations.attach_metadata(
         level=level(payload),
@@ -140,7 +140,7 @@ def attach(api: MetadataAPIInterface, payload: Payload) -> Any:
     )
 
 
-def replace(api: MetadataAPIInterface, payload: Payload) -> Any:
+def replace(api: MetadataAPIInterface, payload: Payload) -> object:
     """Replace supplied groups while retaining omitted groups."""
     return api.mutations.replace_metadata(
         level=level(payload),
@@ -149,7 +149,7 @@ def replace(api: MetadataAPIInterface, payload: Payload) -> Any:
     )
 
 
-def link(api: MetadataAPIInterface, payload: Payload) -> Any:
+def link(api: MetadataAPIInterface, payload: Payload) -> object:
     """Link existing adjacent WEMI identities without moving their ownership policy."""
     return api.mutations.link_wemi(
         parent_level=level(payload, "parent_level"),
@@ -162,7 +162,7 @@ def link(api: MetadataAPIInterface, payload: Payload) -> Any:
     )
 
 
-def unlink(api: MetadataAPIInterface, payload: Payload) -> Any:
+def unlink(api: MetadataAPIInterface, payload: Payload) -> object:
     """Remove an adjacent link while retaining endpoint identities."""
     return api.mutations.unlink_wemi(
         parent_level=level(payload, "parent_level"),

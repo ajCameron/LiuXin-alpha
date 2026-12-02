@@ -64,7 +64,7 @@ def _family(resource: str) -> str:
     raise ValueError(f"Unknown policy resource: {resource!r}")
 
 
-def _sequence_value(field: str, value: Any) -> object:
+def _sequence_value(field: str, value: object) -> object:
     parsed = json.loads(value) if isinstance(value, str) else value
     if not isinstance(parsed, (list, tuple)) or not all(
         isinstance(item, str) for item in parsed
@@ -75,7 +75,7 @@ def _sequence_value(field: str, value: Any) -> object:
     return frozenset(parsed)
 
 
-def _wire_value(field: str, value: Any) -> object:
+def _wire_value(field: str, value: object) -> object:
     if field == "target_copies" and value is None:
         return None
     if field in _INTEGER_FIELDS:

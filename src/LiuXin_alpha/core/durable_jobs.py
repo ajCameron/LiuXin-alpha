@@ -17,7 +17,7 @@ from collections.abc import Callable, Iterable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from LiuXin_alpha.core.storage_audit_jobs import AUDIT_JOB_KIND, StorageAuditHandler
 from LiuXin_alpha.core.wire import to_wire
@@ -28,6 +28,9 @@ from LiuXin_alpha.jobs.worker import JobWorker
 from LiuXin_alpha.utils.errors import exception_message
 from LiuXin_alpha.utils.jobs.api import JobBackend, JobExecution, JobRequest
 from LiuXin_alpha.utils.jobs.manager import JobManagerAPI, JobState, ManagedJob
+
+if TYPE_CHECKING:
+    from LiuXin_alpha.core.library_services import LibraryServices
 
 
 @dataclass
@@ -52,8 +55,9 @@ class DurableJobService:
         *,
         path: str | Path,
         library_uuid: str,
-        open_library: Callable[[], AbstractContextManager[Any]],
-        open_outbox_library: Callable[[], AbstractContextManager[Any]] | None = None,
+        open_library: Callable[[], AbstractContextManager[LibraryServices]],
+        open_outbox_library: Callable[[], AbstractContextManager[LibraryServices]]
+        | None = None,
         lease_for_s: float = 60.0,
     ) -> None:
         if not library_uuid or library_uuid.lower() == "none":
@@ -521,7 +525,7 @@ class RoutedJobManager(JobManagerAPI):
         self.utility = utility
         self.durable = durable
 
-    def _owner(self, job_id: str) -> Any:
+    def _owner(self, job_id: str) -> JobManagerAPI | DurableJobService:
         return self.durable if self.durable.handles(job_id) else self.utility
 
     def submit(

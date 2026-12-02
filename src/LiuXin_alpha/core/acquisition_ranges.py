@@ -1,4 +1,8 @@
-"""Bound one acquisition read and retain version evidence across client chunks."""
+"""
+Bound one acquisition read and retain version evidence across client chunks.
+"""
+
+# Todo: This entire file is feeling more suitable for utils
 
 from __future__ import annotations
 
@@ -7,18 +11,31 @@ import json
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote, urlparse
 
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.storage.api import Location
 from LiuXin_alpha.storage.utils.store_configuration import store_configuration_from_row
 
+if TYPE_CHECKING:
+    from LiuXin_alpha.core.runtime import CoreRuntime
+    from LiuXin_alpha.storage.api.storage_manager_api import StorageRouterAPI
+
 CHUNK_BYTES = 1024 * 1024
 
 
-def read_small_location(manager: Any, location: Location) -> bytes:
-    """Read one complete small managed resource without an unbounded byte helper."""
+def read_small_location(manager: StorageRouterAPI, location: Location) -> bytes:
+    """
+    Read one complete small managed resource without an unbounded byte helper.
+
+    Args:
+        manager:
+        location:
+
+    Returns:
+
+    """
     before = manager.stat(location)
     if before.size > CHUNK_BYTES:
         raise CoreDispatchError(
@@ -43,13 +60,21 @@ def read_small_location(manager: Any, location: Location) -> bytes:
     return content
 
 
+# Todo: Public method
+# Todo: Might be better if it's readable? Why obfuscate it via going through a hash
 def _version(stat: os.stat_result) -> str:
+    """
+    Return a version of a file based off it's os.stat_result.
+
+    :param stat:
+    :return:
+    """
     facts = [stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
     return hashlib.sha256(json.dumps(facts).encode("ascii")).hexdigest()
 
 
 def read_range(
-    runtime: Any,
+    runtime: CoreRuntime,
     *,
     kind: str,
     row: Mapping[str, Any],
@@ -58,7 +83,18 @@ def read_range(
     length: int = CHUNK_BYTES,
     if_version: str | None = None,
 ) -> dict[str, Any]:
-    """Read one bounded chunk, normalizing missing/offline filesystem resources."""
+    """
+    Read one bounded chunk, normalizing missing/offline filesystem resources.
+
+    :param runtime:
+    :param kind:
+    :param row:
+    :param store:
+    :param offset:
+    :param length:
+    :param if_version:
+    :return:
+    """
     try:
         return _read_range(
             runtime,
@@ -75,8 +111,9 @@ def read_range(
         ) from error
 
 
+# Todo: Could be public - could be in utils
 def _read_range(
-    runtime: Any,
+    runtime: CoreRuntime,
     *,
     kind: str,
     row: Mapping[str, Any],
@@ -85,7 +122,18 @@ def _read_range(
     length: int = CHUNK_BYTES,
     if_version: str | None = None,
 ) -> dict[str, Any]:
-    """Return at most one MiB, refusing stale versions and unsafe Store-key fallback."""
+    """
+    Return at most one MiB, refusing stale versions and unsafe Store-key fallback.
+
+    :param runtime:
+    :param kind:
+    :param row:
+    :param store:
+    :param offset:
+    :param length:
+    :param if_version:
+    :return:
+    """
     if type(offset) is not int or not 0 <= offset <= 2**63 - 1:
         raise CoreDispatchError(
             "offset must be a nonnegative signed 64-bit integer", code="invalid_payload"
@@ -208,9 +256,19 @@ def _read_range(
         return _receipt(content, offset, before.st_size, version)
 
 
+# Todo: No reason this couldn't be public - and this is also clearly should live in utils
 def _receipt(
     content: bytes, offset: int, total: int, version: str | None
 ) -> dict[str, Any]:
+    """
+
+
+    :param content:
+    :param offset:
+    :param total:
+    :param version:
+    :return:
+    """
     if not isinstance(content, bytes):
         raise TypeError("Acquisition reader returned non-bytes")
     if offset + len(content) > total:

@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, NoReturn, cast
 from LiuXin_alpha.core.errors import CoreDispatchError
 
 if TYPE_CHECKING:
+    from LiuXin_alpha.catalog.api.common import WemiLevel
     from LiuXin_alpha.core.description import CorePayloadFieldDescription
 
 
@@ -56,6 +57,19 @@ def required_text(
         if value not in allowed:
             invalid_payload(name, f"must be one of: {', '.join(allowed)}.")
     return value
+
+
+_WEMI_LEVELS: dict[str, WemiLevel] = {
+    "work": "work",
+    "expression": "expression",
+    "manifestation": "manifestation",
+    "item": "item",
+}
+
+
+def wemi_level(payload: Mapping[str, Any], name: str) -> WemiLevel:
+    """Require one of the four WEMI level names, matched case-sensitively."""
+    return _WEMI_LEVELS[required_text(payload, name, choices=_WEMI_LEVELS)]
 
 
 def required_int(payload: Mapping[str, Any], name: str) -> int:

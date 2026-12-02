@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from LiuXin_alpha.configuration import use_preferences
 from LiuXin_alpha.core.program_services.payloads import plain
@@ -18,11 +18,19 @@ from LiuXin_alpha.core.wire import to_wire
 from LiuXin_alpha.jobs.handler_api import JobHandlerAPI, JobRunContext
 from LiuXin_alpha.jobs.models import JobProgressUpdate
 
+if TYPE_CHECKING:
+    from LiuXin_alpha.core.library_services import LibraryServices
+    from LiuXin_alpha.storage.api.storage_manager_api import (
+        ReplicaRecord,
+        StorageManagerAPI,
+    )
+
+
 AUDIT_JOB_KIND = "core.storage.audit.v1"
 
 
 def run_storage_audit(
-    manager: Any,
+    manager: StorageManagerAPI,
     *,
     limit: int,
     offset: int,
@@ -89,7 +97,7 @@ def run_storage_audit(
 
 
 def _verify_replica(
-    manager: Any, record: Any, *, calculate_digests: bool
+    manager: StorageManagerAPI, record: ReplicaRecord, *, calculate_digests: bool
 ) -> dict[str, Any]:
     """Keep the synchronous API's per-replica error and report shapes."""
     entry: dict[str, Any] = {
@@ -120,7 +128,7 @@ class StorageAuditHandler(JobHandlerAPI):
         self,
         *,
         library_uuid: str,
-        open_library: Callable[[], AbstractContextManager[Any]],
+        open_library: Callable[[], AbstractContextManager[LibraryServices]],
     ) -> None:
         self.library_uuid = library_uuid
         self.open_library = open_library

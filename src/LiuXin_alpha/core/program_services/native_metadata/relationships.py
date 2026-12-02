@@ -18,12 +18,12 @@ from .common import (
 )
 
 
-def list_credits(api: MetadataAPIInterface, payload: Payload) -> Any:
+def list_credits(api: MetadataAPIInterface, payload: Payload) -> object:
     """Read all credits and their explicit roles in stored priority order."""
     return {"credits": entities(api, level(payload)).list_credits(identity(payload))}
 
 
-def add_credit(api: MetadataAPIInterface, payload: Payload) -> Any:
+def add_credit(api: MetadataAPIInterface, payload: Payload) -> object:
     """Upsert one existing Agent/role, preserving omitted priority."""
     return entities(api, level(payload)).add_credit(
         identity(payload),
@@ -34,7 +34,7 @@ def add_credit(api: MetadataAPIInterface, payload: Payload) -> Any:
     )
 
 
-def remove_credit(api: MetadataAPIInterface, payload: Payload) -> Any:
+def remove_credit(api: MetadataAPIInterface, payload: Payload) -> object:
     """Remove one credit while retaining the Agent and its other roles."""
     return entities(api, level(payload)).remove_credit(
         identity(payload),
@@ -44,7 +44,7 @@ def remove_credit(api: MetadataAPIInterface, payload: Payload) -> Any:
     )
 
 
-def set_credits(api: MetadataAPIInterface, payload: Payload) -> Any:
+def set_credits(api: MetadataAPIInterface, payload: Payload) -> object:
     """Replace one role in caller order; an empty list explicitly clears it."""
     return entities(api, level(payload)).set_credits(
         identity(payload),
@@ -57,7 +57,7 @@ def set_credits(api: MetadataAPIInterface, payload: Payload) -> Any:
 def membership_handler(family: str, action: str) -> Handler:
     """Bind an explicit Work membership method while constructing declarations."""
 
-    def execute(api: MetadataAPIInterface, payload: Payload) -> Any:
+    def execute(api: MetadataAPIInterface, payload: Payload) -> object:
         work_id = identity(payload, "work_id")
         if action == "list":
             method = {"tags": api.works.list_tags, "series": api.works.list_series}[

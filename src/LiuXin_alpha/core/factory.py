@@ -12,8 +12,18 @@ from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from LiuXin_alpha.caches.api import CacheAPI, StorageCacheAPI
+    from LiuXin_alpha.caches.field_metadata import FieldMetadata
+    from LiuXin_alpha.catalog.api.retrieval.hydration import MetadataReadSourceAPI
+    from LiuXin_alpha.catalog.catalog import Catalog
+    from LiuXin_alpha.databases.api.maintenance_api import DatabaseMaintainerAPI
+    from LiuXin_alpha.databases.database import Database
+    from LiuXin_alpha.databases.dbprefs import DBPrefs
+    from LiuXin_alpha.library import Library
     from LiuXin_alpha.plugins.management.service import PluginManager
     from LiuXin_alpha.plugins.preferences.schema import PreferenceDeclaration
+    from LiuXin_alpha.utils.jobs.manager import JobManagerAPI
+
 
 from LiuXin_alpha.configuration import (
     ConfigurationPaths,
@@ -22,6 +32,7 @@ from LiuXin_alpha.configuration import (
 )
 from LiuXin_alpha.core.api import CoreClientAPI
 from LiuXin_alpha.core.connections import is_sqlite, resolve_database_connection
+from LiuXin_alpha.core.proxies.local import LocalCoreClient
 from LiuXin_alpha.core.proxies.remote import RemoteCoreClient
 from LiuXin_alpha.core.runtime import CoreRuntime
 from LiuXin_alpha.providers.api import ProviderAPI
@@ -29,8 +40,8 @@ from LiuXin_alpha.providers.api import ProviderAPI
 
 def create_core(
     *,
-    library: Any | None = None,
-    database: Any | None = None,
+    library: Library | None = None,
+    database: Database | None = None,
     database_path: str | pathlib.Path | None = None,
     db_type: str = "SQLite",
     database_metadata: Mapping[str, Any] | None = None,
@@ -41,24 +52,24 @@ def create_core(
     storage_startup_on_add: bool = False,
     enable_maintenance: bool = True,
     repair_bootstrap_rows: bool = True,
-    catalog: Any | None = None,
-    cache: Any | None = None,
+    catalog: Catalog | None = None,
+    cache: CacheAPI | StorageCacheAPI | None = None,
     cache_type: str | None = None,
     cache_kwargs: Mapping[str, Any] | None = None,
-    read_source: Any | None = None,
+    read_source: MetadataReadSourceAPI | None = None,
     cache_allow_database_fallback: bool = True,
     core_uuid: str | None = None,
     core_version: str = "2.0.0",
     api_version: str = "2.0",
-    job_manager: Any | None = None,
+    job_manager: JobManagerAPI | None = None,
     durable_job_path: str | pathlib.Path | None = None,
     start_jobs: bool = True,
     close_job_manager_on_shutdown: bool | None = None,
     preferences: Any | None = None,
     configuration_paths: ConfigurationPaths | None = None,
-    library_preferences: Any | None = None,
-    field_metadata: Any | None = None,
-    maintenance: Any | None = None,
+    library_preferences: DBPrefs | None = None,
+    field_metadata: FieldMetadata | None = None,
+    maintenance: DatabaseMaintainerAPI | None = None,
     providers: Iterable[ProviderAPI] = (),
     provider_sources_directory: str | None = None,
     plugin_manager: PluginManager | None = None,
@@ -292,7 +303,12 @@ def core_client(
     bearer_token: str | None = None,
 ) -> CoreClientAPI:
     """
-    Return a supplied runtime unchanged or construct an unconnected HTTP client, requiring exactly one choice.
+    Wrap a supplied runtime in a local client or construct an unconnected HTTP client, requiring exactly one choice.
+
+    A local client exposes only the client protocol, so holding it gives no
+    access to the runtime's library, database or other internals. This is
+    protocol discipline, not a security boundary: in-process code can still
+    reach the runtime by other means.
 
     Selection tests ``None``, not truthiness. The remote constructor strips the
     endpoint's trailing slash and checks its HTTP(S) prefix; it does not verify
@@ -310,18 +326,18 @@ def core_client(
         ValueError: Provide exactly one of `runtime` or `endpoint`.
 
 
-    :param runtime: Existing in-process runtime to return directly, with no wrapper or health check.
+    :param runtime: Existing in-process runtime to wrap in a ``LocalCoreClient``, with no health check.
     :param endpoint: HTTP(S) base URL for a new remote client, exclusive with ``runtime``.
     :param bearer_token: Optional HTTP server-role credential; unused for trusted local execution.
     :param timeout_seconds: Remote request timeout converted to float; ignored for a supplied runtime.
-    :return: Supplied runtime or newly configured RemoteCoreClient sharing the client protocol.
+    :return: A LocalCoreClient over the supplied runtime, or a new RemoteCoreClient.
     :raises ValueError: Unless exactly one source is supplied, or if the remote endpoint prefix is invalid.
     """
 
     if (runtime is None) == (endpoint is None):
         raise ValueError("Provide exactly one of `runtime` or `endpoint`.")
     if runtime is not None:
-        return runtime
+        return LocalCoreClient(runtime)
     assert endpoint is not None
     return RemoteCoreClient(
         endpoint=endpoint,

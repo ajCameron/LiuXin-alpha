@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     )
 
 
-def wire(value: Any) -> Any:
+def wire(value: object) -> Any:
     """Keep structured entry IDs, explicit dates, and owner keys transport safe."""
     if isinstance(value, datetime):
         return {"$datetime": value.isoformat()}
@@ -36,7 +36,7 @@ def wire(value: Any) -> Any:
     return value
 
 
-def unwire(value: Any) -> Any:
+def unwire(value: object) -> Any:
     """Decode only documented native value tags; ordinary strings remain strings."""
     from LiuXin_alpha.databases.custom_columns.native_types import (
         SeriesValue,
@@ -60,7 +60,7 @@ def unwire(value: Any) -> Any:
     raise CoreDispatchError("Unrecognized structured custom-field value")
 
 
-def owner(value: Any) -> OwnerRef:
+def owner(value: object) -> OwnerRef:
     from LiuXin_alpha.databases.custom_columns.native_types import OwnerRef
 
     if not isinstance(value, dict) or set(value) != {"table", "id"}:
@@ -70,7 +70,7 @@ def owner(value: Any) -> OwnerRef:
     return OwnerRef(**value)
 
 
-def reference(value: Any) -> FieldRef:
+def reference(value: object) -> FieldRef:
     if type(value) is int:
         return value
     if (
@@ -112,7 +112,7 @@ def _many(service: CustomFieldService, payload: dict[str, Any]) -> list[dict[str
     return [{"owner": wire(o), "values": wire(values)} for o, values in result.items()]
 
 
-def native_fields_query(runtime: CoreRuntime, query: CoreQuery) -> Any:
+def native_fields_query(runtime: CoreRuntime, query: CoreQuery) -> object:
     """Execute an allowlisted native read or preview; construction never upgrades.
 
     :param runtime: Runtime providing the borrowed database for a consistent read.
@@ -127,7 +127,7 @@ def native_fields_query(runtime: CoreRuntime, query: CoreQuery) -> Any:
     from LiuXin_alpha.catalog.custom_fields import CustomFieldEvaluator
 
     evaluator = CustomFieldEvaluator(service)
-    handlers: dict[str, Callable[[], Any]] = {
+    handlers: dict[str, Callable[[], object]] = {
         "definitions": lambda: service.list_fields(**payload),
         "value": lambda: evaluator.get_value(
             owner(payload["owner"]), reference(payload["field"])
@@ -193,7 +193,7 @@ def _entries(service: CustomFieldService, payload: dict[str, Any]) -> WriteRecei
     )
 
 
-def native_fields_command(runtime: CoreRuntime, command: CoreCommand) -> Any:
+def native_fields_command(runtime: CoreRuntime, command: CoreCommand) -> object:
     """Execute one atomic native mutation; schema changes require admin routes.
 
     :param runtime: Runtime providing the database and shared field metadata projection.
@@ -207,7 +207,7 @@ def native_fields_command(runtime: CoreRuntime, command: CoreCommand) -> Any:
 
     service = CustomFieldService(runtime.database)
     projection = CustomFieldCache(service, runtime.services.field_metadata)
-    handlers: dict[str, Callable[[], Any]] = {
+    handlers: dict[str, Callable[[], object]] = {
         "create": lambda: service.create_field(**payload),
         "patch": lambda: service.apply_patch(
             [

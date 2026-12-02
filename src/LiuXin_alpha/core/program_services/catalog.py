@@ -10,7 +10,7 @@ it does not provide an indexed search or an authorization boundary.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.core.execution_bounds import SCAN_ROWS, bounded_table_rows
@@ -28,6 +28,7 @@ from LiuXin_alpha.core.program_services.payloads import (
 )
 
 if TYPE_CHECKING:
+    from LiuXin_alpha.catalog.api.common import WemiLevel
     from LiuXin_alpha.core.commands import CoreCommand
     from LiuXin_alpha.core.queries import CoreQuery
     from LiuXin_alpha.core.runtime import CoreRuntime
@@ -200,7 +201,8 @@ def catalog_hierarchy_list(
     else:
         raise CoreDispatchError("`direction` must be `children` or `parents`.")
     try:
-        adjacency = operation(level=level, entity_id=entity_id)
+        # Catalog rejects other levels with the ValueError handled below.
+        adjacency = operation(level=cast("WemiLevel", level), entity_id=entity_id)
     except ValueError as error:
         raise CoreDispatchError(
             f"No {direction} WEMI adjacency exists for level {level!r}."
@@ -282,7 +284,7 @@ def catalog_identifiers_primary_values(
     level = _required_text(payload, "level").lower()
     entity_id = _required_int(payload, "entity_id")
     values = runtime.catalog.repositories.identifiers.primary_values_for_wemi(
-        level=level,
+        level=cast("WemiLevel", level),  # Catalog validates the level.
         entity_id=entity_id,
     )
     return {
@@ -456,9 +458,10 @@ def catalog_agent_rename(runtime: CoreRuntime, command: CoreCommand) -> dict[str
     :return: The validated rename preview or applied result, reconciled only if updated.
     """
     payload = _payload(command)
+    # Catalog validates the raw ID and name, so they pass through unchecked.
     result = runtime.catalog.repositories.agents.rename(
-        payload.get("agent_id"),
-        payload.get("name"),
+        payload.get("agent_id"),  # pyright: ignore[reportArgumentType]
+        payload.get("name"),  # pyright: ignore[reportArgumentType]
         sort_mode=payload.get("sort_mode", "preserve"),
         sort_name=payload.get("sort_name"),
         person_sort_method=payload.get("person_sort_method", "comma"),
@@ -484,7 +487,7 @@ def catalog_agent_sort_repair(
     """
     payload = _payload(command)
     result = runtime.catalog.repositories.agents.repair_sort_names(
-        payload.get("agent_ids"),
+        payload.get("agent_ids"),  # pyright: ignore[reportArgumentType]
         sort_mode=payload.get("sort_mode", "preserve"),
         person_sort_method=payload.get("person_sort_method", "comma"),
         dry_run=payload.get("dry_run", True),

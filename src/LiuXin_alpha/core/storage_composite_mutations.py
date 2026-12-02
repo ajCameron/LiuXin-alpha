@@ -23,7 +23,7 @@ _MEMBER_FIELDS = frozenset(
 )
 
 
-def _members(value: Any) -> tuple[CompositeDigitalAssetMembership, ...]:
+def _members(value: object) -> tuple[CompositeDigitalAssetMembership, ...]:
     if not isinstance(value, (list, tuple)):
         raise ValueError("Composite members must be an array of objects")
     members = []
@@ -40,7 +40,7 @@ def _members(value: Any) -> tuple[CompositeDigitalAssetMembership, ...]:
     return tuple(members)
 
 
-def _attributes(value: Any) -> tuple[tuple[str, str], ...]:
+def _attributes(value: object) -> tuple[tuple[str, str], ...]:
     pairs = list(value.items()) if isinstance(value, Mapping) else value
     if not isinstance(pairs, (list, tuple)):
         raise ValueError(

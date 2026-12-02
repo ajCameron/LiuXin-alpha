@@ -41,4 +41,7 @@ The [Core boundary](core-boundary.md) proposes the target, for agreement: Core i
 a black box, everything outside it talks to it through a client, and it is
 thread-safe.
 
+The [refactor plan](refactor-plan-2026-12-01.md) orders the structural work toward
+that target and maps the 2026-12-01 review TODOs onto it.
+
 Return to the [developer index](../README.md).

@@ -90,6 +90,12 @@ for validation evidence.
 
 ## CORE-05 — Keep the public client contract honest
 
+**Restricted local client done, 2026-12-01:** `core_client(runtime=...)` now
+returns a `LocalCoreClient` that exposes only the client protocol (CB-04 in the
+[Core boundary](core-boundary.md); step 1 of the
+[refactor plan](refactor-plan-2026-12-01.md)). The paragraphs below record the
+earlier position.
+
 The local factory currently returns CoreRuntime directly. Decide whether a
 restricted local adapter is needed by a concrete consumer; until then document
 protocol discipline without claiming object isolation. Inventory new endpoints

@@ -165,7 +165,7 @@ def _database_callable(
     return _callable(wrapper, name, area=area)
 
 
-def _metadata_projection(value: Any) -> tuple[bool, Any]:
+def _metadata_projection(value: object) -> tuple[bool, Any]:
     """
     Try to_mapping, to_dict, as_dict, to_calibre, then all_non_none_fields in that order.
 
@@ -201,7 +201,7 @@ def _metadata_projection(value: Any) -> tuple[bool, Any]:
     return False, None
 
 
-def plain(value: Any) -> Any:
+def plain(value: object) -> Any:
     """
     Recursively project known subsystem containers while leaving primitive and unsupported opaque values intact.
 
@@ -250,7 +250,7 @@ def plain(value: Any) -> Any:
     return value
 
 
-def _flatten_text(value: Any) -> str:
+def _flatten_text(value: object) -> str:
     """
     Casefold scalars and recursively join Mapping values or non-string Sequences for text search.
 
@@ -333,7 +333,7 @@ def _database_type(runtime: CoreRuntime) -> str:
     )
 
 
-def _agent_role(value: Any) -> str:
+def _agent_role(value: object) -> str:
     """
     Normalize four common Agent role names to relator codes, defaulting falsey inputs to author.
 

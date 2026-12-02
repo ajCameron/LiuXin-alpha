@@ -27,6 +27,8 @@ from .common import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from LiuXin_alpha.catalog.api.metadata_access import MetadataAPIInterface
     from LiuXin_alpha.core.commands import CoreCommand
     from LiuXin_alpha.core.queries import CoreQuery
@@ -69,10 +71,12 @@ ROUTES = (
 )
 
 
-def _handler(selected: Route) -> Any:
+def _handler(
+    selected: Route,
+) -> Callable[[CoreRuntime, CoreCommand | CoreQuery], object]:
     """Capture one route so registration and later invocation use the same operation."""
 
-    def execute(runtime: CoreRuntime, request: CoreCommand | CoreQuery) -> Any:
+    def execute(runtime: CoreRuntime, request: CoreCommand | CoreQuery) -> object:
         payload = copy_input(request.payload)
         selected.validate(payload)
         if selected.name == "metadata.schema":

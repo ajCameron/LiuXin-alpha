@@ -132,7 +132,7 @@ As of 2026-11-30:
 
 | Area | Today on `main` | What changes |
 | --- | --- | --- |
-| Local clients | `core_client(runtime=...)` returns the `CoreRuntime` itself, so whoever holds it can reach Core's internals. CORE-05 left this open. | A restricted local adapter |
+| Local clients | `core_client(runtime=...)` returns the `CoreRuntime` itself, so whoever holds it can reach Core's internals. CORE-05 left this open. | A restricted local adapter. **Done 2026-12-01:** it returns a `LocalCoreClient` (see the [refactor plan](refactor-plan-2026-12-01.md)) |
 | Who owns a catalogue | Each terminal or CLI session that opens a database builds its own Core over it (`SurfaceCoreSession.enclose_legacy_database`). Two sessions mean two Cores and two caches, and nothing stops this. | One owning Core; a second can't start, and other processes connect to the first |
 | Job workers | `sync store`, `ingest disk`, the persisted backup job and squashfs publishing open the catalogue in the worker process and write to it. The ingest metadata dry run opens it to read. The owning Core's cache sees those writes only when it next catches up from the [change log](../databases/change-log.md). | Workers get inputs from Core, return results, and Core writes them |
 | CLI | The CLI's storage audit and ingest-run commands open `LibraryServices` directly; the audit also writes Store and file registrations. | Both go through Core |

@@ -27,6 +27,21 @@ class CoreClientAPI(Protocol):
     behavioral guarantees. Identity properties may perform remote I/O. Event
     delivery timing and shutdown resource ownership depend on the implementation.
 
+    Operations are reached by name through ``command`` and ``query``, not by a
+    method each, so that every call takes one route. Local and HTTP calls both end
+    in ``CoreRuntime.execute_command`` or ``execute_query``. There, the
+    operation's single registration drives remote authorization, payload
+    validation against its declared fields, the recovery policy (journaling and
+    replay by command ID) and the events that carry its command and correlation
+    IDs. ``describe_api`` lists those same registrations, so it is the full
+    listing of operations.
+
+    A method per operation would have to be written into every ``CoreAPI``
+    implementation (the runtime and the local, remote and read-only clients) for
+    each new operation, and could not reach operations registered after startup.
+    For typed calls, build a facade over ``command`` and ``query`` instead. It adds
+    types and editor completion while every call still passes the same checks.
+
     Example:
         >>> from LiuXin_alpha.core.factory import core_client
         >>> client: CoreClientAPI = core_client(endpoint="http://127.0.0.1:8080")
@@ -110,9 +125,12 @@ class CoreClientAPI(Protocol):
         """
         Execute a named command and expose its handler result without requiring an explicit envelope.
 
+        This is the entry point for every registered command, rather than one method
+        per command; the class docstring explains why. For typed calls, wrap it in a
+        facade rather than adding per-command methods to this protocol.
+
         Example:
             >>> result = client.command("jobs.cancel", {"job_id": "job-1"})  # doctest: +SKIP
-
 
         :param name: Registered command route.
         :param payload: Optional command arguments; omission represents an empty payload.
@@ -145,6 +163,7 @@ class CoreClientAPI(Protocol):
         """
         ...
 
+    # Todo: We must be able to type this better
     def health(self) -> Mapping[str, Any]:
         """
         Request the named health result, including the runtime's advertised identity and status fields.
@@ -157,6 +176,7 @@ class CoreClientAPI(Protocol):
         """
         ...
 
+    # Todo: This is good!
     def describe_api(
         self,
         *,
@@ -269,6 +289,12 @@ class CoreAPI(abc.ABC):
         """
         Dispatch a command envelope through the implementation's handler and failure boundaries.
 
+        Every command, local or remote, ends in the runtime's implementation of
+        this method, so authorization, validation, recovery and events are applied
+        in one place for all of them. That is why ``CoreAPI`` has no per-command
+        methods. ``describe_api`` gives the full listing from the same
+        registrations, and ``CoreClientAPI`` explains the reasoning.
+
         Example:
             >>> response = client.execute_command(CoreCommand("jobs.cancel", {"job_id": "job-1"}))  # doctest: +SKIP
 
@@ -356,6 +382,7 @@ class CoreAPI(abc.ABC):
         ``ok`` or ``error`` and supplies no additional wire conversion; failures
         raised by envelope execution propagate.
 
+        # Todo: I ... know this is a hard one to example - but I'm not sure this is helpful
         Example:
             >>> from unittest.mock import Mock
             >>> host = Mock()
@@ -380,6 +407,7 @@ class CoreAPI(abc.ABC):
             kwargs["command_id"] = str(command_id)
         return self.execute_command(CoreCommand(**kwargs)).result
 
+    # Todo: As a general rule, I think if we're using mock in an example we're failing
     def query(
         self,
         name: str,
@@ -389,6 +417,7 @@ class CoreAPI(abc.ABC):
         correlation_id: str | None = None,
     ) -> Any:
         """
+        # Todo: Not clear what a query envelope is - need to make sure jargon is explained - or linked to an explanation
         Build a query envelope, call ``execute_query``, and return its result field unchanged.
 
         No success-flag check or transport conversion is added here. A concrete

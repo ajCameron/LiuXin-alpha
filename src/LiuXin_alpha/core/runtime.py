@@ -63,13 +63,24 @@ from LiuXin_alpha.utils.jobs import default_job_manager
 from LiuXin_alpha.utils.jobs.manager import JobManagerAPI, JobState
 
 if TYPE_CHECKING:
+    from types import TracebackType
+
+    from LiuXin_alpha.caches.api import CacheAPI, StorageCacheAPI
+    from LiuXin_alpha.caches.field_metadata import FieldMetadata
+    from LiuXin_alpha.catalog.api.retrieval.hydration import MetadataReadSourceAPI
+    from LiuXin_alpha.catalog.catalog import Catalog
     from LiuXin_alpha.core.durable_jobs import DurableJobService
+    from LiuXin_alpha.core.library_services import LibraryServices
+    from LiuXin_alpha.databases.api.maintenance_api import DatabaseMaintainerAPI
+    from LiuXin_alpha.databases.database import Database
+    from LiuXin_alpha.databases.dbprefs import DBPrefs
+    from LiuXin_alpha.library import Library
     from LiuXin_alpha.plugins.management.service import PluginManager
     from LiuXin_alpha.plugins.preferences.schema import PreferenceDeclaration
 
 
-CommandHandler = Callable[["CoreRuntime", CoreCommand], Any]
-QueryHandler = Callable[["CoreRuntime", CoreQuery], Any]
+CommandHandler = Callable[["CoreRuntime", CoreCommand], object]
+QueryHandler = Callable[["CoreRuntime", CoreQuery], object]
 EventSubscriber = Callable[[CoreEvent], None]
 CapabilityCheck = Callable[["CoreRuntime"], str | None]
 
@@ -111,26 +122,26 @@ class CoreRuntime(CoreAPI):
     def __init__(
         self,
         *,
-        library: Any,
+        library: Library,
         core_uuid: str | None = None,
         core_version: str = "2.0.0",
         api_version: str = "2.0",
         job_manager: JobManagerAPI | None = None,
         durable_jobs: DurableJobService | None = None,
-        catalog: Any | None = None,
-        cache: Any | None = None,
+        catalog: Catalog | None = None,
+        cache: CacheAPI | StorageCacheAPI | None = None,
         cache_type: str | None = None,
         cache_kwargs: Mapping[str, Any] | None = None,
-        read_source: Any | None = None,
+        read_source: MetadataReadSourceAPI | None = None,
         preferences: Any | None = None,
-        library_preferences: Any | None = None,
-        field_metadata: Any | None = None,
-        maintenance: Any | None = None,
+        library_preferences: DBPrefs | None = None,
+        field_metadata: FieldMetadata | None = None,
+        maintenance: DatabaseMaintainerAPI | None = None,
         cache_allow_database_fallback: bool = True,
         close_cache_on_shutdown: bool | None = None,
         close_library_on_shutdown: bool = False,
         close_job_manager_on_shutdown: bool | None = None,
-        library_services: Any | None = None,
+        library_services: LibraryServices | None = None,
         providers: Iterable[ProviderAPI] = (),
         provider_sources_directory: str | None = None,
         plugin_manager: PluginManager | None = None,
@@ -653,7 +664,7 @@ class CoreRuntime(CoreAPI):
         return self._api_version
 
     @property
-    def library(self) -> Any:
+    def library(self) -> Library:
         """
         Expose the hosted library reference directly to in-process callers.
 
@@ -692,7 +703,7 @@ class CoreRuntime(CoreAPI):
         return self._providers
 
     @property
-    def database(self) -> Any:
+    def database(self) -> Database:
         """
         Return the canonical database selected by CoreServices, which may be borrowed rather than owned.
 
@@ -706,7 +717,7 @@ class CoreRuntime(CoreAPI):
         return self.services.database
 
     @property
-    def catalog(self) -> Any:
+    def catalog(self) -> Catalog:
         """
         Resolve the semantic Catalog through CoreServices, constructing it lazily when not supplied.
 
@@ -720,7 +731,7 @@ class CoreRuntime(CoreAPI):
         return self.services.catalog
 
     @property
-    def cache(self) -> Any | None:
+    def cache(self) -> CacheAPI | None:
         """
         Expose the optional prepared cache without creating a new cache on access.
 
@@ -734,7 +745,7 @@ class CoreRuntime(CoreAPI):
         return self.services.cache
 
     @property
-    def read_source(self) -> Any:
+    def read_source(self) -> MetadataReadSourceAPI:
         """
         Resolve the shared metadata read source through CoreServices' lazy composition policy.
 
@@ -846,7 +857,12 @@ class CoreRuntime(CoreAPI):
         """
         return self
 
-    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
         """
         Request shutdown on context exit without deliberately suppressing the block's exception.
 
@@ -865,7 +881,7 @@ class CoreRuntime(CoreAPI):
         self.shutdown()
 
     @staticmethod
-    def _doc_summary(obj: Any) -> str:
+    def _doc_summary(obj: object) -> str:
         """
         Extract the first stripped line of inspect.getdoc's cleaned, possibly inherited documentation.
 
@@ -2100,8 +2116,8 @@ class CoreRuntime(CoreAPI):
 
         cache_ready = cache is None or (
             cache.state is CacheState.READY
-            and not cache._full_reload_required
-            and not cache._pending_refresh_transactions
+            and not getattr(cache, "_full_reload_required", False)
+            and not getattr(cache, "_pending_refresh_transactions", False)
         )
         ready = catalogue == "readable" and cache_ready and not runtime.is_shutdown
         state = "ready" if ready else "degraded"
@@ -2180,7 +2196,7 @@ class CoreRuntime(CoreAPI):
         )
 
     @staticmethod
-    def _preview_value(value: Any, *, max_len: int = 400) -> str:
+    def _preview_value(value: object, *, max_len: int = 400) -> str:
         """
         Render repr in full, then shorten displayed text with an ellipsis when it exceeds the requested character limit.
 

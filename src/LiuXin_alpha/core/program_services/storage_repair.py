@@ -19,10 +19,11 @@ if TYPE_CHECKING:
     from LiuXin_alpha.core.commands import CoreCommand
     from LiuXin_alpha.core.queries import CoreQuery
     from LiuXin_alpha.core.runtime import CoreRuntime
+    from LiuXin_alpha.storage.api.storage_manager_api import StorageManagerAPI
 
 
 def _storage_repair_plan_payload(
-    manager: Any,
+    manager: StorageManagerAPI,
     *,
     asset_id: int | None,
     max_assets: int,
@@ -59,7 +60,9 @@ def _storage_repair_plan_payload(
             key=lambda record: int(record.digital_asset_id),
         )
     else:
-        all_assets = [manager.get_digital_asset_record(asset_id)]
+        all_assets = [
+            manager.get_digital_asset_record(storage_api.DigitalAssetID(asset_id))
+        ]
     selected = all_assets[:max_assets]
     actions: list[dict[str, Any]] = []
     deferred: list[dict[str, Any]] = []

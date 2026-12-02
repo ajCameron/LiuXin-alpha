@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict
-from typing import Any, cast
+from typing import cast
 
 from LiuXin_alpha.catalog.api.metadata_access import MetadataAPIInterface
 from LiuXin_alpha.catalog.api.metadata_shared import AgentInput
@@ -26,7 +26,7 @@ from .common import (
 )
 
 
-def read_many(api: MetadataAPIInterface, payload: Payload) -> Any:
+def read_many(api: MetadataAPIInterface, payload: Payload) -> object:
     """Read shared identities in caller order, preserving duplicates and misses."""
     return {
         "records": shared(api, payload["kind"]).get_many(
@@ -35,12 +35,12 @@ def read_many(api: MetadataAPIInterface, payload: Payload) -> Any:
     }
 
 
-def list_records(api: MetadataAPIInterface, payload: Payload) -> Any:
+def list_records(api: MetadataAPIInterface, payload: Payload) -> object:
     """Return one bounded ID-ordered shared-record page."""
     return {"records": shared(api, payload["kind"]).list(**page(payload))}
 
 
-def lookup(api: MetadataAPIInterface, payload: Payload) -> Any:
+def lookup(api: MetadataAPIInterface, payload: Payload) -> object:
     """Return every exact candidate in the requested page without choosing identity."""
     result = shared(api, payload["kind"]).lookup(
         mapping(payload["fields"], "fields"), **page(payload)
@@ -48,7 +48,7 @@ def lookup(api: MetadataAPIInterface, payload: Payload) -> Any:
     return {**asdict(result), "has_more": result.has_more}
 
 
-def suggest(api: MetadataAPIInterface, payload: Payload) -> Any:
+def suggest(api: MetadataAPIInterface, payload: Payload) -> object:
     """Suggest literal text from declared searchable shared vocabularies."""
     kind = choice(payload["kind"], "kind", SUGGEST_KINDS)
     result = shared(api, kind).suggest(
@@ -64,7 +64,7 @@ def suggest(api: MetadataAPIInterface, payload: Payload) -> Any:
     return {**asdict(result), "has_more": result.has_more}
 
 
-def read_for_edit(api: MetadataAPIInterface, payload: Payload) -> Any:
+def read_for_edit(api: MetadataAPIInterface, payload: Payload) -> object:
     """Return a full shared row and its record-scoped revision."""
     snapshot = shared(api, payload["kind"], mutable=True).read_for_edit(
         identity(payload)
@@ -76,14 +76,14 @@ def read_for_edit(api: MetadataAPIInterface, payload: Payload) -> Any:
     }
 
 
-def create(api: MetadataAPIInterface, payload: Payload) -> Any:
+def create(api: MetadataAPIInterface, payload: Payload) -> object:
     """Create a fresh shared record using Catalog public aliases."""
     return shared(api, payload["kind"], mutable=True).create(
         mapping(payload["data"], "data")
     )
 
 
-def update(api: MetadataAPIInterface, payload: Payload) -> Any:
+def update(api: MetadataAPIInterface, payload: Payload) -> object:
     """Edit supplied shared aliases with an optional full-row precondition."""
     return shared(api, payload["kind"], mutable=True).update(
         identity(payload),
@@ -92,7 +92,7 @@ def update(api: MetadataAPIInterface, payload: Payload) -> Any:
     )
 
 
-def delete(api: MetadataAPIInterface, payload: Payload) -> Any:
+def delete(api: MetadataAPIInterface, payload: Payload) -> object:
     """Respect leaf/reference constraints and require explicit hierarchical detachment."""
     options = {"expected_revision": expected(payload, shared_record=True)}
     if payload["kind"] in TREE_KINDS:
@@ -104,7 +104,7 @@ def delete(api: MetadataAPIInterface, payload: Payload) -> Any:
     )
 
 
-def ensure(api: MetadataAPIInterface, payload: Payload) -> Any:
+def ensure(api: MetadataAPIInterface, payload: Payload) -> object:
     """Reuse exact identities without guessing Agents or overwriting attributes."""
     kind = choice(
         payload["kind"],
@@ -138,19 +138,19 @@ def ensure(api: MetadataAPIInterface, payload: Payload) -> Any:
     }[kind](payload["text"], parent_id=optional_identity(payload, "parent_id"))
 
 
-def create_person(api: MetadataAPIInterface, payload: Payload) -> Any:
+def create_person(api: MetadataAPIInterface, payload: Payload) -> object:
     """Create the Agent/person aggregate atomically."""
     return api.agents.create_person(cast(AgentInput, mapping(payload["data"], "data")))
 
 
-def create_organisation(api: MetadataAPIInterface, payload: Payload) -> Any:
+def create_organisation(api: MetadataAPIInterface, payload: Payload) -> object:
     """Create the Agent/organisation aggregate atomically."""
     return api.agents.create_organisation(
         cast(AgentInput, mapping(payload["data"], "data"))
     )
 
 
-def rename_agent(api: MetadataAPIInterface, payload: Payload) -> Any:
+def rename_agent(api: MetadataAPIInterface, payload: Payload) -> object:
     """Preserve or explicitly derive sorting when renaming an Agent."""
     return api.agents.rename(
         identity(payload),
@@ -160,7 +160,7 @@ def rename_agent(api: MetadataAPIInterface, payload: Payload) -> Any:
     )
 
 
-def add_text(api: MetadataAPIInterface, payload: Payload) -> Any:
+def add_text(api: MetadataAPIInterface, payload: Payload) -> object:
     """Create fresh Note/Comment/Synopsis text and attach it to the WEMI owner."""
     kind = choice(payload["kind"], "kind", ("notes", "comments", "synopses"))
     return shared(api, kind).add_for_wemi(
@@ -168,7 +168,7 @@ def add_text(api: MetadataAPIInterface, payload: Payload) -> Any:
     )
 
 
-def owned_records(api: MetadataAPIInterface, payload: Payload) -> Any:
+def owned_records(api: MetadataAPIInterface, payload: Payload) -> object:
     """Read contextual records from an explicitly selected owner family."""
     kind = choice(
         payload["kind"],
@@ -211,7 +211,7 @@ def owned_records(api: MetadataAPIInterface, payload: Payload) -> Any:
     }
 
 
-def link_identifier(api: MetadataAPIInterface, payload: Payload) -> Any:
+def link_identifier(api: MetadataAPIInterface, payload: Payload) -> object:
     """Assign or copy a curated identifier and return the actual assigned identity."""
     identifier_id = identity(payload, "identifier_id")
     priority = payload.get("priority")

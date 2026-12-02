@@ -14,10 +14,24 @@ from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager, ExitStack
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, Self
 
 from LiuXin_alpha.configuration import capture_preferences, use_preferences
 from LiuXin_alpha.core.connections import resolve_database_connection
+
+if TYPE_CHECKING:
+    from types import TracebackType
+
+    from LiuXin_alpha.caches.api import CacheAPI, StorageCacheAPI
+    from LiuXin_alpha.caches.field_metadata import FieldMetadata
+    from LiuXin_alpha.catalog.api.retrieval.hydration import MetadataReadSourceAPI
+    from LiuXin_alpha.catalog.catalog import Catalog
+    from LiuXin_alpha.core.services import CoreServices
+    from LiuXin_alpha.databases.api.maintenance_api import DatabaseMaintainerAPI
+    from LiuXin_alpha.databases.database import Database
+    from LiuXin_alpha.databases.dbprefs import DBPrefs
+    from LiuXin_alpha.library import Library
+    from LiuXin_alpha.storage.durable_manager import StorageManager
 
 
 @dataclass
@@ -42,7 +56,7 @@ class LibraryServicesCloseError(RuntimeError):
 def _capture_close(
     failures: list[tuple[str, BaseException]],
     name: str,
-    closer: Callable[[], Any],
+    closer: Callable[[], object],
 ) -> None:
     """Run one closer and retain its failure so later closers still run."""
 
@@ -52,7 +66,7 @@ def _capture_close(
         failures.append((name, error))
 
 
-def _stop_maintenance(maintenance: Any) -> None:
+def _stop_maintenance(maintenance: DatabaseMaintainerAPI | None) -> None:
     """Stop an owned maintenance facade and briefly join its engine when present."""
 
     stop = getattr(maintenance, "stop", None)
@@ -64,7 +78,7 @@ def _stop_maintenance(maintenance: Any) -> None:
         join(timeout=1)
 
 
-def _close_owned_storage(database: Any, storage: Any) -> None:
+def _close_owned_storage(database: Database, storage: StorageManager) -> None:
     """Close an owned manager and remove its temporary database back-reference."""
 
     try:
@@ -75,7 +89,9 @@ def _close_owned_storage(database: Any, storage: Any) -> None:
             database.storage_bootstrap_report = None
 
 
-def _close_owned_maintenance(database: Any, maintenance: Any) -> None:
+def _close_owned_maintenance(
+    database: Database, maintenance: DatabaseMaintainerAPI | None
+) -> None:
     """Stop owned maintenance and restore the database's disabled callback state."""
 
     try:
@@ -95,11 +111,11 @@ class LibraryServices:
     def __init__(
         self,
         *,
-        library: Any,
-        core_services: Any,
-        database: Any,
-        storage: Any | None,
-        maintenance: Any | None,
+        library: Library,
+        core_services: CoreServices,
+        database: Database,
+        storage: StorageManager | None,
+        maintenance: DatabaseMaintainerAPI | None,
         exit_stack: ExitStack,
         close_failures: list[tuple[str, BaseException]],
     ) -> None:
@@ -181,7 +197,7 @@ class LibraryServices:
     def open(
         cls,
         *,
-        database: Any | None = None,
+        database: Database | None = None,
         database_path: str | pathlib.Path | None = None,
         db_type: str = "SQLite",
         database_metadata: Mapping[str, Any] | None = None,
@@ -192,16 +208,16 @@ class LibraryServices:
         storage_startup_on_add: bool = False,
         repair_bootstrap_rows: bool = True,
         enable_maintenance: bool = True,
-        catalog: Any | None = None,
-        cache: Any | None = None,
+        catalog: Catalog | None = None,
+        cache: CacheAPI | StorageCacheAPI | None = None,
         cache_type: str | None = None,
         cache_kwargs: Mapping[str, Any] | None = None,
-        read_source: Any | None = None,
+        read_source: MetadataReadSourceAPI | None = None,
         cache_allow_database_fallback: bool = True,
         preferences: Any | None = None,
-        library_preferences: Any | None = None,
-        field_metadata: Any | None = None,
-        maintenance: Any | None = None,
+        library_preferences: DBPrefs | None = None,
+        field_metadata: FieldMetadata | None = None,
+        maintenance: DatabaseMaintainerAPI | None = None,
     ) -> Self:
         """Open one library graph and unwind its resources on failure.
 
@@ -232,7 +248,7 @@ class LibraryServices:
             failures: list[tuple[str, BaseException]] = []
             core_services = None
 
-            def own(name: str, closer: Callable[[], Any]) -> None:
+            def own(name: str, closer: Callable[[], object]) -> None:
                 stack.callback(_capture_close, failures, name, closer)
 
             try:
@@ -246,7 +262,11 @@ class LibraryServices:
                     )
                     metadata = connection["database_metadata"]
                     db_type = connection["db_type"]
-                    if create and db_type.casefold() not in {"postgres", "postgresql", "pg"}:
+                    if create and db_type.casefold() not in {
+                        "postgres",
+                        "postgresql",
+                        "pg",
+                    }:
                         pathlib.Path(connection["database_path"]).parent.mkdir(
                             parents=True, exist_ok=True
                         )
@@ -298,8 +318,8 @@ class LibraryServices:
                             (
                                 "database_path",
                                 (
-                                    database.metadata.get("database_path")
-                                    if getattr(database, "metadata", None)
+                                    metadata.get("database_path")
+                                    if (metadata := getattr(database, "metadata", None))
                                     else None
                                 ),
                             ),
@@ -442,10 +462,17 @@ class LibraryServices:
             raise RuntimeError("Library services are closed")
         scope = _LibraryPreferenceScope(use_preferences(self.preferences))
         scope.context.__enter__()
-        scope.token = self._preference_scopes.set((*self._preference_scopes.get(), scope))
+        scope.token = self._preference_scopes.set(
+            (*self._preference_scopes.get(), scope)
+        )
         return self
 
-    def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
         """Close the complete owned graph when its context exits."""
 
         scopes = self._preference_scopes.get()
