@@ -12,7 +12,7 @@ from LiuXin_alpha.catalog.retrieval.hydration.read_sources import (
     DatabaseMetadataReadSource,
 )
 from LiuXin_alpha.core.browse_api import _work_summaries
-from LiuXin_alpha.core.storage_graph_api import CoreStorageGraphAPI
+from LiuXin_alpha.core.program_services import storage_graph
 from LiuXin_alpha.databases.db_types.macro_types import LinkValue
 from LiuXin_alpha.databases.query_indexes import QUERY_INDEXES
 from LiuXin_alpha.errors import DatabaseIntegrityError, InputIntegrityError
@@ -331,19 +331,17 @@ def test_grouped_replica_counts_preserve_core_policy_labels(db, monkeypatch):
     rows = macros.get_rows(
         "asset_replicas", where={"asset_replica_digital_asset_id": asset}
     )
-    expected = CoreStorageGraphAPI._assess_rows(asset_row, rows, None, None)
+    expected = storage_graph._assess_rows(asset_row, rows, None, None)
     groups = db.metadata_sql.count_asset_replicas_for_assets([asset, 9876543])
     assert groups[9876543] == () and len(groups[asset]) == len(labels)
     assert (
-        CoreStorageGraphAPI._assess_rows(
-            asset_row, groups[asset], None, None, grouped=True
-        )
+        storage_graph._assess_rows(asset_row, groups[asset], None, None, grouped=True)
         == expected
     )
     monkeypatch.setattr(
         macros, "get_rows", lambda *a, **k: pytest.fail("Replica payload read")
     )
-    assert CoreStorageGraphAPI._assess(SimpleNamespace(database=db), asset) == expected
+    assert storage_graph._assess(SimpleNamespace(database=db), asset) == expected
 
 
 def test_link_counts_distinguish_roles_and_prefetch_work_page(db, monkeypatch):

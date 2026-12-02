@@ -65,7 +65,7 @@ def test_command_keeps_its_captured_result_contract(
     (
         "application_api",
         "program_services.database_semantics",
-        "storage_graph_api",
+        "program_services.storage_graph",
         "browse_api",
         "program_services.payloads",
     ),
@@ -85,7 +85,7 @@ def test_required_ids_are_strict_wire_integers(module, value):
     (
         "application_api",
         "program_services.database_semantics",
-        "storage_graph_api",
+        "program_services.storage_graph",
         "program_services.payloads",
     ),
 )

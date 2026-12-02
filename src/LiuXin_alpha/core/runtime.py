@@ -609,9 +609,6 @@ class CoreRuntime(CoreAPI):
         from LiuXin_alpha.core.program_api import install_program_api
 
         self._program_api = install_program_api(self)
-        from LiuXin_alpha.core.storage_graph_api import install_storage_graph_api
-
-        self._storage_graph_api = install_storage_graph_api(self)
         from LiuXin_alpha.core.browse_api import install_browse_api
 
         self._browse_api = install_browse_api(self)

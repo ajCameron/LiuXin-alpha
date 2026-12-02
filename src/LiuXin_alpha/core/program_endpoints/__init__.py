@@ -71,6 +71,12 @@ from LiuXin_alpha.core.program_endpoints.storage import (
 from LiuXin_alpha.core.program_endpoints.storage import (
     install_queries as install_storage_queries,
 )
+from LiuXin_alpha.core.program_endpoints.storage_graph import (
+    install_commands as install_storage_graph_commands,
+)
+from LiuXin_alpha.core.program_endpoints.storage_graph import (
+    install_queries as install_storage_graph_queries,
+)
 from LiuXin_alpha.core.program_endpoints.system_jobs import (
     install_commands as install_system_jobs_commands,
 )
@@ -90,6 +96,7 @@ _QUERY_PROVIDERS = (
     install_content_workflows_queries,
     install_backup_maintenance_queries,
     install_database_semantics_queries,
+    install_storage_graph_queries,
 )
 _COMMAND_PROVIDERS = (
     install_preference_commands,
@@ -103,6 +110,7 @@ _COMMAND_PROVIDERS = (
     install_content_workflows_commands,
     install_backup_maintenance_commands,
     install_database_semantics_commands,
+    install_storage_graph_commands,
 )
 
 

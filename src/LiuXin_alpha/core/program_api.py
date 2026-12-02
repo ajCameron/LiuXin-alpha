@@ -31,6 +31,7 @@ from LiuXin_alpha.core.program_services import (
     providers,
     schema,
     storage_evacuation,
+    storage_graph,
     storage_integrity,
     storage_placement,
     storage_recovery,
@@ -383,6 +384,18 @@ class CoreProgramAPI:
     tree_root = staticmethod(database_semantics.tree_root)
     tree_search = staticmethod(database_semantics.tree_search)
     tree_walk = staticmethod(database_semantics.tree_walk)
+
+    storage_asset_get = staticmethod(storage_graph.storage_asset_get)
+    storage_asset_policies_set = staticmethod(storage_graph.storage_asset_policies_set)
+    storage_policy_assess = staticmethod(storage_graph.storage_policy_assess)
+    storage_policy_plan = staticmethod(storage_graph.storage_policy_plan)
+    storage_policy_violations = staticmethod(storage_graph.storage_policy_violations)
+    storage_resource_create = staticmethod(storage_graph.storage_resource_create)
+    storage_resource_delete = staticmethod(storage_graph.storage_resource_delete)
+    storage_resource_get = staticmethod(storage_graph.storage_resource_get)
+    storage_resource_list = staticmethod(storage_graph.storage_resource_list)
+    storage_resource_update = staticmethod(storage_graph.storage_resource_update)
+    storage_resources_describe = staticmethod(storage_graph.storage_resources_describe)
 
 
 def install_program_api(runtime: CoreRuntime) -> CoreProgramAPI:

@@ -17,9 +17,9 @@ import pytest
 
 from LiuXin_alpha.core import CoreCommand, CoreQuery
 from LiuXin_alpha.core import browse_api as browse
-from LiuXin_alpha.core import storage_graph_api as graph
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.core.program_services import database_semantics as trees
+from LiuXin_alpha.core.program_services import storage_graph as graph
 
 
 def _tree_runtime(rows: dict[int, dict[str, int | None]]) -> SimpleNamespace:
@@ -308,7 +308,7 @@ def test_graph_plan_can_select_one_store_for_each_zero_shortfall() -> None:
         [{"store_id": 2, "store_name": "destination"}],
     ]
     runtime = SimpleNamespace(database=SimpleNamespace(macros=macros))
-    result = graph.CoreStorageGraphAPI().policy_plan(
+    result = graph.storage_policy_plan(
         runtime, CoreQuery("storage.policy.plan", {"asset_id": 7})
     )
     assert result["assessment"]["replication"]["meets_target"] is True
@@ -320,30 +320,33 @@ def test_graph_plan_can_select_one_store_for_each_zero_shortfall() -> None:
     assert result["replication_shortfall"] == result["backup_shortfall"] == 0
 
 
-def test_graph_violations_use_minimums_not_targets() -> None:
+def test_graph_violations_use_minimums_not_targets(monkeypatch) -> None:
     """
     Exclude an Asset meeting minimums even when a supplied assessment says both targets remain unmet.
 
     Example:
-        >>> test_graph_violations_use_minimums_not_targets()
+        >>> test_graph_violations_use_minimums_not_targets(monkeypatch)  # doctest: +SKIP
 
 
+    :param monkeypatch: Pytest fixture replacing the module's per-Asset assessment.
     :return: None if the violations route uses minimum flags rather than target flags in its selection.
     """
     macros = Mock()
     macros.get_rows.return_value = [{"digital_asset_id": 7}]
     runtime = SimpleNamespace(database=SimpleNamespace(macros=macros))
-    adapter = graph.CoreStorageGraphAPI()
-    adapter._assess = Mock(
+    assess = Mock(
         return_value={
             "asset_id": 7,
             "replication": {"meets_minimum": True, "meets_target": False},
             "backup": {"meets_minimum": True, "meets_target": False},
         }
     )
-    result = adapter.policy_violations(runtime, CoreQuery("storage.policy.violations"))
+    monkeypatch.setattr(graph, "_assess", assess)
+    result = graph.storage_policy_violations(
+        runtime, CoreQuery("storage.policy.violations")
+    )
     assert result["records"] == [] and result["complete"] is True
-    adapter._assess.assert_called_once_with(runtime, 7)
+    assess.assert_called_once_with(runtime, 7)
 
 
 def test_graph_empty_headings_and_id_alias_bypass_membership_checks() -> None:

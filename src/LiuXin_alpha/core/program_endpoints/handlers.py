@@ -2215,6 +2215,231 @@ class DatabaseSemanticsHandlers(Protocol):
         ...
 
 
+class StorageGraphHandlers(Protocol):
+    """
+    Require the storage-graph resource, asset and policy methods consumed by their endpoint provider.
+
+    The implementations live in ``program_services.storage_graph``; field
+    declarations belong to the provider.
+
+    Example:
+        >>> from LiuXin_alpha.core.program_endpoints import storage_graph
+        >>> storage_graph.install_queries(implementation, runtime)  # doctest: +SKIP
+    """
+
+    def storage_asset_get(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Read an Asset, all its Replica/item-link rows, and a separate row-based policy assessment.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_asset_get`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_asset_get(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying portable managed-storage table access.
+        :param query: Query with required integer asset_id, excluding None/bool.
+        :return: asset, replicas, item_links, and policy components; absent Asset gives None/empty lists/None.
+        """
+        ...
+
+    def storage_asset_policies_set(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Assign explicit policies through storage's atomic record/revision owner.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_asset_policies_set`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_asset_policies_set(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime with an enabled storage manager and macro readers.
+        :param command: Asset ID, one or both policy assignments and optional if_revision.
+        :return: Applied assignments, updated=True and the committed record revision.
+        """
+        ...
+
+    def storage_policy_assess(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Validate the requested Asset ID and return the row-based count assessment.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_policy_assess`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_policy_assess(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing portable Asset/Replica/policy table reads.
+        :param query: Query with required integer asset_id, excluding None/bool.
+        :return: Assessment dictionary with explicit policy IDs, counts, and minimum/target comparisons.
+        """
+        ...
+
+    def storage_policy_plan(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Suggest unoccupied, non-read-only Store rows for active and backup copies using row-based target counts.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_policy_plan`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_policy_plan(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing portable Asset, Replica, policy, and Store row reads.
+        :param query: Query with required integer asset_id.
+        :return: Assessment, active-then-backup placement suggestions, and nonnegative per-family shortfalls.
+        """
+        ...
+
+    def storage_policy_violations(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Assess every Asset and page those below replication or backup minimums, not merely below targets.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_policy_violations`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_policy_violations(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing full Asset enumeration and row-based policy assessment.
+        :param query: Query with optional integer limit/offset; explicit None is not accepted.
+        :return: records window in Asset-ID order, normalized pagination, and completeness relative to the violating subset.
+        """
+        ...
+
+    def storage_resource_create(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Insert a writable resource row, read it back, and reconcile the service cache.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_resource_create`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_resource_create(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing macro insertion/readback, optional headings, and cache reconciliation.
+        :param command: Command with writable resource name and required Mapping values; empty mappings are passed through.
+        :return: Reconciled resource/id/record receipt with created=True after insertion and readback finish.
+        :raises CoreDispatchError: If the resource is workflow-owned/read-only or payload/field validation fails.
+        """
+        ...
+
+    def storage_resource_delete(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Delete a writable resource row if present, reconciling only when deletion was attempted.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_resource_delete`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_resource_delete(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing macro get/delete and service reconciliation.
+        :param command: Writable resource, integer id and optional Composite-only if_revision.
+        :return: Plain deleted=False receipt for absence, or reconciled deleted=True receipt with the former record.
+        :raises CoreDispatchError: For read-only/unknown resources or invalid request fields.
+        """
+        ...
+
+    def storage_resource_get(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Read one resource row by integer-converted ID, representing absence with record=None.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_resource_get`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_resource_get(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing the complete portable persistence macro surface.
+        :param query: Query with a registered resource name and required non-None/non-boolean id.
+        :return: Resource label and projected record, or None when the macro reports no row.
+        """
+        ...
+
+    def storage_resource_list(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Read a bounded page of matching resource rows in physical ID order.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_resource_list`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_resource_list(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing macro reads and optional schema headings for field validation.
+        :param query: Query with resource, optional Mapping where, and optional limit/offset; where=None is invalid.
+        :return: Resource name, projected records, normalized pagination, and complete indicating that no matching row follows the page.
+        """
+        ...
+
+    def storage_resource_update(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Require an existing writable resource row, normalize edits, update it, read it back, and reconcile.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_resource_update`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_resource_update(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing portable macro persistence and post-write service reconciliation.
+        :param command: Writable resource, integer id, Mapping values and optional policy/Composite if_revision.
+        :return: Reconciled updated=True receipt with the readback record, possibly None after concurrent removal.
+        :raises CoreDispatchError: For read-only/unknown resources, missing rows, or invalid payload/field names.
+        """
+        ...
+
+    def storage_resources_describe(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Describe every registered resource and report whether the database has a non-None macros attribute.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_resources_describe`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_resources_describe(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose database is inspected for the macros attribute only.
+        :param query: Query envelope, ignored; no payload options are read.
+        :return: available flag and ordered name/kind/writable declarations for all thirteen resource types.
+        """
+        ...
+
+
 class ProgramEndpointHandlers(
     PluginPreferenceHandlers,
     PluginHandlers,
@@ -2227,6 +2452,7 @@ class ProgramEndpointHandlers(
     StorageHandlers,
     SystemJobsHandlers,
     DatabaseSemanticsHandlers,
+    StorageGraphHandlers,
     Protocol,
 ):
     """
