@@ -8,7 +8,7 @@ import pytest
 from LiuXin_alpha.core.acquisition_ranges import CHUNK_BYTES, read_small_location
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.core.execution_bounds import bounded_table_rows, bounded_values
-from LiuXin_alpha.core.program_services import rows
+from LiuXin_alpha.core.program_services import row_queries
 from LiuXin_alpha.core.program_services.catalog import search_global
 
 
@@ -54,7 +54,7 @@ def test_global_scan_shares_budget_across_tables(monkeypatch):
 
 
 def test_legacy_rows_query_caps_all_page_spellings():
-    api = rows
+    api = row_queries
     for value in (None, 1001, 100000):
         assert api._cache_query({"table": "works", "limit": value}).limit == 1000
     assert api._cache_query({"table": "works"}).limit == 1000

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from LiuXin_alpha.catalog.catalog import Catalog
-from LiuXin_alpha.core.program_services import storage_graph
+from LiuXin_alpha.core.program_services import storage_policies, storage_resources
 from LiuXin_alpha.core.queries import CoreQuery
 from LiuXin_alpha.databases import metadata_sql
 from LiuXin_alpha.databases.api.metadata_sql_api import MetadataSQLAPI
@@ -276,7 +276,7 @@ def test_pages_bound_materialization_and_preserve_completion(db, monkeypatch):
     ):
         seen.clear()
         closed.clear()
-        result = storage_graph.storage_resource_list(
+        result = storage_resources.storage_resource_list(
             runtime,
             CoreQuery(
                 "storage.resource.list",
@@ -342,9 +342,9 @@ def test_policy_scan_batches_shared_references_and_preserves_assessments(
             },
         )
     runtime = SimpleNamespace(database=db)
-    expected = [storage_graph._assess(runtime, asset) for asset in assets]
+    expected = [storage_policies._assess(runtime, asset) for asset in assets]
     counts = _count_reads(db, monkeypatch)
-    result = storage_graph.storage_policy_violations(
+    result = storage_policies.storage_policy_violations(
         runtime, CoreQuery("storage.policy.violations")
     )
     assert [row for row in result["records"] if row["asset_id"] in assets] == expected

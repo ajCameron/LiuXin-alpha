@@ -1954,8 +1954,8 @@ class DatabaseSemanticsHandlers(Protocol):
     """
     Require the normalized-identity and tree methods consumed by their endpoint provider.
 
-    The implementations live in ``program_services.database_semantics``; field
-    declarations belong to the provider.
+    The implementations live in ``program_services.schema_identities`` and
+    ``program_services.trees``; field declarations belong to the provider.
 
     Example:
         >>> from LiuXin_alpha.core.program_endpoints import database_semantics
@@ -1968,7 +1968,7 @@ class DatabaseSemanticsHandlers(Protocol):
         """
         Request the database's normalized-identity audit and project its report without invoking migration.
 
-        See :func:`LiuXin_alpha.core.program_services.database_semantics.schema_identities_audit`
+        See :func:`LiuXin_alpha.core.program_services.schema_identities.schema_identities_audit`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -1987,7 +1987,7 @@ class DatabaseSemanticsHandlers(Protocol):
         """
         Enumerate the database's normalized-identity declarations and project them into basic containers.
 
-        See :func:`LiuXin_alpha.core.program_services.database_semantics.schema_identities_list`
+        See :func:`LiuXin_alpha.core.program_services.schema_identities.schema_identities_list`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2007,7 +2007,7 @@ class DatabaseSemanticsHandlers(Protocol):
         """
         Invoke normalized-identity migration and reconcile the service cache after projecting its report.
 
-        See :func:`LiuXin_alpha.core.program_services.database_semantics.schema_identities_migrate`
+        See :func:`LiuXin_alpha.core.program_services.schema_identities.schema_identities_migrate`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2026,7 +2026,7 @@ class DatabaseSemanticsHandlers(Protocol):
         """
         Derive an identity using the database's policy for the requested table/value column.
 
-        See :func:`LiuXin_alpha.core.program_services.database_semantics.schema_identity_derive`
+        See :func:`LiuXin_alpha.core.program_services.schema_identities.schema_identity_derive`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2046,7 +2046,7 @@ class DatabaseSemanticsHandlers(Protocol):
         """
         Look up one normalized-identity declaration by text-normalized table and value-column names.
 
-        See :func:`LiuXin_alpha.core.program_services.database_semantics.schema_identity_get`
+        See :func:`LiuXin_alpha.core.program_services.schema_identities.schema_identity_get`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2065,7 +2065,7 @@ class DatabaseSemanticsHandlers(Protocol):
         """
         Resolve a display value through the database's canonical-identity lookup with optional scope and ID column.
 
-        See :func:`LiuXin_alpha.core.program_services.database_semantics.schema_identity_resolve`
+        See :func:`LiuXin_alpha.core.program_services.schema_identities.schema_identity_resolve`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2085,7 +2085,7 @@ class DatabaseSemanticsHandlers(Protocol):
         """
         Require the parent row to exist, then return its immediate children in ID order.
 
-        See :func:`LiuXin_alpha.core.program_services.database_semantics.tree_children`
+        See :func:`LiuXin_alpha.core.program_services.trees.tree_children`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2105,7 +2105,7 @@ class DatabaseSemanticsHandlers(Protocol):
         """
         Require literal True confirmation, read the subtree, then delete it in reverse breadth-first order and reconcile.
 
-        See :func:`LiuXin_alpha.core.program_services.database_semantics.tree_delete`
+        See :func:`LiuXin_alpha.core.program_services.trees.tree_delete`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2125,7 +2125,7 @@ class DatabaseSemanticsHandlers(Protocol):
         """
         Return labeled rows on the complete root-to-requested-row path, including both endpoints.
 
-        See :func:`LiuXin_alpha.core.program_services.database_semantics.tree_lineage`
+        See :func:`LiuXin_alpha.core.program_services.trees.tree_lineage`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2145,7 +2145,7 @@ class DatabaseSemanticsHandlers(Protocol):
         """
         Validate requested parent/children and cycle safety, then set every listed child's parent and reconcile.
 
-        See :func:`LiuXin_alpha.core.program_services.database_semantics.tree_nest`
+        See :func:`LiuXin_alpha.core.program_services.trees.tree_nest`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2163,7 +2163,7 @@ class DatabaseSemanticsHandlers(Protocol):
         """
         Follow a row's full parent lineage and return the root as a labeled tree record.
 
-        See :func:`LiuXin_alpha.core.program_services.database_semantics.tree_root`
+        See :func:`LiuXin_alpha.core.program_services.trees.tree_root`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2183,7 +2183,7 @@ class DatabaseSemanticsHandlers(Protocol):
         """
         Walk the entire subtree and return sorted unique requested IDs present in it, including the root.
 
-        See :func:`LiuXin_alpha.core.program_services.database_semantics.tree_search`
+        See :func:`LiuXin_alpha.core.program_services.trees.tree_search`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2200,7 +2200,7 @@ class DatabaseSemanticsHandlers(Protocol):
         """
         Return the root and all descendants in breadth-first order, without a result-size or depth limit.
 
-        See :func:`LiuXin_alpha.core.program_services.database_semantics.tree_walk`
+        See :func:`LiuXin_alpha.core.program_services.trees.tree_walk`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2219,8 +2219,9 @@ class StorageGraphHandlers(Protocol):
     """
     Require the storage-graph resource, asset and policy methods consumed by their endpoint provider.
 
-    The implementations live in ``program_services.storage_graph``; field
-    declarations belong to the provider.
+    The implementations live in ``program_services.storage_resources`` and
+    ``program_services.storage_policies``; field declarations belong to the
+    provider.
 
     Example:
         >>> from LiuXin_alpha.core.program_endpoints import storage_graph
@@ -2233,7 +2234,7 @@ class StorageGraphHandlers(Protocol):
         """
         Read an Asset, all its Replica/item-link rows, and a separate row-based policy assessment.
 
-        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_asset_get`
+        See :func:`LiuXin_alpha.core.program_services.storage_policies.storage_asset_get`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2252,7 +2253,7 @@ class StorageGraphHandlers(Protocol):
         """
         Assign explicit policies through storage's atomic record/revision owner.
 
-        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_asset_policies_set`
+        See :func:`LiuXin_alpha.core.program_services.storage_policies.storage_asset_policies_set`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2271,7 +2272,7 @@ class StorageGraphHandlers(Protocol):
         """
         Validate the requested Asset ID and return the row-based count assessment.
 
-        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_policy_assess`
+        See :func:`LiuXin_alpha.core.program_services.storage_policies.storage_policy_assess`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2290,7 +2291,7 @@ class StorageGraphHandlers(Protocol):
         """
         Suggest unoccupied, non-read-only Store rows for active and backup copies using row-based target counts.
 
-        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_policy_plan`
+        See :func:`LiuXin_alpha.core.program_services.storage_policies.storage_policy_plan`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2309,7 +2310,7 @@ class StorageGraphHandlers(Protocol):
         """
         Assess every Asset and page those below replication or backup minimums, not merely below targets.
 
-        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_policy_violations`
+        See :func:`LiuXin_alpha.core.program_services.storage_policies.storage_policy_violations`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2328,7 +2329,7 @@ class StorageGraphHandlers(Protocol):
         """
         Insert a writable resource row, read it back, and reconcile the service cache.
 
-        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_resource_create`
+        See :func:`LiuXin_alpha.core.program_services.storage_resources.storage_resource_create`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2348,7 +2349,7 @@ class StorageGraphHandlers(Protocol):
         """
         Delete a writable resource row if present, reconciling only when deletion was attempted.
 
-        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_resource_delete`
+        See :func:`LiuXin_alpha.core.program_services.storage_resources.storage_resource_delete`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2368,7 +2369,7 @@ class StorageGraphHandlers(Protocol):
         """
         Read one resource row by integer-converted ID, representing absence with record=None.
 
-        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_resource_get`
+        See :func:`LiuXin_alpha.core.program_services.storage_resources.storage_resource_get`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2387,7 +2388,7 @@ class StorageGraphHandlers(Protocol):
         """
         Read a bounded page of matching resource rows in physical ID order.
 
-        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_resource_list`
+        See :func:`LiuXin_alpha.core.program_services.storage_resources.storage_resource_list`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2406,7 +2407,7 @@ class StorageGraphHandlers(Protocol):
         """
         Require an existing writable resource row, normalize edits, update it, read it back, and reconcile.
 
-        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_resource_update`
+        See :func:`LiuXin_alpha.core.program_services.storage_resources.storage_resource_update`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2426,7 +2427,7 @@ class StorageGraphHandlers(Protocol):
         """
         Describe every registered resource and report whether the database has a non-None macros attribute.
 
-        See :func:`LiuXin_alpha.core.program_services.storage_graph.storage_resources_describe`
+        See :func:`LiuXin_alpha.core.program_services.storage_resources.storage_resources_describe`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2444,7 +2445,8 @@ class RowHandlers(Protocol):
     """
     Require the schema, row, relation and administrative row methods consumed by their endpoint provider.
 
-    The implementations live in ``program_services.rows``; field
+    The implementations live in ``program_services.rows``,
+    ``program_services.row_queries`` and ``program_services.row_admin``; field
     declarations belong to the provider.
 
     Example:
@@ -2458,7 +2460,7 @@ class RowHandlers(Protocol):
         """
         Resolve both raw endpoint rows, delegate linking to the database, and reconcile.
 
-        See :func:`LiuXin_alpha.core.program_services.rows.admin_relation_link`
+        See :func:`LiuXin_alpha.core.program_services.row_admin.admin_relation_link`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2478,7 +2480,7 @@ class RowHandlers(Protocol):
         """
         Require both raw endpoint rows and delegate their unlinking before reconciliation.
 
-        See :func:`LiuXin_alpha.core.program_services.rows.admin_relation_unlink`
+        See :func:`LiuXin_alpha.core.program_services.row_admin.admin_relation_unlink`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2498,7 +2500,7 @@ class RowHandlers(Protocol):
         """
         Create a row through its Catalog owner and reconcile read-side state.
 
-        See :func:`LiuXin_alpha.core.program_services.rows.admin_row_create`
+        See :func:`LiuXin_alpha.core.program_services.row_admin.admin_row_create`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2517,7 +2519,7 @@ class RowHandlers(Protocol):
         """
         Delete through the semantic repository when Catalog owns the table.
 
-        See :func:`LiuXin_alpha.core.program_services.rows.admin_row_delete`
+        See :func:`LiuXin_alpha.core.program_services.row_admin.admin_row_delete`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2536,7 +2538,7 @@ class RowHandlers(Protocol):
         """
         Ask the library to describe a raw row deletion's impact without deleting it.
 
-        See :func:`LiuXin_alpha.core.program_services.rows.admin_row_delete_impact`
+        See :func:`LiuXin_alpha.core.program_services.row_admin.admin_row_delete_impact`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2555,7 +2557,7 @@ class RowHandlers(Protocol):
         """
         Update through the semantic repository when Catalog owns the table.
 
-        See :func:`LiuXin_alpha.core.program_services.rows.admin_row_update`
+        See :func:`LiuXin_alpha.core.program_services.row_admin.admin_row_update`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2610,7 +2612,7 @@ class RowHandlers(Protocol):
         """
         Run a structured read without retrying failed cache queries in the database.
 
-        See :func:`LiuXin_alpha.core.program_services.rows.rows_query`
+        See :func:`LiuXin_alpha.core.program_services.row_queries.rows_query`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2668,8 +2670,9 @@ class CatalogEntityHandlers(Protocol):
     """
     Require the Catalog entity, WEMI and metadata methods consumed by their endpoint provider.
 
-    The implementations live in ``program_services.catalog_entities``; field
-    declarations belong to the provider.
+    The implementations live in ``program_services.catalog_entities``,
+    ``program_services.catalog_graph`` and ``program_services.catalog_writes``;
+    field declarations belong to the provider.
 
     Example:
         >>> from LiuXin_alpha.core.program_endpoints import catalog_entities
@@ -2682,7 +2685,7 @@ class CatalogEntityHandlers(Protocol):
         """
         Create an Organisation Agent and optional parent relation, then read back and reconcile.
 
-        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_agent_create_organisation`
+        See :func:`LiuXin_alpha.core.program_services.catalog_writes.catalog_agent_create_organisation`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2701,7 +2704,7 @@ class CatalogEntityHandlers(Protocol):
         """
         Create a Person Agent with optional details, identifiers, languages, and notes, then reconcile.
 
-        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_agent_create_person`
+        See :func:`LiuXin_alpha.core.program_services.catalog_writes.catalog_agent_create_person`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2720,7 +2723,7 @@ class CatalogEntityHandlers(Protocol):
         """
         Resolve an Agent name and optional role using the Agent repository's matching policy.
 
-        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_agent_resolve`
+        See :func:`LiuXin_alpha.core.program_services.catalog_graph.catalog_agent_resolve`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2739,7 +2742,7 @@ class CatalogEntityHandlers(Protocol):
         """
         List all Item annotations matching optional user and kind filters without paging.
 
-        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_annotations_list`
+        See :func:`LiuXin_alpha.core.program_services.catalog_graph.catalog_annotations_list`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2757,7 +2760,7 @@ class CatalogEntityHandlers(Protocol):
         """
         Retrieve the Catalog bundle rooted at one Work, Expression, Manifestation, or Item.
 
-        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_bundle_get`
+        See :func:`LiuXin_alpha.core.program_services.catalog_graph.catalog_bundle_get`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2893,7 +2896,7 @@ class CatalogEntityHandlers(Protocol):
         """
         Forward a multi-value field write to the cache-aware facade or uncached Catalog.
 
-        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_field_write`
+        See :func:`LiuXin_alpha.core.program_services.catalog_writes.catalog_field_write`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2912,7 +2915,7 @@ class CatalogEntityHandlers(Protocol):
         """
         Forward one source/destination field pair to the selected cache-aware or Catalog writer.
 
-        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_field_write_one`
+        See :func:`LiuXin_alpha.core.program_services.catalog_writes.catalog_field_write_one`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2930,7 +2933,7 @@ class CatalogEntityHandlers(Protocol):
         """
         Request a Work-rooted graph with independently supplied descendant limits.
 
-        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_graph_get`
+        See :func:`LiuXin_alpha.core.program_services.catalog_graph.catalog_graph_get`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2950,7 +2953,7 @@ class CatalogEntityHandlers(Protocol):
         """
         Copy the Catalog's Item-summary projection into a plain dictionary.
 
-        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_item_summary`
+        See :func:`LiuXin_alpha.core.program_services.catalog_graph.catalog_item_summary`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -2986,7 +2989,7 @@ class CatalogEntityHandlers(Protocol):
         """
         Attach metadata through the WEMI writer and reconcile after the call returns.
 
-        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_metadata_attach`
+        See :func:`LiuXin_alpha.core.program_services.catalog_writes.catalog_metadata_attach`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -3005,7 +3008,7 @@ class CatalogEntityHandlers(Protocol):
         """
         Preview or apply a WEMI merge through the shared Catalog repair policy.
 
-        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_metadata_merge`
+        See :func:`LiuXin_alpha.core.program_services.catalog_writes.catalog_metadata_merge`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -3024,7 +3027,7 @@ class CatalogEntityHandlers(Protocol):
         """
         Replace metadata according to the WEMI writer's field policy, then reconcile.
 
-        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_metadata_replace`
+        See :func:`LiuXin_alpha.core.program_services.catalog_writes.catalog_metadata_replace`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -3043,7 +3046,7 @@ class CatalogEntityHandlers(Protocol):
         """
         Delegate creation of a WEMI stack to the semantic writer and reconcile its assigned IDs.
 
-        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_wemi_create`
+        See :func:`LiuXin_alpha.core.program_services.catalog_writes.catalog_wemi_create`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -3062,7 +3065,7 @@ class CatalogEntityHandlers(Protocol):
         """
         Link two WEMI entities using semantic writer policy and reconcile its receipt.
 
-        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_wemi_link`
+        See :func:`LiuXin_alpha.core.program_services.catalog_writes.catalog_wemi_link`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -3081,7 +3084,7 @@ class CatalogEntityHandlers(Protocol):
         """
         Request semantic WEMI unlinking and reconcile the writer's unmodified outcome value.
 
-        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_wemi_unlink`
+        See :func:`LiuXin_alpha.core.program_services.catalog_writes.catalog_wemi_unlink`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -3100,7 +3103,7 @@ class CatalogEntityHandlers(Protocol):
         """
         Hydrate Item metadata and expose its mapping with optional related and legacy fields.
 
-        See :func:`LiuXin_alpha.core.program_services.catalog_entities.metadata_get`
+        See :func:`LiuXin_alpha.core.program_services.catalog_graph.metadata_get`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -3119,7 +3122,7 @@ class CatalogEntityHandlers(Protocol):
         """
         Hydrate an Item and serialize its metadata to OPF bytes without writing a file.
 
-        See :func:`LiuXin_alpha.core.program_services.catalog_entities.metadata_opf_export`
+        See :func:`LiuXin_alpha.core.program_services.catalog_graph.metadata_opf_export`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -3374,8 +3377,8 @@ class BrowseHandlers(Protocol):
     """
     Require the browse and acquisition methods consumed by their endpoint provider.
 
-    The implementations live in ``program_services.browse``; field
-    declarations belong to the provider.
+    The implementations live in ``program_services.browse`` and
+    ``program_services.acquisition``; field declarations belong to the provider.
 
     Example:
         >>> from LiuXin_alpha.core.program_endpoints import browse
@@ -3388,7 +3391,7 @@ class BrowseHandlers(Protocol):
         """
         List directly related image rows as cover candidates with MIME and acquisition-resolution hints.
 
-        See :func:`LiuXin_alpha.core.program_services.browse.acquisition_cover`
+        See :func:`LiuXin_alpha.core.program_services.acquisition.acquisition_cover`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -3407,7 +3410,7 @@ class BrowseHandlers(Protocol):
         """
         List a Work's legacy files and managed Replicas, adding a current resolution hint for each resource.
 
-        See :func:`LiuXin_alpha.core.program_services.browse.acquisition_formats`
+        See :func:`LiuXin_alpha.core.program_services.acquisition.acquisition_formats`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -3426,7 +3429,7 @@ class BrowseHandlers(Protocol):
         """
         Resolve one resource and, when marked readable, load its entire content for outer Core wire encoding.
 
-        See :func:`LiuXin_alpha.core.program_services.browse.acquisition_read`
+        See :func:`LiuXin_alpha.core.program_services.acquisition.acquisition_read`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -3446,7 +3449,7 @@ class BrowseHandlers(Protocol):
         """
         Read one bounded byte range of a resolved acquisition resource.
 
-        See :func:`LiuXin_alpha.core.program_services.browse.acquisition_read_range`
+        See :func:`LiuXin_alpha.core.program_services.acquisition.acquisition_read_range`
         for the maintained implementation's validation and failure boundaries.
 
         Example:
@@ -3466,7 +3469,7 @@ class BrowseHandlers(Protocol):
         """
         Normalize kind/ID, require the resource row, and return its redirect/Core/unavailable delivery hint.
 
-        See :func:`LiuXin_alpha.core.program_services.browse.acquisition_resolve`
+        See :func:`LiuXin_alpha.core.program_services.acquisition.acquisition_resolve`
         for the maintained implementation's validation and failure boundaries.
 
         Example:

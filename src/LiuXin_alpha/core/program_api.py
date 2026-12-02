@@ -15,15 +15,17 @@ from typing import TYPE_CHECKING, Any
 
 from LiuXin_alpha.core.program_endpoints import install_program_endpoints
 from LiuXin_alpha.core.program_services import (
+    acquisition,
     backup,
     browse,
     cache,
     catalog,
     catalog_entities,
+    catalog_graph,
+    catalog_writes,
     conversion,
     custom_fields,
     database,
-    database_semantics,
     discovery,
     ingest,
     maintenance,
@@ -32,18 +34,23 @@ from LiuXin_alpha.core.program_services import (
     plugins,
     preferences,
     providers,
+    row_admin,
+    row_queries,
     rows,
     schema,
+    schema_identities,
     storage_evacuation,
     storage_files,
-    storage_graph,
     storage_integrity,
     storage_placement,
+    storage_policies,
     storage_recovery,
     storage_repair,
+    storage_resources,
     storage_status,
     store_resolution,
     stores,
+    trees,
 )
 
 if TYPE_CHECKING:
@@ -374,55 +381,59 @@ class CoreProgramAPI:
     maintenance_run = staticmethod(maintenance.maintenance_run)
     maintenance_merge = staticmethod(maintenance.maintenance_merge)
 
-    schema_identities_audit = staticmethod(database_semantics.schema_identities_audit)
-    schema_identities_list = staticmethod(database_semantics.schema_identities_list)
+    schema_identities_audit = staticmethod(schema_identities.schema_identities_audit)
+    schema_identities_list = staticmethod(schema_identities.schema_identities_list)
     schema_identities_migrate = staticmethod(
-        database_semantics.schema_identities_migrate
+        schema_identities.schema_identities_migrate
     )
-    schema_identity_derive = staticmethod(database_semantics.schema_identity_derive)
-    schema_identity_get = staticmethod(database_semantics.schema_identity_get)
-    schema_identity_resolve = staticmethod(database_semantics.schema_identity_resolve)
-    tree_children = staticmethod(database_semantics.tree_children)
-    tree_delete = staticmethod(database_semantics.tree_delete)
-    tree_lineage = staticmethod(database_semantics.tree_lineage)
-    tree_nest = staticmethod(database_semantics.tree_nest)
-    tree_root = staticmethod(database_semantics.tree_root)
-    tree_search = staticmethod(database_semantics.tree_search)
-    tree_walk = staticmethod(database_semantics.tree_walk)
+    schema_identity_derive = staticmethod(schema_identities.schema_identity_derive)
+    schema_identity_get = staticmethod(schema_identities.schema_identity_get)
+    schema_identity_resolve = staticmethod(schema_identities.schema_identity_resolve)
+    tree_children = staticmethod(trees.tree_children)
+    tree_delete = staticmethod(trees.tree_delete)
+    tree_lineage = staticmethod(trees.tree_lineage)
+    tree_nest = staticmethod(trees.tree_nest)
+    tree_root = staticmethod(trees.tree_root)
+    tree_search = staticmethod(trees.tree_search)
+    tree_walk = staticmethod(trees.tree_walk)
 
-    storage_asset_get = staticmethod(storage_graph.storage_asset_get)
-    storage_asset_policies_set = staticmethod(storage_graph.storage_asset_policies_set)
-    storage_policy_assess = staticmethod(storage_graph.storage_policy_assess)
-    storage_policy_plan = staticmethod(storage_graph.storage_policy_plan)
-    storage_policy_violations = staticmethod(storage_graph.storage_policy_violations)
-    storage_resource_create = staticmethod(storage_graph.storage_resource_create)
-    storage_resource_delete = staticmethod(storage_graph.storage_resource_delete)
-    storage_resource_get = staticmethod(storage_graph.storage_resource_get)
-    storage_resource_list = staticmethod(storage_graph.storage_resource_list)
-    storage_resource_update = staticmethod(storage_graph.storage_resource_update)
-    storage_resources_describe = staticmethod(storage_graph.storage_resources_describe)
+    storage_asset_get = staticmethod(storage_policies.storage_asset_get)
+    storage_asset_policies_set = staticmethod(
+        storage_policies.storage_asset_policies_set
+    )
+    storage_policy_assess = staticmethod(storage_policies.storage_policy_assess)
+    storage_policy_plan = staticmethod(storage_policies.storage_policy_plan)
+    storage_policy_violations = staticmethod(storage_policies.storage_policy_violations)
+    storage_resource_create = staticmethod(storage_resources.storage_resource_create)
+    storage_resource_delete = staticmethod(storage_resources.storage_resource_delete)
+    storage_resource_get = staticmethod(storage_resources.storage_resource_get)
+    storage_resource_list = staticmethod(storage_resources.storage_resource_list)
+    storage_resource_update = staticmethod(storage_resources.storage_resource_update)
+    storage_resources_describe = staticmethod(
+        storage_resources.storage_resources_describe
+    )
 
-    admin_relation_link = staticmethod(rows.admin_relation_link)
-    admin_relation_unlink = staticmethod(rows.admin_relation_unlink)
-    admin_row_create = staticmethod(rows.admin_row_create)
-    admin_row_delete = staticmethod(rows.admin_row_delete)
-    admin_row_delete_impact = staticmethod(rows.admin_row_delete_impact)
-    admin_row_update = staticmethod(rows.admin_row_update)
+    admin_relation_link = staticmethod(row_admin.admin_relation_link)
+    admin_relation_unlink = staticmethod(row_admin.admin_relation_unlink)
+    admin_row_create = staticmethod(row_admin.admin_row_create)
+    admin_row_delete = staticmethod(row_admin.admin_row_delete)
+    admin_row_delete_impact = staticmethod(row_admin.admin_row_delete_impact)
+    admin_row_update = staticmethod(row_admin.admin_row_update)
     relations_list = staticmethod(rows.relations_list)
     rows_get = staticmethod(rows.rows_get)
-    rows_query = staticmethod(rows.rows_query)
+    rows_query = staticmethod(row_queries.rows_query)
     schema_table = staticmethod(rows.schema_table)
     schema_tables = staticmethod(rows.schema_tables)
 
     catalog_agent_create_organisation = staticmethod(
-        catalog_entities.catalog_agent_create_organisation
+        catalog_writes.catalog_agent_create_organisation
     )
     catalog_agent_create_person = staticmethod(
-        catalog_entities.catalog_agent_create_person
+        catalog_writes.catalog_agent_create_person
     )
-    catalog_agent_resolve = staticmethod(catalog_entities.catalog_agent_resolve)
-    catalog_annotations_list = staticmethod(catalog_entities.catalog_annotations_list)
-    catalog_bundle_get = staticmethod(catalog_entities.catalog_bundle_get)
+    catalog_agent_resolve = staticmethod(catalog_graph.catalog_agent_resolve)
+    catalog_annotations_list = staticmethod(catalog_graph.catalog_annotations_list)
+    catalog_bundle_get = staticmethod(catalog_graph.catalog_bundle_get)
     catalog_entity_create = staticmethod(catalog_entities.catalog_entity_create)
     catalog_entity_delete = staticmethod(catalog_entities.catalog_entity_delete)
     catalog_entity_get = staticmethod(catalog_entities.catalog_entity_get)
@@ -431,19 +442,19 @@ class CoreProgramAPI:
         catalog_entities.catalog_entity_match_or_create
     )
     catalog_entity_update = staticmethod(catalog_entities.catalog_entity_update)
-    catalog_field_write = staticmethod(catalog_entities.catalog_field_write)
-    catalog_field_write_one = staticmethod(catalog_entities.catalog_field_write_one)
-    catalog_graph_get = staticmethod(catalog_entities.catalog_graph_get)
-    catalog_item_summary = staticmethod(catalog_entities.catalog_item_summary)
+    catalog_field_write = staticmethod(catalog_writes.catalog_field_write)
+    catalog_field_write_one = staticmethod(catalog_writes.catalog_field_write_one)
+    catalog_graph_get = staticmethod(catalog_graph.catalog_graph_get)
+    catalog_item_summary = staticmethod(catalog_graph.catalog_item_summary)
     catalog_match = staticmethod(catalog_entities.catalog_match)
-    catalog_metadata_attach = staticmethod(catalog_entities.catalog_metadata_attach)
-    catalog_metadata_merge = staticmethod(catalog_entities.catalog_metadata_merge)
-    catalog_metadata_replace = staticmethod(catalog_entities.catalog_metadata_replace)
-    catalog_wemi_create = staticmethod(catalog_entities.catalog_wemi_create)
-    catalog_wemi_link = staticmethod(catalog_entities.catalog_wemi_link)
-    catalog_wemi_unlink = staticmethod(catalog_entities.catalog_wemi_unlink)
-    metadata_get = staticmethod(catalog_entities.metadata_get)
-    metadata_opf_export = staticmethod(catalog_entities.metadata_opf_export)
+    catalog_metadata_attach = staticmethod(catalog_writes.catalog_metadata_attach)
+    catalog_metadata_merge = staticmethod(catalog_writes.catalog_metadata_merge)
+    catalog_metadata_replace = staticmethod(catalog_writes.catalog_metadata_replace)
+    catalog_wemi_create = staticmethod(catalog_writes.catalog_wemi_create)
+    catalog_wemi_link = staticmethod(catalog_writes.catalog_wemi_link)
+    catalog_wemi_unlink = staticmethod(catalog_writes.catalog_wemi_unlink)
+    metadata_get = staticmethod(catalog_graph.metadata_get)
+    metadata_opf_export = staticmethod(catalog_graph.metadata_opf_export)
 
     storage_file_delete = staticmethod(storage_files.storage_file_delete)
     storage_file_locate = staticmethod(storage_files.storage_file_locate)
@@ -458,11 +469,11 @@ class CoreProgramAPI:
     cache_status = staticmethod(cache.cache_status)
     read_source_refresh = staticmethod(cache.read_source_refresh)
 
-    acquisition_cover = staticmethod(browse.acquisition_cover)
-    acquisition_formats = staticmethod(browse.acquisition_formats)
-    acquisition_read = staticmethod(browse.acquisition_read)
-    acquisition_read_range = staticmethod(browse.acquisition_read_range)
-    acquisition_resolve = staticmethod(browse.acquisition_resolve)
+    acquisition_cover = staticmethod(acquisition.acquisition_cover)
+    acquisition_formats = staticmethod(acquisition.acquisition_formats)
+    acquisition_read = staticmethod(acquisition.acquisition_read)
+    acquisition_read_range = staticmethod(acquisition.acquisition_read_range)
+    acquisition_resolve = staticmethod(acquisition.acquisition_resolve)
     browse_categories = staticmethod(browse.browse_categories)
     browse_category_items = staticmethod(browse.browse_category_items)
     browse_work = staticmethod(browse.browse_work)

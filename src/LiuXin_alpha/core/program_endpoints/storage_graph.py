@@ -3,7 +3,8 @@ Declare Core routes for the storage graph's resources, assets and placement poli
 
 Each registration binds a route name to its handler with a summary, payload
 fields, tags and the capability a remote caller needs (see ``common``). Nothing
-runs at registration; the handlers live in ``program_services.storage_graph``.
+runs at registration; the handlers live in ``program_services.storage_resources`` and
+``program_services.storage_policies``.
 """
 
 from __future__ import annotations

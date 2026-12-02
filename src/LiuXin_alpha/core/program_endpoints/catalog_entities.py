@@ -3,7 +3,8 @@ Declare Core routes for Catalog entities, WEMI stacks and hydrated metadata.
 
 Each registration binds a route name to its handler with a summary, payload
 fields, tags and the capability a remote caller needs (see ``common``). Nothing
-runs at registration; the handlers live in ``program_services.catalog_entities``.
+runs at registration; the handlers live in ``program_services.catalog_entities``,
+``program_services.catalog_graph`` and ``program_services.catalog_writes``.
 """
 
 from __future__ import annotations

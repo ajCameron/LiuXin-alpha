@@ -69,7 +69,9 @@ def test_compatibility_facades_do_not_reaccumulate_workflows(relative: str) -> N
     assert not (ROOT / "src/LiuXin_alpha/surfaces/cli/storage.py").exists()
     path = ROOT / "src/LiuXin_alpha" / relative
     metrics = SourceMetrics(path.read_text())
-    assert metrics.line_count() <= 250
+    # One staticmethod alias per program handler (179 in December 2026). The
+    # per-function checks below keep workflow bodies out.
+    assert metrics.line_count() <= 350
     for node in ast.walk(metrics.tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             assert node.end_lineno is not None and metrics.line_count(node) - 1 < 10

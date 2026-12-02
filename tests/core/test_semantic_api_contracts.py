@@ -17,9 +17,15 @@ import pytest
 
 from LiuXin_alpha.core import CoreCommand, CoreQuery
 from LiuXin_alpha.core.errors import CoreDispatchError
-from LiuXin_alpha.core.program_services import browse
-from LiuXin_alpha.core.program_services import database_semantics as trees
-from LiuXin_alpha.core.program_services import storage_graph as graph
+from LiuXin_alpha.core.program_services import (
+    acquisition,
+    browse,
+    browse_rows,
+    storage_policies,
+    storage_resource_specs,
+    storage_resources,
+    trees,
+)
 
 
 def _tree_runtime(rows: dict[int, dict[str, int | None]]) -> SimpleNamespace:
@@ -286,7 +292,7 @@ def test_graph_health_is_a_permissive_label_filter(
     :param expected: Whether the row-label helper should regard the supplied fields as healthy.
     :return: None if the permissive filter matches its documented treatment of the status fields.
     """
-    assert graph._healthy_replica(row) is expected
+    assert storage_policies._healthy_replica(row) is expected
 
 
 def test_graph_plan_can_select_one_store_for_each_zero_shortfall() -> None:
@@ -308,7 +314,7 @@ def test_graph_plan_can_select_one_store_for_each_zero_shortfall() -> None:
         [{"store_id": 2, "store_name": "destination"}],
     ]
     runtime = SimpleNamespace(database=SimpleNamespace(macros=macros))
-    result = graph.storage_policy_plan(
+    result = storage_policies.storage_policy_plan(
         runtime, CoreQuery("storage.policy.plan", {"asset_id": 7})
     )
     assert result["assessment"]["replication"]["meets_target"] is True
@@ -341,8 +347,8 @@ def test_graph_violations_use_minimums_not_targets(monkeypatch) -> None:
             "backup": {"meets_minimum": True, "meets_target": False},
         }
     )
-    monkeypatch.setattr(graph, "_assess", assess)
-    result = graph.storage_policy_violations(
+    monkeypatch.setattr(storage_policies, "_assess", assess)
+    result = storage_policies.storage_policy_violations(
         runtime, CoreQuery("storage.policy.violations")
     )
     assert result["records"] == [] and result["complete"] is True
@@ -360,13 +366,16 @@ def test_graph_empty_headings_and_id_alias_bypass_membership_checks() -> None:
     :return: None if schema-membership fallback and timestamp restrictions retain their documented boundaries.
     """
     runtime = SimpleNamespace(database=SimpleNamespace())
-    spec = graph._RESOURCES["asset"]
-    assert graph._normalise_values(runtime, spec, {"unknown": 3}) == {
+    spec = storage_resource_specs.RESOURCES["asset"]
+    assert storage_resources._normalise_values(runtime, spec, {"unknown": 3}) == {
         "digital_asset_unknown": 3
     }
-    assert graph._column_name(spec, "id", headings={"unrelated"}) == "digital_asset_id"
+    assert (
+        storage_resources._column_name(spec, "id", headings={"unrelated"})
+        == "digital_asset_id"
+    )
     with pytest.raises(CoreDispatchError, match="timestamps"):
-        graph._normalise_values(
+        storage_resources._normalise_values(
             runtime, spec, {"created_timestamp_ep_k": 1}, allow_id=True
         )
 
@@ -417,7 +426,7 @@ def test_browse_table_signature_retry_also_catches_internal_type_errors() -> Non
     runtime = SimpleNamespace(
         services=SimpleNamespace(read_source=SimpleNamespace(get_tables=get_tables))
     )
-    assert browse._tables(runtime) == {"works"}
+    assert browse_rows.table_names(runtime) == {"works"}
     assert [call.kwargs for call in get_tables.call_args_list] == [
         {"force_refresh": False},
         {},
@@ -444,7 +453,7 @@ def test_browse_search_failure_falls_back_to_bounded_equality_scan() -> None:
         ),
     )
     runtime = SimpleNamespace(services=SimpleNamespace(read_source=source))
-    assert browse._search_rows(runtime, "items", "item_manifestation_id", 7) == [
+    assert browse_rows.search_rows(runtime, "items", "item_manifestation_id", 7) == [
         {"item_id": 1, "item_manifestation_id": 7}
     ]
     source.get_all_rows.assert_called_once_with("items", iterator_return=True)
@@ -473,10 +482,10 @@ def test_acquisition_remote_hint_precedes_existing_local_bytes(tmp_path: Path) -
     }
     source = SimpleNamespace(get_row_from_id=Mock(return_value=row))
     runtime = SimpleNamespace(services=SimpleNamespace(read_source=source))
-    resolved = browse._resolution(runtime, kind="legacy-file", row=row)
+    resolved = acquisition._resolution(runtime, kind="legacy-file", row=row)
     assert resolved["delivery"] == "redirect" and resolved["readable"] is False
     with pytest.raises(CoreDispatchError) as caught:
-        browse.acquisition_read(
+        acquisition.acquisition_read(
             runtime, CoreQuery("acquisition.read", {"kind": "legacy-file", "id": 7})
         )
     assert caught.value.code == "acquisition_redirect"
@@ -516,10 +525,10 @@ def test_acquisition_store_hint_does_not_prove_a_read_will_succeed(
         "asset_replica_store_id": 1,
         "asset_replica_storage_key": "missing.epub",
     }
-    resolved = browse._resolution(runtime, kind="replica", row=row)
+    resolved = acquisition._resolution(runtime, kind="replica", row=row)
     assert resolved["delivery"] == "core" and resolved["readable"] is True
     with pytest.raises(CoreDispatchError) as caught:
-        browse._resource_bytes(runtime, kind="replica", row=row)
+        acquisition._resource_bytes(runtime, kind="replica", row=row)
     assert caught.value.code == "acquisition_unavailable"
     reader.assert_called_once()
 
@@ -537,7 +546,7 @@ def test_acquisition_unavailable_resolution_uses_redirect_error_code() -> None:
     source = SimpleNamespace(get_row_from_id=Mock(return_value={"file_id": 7}))
     runtime = SimpleNamespace(services=SimpleNamespace(read_source=source))
     with pytest.raises(CoreDispatchError) as caught:
-        browse.acquisition_read(
+        acquisition.acquisition_read(
             runtime, CoreQuery("acquisition.read", {"kind": "legacy-file", "id": 7})
         )
     assert caught.value.code == "acquisition_redirect"

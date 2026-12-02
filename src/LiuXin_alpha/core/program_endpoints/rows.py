@@ -3,7 +3,8 @@ Declare Core routes for schemas, rows, relations and administrative row writes.
 
 Each registration binds a route name to its handler with a summary, payload
 fields, tags and the capability a remote caller needs (see ``common``). Nothing
-runs at registration; the handlers live in ``program_services.rows``.
+runs at registration; the handlers live in ``program_services.rows``,
+``program_services.row_queries`` and ``program_services.row_admin``.
 """
 
 from __future__ import annotations

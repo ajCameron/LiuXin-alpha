@@ -224,7 +224,7 @@ def test_policy_patch_detects_an_intervening_write_without_client_revision(
 
 
 def test_policy_readback_failure_retains_committed_receipt(policy_core, monkeypatch):
-    from LiuXin_alpha.core.program_services import storage_graph
+    from LiuXin_alpha.core.program_services import storage_resources
 
     runtime = policy_core
 
@@ -232,8 +232,8 @@ def test_policy_readback_failure_retains_committed_receipt(policy_core, monkeypa
         raise OSError("readback unavailable")
 
     monkeypatch.setattr(
-        storage_graph,
-        "_macros",
+        storage_resources,
+        "storage_macros",
         lambda _runtime: SimpleNamespace(get_row=fail_readback),
     )
     with pytest.raises(CoreHandlerError) as failed:
