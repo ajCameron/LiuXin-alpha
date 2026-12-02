@@ -143,7 +143,7 @@ class AgentRepository(BaseRepository):
             else self._macros.transaction(serialized=True) as connection
         ):
             if not dry_run:
-                self.db.metadata_sql.lock_agent_rows(connection, (agent_id,))
+                self._metadata_sql().lock_agent_rows(connection, (agent_id,))
             change = self._name_change(
                 self.require(agent_id),
                 name=name.strip(),
@@ -189,7 +189,7 @@ class AgentRepository(BaseRepository):
             else self._macros.transaction(serialized=True) as connection
         ):
             if not dry_run:
-                self.db.metadata_sql.lock_agent_rows(connection, identities)
+                self._metadata_sql().lock_agent_rows(connection, identities)
             changes = [
                 self._name_change(
                     self.require(row_id),
@@ -519,7 +519,7 @@ class AgentRepository(BaseRepository):
         agent = self.require(agent_id)
         if agent.get("agent_type") != "organisation":
             raise CatalogMutationError(f"Agent {agent_id} is not an organisation")
-        sidecars = self.db.metadata_sql.get_org_agents_for_agents([agent_id])[agent_id]
+        sidecars = self._metadata_sql().get_org_agents_for_agents([agent_id])[agent_id]
         if not sidecars:
             raise CatalogMutationError(
                 f"organisation Agent {agent_id} has no org_agents sidecar"

@@ -26,6 +26,7 @@ from LiuXin_alpha.caches.api import (
 from LiuXin_alpha.catalog.api.common import CatalogNotFoundError
 from LiuXin_alpha.catalog.retrieval.hydration.read_sources import (
     DatabaseMetadataReadSource,
+    as_row_mapping,
 )
 from LiuXin_alpha.databases.row import Row
 
@@ -40,6 +41,7 @@ if TYPE_CHECKING:
     from LiuXin_alpha.databases.db_types.query_types import TextMatch
     from LiuXin_alpha.metadata.api.containers_api.wemi_containers_api.relation_target_api import (
         MetadataRecord,
+        SupportsRowMapping,
     )
 
 
@@ -238,7 +240,7 @@ class MetadataReadSource:
         # by hydration. This adapter supplies that narrow read-only surface.
         return Row(database=cast(Any, self), row_dict=dict(values), read_only=True)
 
-    def get_row_from_id(self, table: str, row_id: int) -> Row | None:
+    def get_row_from_id(self, table: str, row_id: int) -> SupportsRowMapping | None:
         """
         Return a confirmed root miss; reject missing references during hydration.
 
@@ -251,7 +253,7 @@ class MetadataReadSource:
         :return: Read-only row, or None when a missing root is allowed.
         """
 
-        def cached(cache: ReadCache) -> Row | None:
+        def cached(cache: ReadCache) -> SupportsRowMapping | None:
             """
             Require complete lookup coverage before constructing a row.
 
@@ -267,7 +269,9 @@ class MetadataReadSource:
                 raise UnsupportedCacheQueryError(
                     "Metadata requires a complete cache lookup"
                 )
-            return None if lookup.value is None else self._row(lookup.value.values)
+            if lookup.value is None:
+                return None
+            return as_row_mapping(self._row(lookup.value.values))
 
         row = self._read(
             cached,

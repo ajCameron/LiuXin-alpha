@@ -7,28 +7,45 @@ and replay policy belong to Core. No connection is opened or committed here.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping, Sequence
 from typing import Any
 
-from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection
+from LiuXin_alpha.databases.db_types.driver_types import (
+    QueryConnection,
+    RowSQLConnection,
+    SQLRow,
+)
 from LiuXin_alpha.databases.maintenance.schema import table_sql
+
+type JournalConnection = RowSQLConnection | QueryConnection
+"""A catalogue connection: a driver's own, or one from ``Database``'s transactions."""
+
+
+def positional(row: SQLRow) -> Sequence[Any]:
+    """Read a row by position, whether the driver returns sequences or mappings.
+
+    A mapping row's values follow the SELECT's column order.
+    """
+    return tuple(row.values()) if isinstance(row, Mapping) else row
 
 
 def fetchone(
-    connection: RowSQLConnection, sql: str, parameters: tuple[Any, ...] = ()
-) -> Any:
-    """Read one row and release the driver's cursor even when fetching fails."""
+    connection: JournalConnection, sql: str, parameters: tuple[Any, ...] = ()
+) -> Sequence[Any] | None:
+    """Read one row by position and release the driver's cursor even when fetching fails."""
     cursor = connection.execute(sql, parameters)
     try:
-        return cursor.fetchone()
+        row = cursor.fetchone()
     finally:
         cursor.close()
+    return None if row is None else positional(row)
 
 
 TABLE = "application_command_outcomes"
 VERSION = 1
 
 
-def present(connection: RowSQLConnection, schema: str | None = None) -> bool:
+def present(connection: JournalConnection, schema: str | None = None) -> bool:
     """Inspect the selected catalogue without creating recovery state."""
     if schema:
         row = fetchone(
@@ -45,7 +62,7 @@ def present(connection: RowSQLConnection, schema: str | None = None) -> bool:
     return row is not None
 
 
-def install(connection: RowSQLConnection, schema: str | None = None) -> None:
+def install(connection: JournalConnection, schema: str | None = None) -> None:
     """Install supporting state inside a serialized write, including on first use.
 
     A PostgreSQL advisory lock serializes initial DDL across processes; SQLite's
@@ -69,7 +86,7 @@ def install(connection: RowSQLConnection, schema: str | None = None) -> None:
 
 
 def reserve(
-    connection: RowSQLConnection, command_id: str, schema: str | None = None
+    connection: JournalConnection, command_id: str, schema: str | None = None
 ) -> None:
     """Serialize one PostgreSQL request before checking its outcome.
 
@@ -85,7 +102,7 @@ def reserve(
 
 
 def read(
-    connection: RowSQLConnection, command_id: str, schema: str | None = None
+    connection: JournalConnection, command_id: str, schema: str | None = None
 ) -> dict[str, Any] | None:
     """Read one outcome from the current snapshot without repairing schema."""
     if not present(connection, schema):
@@ -111,7 +128,7 @@ def read(
 
 
 def insert(
-    connection: RowSQLConnection,
+    connection: JournalConnection,
     command_id: str,
     operation: str,
     fingerprint: str,
@@ -136,7 +153,7 @@ def insert(
 
 
 def finish(
-    connection: RowSQLConnection,
+    connection: JournalConnection,
     command_id: str,
     outcome: dict[str, Any],
     schema: str | None = None,
@@ -153,7 +170,7 @@ def finish(
 
 
 def prune(
-    connection: RowSQLConnection, command_id: str, schema: str | None = None
+    connection: JournalConnection, command_id: str, schema: str | None = None
 ) -> bool:
     """Drop a successful result while retaining identity and effect evidence forever."""
     reserve(connection, command_id, schema)

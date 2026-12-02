@@ -23,7 +23,6 @@ from LiuXin_alpha.core.program_services.payloads import (
 )
 
 if TYPE_CHECKING:
-    from LiuXin_alpha.catalog.api.common import DatabaseHandle
     from LiuXin_alpha.core.commands import CoreCommand
     from LiuXin_alpha.core.queries import CoreQuery
     from LiuXin_alpha.core.runtime import CoreRuntime
@@ -117,7 +116,7 @@ def maintenance_duplicates_find(
     column = _required_text(payload, "column")
     try:
         return find_duplicates(
-            cast("DatabaseHandle", runtime.database),
+            runtime.database,
             table,
             column,
             comparison=payload.get("comparison", "identity"),

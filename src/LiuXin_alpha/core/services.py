@@ -23,8 +23,6 @@ from LiuXin_alpha.core.connections import capture_database_connection
 if TYPE_CHECKING:
     from LiuXin_alpha.caches.api import CacheAPI, StorageCacheAPI
     from LiuXin_alpha.caches.field_metadata import FieldMetadata
-    from LiuXin_alpha.caches.read_cache import ReadCache
-    from LiuXin_alpha.catalog.api.common import DatabaseHandle
     from LiuXin_alpha.catalog.api.metadata_access import MetadataAPIInterface
     from LiuXin_alpha.catalog.api.retrieval.hydration import MetadataReadSourceAPI
     from LiuXin_alpha.catalog.catalog import Catalog
@@ -248,8 +246,7 @@ class CoreServices:
             if self._catalog is None:
                 from LiuXin_alpha.catalog.catalog import Catalog
 
-                # Catalog's handle requires metadata_sql, which a bound Database has.
-                self._catalog = Catalog(cast("DatabaseHandle", self.database))
+                self._catalog = Catalog(self.database)
             return self._catalog
 
     @property
@@ -331,9 +328,7 @@ class CoreServices:
                         self.database,
                         allow_database_fallback=self.cache_allow_database_fallback,
                     )
-            # Both built-in sources return Row, whose table may be None; the
-            # protocol's SupportsRowMapping requires text.
-            return cast("MetadataReadSourceAPI", self._read_source)
+            return self._read_source
 
     @property
     def metadata(self) -> MetadataAPIInterface:
@@ -345,16 +340,20 @@ class CoreServices:
         with self._service_scope():
             if self._metadata is None:
                 from LiuXin_alpha.caches.metadata import CatalogCache, MetadataAPI
+                from LiuXin_alpha.caches.read_cache import ReadCache
 
+                cache = self.cache
+                # CatalogCache works through a ReadCache's locks and change-log
+                # catch-up. Another cache keeps its own write contract (see
+                # field_writer), so metadata reads the Catalog directly.
                 self._metadata = (
-                    MetadataAPI(self.catalog)
-                    if self.cache is None
-                    else CatalogCache(
+                    CatalogCache(
                         self.catalog,
-                        # CatalogCache relies on ReadCache's change-log catch-up.
-                        cache=cast("ReadCache", self.cache),
+                        cache=cache,
                         allow_database_fallback=self.cache_allow_database_fallback,
                     )
+                    if isinstance(cache, ReadCache)
+                    else MetadataAPI(self.catalog)
                 )
             return self._metadata
 
