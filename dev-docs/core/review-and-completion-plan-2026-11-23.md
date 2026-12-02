@@ -208,7 +208,7 @@ used to open the library, and avoid putting real credentials in test fixtures.
 **P1.** [`search_global`](../../src/LiuXin_alpha/core/program_services/catalog.py)
 scans and flattens the selected populations before paging. Some asset lists also
 materialize their entire source before slicing.
-[`storage_file_read`](../../src/LiuXin_alpha/core/application_api.py) reads a whole
+[`storage_file_read`](../../src/LiuXin_alpha/core/program_services/storage_files.py) reads a whole
 file without an adapter content cap. Such handlers occupy shared dispatch while
 running. A query returning ten rows can therefore still scan a large catalogue or
 block unrelated work.

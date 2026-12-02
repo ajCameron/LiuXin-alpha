@@ -16,8 +16,8 @@ from unittest.mock import Mock
 import pytest
 
 from LiuXin_alpha.core import CoreCommand, CoreQuery
-from LiuXin_alpha.core import browse_api as browse
 from LiuXin_alpha.core.errors import CoreDispatchError
+from LiuXin_alpha.core.program_services import browse
 from LiuXin_alpha.core.program_services import database_semantics as trees
 from LiuXin_alpha.core.program_services import storage_graph as graph
 
@@ -395,10 +395,10 @@ def test_browse_recent_sort_direction_differs_between_routes() -> None:
         database=object(), services=SimpleNamespace(read_source=source)
     )
     values = {"category": "all", "sort": "recent", "ascending": True}
-    categories = browse.CoreBrowseAPI.category_items(
+    categories = browse.browse_category_items(
         runtime, CoreQuery("browse.category.items", values)
     )
-    works = browse.CoreBrowseAPI.works(runtime, CoreQuery("browse.works", values))
+    works = browse.browse_works(runtime, CoreQuery("browse.works", values))
     assert [row["work_id"] for row in categories["records"]] == [2, 1]
     assert [row["work_id"] for row in works["records"]] == [1, 2]
 
@@ -476,7 +476,7 @@ def test_acquisition_remote_hint_precedes_existing_local_bytes(tmp_path: Path) -
     resolved = browse._resolution(runtime, kind="legacy-file", row=row)
     assert resolved["delivery"] == "redirect" and resolved["readable"] is False
     with pytest.raises(CoreDispatchError) as caught:
-        browse.CoreBrowseAPI.acquisition_read(
+        browse.acquisition_read(
             runtime, CoreQuery("acquisition.read", {"kind": "legacy-file", "id": 7})
         )
     assert caught.value.code == "acquisition_redirect"
@@ -537,7 +537,7 @@ def test_acquisition_unavailable_resolution_uses_redirect_error_code() -> None:
     source = SimpleNamespace(get_row_from_id=Mock(return_value={"file_id": 7}))
     runtime = SimpleNamespace(services=SimpleNamespace(read_source=source))
     with pytest.raises(CoreDispatchError) as caught:
-        browse.CoreBrowseAPI.acquisition_read(
+        browse.acquisition_read(
             runtime, CoreQuery("acquisition.read", {"kind": "legacy-file", "id": 7})
         )
     assert caught.value.code == "acquisition_redirect"

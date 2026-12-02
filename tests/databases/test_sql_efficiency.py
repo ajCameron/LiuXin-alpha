@@ -11,8 +11,8 @@ from LiuXin_alpha.catalog.catalog import Catalog
 from LiuXin_alpha.catalog.retrieval.hydration.read_sources import (
     DatabaseMetadataReadSource,
 )
-from LiuXin_alpha.core.browse_api import _work_summaries
 from LiuXin_alpha.core.program_services import storage_graph
+from LiuXin_alpha.core.program_services.browse import _work_summaries
 from LiuXin_alpha.databases.db_types.macro_types import LinkValue
 from LiuXin_alpha.databases.query_indexes import QUERY_INDEXES
 from LiuXin_alpha.errors import DatabaseIntegrityError, InputIntegrityError

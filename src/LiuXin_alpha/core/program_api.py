@@ -16,7 +16,10 @@ from typing import TYPE_CHECKING, Any
 from LiuXin_alpha.core.program_endpoints import install_program_endpoints
 from LiuXin_alpha.core.program_services import (
     backup,
+    browse,
+    cache,
     catalog,
+    catalog_entities,
     conversion,
     custom_fields,
     database,
@@ -29,8 +32,10 @@ from LiuXin_alpha.core.program_services import (
     plugins,
     preferences,
     providers,
+    rows,
     schema,
     storage_evacuation,
+    storage_files,
     storage_graph,
     storage_integrity,
     storage_placement,
@@ -53,8 +58,8 @@ class CoreProgramAPI:
 
     Installation adds the program endpoint families to the supplied runtime;
     it does not create a database, storage manager, or job manager. Services own
-    workflow state and lifecycle. Other Core API installers still supply the base
-    application, schema, storage-graph, and browse endpoints.
+    workflow state and lifecycle. Native metadata routes and command recovery
+    are installed separately by the runtime.
 
     Example:
         >>> from LiuXin_alpha.core.program_services import database
@@ -396,6 +401,72 @@ class CoreProgramAPI:
     storage_resource_list = staticmethod(storage_graph.storage_resource_list)
     storage_resource_update = staticmethod(storage_graph.storage_resource_update)
     storage_resources_describe = staticmethod(storage_graph.storage_resources_describe)
+
+    admin_relation_link = staticmethod(rows.admin_relation_link)
+    admin_relation_unlink = staticmethod(rows.admin_relation_unlink)
+    admin_row_create = staticmethod(rows.admin_row_create)
+    admin_row_delete = staticmethod(rows.admin_row_delete)
+    admin_row_delete_impact = staticmethod(rows.admin_row_delete_impact)
+    admin_row_update = staticmethod(rows.admin_row_update)
+    relations_list = staticmethod(rows.relations_list)
+    rows_get = staticmethod(rows.rows_get)
+    rows_query = staticmethod(rows.rows_query)
+    schema_table = staticmethod(rows.schema_table)
+    schema_tables = staticmethod(rows.schema_tables)
+
+    catalog_agent_create_organisation = staticmethod(
+        catalog_entities.catalog_agent_create_organisation
+    )
+    catalog_agent_create_person = staticmethod(
+        catalog_entities.catalog_agent_create_person
+    )
+    catalog_agent_resolve = staticmethod(catalog_entities.catalog_agent_resolve)
+    catalog_annotations_list = staticmethod(catalog_entities.catalog_annotations_list)
+    catalog_bundle_get = staticmethod(catalog_entities.catalog_bundle_get)
+    catalog_entity_create = staticmethod(catalog_entities.catalog_entity_create)
+    catalog_entity_delete = staticmethod(catalog_entities.catalog_entity_delete)
+    catalog_entity_get = staticmethod(catalog_entities.catalog_entity_get)
+    catalog_entity_list = staticmethod(catalog_entities.catalog_entity_list)
+    catalog_entity_match_or_create = staticmethod(
+        catalog_entities.catalog_entity_match_or_create
+    )
+    catalog_entity_update = staticmethod(catalog_entities.catalog_entity_update)
+    catalog_field_write = staticmethod(catalog_entities.catalog_field_write)
+    catalog_field_write_one = staticmethod(catalog_entities.catalog_field_write_one)
+    catalog_graph_get = staticmethod(catalog_entities.catalog_graph_get)
+    catalog_item_summary = staticmethod(catalog_entities.catalog_item_summary)
+    catalog_match = staticmethod(catalog_entities.catalog_match)
+    catalog_metadata_attach = staticmethod(catalog_entities.catalog_metadata_attach)
+    catalog_metadata_merge = staticmethod(catalog_entities.catalog_metadata_merge)
+    catalog_metadata_replace = staticmethod(catalog_entities.catalog_metadata_replace)
+    catalog_wemi_create = staticmethod(catalog_entities.catalog_wemi_create)
+    catalog_wemi_link = staticmethod(catalog_entities.catalog_wemi_link)
+    catalog_wemi_unlink = staticmethod(catalog_entities.catalog_wemi_unlink)
+    metadata_get = staticmethod(catalog_entities.metadata_get)
+    metadata_opf_export = staticmethod(catalog_entities.metadata_opf_export)
+
+    storage_file_delete = staticmethod(storage_files.storage_file_delete)
+    storage_file_locate = staticmethod(storage_files.storage_file_locate)
+    storage_file_put = staticmethod(storage_files.storage_file_put)
+    storage_file_read = staticmethod(storage_files.storage_file_read)
+    storage_files_list = staticmethod(storage_files.storage_files_list)
+    storage_refresh = staticmethod(storage_files.storage_refresh)
+    storage_store_save = staticmethod(storage_files.storage_store_save)
+    storage_stores_list = staticmethod(storage_files.storage_stores_list)
+
+    cache_reload = staticmethod(cache.cache_reload)
+    cache_status = staticmethod(cache.cache_status)
+    read_source_refresh = staticmethod(cache.read_source_refresh)
+
+    acquisition_cover = staticmethod(browse.acquisition_cover)
+    acquisition_formats = staticmethod(browse.acquisition_formats)
+    acquisition_read = staticmethod(browse.acquisition_read)
+    acquisition_read_range = staticmethod(browse.acquisition_read_range)
+    acquisition_resolve = staticmethod(browse.acquisition_resolve)
+    browse_categories = staticmethod(browse.browse_categories)
+    browse_category_items = staticmethod(browse.browse_category_items)
+    browse_work = staticmethod(browse.browse_work)
+    browse_works = staticmethod(browse.browse_works)
 
 
 def install_program_api(runtime: CoreRuntime) -> CoreProgramAPI:

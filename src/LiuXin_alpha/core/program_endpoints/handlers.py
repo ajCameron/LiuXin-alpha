@@ -2440,6 +2440,1125 @@ class StorageGraphHandlers(Protocol):
         ...
 
 
+class RowHandlers(Protocol):
+    """
+    Require the schema, row, relation and administrative row methods consumed by their endpoint provider.
+
+    The implementations live in ``program_services.rows``; field
+    declarations belong to the provider.
+
+    Example:
+        >>> from LiuXin_alpha.core.program_endpoints import rows
+        >>> rows.install_queries(implementation, runtime)  # doctest: +SKIP
+    """
+
+    def admin_relation_link(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Resolve both raw endpoint rows, delegate linking to the database, and reconcile.
+
+        See :func:`LiuXin_alpha.core.program_services.rows.admin_relation_link`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.admin_relation_link(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying raw database row lookup, linking, and reconciliation.
+        :param command: Command with table/row_id, related_table/related_row_id, and optional priority, type, and Mapping extra.
+        :return: Reconciled endpoint identifiers and linked=True after successful delegation.
+        :raises CoreDispatchError: If either endpoint is absent or request validation fails.
+        """
+        ...
+
+    def admin_relation_unlink(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Require both raw endpoint rows and delegate their unlinking before reconciliation.
+
+        See :func:`LiuXin_alpha.core.program_services.rows.admin_relation_unlink`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.admin_relation_unlink(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying database row lookup, unlinking, and reconciliation.
+        :param command: Command with table/row_id and related_table/related_row_id.
+        :return: Reconciled endpoint identifiers and unlinked=True after successful delegation.
+        :raises CoreDispatchError: If either endpoint is absent or request validation fails.
+        """
+        ...
+
+    def admin_row_create(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Create a row through its Catalog owner and reconcile read-side state.
+
+        See :func:`LiuXin_alpha.core.program_services.rows.admin_row_create`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.admin_row_create(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing the database, ID introspection, and reconciliation.
+        :param command: Command with table text and Mapping values for Row.from_idless_row_dict.
+        :return: Reconciled table and newly created row record.
+        """
+        ...
+
+    def admin_row_delete(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Delete through the semantic repository when Catalog owns the table.
+
+        See :func:`LiuXin_alpha.core.program_services.rows.admin_row_delete`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.admin_row_delete(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing library deletion and post-write reconciliation.
+        :param command: Command with required table and integer row_id.
+        :return: Reconciled identifiers and the library result as deleted, without coercion.
+        """
+        ...
+
+    def admin_row_delete_impact(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Ask the library to describe a raw row deletion's impact without deleting it.
+
+        See :func:`LiuXin_alpha.core.program_services.rows.admin_row_delete_impact`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.admin_row_delete_impact(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose library supports deletion-impact inspection.
+        :param query: Query containing table, row_id, and optional sample_limit.
+        :return: Shallow dictionary copy of the library's impact report.
+        """
+        ...
+
+    def admin_row_update(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Update through the semantic repository when Catalog owns the table.
+
+        See :func:`LiuXin_alpha.core.program_services.rows.admin_row_update`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.admin_row_update(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose library updates raw row fields.
+        :param command: Command with table, row_id, and Mapping updates.
+        :return: Reconciled table/row_id and a record wrapping the library's update result.
+        """
+        ...
+
+    def relations_list(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        List related rows and optionally raw link rows for one read-source row.
+
+        See :func:`LiuXin_alpha.core.program_services.rows.relations_list`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.relations_list(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying row/relation reads and record projection.
+        :param query: Query with table, row_id, related_table, optional type_filter, and boolean include_link_rows.
+        :return: records, link_records, complete=True, and a source label when the primary row exists.
+        """
+        ...
+
+    def rows_get(self, runtime: CoreRuntime, query: CoreQuery) -> Mapping[str, object]:
+        """
+        Read one row through the selected read source and project it, treating None as ordinary absence.
+
+        See :func:`LiuXin_alpha.core.program_services.rows.rows_get`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.rows_get(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing read-source row lookup, schema introspection, and optional cache identity.
+        :param query: Query with required table text and integer row_id, excluding bool.
+        :return: record (possibly None), complete=True, and cache/database source label.
+        """
+        ...
+
+    def rows_query(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Run a structured read without retrying failed cache queries in the database.
+
+        See :func:`LiuXin_alpha.core.program_services.rows.rows_query`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.rows_query(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing the selected read source and database fallback primitives.
+        :param query: Query carrying the structured payload accepted by _cache_query.
+        :return: Records and query metadata, labelled cache or database according to the chosen execution path.
+        :raises CoreDispatchError: If request validation fails, cache capability is unavailable, or its result type is invalid.
+        """
+        ...
+
+    def schema_table(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Require a database-advertised table name and describe its columns and relationships.
+
+        See :func:`LiuXin_alpha.core.program_services.rows.schema_table`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.schema_table(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying the database's table names and schema methods.
+        :param query: Query with required stripped, case-sensitive table text.
+        :return: Single schema description including relationship introspection and advisory writability.
+        :raises CoreDispatchError: If table text is absent/blank or not among advertised names.
+        """
+        ...
+
+    def schema_tables(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Describe every database-advertised table in sorted name order without loading relationship metadata.
+
+        See :func:`LiuXin_alpha.core.program_services.rows.schema_tables`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.schema_tables(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying database table enumeration and schema introspection.
+        :param query: Query envelope, ignored; no filters or include-relations option is consumed.
+        :return: Ordered tables descriptions and count of enumerated names.
+        """
+        ...
+
+
+class CatalogEntityHandlers(Protocol):
+    """
+    Require the Catalog entity, WEMI and metadata methods consumed by their endpoint provider.
+
+    The implementations live in ``program_services.catalog_entities``; field
+    declarations belong to the provider.
+
+    Example:
+        >>> from LiuXin_alpha.core.program_endpoints import catalog_entities
+        >>> catalog_entities.install_queries(implementation, runtime)  # doctest: +SKIP
+    """
+
+    def catalog_agent_create_organisation(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Create an Organisation Agent and optional parent relation, then read back and reconcile.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_agent_create_organisation`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_agent_create_organisation(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing Agent creation, required readback, and reconciliation.
+        :param command: Command with data and optional details, parent_id, relation_type, relation_note, identifiers, language_ids, notes, and synopses.
+        :return: Reconciled receipt with agent_id, Agent readback, and kind="organisation"; later failures do not roll back creation here.
+        """
+        ...
+
+    def catalog_agent_create_person(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Create a Person Agent with optional details, identifiers, languages, and notes, then reconcile.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_agent_create_person`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_agent_create_person(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying the Agent repository and reconciliation services.
+        :param command: Command with data and optional details, identifiers, language_ids, and notes.
+        :return: Reconciled receipt with integer agent_id, required Agent readback, and kind="person".
+        """
+        ...
+
+    def catalog_agent_resolve(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Resolve an Agent name and optional role using the Agent repository's matching policy.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_agent_resolve`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_agent_resolve(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose Catalog supplies the Agent repository.
+        :param query: Query containing name and optional role.
+        :return: Dictionary containing the repository's resolved agent value.
+        """
+        ...
+
+    def catalog_annotations_list(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        List all Item annotations matching optional user and kind filters without paging.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_annotations_list`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_annotations_list(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying the annotations repository.
+        :param query: Query with required item_id and optional user_id/kind filters.
+        :return: Filter values, materialized annotations, and the repository result's count.
+        :raises CoreDispatchError: If IDs or the kind field fail adapter validation.
+        """
+        ...
+
+    def catalog_bundle_get(self, runtime: CoreRuntime, query: CoreQuery) -> object:
+        """
+        Retrieve the Catalog bundle rooted at one Work, Expression, Manifestation, or Item.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_bundle_get`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_bundle_get(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose Catalog exposes WEMI bundle retrieval.
+        :param query: Query with level and integer entity_id.
+        :return: Retriever's bundle without an additional adapter projection.
+        """
+        ...
+
+    def catalog_entity_create(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Create an entity through its Catalog repository, read it back, and reconcile read-side state.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_entity_create`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_entity_create(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying repository creation and service reconciliation.
+        :param command: Command with allowlisted repository name and Mapping data.
+        :return: Reconciled receipt containing repository name, integer entity_id, and required entity readback.
+        """
+        ...
+
+    def catalog_entity_delete(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Require an entity before repository deletion and retain that pre-delete value in the receipt.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_entity_delete`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_entity_delete(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing required entity lookup, deletion, and reconciliation.
+        :param command: Command identifying an allowlisted repository and entity_id,
+            with an optional boolean ``detach``.
+        :return: Reconciled receipt containing repository, entity_id, and the pre-delete entity as deleted.
+        :raises CoreDispatchError: ``detach`` is present but not a boolean.
+        :raises CatalogInUseError: The entity is linked and ``detach`` is not true.
+        """
+        ...
+
+    def catalog_entity_get(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Retrieve one entity through an allowlisted Catalog repository's optional get operation.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_entity_get`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_entity_get(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying the Catalog repository registry.
+        :param query: Query with repository name and required integer entity_id.
+        :return: Repository label and the entity value returned by get, possibly None.
+        """
+        ...
+
+    def catalog_entity_list(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Request a repository-ordered entity page and materialize the returned iterable.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_entity_list`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_entity_list(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing the selected Catalog repository.
+        :param query: Query with repository and optional limit/offset fields.
+        :return: Repository name, entities list, and the bounds passed to list.
+        """
+        ...
+
+    def catalog_entity_match_or_create(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Reuse or create a candidate according to repository policy, then read back and reconcile.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_entity_match_or_create`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_entity_match_or_create(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing matching repositories and post-operation reconciliation.
+        :param command: Command with repository, candidate, optional source/hints, and parent_id when scoped.
+        :return: Reconciled repository/entity_id/entity receipt without a creation-status claim.
+        """
+        ...
+
+    def catalog_entity_update(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Apply a repository-defined entity update, read the resulting entity, and reconcile.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_entity_update`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_entity_update(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime exposing the selected Catalog repository and reconciliation.
+        :param command: Command with repository, entity_id, and Mapping data describing the update.
+        :return: Reconciled repository/entity_id/entity receipt built from post-update readback.
+        """
+        ...
+
+    def catalog_field_write(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Forward a multi-value field write to the cache-aware facade or uncached Catalog.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_field_write`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_field_write(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying the selected field writer and cache-configuration flag.
+        :param command: Command with src_table, dst_column, optional args/kwargs, force_refresh, and destination_owned.
+        :return: Writer result and cache configured/reconciled flags; backend failures propagate.
+        """
+        ...
+
+    def catalog_field_write_one(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Forward one source/destination field pair to the selected cache-aware or Catalog writer.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_field_write_one`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_field_write_one(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying the selected field-write facade.
+        :param command: Command with src_table, dst_column, dst_value, and optional src_id, kwargs, force_refresh, and destination_owned.
+        :return: write_one result and cache configured/reconciled routing flags.
+        :raises CoreDispatchError: If dst_value is absent or request text/kwargs validation fails.
+        """
+        ...
+
+    def catalog_graph_get(self, runtime: CoreRuntime, query: CoreQuery) -> object:
+        """
+        Request a Work-rooted graph with independently supplied descendant limits.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_graph_get`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_graph_get(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing Catalog graph retrieval.
+        :param query: Query with work_id and optional max_expressions, max_manifestations, and max_items.
+        :return: Graph returned by retrieval.graph.for_work, unchanged.
+        :raises AssertionError: If a limit is explicitly None while assertions are enabled.
+        """
+        ...
+
+    def catalog_item_summary(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Copy the Catalog's Item-summary projection into a plain dictionary.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_item_summary`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_item_summary(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime exposing Catalog retrieval projections.
+        :param query: Query containing a required integer item_id.
+        :return: Shallow Item summary with projection-defined fields and nested values.
+        """
+        ...
+
+    def catalog_match(self, runtime: CoreRuntime, query: CoreQuery) -> object:
+        """
+        Obtain a repository's explained candidate-match decision without invoking creation.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_match`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_match(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying the matchable Catalog repository.
+        :param query: Query with repository, Mapping candidate, optional source/hints, and scope-dependent parent_id.
+        :return: Repository's matching decision, including its evidence and ambiguity information.
+        """
+        ...
+
+    def catalog_metadata_attach(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Attach metadata through the WEMI writer and reconcile after the call returns.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_metadata_attach`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_metadata_attach(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime exposing the semantic metadata writer and reconciliation.
+        :param command: Command with WEMI level, entity_id, and Mapping data to attach.
+        :return: Reconciled level/entity_id receipt with attached=True after successful delegation.
+        """
+        ...
+
+    def catalog_metadata_merge(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Preview or apply a WEMI merge through the shared Catalog repair policy.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_metadata_merge`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_metadata_merge(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose Catalog supplies the shared merge owner.
+        :param command: Level, source/target IDs, decisions and preview/apply controls.
+        :return: Complete preview or committed receipt, including conflicts and attribution.
+        """
+        ...
+
+    def catalog_metadata_replace(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Replace metadata according to the WEMI writer's field policy, then reconcile.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_metadata_replace`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_metadata_replace(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying semantic metadata replacement and reconciliation.
+        :param command: Command with WEMI level, entity_id, and Mapping replacement data.
+        :return: Reconciled level/entity_id receipt with replaced=True after the writer returns.
+        """
+        ...
+
+    def catalog_wemi_create(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Delegate creation of a WEMI stack to the semantic writer and reconcile its assigned IDs.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_wemi_create`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_wemi_create(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime exposing the Catalog's semantic WEMI writer.
+        :param command: Command with work, expression, manifestation, optional items, origin, and work_id.
+        :return: Reconciled integer work_id/expression_id/manifestation_id and list of integer item_ids.
+        """
+        ...
+
+    def catalog_wemi_link(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Link two WEMI entities using semantic writer policy and reconcile its receipt.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_wemi_link`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_wemi_link(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying semantic relationship mutation and reconciliation.
+        :param command: Command with parent_level/parent_id, child_level/child_id, and optional primary, priority, and origin.
+        :return: Shallow copy of the writer's link receipt passed through service reconciliation.
+        """
+        ...
+
+    def catalog_wemi_unlink(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Request semantic WEMI unlinking and reconcile the writer's unmodified outcome value.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.catalog_wemi_unlink`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.catalog_wemi_unlink(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing semantic relationship removal and reconciliation.
+        :param command: Command specifying parent_level/parent_id and child_level/child_id.
+        :return: Reconciled endpoint identifiers and writer result as unlinked, without boolean coercion.
+        """
+        ...
+
+    def metadata_get(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Hydrate Item metadata and expose its mapping with optional related and legacy fields.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.metadata_get`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.metadata_get(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose selected read source supplies WEMI metadata.
+        :param query: Query with item_id and optional include_related/include_legacy switches.
+        :return: Shallow dictionary copy of the metadata container's selected mapping.
+        """
+        ...
+
+    def metadata_opf_export(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Hydrate an Item and serialize its metadata to OPF bytes without writing a file.
+
+        See :func:`LiuXin_alpha.core.program_services.catalog_entities.metadata_opf_export`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.metadata_opf_export(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing the metadata hydration read source.
+        :param query: Query with item_id and optional default_lang for OPF serialization.
+        :return: Item ID and serialized OPF content; hydration/serialization errors propagate.
+        """
+        ...
+
+
+class StorageFileHandlers(Protocol):
+    """
+    Require the Store and stored-file methods consumed by their endpoint provider.
+
+    The implementations live in ``program_services.storage_files``; field
+    declarations belong to the provider.
+
+    Example:
+        >>> from LiuXin_alpha.core.program_endpoints import storage_files
+        >>> storage_files.install_queries(implementation, runtime)  # doctest: +SKIP
+    """
+
+    def storage_file_delete(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Delete a managed replica through the library and report whether bytes or registration were removed.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_files.storage_file_delete`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_file_delete(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose library owns managed replica deletion policy.
+        :param command: Command containing a required integer replica_id.
+        :return: Replica ID, combined deleted flag, and the library's detailed deletion report.
+        """
+        ...
+
+    def storage_file_locate(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Locate one managed Asset with an optional Store preference and describe its selected location.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_files.storage_file_locate`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_file_locate(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose library resolves managed Assets and Store preferences.
+        :param query: Query with required asset_id and optional store_uuid selector.
+        :return: Dictionary containing the selected location's labels and best-effort stat fields.
+        """
+        ...
+
+    def storage_file_put(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Decode strict base64 content, add a managed file, and report its resolved replica and location.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_files.storage_file_put`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_file_put(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing library file addition and storage replica resolution.
+        :param command: Command with content_base64 and optional metadata, store_uuid, name, original_name, and media_type.
+        :return: Created asset value, selected replica_id, best-effort location, and decoded content size in bytes.
+        :raises CoreDispatchError: If base64, metadata, or Store selector validation fails.
+        """
+        ...
+
+    def storage_file_read(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Locate a managed Asset and read at most one MiB of complete content.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_files.storage_file_read`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_file_read(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing library location and content-reading operations.
+        :param query: Query with asset_id and optional UUID/exact-name store_uuid preference.
+        :return: Best-effort location record and the library's read_file content value.
+        """
+        ...
+
+    def storage_files_list(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Scan at most 10,000 managed files and return an iteration-ordered page.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_files.storage_files_list`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_files_list(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose library provides iter_files().
+        :param query: Query carrying optional limit and offset page bounds.
+        :return: Raw file/asset values in files, pre-page total_count, limit, and offset.
+        """
+        ...
+
+    def storage_refresh(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Rebuild or extend library storage registration according to truth-tested refresh switches.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_files.storage_refresh`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_refresh(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose library owns Store discovery and refresh lifecycle.
+        :param command: Command with optional startup_on_add, include_offline, clear_existing, and strict switches.
+        :return: Library refresh report and refreshed=True after successful delegation.
+        """
+        ...
+
+    def storage_store_save(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Save a Store row through the library and reconcile the returned administrative receipt.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_files.storage_store_save`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_store_save(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime exposing Store-row persistence and read-side reconciliation.
+        :param command: Command containing a required Mapping store payload.
+        :return: Reconciled receipt containing the library's saved Store-row value.
+        """
+        ...
+
+    def storage_stores_list(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Describe all library Stores in iteration order, optionally refreshing each status.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_files.storage_stores_list`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_stores_list(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose library enumerates configured Stores.
+        :param query: Query with optional truth-tested refresh switch, defaulting to False.
+        :return: Store description list and its count after all descriptions succeed.
+        """
+        ...
+
+
+class CacheHandlers(Protocol):
+    """
+    Require the cache and read-source methods consumed by their endpoint provider.
+
+    The implementations live in ``program_services.cache``; field
+    declarations belong to the provider.
+
+    Example:
+        >>> from LiuXin_alpha.core.program_endpoints import cache
+        >>> cache.install_queries(implementation, runtime)  # doctest: +SKIP
+    """
+
+    def cache_reload(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Reload the configured cache and then describe its current service status.
+
+        See :func:`LiuXin_alpha.core.program_services.cache.cache_reload`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.cache_reload(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing the optional cache and composed service description.
+        :param command: Unused command envelope; no payload fields are consumed.
+        :return: Shallow cache-description dictionary after reload returns.
+        :raises CoreDispatchError: If no cache is configured.
+        """
+        ...
+
+    def cache_status(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Return the cache section of the composed services' description without reloading the cache.
+
+        See :func:`LiuXin_alpha.core.program_services.cache.cache_status`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.cache_status(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose services supply the description mapping.
+        :param query: Unused query envelope; no payload fields are consumed.
+        :return: Shallow cache-description dictionary, including unconfigured-cache status.
+        """
+        ...
+
+    def read_source_refresh(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Ask services to refresh the selected read source and report its resulting type name.
+
+        See :func:`LiuXin_alpha.core.program_services.cache.read_source_refresh`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.read_source_refresh(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose services own read-source refresh and selection.
+        :param command: Unused command envelope; refresh accepts no payload options here.
+        :return: Boolean refreshed outcome and the current read source's class name.
+        """
+        ...
+
+
+class BrowseHandlers(Protocol):
+    """
+    Require the browse and acquisition methods consumed by their endpoint provider.
+
+    The implementations live in ``program_services.browse``; field
+    declarations belong to the provider.
+
+    Example:
+        >>> from LiuXin_alpha.core.program_endpoints import browse
+        >>> browse.install_queries(implementation, runtime)  # doctest: +SKIP
+    """
+
+    def acquisition_cover(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        List directly related image rows as cover candidates with MIME and acquisition-resolution hints.
+
+        See :func:`LiuXin_alpha.core.program_services.browse.acquisition_cover`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.acquisition_cover(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing Work/image relationships and stored-location resolution.
+        :param query: Query with required integer work_id.
+        :return: work_id and cover candidate dictionaries containing image ID, display name, MIME, and resolution.
+        """
+        ...
+
+    def acquisition_formats(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        List a Work's legacy files and managed Replicas, adding a current resolution hint for each resource.
+
+        See :func:`LiuXin_alpha.core.program_services.browse.acquisition_formats`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.acquisition_formats(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime supplying Work/file relationships, managed resource rows, and Store/path resolution.
+        :param query: Query with required integer work_id.
+        :return: work_id and ordered format dictionaries augmented in place with resolution hints or None.
+        """
+        ...
+
+    def acquisition_read(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Resolve one resource and, when marked readable, load its entire content for outer Core wire encoding.
+
+        See :func:`LiuXin_alpha.core.program_services.browse.acquisition_read`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.acquisition_read(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing resource resolution and whole-byte acquisition reads.
+        :param query: Query with normalized supported kind and required integer id.
+        :return: Resource resolution plus raw bytes content; no byte cap or streaming iterator is supplied here.
+        :raises CoreDispatchError: For missing/unknown resources, unreadable resolution, or exhausted acquisition read paths.
+        """
+        ...
+
+    def acquisition_read_range(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Read one bounded byte range of a resolved acquisition resource.
+
+        See :func:`LiuXin_alpha.core.program_services.browse.acquisition_read_range`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.acquisition_read_range(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime resolving the resource and holding the content-reader slots.
+        :param query: Query with kind and id, and optional offset, length (default 1 MiB) and if_version.
+        :return: The resolved resource plus the chunk receipt from ``acquisition_ranges.read_range``.
+        :raises CoreDispatchError: If the resource is unknown, needs a redirect, or every reader is busy.
+        """
+        ...
+
+    def acquisition_resolve(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Normalize kind/ID, require the resource row, and return its redirect/Core/unavailable delivery hint.
+
+        See :func:`LiuXin_alpha.core.program_services.browse.acquisition_resolve`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.acquisition_resolve(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing resource-row lookup and Store/local-path resolution.
+        :param query: Query with kind (legacy-file/image/replica, stripped/lowercased) and required integer id.
+        :return: Resource identity/name and delivery/readable fields, plus location or Store/key details when applicable.
+        :raises CoreDispatchError: For unknown kinds or acquisition_not_found when the row/lookup capability is absent.
+        """
+        ...
+
+    def browse_categories(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Return category counts and their authoritative entity-table selections.
+
+        See :func:`LiuXin_alpha.core.program_services.browse.browse_categories`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.browse_categories(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose read source supplies the category tables and counts.
+        :param query: Query with an optional category name selecting one category.
+        :return: Category counts with each category's authoritative entity-table selection.
+        """
+        ...
+
+    def browse_category_items(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Page fully projected Works or category entities after reading, counting relationships, and sorting in memory.
+
+        See :func:`LiuXin_alpha.core.program_services.browse.browse_category_items`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.browse_category_items(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing full category/Work reads, relationship counts, and summary projection.
+        :param query: Query with required category (all/newest/authors/tags/series), optional limit/offset/sort, and boolean ascending.
+        :return: Category, paged records, full projected total_count, normalized pagination, and end-of-result complete flag.
+        :raises CoreDispatchError: If the stripped/lowercased category token is unknown; conversion/backend failures may also propagate.
+        """
+        ...
+
+    def browse_work(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Project one Work with nonempty related-table rows, associated Item IDs, and unresolved file/Replica listings.
+
+        See :func:`LiuXin_alpha.core.program_services.browse.browse_work`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.browse_work(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing Work lookup, relationship introspection, and legacy/managed file metadata.
+        :param query: Query with required integer work_id, excluding None/bool.
+        :return: work=None alone for absence; otherwise work summary, related mapping, sorted Item IDs, and format listings.
+        """
+        ...
+
+    def browse_works(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Page Work summaries selected by category identity and raw-row text, then sorted by title or numeric ID.
+
+        See :func:`LiuXin_alpha.core.program_services.browse.browse_works`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.browse_works(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing Work/category reads, relationship lookup, and summary projection.
+        :param query: Query with optional category/category_id/text/sort/ascending and int-coerced limit/offset (defaults 100/0, clamped to 0..1,000/nonnegative).
+        :return: Paged Work records, full post-text-filter count, pagination values, and end-of-result complete flag.
+        :raises CoreDispatchError: For unknown category or invalid required entity ID; lower-level read/conversion errors propagate.
+        """
+        ...
+
+
 class ProgramEndpointHandlers(
     PluginPreferenceHandlers,
     PluginHandlers,
@@ -2453,6 +3572,11 @@ class ProgramEndpointHandlers(
     SystemJobsHandlers,
     DatabaseSemanticsHandlers,
     StorageGraphHandlers,
+    RowHandlers,
+    CatalogEntityHandlers,
+    StorageFileHandlers,
+    CacheHandlers,
+    BrowseHandlers,
     Protocol,
 ):
     """

@@ -15,6 +15,21 @@ from LiuXin_alpha.core.program_endpoints.backup_maintenance import (
 from LiuXin_alpha.core.program_endpoints.backup_maintenance import (
     install_queries as install_backup_maintenance_queries,
 )
+from LiuXin_alpha.core.program_endpoints.browse import (
+    install_queries as install_browse_queries,
+)
+from LiuXin_alpha.core.program_endpoints.cache import (
+    install_commands as install_cache_commands,
+)
+from LiuXin_alpha.core.program_endpoints.cache import (
+    install_queries as install_cache_queries,
+)
+from LiuXin_alpha.core.program_endpoints.catalog_entities import (
+    install_commands as install_catalog_entities_commands,
+)
+from LiuXin_alpha.core.program_endpoints.catalog_entities import (
+    install_queries as install_catalog_entities_queries,
+)
 from LiuXin_alpha.core.program_endpoints.catalog_search import (
     install_commands as install_catalog_search_commands,
 )
@@ -65,11 +80,23 @@ from LiuXin_alpha.core.program_endpoints.providers import (
 from LiuXin_alpha.core.program_endpoints.providers import (
     install_queries as install_provider_queries,
 )
+from LiuXin_alpha.core.program_endpoints.rows import (
+    install_commands as install_rows_commands,
+)
+from LiuXin_alpha.core.program_endpoints.rows import (
+    install_queries as install_rows_queries,
+)
 from LiuXin_alpha.core.program_endpoints.storage import (
     install_commands as install_storage_commands,
 )
 from LiuXin_alpha.core.program_endpoints.storage import (
     install_queries as install_storage_queries,
+)
+from LiuXin_alpha.core.program_endpoints.storage_files import (
+    install_commands as install_storage_files_commands,
+)
+from LiuXin_alpha.core.program_endpoints.storage_files import (
+    install_queries as install_storage_files_queries,
 )
 from LiuXin_alpha.core.program_endpoints.storage_graph import (
     install_commands as install_storage_graph_commands,
@@ -97,6 +124,11 @@ _QUERY_PROVIDERS = (
     install_backup_maintenance_queries,
     install_database_semantics_queries,
     install_storage_graph_queries,
+    install_rows_queries,
+    install_catalog_entities_queries,
+    install_storage_files_queries,
+    install_cache_queries,
+    install_browse_queries,
 )
 _COMMAND_PROVIDERS = (
     install_preference_commands,
@@ -111,6 +143,10 @@ _COMMAND_PROVIDERS = (
     install_backup_maintenance_commands,
     install_database_semantics_commands,
     install_storage_graph_commands,
+    install_rows_commands,
+    install_catalog_entities_commands,
+    install_storage_files_commands,
+    install_cache_commands,
 )
 
 
@@ -120,8 +156,10 @@ def install_program_endpoints(
     """
     Register all query families, then all command families, using the supplied handler facade.
 
-    Queries begin with external Providers, followed by the existing system/jobs,
-    database/schema, native fields, catalog/search, storage and workflow families. Errors propagate and
+    Queries begin with external Providers, followed by the system/jobs,
+    database/schema, native fields, catalog/search, storage, workflow, database
+    semantics, storage graph, row, Catalog entity, stored-file, cache and browse
+    families. Errors propagate and
     leave earlier registrations intact; duplicate-name policy belongs to runtime.
 
     Example:

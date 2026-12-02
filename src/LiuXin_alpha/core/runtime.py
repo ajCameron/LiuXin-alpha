@@ -603,15 +603,14 @@ class CoreRuntime(CoreAPI):
             remote_capabilities=("admin",),
             serialized=False,
         )
-        from LiuXin_alpha.core.application_api import install_application_api
+        from LiuXin_alpha.core.program_services.native_metadata import (
+            install as install_native_metadata,
+        )
 
-        self._application_api = install_application_api(self)
+        install_native_metadata(self)
         from LiuXin_alpha.core.program_api import install_program_api
 
         self._program_api = install_program_api(self)
-        from LiuXin_alpha.core.browse_api import install_browse_api
-
-        self._browse_api = install_browse_api(self)
         from LiuXin_alpha.core.command_recovery import install as install_recovery
 
         install_recovery(self)

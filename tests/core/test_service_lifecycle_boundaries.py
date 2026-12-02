@@ -186,7 +186,7 @@ def test_failed_direct_runtime_install_closes_constructed_cache(monkeypatch):
     cache = cache_for(database)
     monkeypatch.setattr("LiuXin_alpha.caches.cache.create_cache", lambda *a, **k: cache)
     monkeypatch.setattr(
-        "LiuXin_alpha.core.application_api.install_application_api",
+        "LiuXin_alpha.core.program_services.native_metadata.install",
         Mock(side_effect=RuntimeError("endpoint install failed")),
     )
     manager = Mock()
@@ -283,7 +283,7 @@ def test_runtime_startup_failure_preserves_borrowed_services(monkeypatch):
     cache = cache_for(database)
     library = SimpleNamespace(database=database, close=Mock())
     monkeypatch.setattr(
-        "LiuXin_alpha.core.application_api.install_application_api",
+        "LiuXin_alpha.core.program_services.native_metadata.install",
         Mock(side_effect=RuntimeError("endpoint install failed")),
     )
     with pytest.raises(RuntimeError, match="endpoint install failed"):
