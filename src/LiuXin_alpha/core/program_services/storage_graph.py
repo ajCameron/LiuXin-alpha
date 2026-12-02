@@ -17,7 +17,7 @@ backend-native at this boundary.
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, cast
 
 from LiuXin_alpha.core.errors import CoreDispatchError
@@ -169,6 +169,11 @@ _RESOURCE_SPECS = tuple(
 
 
 _RESOURCES = {spec.name: spec for spec in _RESOURCE_SPECS}
+
+type _ReplicaReader = Callable[
+    [Iterable[int]], Mapping[int, Sequence[Mapping[str, Any]]]
+]
+"""Grouped Replica reader: Asset IDs to their Replica rows or per-Store counts."""
 
 
 def _spec(payload: Mapping[str, Any]) -> _ResourceSpec:
@@ -488,7 +493,9 @@ def storage_resource_list(
     limit = max(0, min(integer_value(payload.get("limit", 100), "limit"), 10_000))
     offset = max(0, integer_value(payload.get("offset", 0), "offset"))
     macros = _macros(runtime)
-    page_reader = getattr(macros, "get_rows_page", None)
+    page_reader: Callable[..., tuple[Sequence[Mapping[str, Any]], bool]] | None = (
+        getattr(macros, "get_rows_page", None)
+    )
     if callable(page_reader):
         selected, complete = page_reader(
             spec.table,
@@ -624,7 +631,7 @@ def _assess(runtime: CoreRuntime, asset_id: int) -> dict[str, Any]:
             code="storage_asset_not_found",
             details={"asset_id": asset_id},
         )
-    counter = getattr(
+    counter: _ReplicaReader | None = getattr(
         getattr(runtime.database, "metadata_sql", None),
         "count_asset_replicas_for_assets",
         None,
@@ -632,7 +639,7 @@ def _assess(runtime: CoreRuntime, asset_id: int) -> dict[str, Any]:
     grouped = callable(counter)
     replicas = (
         counter([asset_id])[asset_id]
-        if grouped
+        if counter is not None and grouped
         else macros.get_rows(
             "asset_replicas",
             where={"asset_replica_digital_asset_id": asset_id},
@@ -670,7 +677,7 @@ def _assess(runtime: CoreRuntime, asset_id: int) -> dict[str, Any]:
 
 def _assess_rows(
     asset: Mapping[str, Any],
-    replicas: tuple[Mapping[str, Any], ...],
+    replicas: Sequence[Mapping[str, Any]],
     replication_policy: Mapping[str, Any] | None,
     backup_policy: Mapping[str, Any] | None,
     *,
@@ -698,7 +705,7 @@ def _assess_rows(
         if str(row.get("asset_replica_mode") or "") in {"backup", "archive"}
     ]
 
-    def count(rows):
+    def count(rows: Sequence[Mapping[str, Any]]) -> int:
         return sum(int(row["row_count"]) for row in rows) if grouped else len(rows)
 
     total_count, healthy_count = count(replicas), count(healthy)
@@ -887,10 +894,19 @@ def storage_policy_violations(
         order_by=("digital_asset_id",),
     )
     sql = getattr(runtime.database, "metadata_sql", None)
-    counter = getattr(sql, "count_asset_replicas_for_assets", None)
+    counter: _ReplicaReader | None = getattr(
+        sql, "count_asset_replicas_for_assets", None
+    )
     grouped = callable(counter)
+    replicas: Mapping[int, Sequence[Mapping[str, Any]]] = {}
+    replication: Mapping[int, Mapping[str, Any]] = {}
+    backup: Mapping[int, Mapping[str, Any]] = {}
     if sql is not None:
-        replica_reader = counter if grouped else sql.get_asset_replicas_for_assets
+        replica_reader: _ReplicaReader = (
+            counter
+            if counter is not None and grouped
+            else sql.get_asset_replicas_for_assets
+        )
         replicas = replica_reader(int(asset["digital_asset_id"]) for asset in assets)
         replication = sql.get_replication_policies_by_ids(
             asset["digital_asset_replication_policy_id"]
