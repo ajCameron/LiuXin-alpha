@@ -18,12 +18,6 @@ from typing import TYPE_CHECKING, Any, cast
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.core.payloads import boolean, integer_value
 from LiuXin_alpha.core.payloads import required_int as _required_int
-from LiuXin_alpha.core.program_services.payloads import _payload
-from LiuXin_alpha.core.program_services.row_queries import rows_query
-from LiuXin_alpha.core.queries import CoreQuery
-
-if TYPE_CHECKING:
-    from LiuXin_alpha.core.runtime import CoreRuntime
 from LiuXin_alpha.core.program_services.browse_rows import (
     all_rows,
     get_row,
@@ -33,7 +27,13 @@ from LiuXin_alpha.core.program_services.browse_rows import (
     table_id_column,
     table_names,
 )
+from LiuXin_alpha.core.program_services.payloads import _payload
+from LiuXin_alpha.core.program_services.row_queries import rows_query
 from LiuXin_alpha.core.program_services.work_files import work_files, work_item_ids
+from LiuXin_alpha.core.queries import CoreQuery
+
+if TYPE_CHECKING:
+    from LiuXin_alpha.core.runtime import CoreRuntime
 
 _CATEGORY_TABLES: dict[str, tuple[str, ...]] = {
     "authors": ("agents", "human_agents", "org_agents"),

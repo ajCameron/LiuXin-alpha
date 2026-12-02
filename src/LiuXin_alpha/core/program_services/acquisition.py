@@ -18,17 +18,17 @@ from urllib.parse import urljoin
 
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.core.payloads import required_int as _required_int
-from LiuXin_alpha.core.program_services.payloads import _payload
-from LiuXin_alpha.core.queries import CoreQuery
-
-if TYPE_CHECKING:
-    from LiuXin_alpha.core.runtime import CoreRuntime
 from LiuXin_alpha.core.program_services.browse_rows import (
     get_row,
     primary_text,
     related_rows,
 )
+from LiuXin_alpha.core.program_services.payloads import _payload
 from LiuXin_alpha.core.program_services.work_files import legacy_file_record, work_files
+from LiuXin_alpha.core.queries import CoreQuery
+
+if TYPE_CHECKING:
+    from LiuXin_alpha.core.runtime import CoreRuntime
 
 
 def _store_row(

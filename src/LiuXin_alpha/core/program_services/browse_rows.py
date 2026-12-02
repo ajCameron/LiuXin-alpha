@@ -195,6 +195,91 @@ def search_rows(
     return [row for row in all_rows(runtime, table) if row.get(column) == value]
 
 
+def _ranked_candidates(
+    runtime: CoreRuntime, row: Mapping[str, Any]
+) -> list[tuple[int, str, Any]]:
+    """
+    Rank the tables whose shortest ID-like heading has a value in a row mapping.
+
+    A table ranks higher the more row keys start with its singular prefix; ties
+    fall back to reverse table-name order once sorted. Heading lookup failures
+    and tables without an ID-like heading are skipped.
+
+    Example:
+        >>> ranked = _ranked_candidates(runtime, {"work_id": 7, "work_title": "A"})  # doctest: +SKIP
+
+
+    :param runtime: Runtime whose read source lists tables and their column headings.
+    :param row: Source mapping whose key/ID patterns may identify a richer database row.
+    :return: Unsorted (rank, table, row ID) candidates.
+    """
+    ranked: list[tuple[int, str, Any]] = []
+    heading_getter = getattr(
+        runtime.services.read_source,
+        "get_column_headings",
+        None,
+    )
+    for candidate in table_names(runtime):
+        try:
+            headings = (
+                {
+                    str(value)
+                    for value in cast(
+                        Iterable[object],
+                        heading_getter(candidate),
+                    )
+                }
+                if callable(heading_getter)
+                else set()
+            )
+        except Exception:
+            headings = set()
+        id_candidates = sorted(
+            (value for value in headings if value == "id" or value.endswith("_id")),
+            key=len,
+        )
+        if not id_candidates:
+            continue
+        id_column = id_candidates[0]
+        row_id = row.get(id_column)
+        if row_id is None:
+            continue
+        prefix = candidate.rstrip("s") + "_"
+        rank = sum(1 for key in row if str(key).startswith(prefix))
+        ranked.append((rank, candidate, row_id))
+    return ranked
+
+
+def _database_row(runtime: CoreRuntime, row: Mapping[str, Any]) -> Any:
+    """
+    Reconstruct the database row a mapping came from, or return the mapping itself.
+
+    Candidates are tried best-ranked first; a lookup failure or a missing row moves
+    on to the next. Without a database get_row_from_id, nothing is tried.
+
+    Example:
+        >>> target = _database_row(runtime, {"work_id": 7})  # doctest: +SKIP
+
+
+    :param runtime: Runtime whose database may look rows up by ID.
+    :param row: Source mapping whose key/ID patterns may identify a richer database row.
+    :return: The first database row found, or the original mapping.
+    """
+    getter = getattr(runtime.database, "get_row_from_id", None)
+    if not callable(getter):
+        return row
+    for _rank, candidate, row_id in sorted(
+        _ranked_candidates(runtime, row), reverse=True
+    ):
+        try:
+            candidate_row = getter(candidate, int(row_id))
+        except Exception:
+            continue
+        if candidate_row is not None:
+            return candidate_row
+    return row
+
+
 def related_rows(
     runtime: CoreRuntime,
     row: Mapping[str, Any],
@@ -225,51 +310,7 @@ def related_rows(
     )
     if not callable(method):
         return []
-    target: Any = row
-    getter = getattr(runtime.database, "get_row_from_id", None)
-    if callable(getter):
-        ranked: list[tuple[int, str, Any]] = []
-        heading_getter = getattr(
-            runtime.services.read_source,
-            "get_column_headings",
-            None,
-        )
-        for candidate in table_names(runtime):
-            try:
-                headings = (
-                    {
-                        str(value)
-                        for value in cast(
-                            Iterable[object],
-                            heading_getter(candidate),
-                        )
-                    }
-                    if callable(heading_getter)
-                    else set()
-                )
-            except Exception:
-                headings = set()
-            id_candidates = sorted(
-                (value for value in headings if value == "id" or value.endswith("_id")),
-                key=len,
-            )
-            if not id_candidates:
-                continue
-            id_column = id_candidates[0]
-            row_id = row.get(id_column)
-            if row_id is None:
-                continue
-            prefix = candidate.rstrip("s") + "_"
-            rank = sum(1 for key in row if str(key).startswith(prefix))
-            ranked.append((rank, candidate, row_id))
-        for _rank, candidate, row_id in sorted(ranked, reverse=True):
-            try:
-                candidate_row = getter(candidate, int(row_id))
-            except Exception:
-                continue
-            if candidate_row is not None:
-                target = candidate_row
-                break
+    target = _database_row(runtime, row)
     try:
         rows = method(target_row=target, secondary_table=table)
     except Exception:

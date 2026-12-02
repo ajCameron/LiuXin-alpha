@@ -21,12 +21,12 @@ from LiuXin_alpha.core.program_services.payloads import (
     _mapping,
     _payload,
 )
+from LiuXin_alpha.core.program_services.rows import row_record
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.commands import CoreCommand
     from LiuXin_alpha.core.queries import CoreQuery
     from LiuXin_alpha.core.runtime import CoreRuntime
-from LiuXin_alpha.core.program_services.rows import row_record
 
 
 def admin_row_delete_impact(

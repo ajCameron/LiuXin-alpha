@@ -15,13 +15,14 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-if TYPE_CHECKING:
-    from LiuXin_alpha.core.runtime import CoreRuntime
 from LiuXin_alpha.core.program_services.browse_rows import (
     related_rows,
     search_rows,
     table_id_column,
 )
+
+if TYPE_CHECKING:
+    from LiuXin_alpha.core.runtime import CoreRuntime
 
 
 def work_item_ids(
@@ -119,6 +120,94 @@ def legacy_file_record(row: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _add_asset_replicas(
+    macros: Any,
+    results: list[dict[str, Any]],
+    seen_replicas: set[int],
+    asset_id: Any,
+    *,
+    item_id: int,
+    composite_id: Any = None,
+    member_sequence: Any = None,
+) -> None:
+    """
+    Append previously unseen Replicas for one linked Asset, using the first observed relationship context.
+
+    None or absent Assets add nothing. Replica IDs are marked seen before
+    listing fields are built. Name/extension/MIME use stored values and filename
+    fallbacks; zero observed size falls back to Asset size. Exceptions propagate
+    and can leave results partially populated.
+
+    Example:
+        >>> _add_asset_replicas(macros, [], set(), 7, item_id=3, composite_id=2, member_sequence=0)  # doctest: +SKIP
+
+
+    :param macros: Portable macro owner providing get_row and get_rows.
+    :param results: Replica listings collected so far, extended in place.
+    :param seen_replicas: Replica IDs already listed, extended in place.
+    :param asset_id: Asset lookup identity; None skips the operation.
+    :param item_id: Originating Item identity attached to every newly appended Replica listing.
+    :param composite_id: Optional Composite Digital Asset context, omitted for direct Item links.
+    :param member_sequence: Optional stored member sequence copied to the listing, not used to sort it.
+    :return: None after extending results and seen_replicas.
+    """
+    if asset_id is None:
+        return
+    asset = macros.get_row(
+        "digital_assets",
+        asset_id,
+        id_column="digital_asset_id",
+    )
+    if asset is None:
+        return
+    replicas = macros.get_rows(
+        "asset_replicas",
+        where={"asset_replica_digital_asset_id": asset_id},
+        order_by=("asset_replica_id",),
+    )
+    for replica in replicas:
+        replica_id = int(replica["asset_replica_id"])
+        if replica_id in seen_replicas:
+            continue
+        seen_replicas.add(replica_id)
+        name = str(
+            replica.get("asset_replica_name")
+            or asset.get("digital_asset_name")
+            or replica.get("asset_replica_storage_key")
+            or "asset.bin"
+        )
+        extension = str(
+            replica.get("asset_replica_extension")
+            or asset.get("digital_asset_extension")
+            or Path(name).suffix.lstrip(".")
+            or ""
+        ).lower()
+        results.append(
+            {
+                "kind": "replica",
+                "id": replica_id,
+                "asset_id": asset_id,
+                "composite_id": composite_id,
+                "member_sequence": member_sequence,
+                "item_id": item_id,
+                "name": name,
+                "extension": extension,
+                "mime_type": (
+                    asset.get("digital_asset_mime_type")
+                    or mimetypes.guess_type(name)[0]
+                    or "application/octet-stream"
+                ),
+                "size": (
+                    replica.get("asset_replica_observed_size_bytes")
+                    or asset.get("digital_asset_size_bytes")
+                ),
+                "store_id": replica.get("asset_replica_store_id"),
+                "storage_key": replica.get("asset_replica_storage_key"),
+                "mode": replica.get("asset_replica_mode"),
+            }
+        )
+
+
 def _asset_records(
     runtime: CoreRuntime,
     item_ids: Iterable[int],
@@ -146,87 +235,6 @@ def _asset_records(
     results: list[dict[str, Any]] = []
     seen_replicas: set[int] = set()
 
-    def add_asset(
-        asset_id: Any,
-        *,
-        item_id: int,
-        composite_id: Any = None,
-        member_sequence: Any = None,
-    ) -> None:
-        """
-        Append previously unseen Replicas for one linked Asset, using the first observed relationship context.
-
-        None or absent Assets add nothing. Replica IDs are marked seen before
-        listing fields are built. Name/extension/MIME use stored values and filename
-        fallbacks; zero observed size falls back to Asset size. Exceptions propagate
-        and can leave the enclosing accumulator partially populated.
-
-        Example:
-            >>> add_asset(7, item_id=3, composite_id=2, member_sequence=0)  # doctest: +SKIP
-
-
-        :param asset_id: Asset lookup identity; None skips the operation.
-        :param item_id: Originating Item identity attached to every newly appended Replica listing.
-        :param composite_id: Optional Composite Digital Asset context, omitted for direct Item links.
-        :param member_sequence: Optional stored member sequence copied to the listing, not used to sort it.
-        :return: None after extending the enclosing results and seen-ID collections.
-        """
-        if asset_id is None:
-            return
-        asset = macros.get_row(
-            "digital_assets",
-            asset_id,
-            id_column="digital_asset_id",
-        )
-        if asset is None:
-            return
-        replicas = macros.get_rows(
-            "asset_replicas",
-            where={"asset_replica_digital_asset_id": asset_id},
-            order_by=("asset_replica_id",),
-        )
-        for replica in replicas:
-            replica_id = int(replica["asset_replica_id"])
-            if replica_id in seen_replicas:
-                continue
-            seen_replicas.add(replica_id)
-            name = str(
-                replica.get("asset_replica_name")
-                or asset.get("digital_asset_name")
-                or replica.get("asset_replica_storage_key")
-                or "asset.bin"
-            )
-            extension = str(
-                replica.get("asset_replica_extension")
-                or asset.get("digital_asset_extension")
-                or Path(name).suffix.lstrip(".")
-                or ""
-            ).lower()
-            results.append(
-                {
-                    "kind": "replica",
-                    "id": replica_id,
-                    "asset_id": asset_id,
-                    "composite_id": composite_id,
-                    "member_sequence": member_sequence,
-                    "item_id": item_id,
-                    "name": name,
-                    "extension": extension,
-                    "mime_type": (
-                        asset.get("digital_asset_mime_type")
-                        or mimetypes.guess_type(name)[0]
-                        or "application/octet-stream"
-                    ),
-                    "size": (
-                        replica.get("asset_replica_observed_size_bytes")
-                        or asset.get("digital_asset_size_bytes")
-                    ),
-                    "store_id": replica.get("asset_replica_store_id"),
-                    "storage_key": replica.get("asset_replica_storage_key"),
-                    "mode": replica.get("asset_replica_mode"),
-                }
-            )
-
     for item_id in item_ids:
         links = macros.get_rows(
             "digital_asset_item_links",
@@ -234,7 +242,10 @@ def _asset_records(
             order_by=("digital_asset_item_link_id",),
         )
         for link in links:
-            add_asset(
+            _add_asset_replicas(
+                macros,
+                results,
+                seen_replicas,
                 link.get("digital_asset_item_link_digital_asset_id"),
                 item_id=item_id,
             )
@@ -259,7 +270,10 @@ def _asset_records(
                 order_by=("composite_digital_asset_digital_asset_link_id",),
             )
             for member in members:
-                add_asset(
+                _add_asset_replicas(
+                    macros,
+                    results,
+                    seen_replicas,
                     member.get(
                         "composite_digital_asset_digital_asset_link_digital_asset_id"
                     ),
