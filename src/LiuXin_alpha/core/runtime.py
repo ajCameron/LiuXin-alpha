@@ -69,12 +69,12 @@ if TYPE_CHECKING:
     from LiuXin_alpha.caches.field_metadata import FieldMetadata
     from LiuXin_alpha.catalog.api.retrieval.hydration import MetadataReadSourceAPI
     from LiuXin_alpha.catalog.catalog import Catalog
+    from LiuXin_alpha.core.collaborators import CoreLibrary
     from LiuXin_alpha.core.durable_jobs import DurableJobService
     from LiuXin_alpha.core.library_services import LibraryServices
+    from LiuXin_alpha.databases.api.database_api import DatabaseAPI
     from LiuXin_alpha.databases.api.maintenance_api import DatabaseMaintainerAPI
-    from LiuXin_alpha.databases.database import Database
     from LiuXin_alpha.databases.dbprefs import DBPrefs
-    from LiuXin_alpha.library import Library
     from LiuXin_alpha.plugins.management.service import PluginManager
     from LiuXin_alpha.plugins.preferences.schema import PreferenceDeclaration
 
@@ -122,7 +122,7 @@ class CoreRuntime(CoreAPI):
     def __init__(
         self,
         *,
-        library: Library,
+        library: CoreLibrary,
         core_uuid: str | None = None,
         core_version: str = "2.0.0",
         api_version: str = "2.0",
@@ -655,7 +655,7 @@ class CoreRuntime(CoreAPI):
         return self._api_version
 
     @property
-    def library(self) -> Library:
+    def library(self) -> CoreLibrary:
         """
         Expose the hosted library reference directly to in-process callers.
 
@@ -694,7 +694,7 @@ class CoreRuntime(CoreAPI):
         return self._providers
 
     @property
-    def database(self) -> Database:
+    def database(self) -> DatabaseAPI:
         """
         Return the canonical database selected by CoreServices, which may be borrowed rather than owned.
 
