@@ -17,9 +17,9 @@ import pytest
 
 from LiuXin_alpha.core import CoreCommand, CoreQuery
 from LiuXin_alpha.core import browse_api as browse
-from LiuXin_alpha.core import database_semantics_api as trees
 from LiuXin_alpha.core import storage_graph_api as graph
 from LiuXin_alpha.core.errors import CoreDispatchError
+from LiuXin_alpha.core.program_services import database_semantics as trees
 
 
 def _tree_runtime(rows: dict[int, dict[str, int | None]]) -> SimpleNamespace:
@@ -146,9 +146,7 @@ def test_tree_walk_lineage_and_search_have_distinct_ordering() -> None:
     query = CoreQuery(
         "tree.search", {"table": "nodes", "row_id": 1, "row_ids": [4, 1, 4, 99]}
     )
-    assert trees.CoreDatabaseSemanticsAPI.tree_search(runtime, query) == {
-        "row_ids": [1, 4]
-    }
+    assert trees.tree_search(runtime, query) == {"row_ids": [1, 4]}
 
 
 def test_tree_walk_and_lineage_reject_repeated_ids() -> None:
@@ -188,7 +186,7 @@ def test_tree_nest_validates_all_children_and_retains_duplicates() -> None:
         "tree.nest", {"table": "nodes", "parent_id": 1, "child_ids": [2, 99]}
     )
     with pytest.raises(CoreDispatchError) as caught:
-        trees.CoreDatabaseSemanticsAPI.tree_nest(runtime, command)
+        trees.tree_nest(runtime, command)
     assert caught.value.code == "row_not_found"
     runtime.database.macros.update_row.assert_not_called()
     runtime.database.macros.transaction.assert_called_once_with(serialized=True)
@@ -196,7 +194,7 @@ def test_tree_nest_validates_all_children_and_retains_duplicates() -> None:
     command = CoreCommand(
         "tree.nest", {"table": "nodes", "parent_id": 1, "child_ids": [2, 2]}
     )
-    result = trees.CoreDatabaseSemanticsAPI.tree_nest(runtime, command)
+    result = trees.tree_nest(runtime, command)
     assert runtime.database.macros.transaction.call_count == 2
     runtime.database.macros.transaction.assert_called_with(serialized=True)
     assert result["child_ids"] == [2, 2]
@@ -223,7 +221,7 @@ def test_tree_delete_requires_literal_true(confirmation: object) -> None:
         "tree.delete", {"table": "nodes", "row_id": 1, "confirm": confirmation}
     )
     with pytest.raises(CoreDispatchError) as caught:
-        trees.CoreDatabaseSemanticsAPI.tree_delete(runtime, command)
+        trees.tree_delete(runtime, command)
     assert caught.value.code == "confirmation_required"
     runtime.database.macros.get_row.assert_not_called()
     runtime.database.macros.delete_row.assert_not_called()
@@ -244,7 +242,7 @@ def test_tree_delete_counts_reverse_breadth_first_attempts() -> None:
     command = CoreCommand(
         "tree.delete", {"table": "nodes", "row_id": 1, "confirm": True}
     )
-    result = trees.CoreDatabaseSemanticsAPI.tree_delete(runtime, command)
+    result = trees.tree_delete(runtime, command)
     assert [
         call.args[1] for call in runtime.database.macros.delete_row.call_args_list
     ] == [4, 3, 2, 1]
@@ -260,7 +258,7 @@ def test_tree_root_and_array_ids_require_integers(value) -> None:
         "tree.search", {"table": "nodes", "row_id": 1, "row_ids": [value]}
     )
     with pytest.raises(CoreDispatchError) as array:
-        trees.CoreDatabaseSemanticsAPI.tree_search(_branching_runtime(), query)
+        trees.tree_search(_branching_runtime(), query)
     assert scalar.value.code == array.value.code == "invalid_payload"
 
 

@@ -40,6 +40,12 @@ from LiuXin_alpha.core.program_endpoints.database_schema import (
 from LiuXin_alpha.core.program_endpoints.database_schema import (
     install_queries as install_database_schema_queries,
 )
+from LiuXin_alpha.core.program_endpoints.database_semantics import (
+    install_commands as install_database_semantics_commands,
+)
+from LiuXin_alpha.core.program_endpoints.database_semantics import (
+    install_queries as install_database_semantics_queries,
+)
 from LiuXin_alpha.core.program_endpoints.handlers import ProgramEndpointHandlers
 from LiuXin_alpha.core.program_endpoints.plugin_preferences import (
     install_commands as install_preference_commands,
@@ -83,6 +89,7 @@ _QUERY_PROVIDERS = (
     install_storage_queries,
     install_content_workflows_queries,
     install_backup_maintenance_queries,
+    install_database_semantics_queries,
 )
 _COMMAND_PROVIDERS = (
     install_preference_commands,
@@ -95,6 +102,7 @@ _COMMAND_PROVIDERS = (
     install_storage_commands,
     install_content_workflows_commands,
     install_backup_maintenance_commands,
+    install_database_semantics_commands,
 )
 
 

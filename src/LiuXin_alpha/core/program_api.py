@@ -20,6 +20,7 @@ from LiuXin_alpha.core.program_services import (
     conversion,
     custom_fields,
     database,
+    database_semantics,
     discovery,
     ingest,
     maintenance,
@@ -366,6 +367,22 @@ class CoreProgramAPI:
     maintenance_duplicates_find = staticmethod(maintenance.maintenance_duplicates_find)
     maintenance_run = staticmethod(maintenance.maintenance_run)
     maintenance_merge = staticmethod(maintenance.maintenance_merge)
+
+    schema_identities_audit = staticmethod(database_semantics.schema_identities_audit)
+    schema_identities_list = staticmethod(database_semantics.schema_identities_list)
+    schema_identities_migrate = staticmethod(
+        database_semantics.schema_identities_migrate
+    )
+    schema_identity_derive = staticmethod(database_semantics.schema_identity_derive)
+    schema_identity_get = staticmethod(database_semantics.schema_identity_get)
+    schema_identity_resolve = staticmethod(database_semantics.schema_identity_resolve)
+    tree_children = staticmethod(database_semantics.tree_children)
+    tree_delete = staticmethod(database_semantics.tree_delete)
+    tree_lineage = staticmethod(database_semantics.tree_lineage)
+    tree_nest = staticmethod(database_semantics.tree_nest)
+    tree_root = staticmethod(database_semantics.tree_root)
+    tree_search = staticmethod(database_semantics.tree_search)
+    tree_walk = staticmethod(database_semantics.tree_walk)
 
 
 def install_program_api(runtime: CoreRuntime) -> CoreProgramAPI:

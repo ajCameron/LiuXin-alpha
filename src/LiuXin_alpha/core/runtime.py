@@ -615,11 +615,6 @@ class CoreRuntime(CoreAPI):
         from LiuXin_alpha.core.browse_api import install_browse_api
 
         self._browse_api = install_browse_api(self)
-        from LiuXin_alpha.core.database_semantics_api import (
-            install_database_semantics_api,
-        )
-
-        self._database_semantics_api = install_database_semantics_api(self)
         from LiuXin_alpha.core.command_recovery import install as install_recovery
 
         install_recovery(self)

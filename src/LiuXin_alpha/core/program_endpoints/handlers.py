@@ -1950,6 +1950,271 @@ class PluginPreferenceHandlers(Protocol):
         ...
 
 
+class DatabaseSemanticsHandlers(Protocol):
+    """
+    Require the normalized-identity and tree methods consumed by their endpoint provider.
+
+    The implementations live in ``program_services.database_semantics``; field
+    declarations belong to the provider.
+
+    Example:
+        >>> from LiuXin_alpha.core.program_endpoints import database_semantics
+        >>> database_semantics.install_queries(implementation, runtime)  # doctest: +SKIP
+    """
+
+    def schema_identities_audit(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Request the database's normalized-identity audit and project its report without invoking migration.
+
+        See :func:`LiuXin_alpha.core.program_services.database_semantics.schema_identities_audit`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.schema_identities_audit(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose database supplies audit_normalized_identities.
+        :param query: Query envelope, ignored; auditing options are not forwarded.
+        :return: report containing the projected audit result; audit scope and diagnostics belong to the database.
+        """
+        ...
+
+    def schema_identities_list(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Enumerate the database's normalized-identity declarations and project them into basic containers.
+
+        See :func:`LiuXin_alpha.core.program_services.database_semantics.schema_identities_list`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.schema_identities_list(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose database provides iter_normalized_identity_specs.
+        :param query: Query envelope, ignored; no payload fields are consumed or validated.
+        :return: identities list in database iteration order, with each declaration passed through _plain.
+        :raises CoreDispatchError: If the database lacks the required callable.
+        """
+        ...
+
+    def schema_identities_migrate(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Invoke normalized-identity migration and reconcile the service cache after projecting its report.
+
+        See :func:`LiuXin_alpha.core.program_services.database_semantics.schema_identities_migrate`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.schema_identities_migrate(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing migrate_normalized_identities and service reconciliation.
+        :param command: Command envelope, ignored; no payload options or confirmation flag are read.
+        :return: Reconciled migrated=True receipt with the database's projected report.
+        """
+        ...
+
+    def schema_identity_derive(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Derive an identity using the database's policy for the requested table/value column.
+
+        See :func:`LiuXin_alpha.core.program_services.database_semantics.schema_identity_derive`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.schema_identity_derive(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose database provides derive_identity_value.
+        :param query: Query with required table, value_column, and value; the value is forwarded unchanged.
+        :return: identity_value containing the projected derivation result, without storing a row.
+        :raises CoreDispatchError: If value is absent or payload/names/capability validation fails.
+        """
+        ...
+
+    def schema_identity_get(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Look up one normalized-identity declaration by text-normalized table and value-column names.
+
+        See :func:`LiuXin_alpha.core.program_services.database_semantics.schema_identity_get`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.schema_identity_get(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose database provides get_normalized_identity_spec.
+        :param query: Query payload containing required table and value_column values converted to stripped text.
+        :return: Dictionary with identity containing the projected database result.
+        """
+        ...
+
+    def schema_identity_resolve(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Resolve a display value through the database's canonical-identity lookup with optional scope and ID column.
+
+        See :func:`LiuXin_alpha.core.program_services.database_semantics.schema_identity_resolve`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.schema_identity_resolve(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose database provides get_canonical_identity.
+        :param query: Query with table, value_column, value, optional Mapping/null scope_values, and optional id_column.
+        :return: identity containing the projected canonical-lookup result.
+        :raises CoreDispatchError: If value is absent, scope is not Mapping/null, or required names/capability are unavailable.
+        """
+        ...
+
+    def tree_children(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Require the parent row to exist, then return its immediate children in ID order.
+
+        See :func:`LiuXin_alpha.core.program_services.database_semantics.tree_children`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.tree_children(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing parent-linked schema and portable tree macros.
+        :param query: Query with required table and integer row_id identifying the parent.
+        :return: records list of immediate child wrappers; an existing leaf returns an empty list.
+        :raises CoreDispatchError: If the parent is missing or request/tree capability validation fails.
+        """
+        ...
+
+    def tree_delete(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Require literal True confirmation, read the subtree, then delete it in reverse breadth-first order and reconcile.
+
+        See :func:`LiuXin_alpha.core.program_services.database_semantics.tree_delete`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.tree_delete(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing tree traversal, delete_row macros, and service reconciliation.
+        :param command: Command with confirm=True, required table, and integer root row_id.
+        :return: Reconciled deleted=True receipt with the former root record and number of planned row deletions.
+        :raises CoreDispatchError: If confirmation is not the boolean True or tree/request validation fails.
+        """
+        ...
+
+    def tree_lineage(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Return labeled rows on the complete root-to-requested-row path, including both endpoints.
+
+        See :func:`LiuXin_alpha.core.program_services.database_semantics.tree_lineage`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.tree_lineage(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing parent-linked schema and portable tree macros.
+        :param query: Query with required table and integer row_id whose ancestors are followed.
+        :return: Root-first records list, each with table, row_id, and raw values.
+        :raises CoreDispatchError: For missing rows, cycles, identity mismatch, or unavailable tree support.
+        """
+        ...
+
+    def tree_nest(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Validate requested parent/children and cycle safety, then set every listed child's parent and reconcile.
+
+        See :func:`LiuXin_alpha.core.program_services.database_semantics.tree_nest`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.tree_nest(runtime, command)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing tree reads, update_row macros, and service reconciliation.
+        :param command: Command with table, required parent_id, and non-string Sequence child_ids.
+        :return: Reconciled receipt with table, parent_id, normalized child_ids in input order, and nested=True.
+        :raises CoreDispatchError: For missing rows, malformed payloads, self-parenting, or parenting beneath a descendant.
+        """
+        ...
+
+    def tree_root(self, runtime: CoreRuntime, query: CoreQuery) -> Mapping[str, object]:
+        """
+        Follow a row's full parent lineage and return the root as a labeled tree record.
+
+        See :func:`LiuXin_alpha.core.program_services.database_semantics.tree_root`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.tree_root(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing parent-linked schema and portable tree macros.
+        :param query: Query with required table text and integer row_id, excluding None/bool.
+        :return: root record containing table, raw row identity, and a shallow values dictionary.
+        :raises CoreDispatchError: If the row/ancestors are missing, lineage cycles, or tree capability is unavailable.
+        """
+        ...
+
+    def tree_search(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> Mapping[str, object]:
+        """
+        Walk the entire subtree and return sorted unique requested IDs present in it, including the root.
+
+        See :func:`LiuXin_alpha.core.program_services.database_semantics.tree_search`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.tree_search(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing tree introspection and complete subtree traversal.
+        :param query: Query with table, root row_id, and required row_ids Sequence of integer values.
+        :return: row_ids list sorted numerically and deduplicated, not preserving request order.
+        """
+        ...
+
+    def tree_walk(self, runtime: CoreRuntime, query: CoreQuery) -> Mapping[str, object]:
+        """
+        Return the root and all descendants in breadth-first order, without a result-size or depth limit.
+
+        See :func:`LiuXin_alpha.core.program_services.database_semantics.tree_walk`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.tree_walk(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime providing tree-schema introspection and portable root/child reads.
+        :param query: Query with required table and integer root row_id.
+        :return: Fully materialized records list including the requested root first.
+        :raises CoreDispatchError: If traversal finds a repeated identity or required row/schema/capability is absent.
+        """
+        ...
+
+
 class ProgramEndpointHandlers(
     PluginPreferenceHandlers,
     PluginHandlers,
@@ -1961,6 +2226,7 @@ class ProgramEndpointHandlers(
     DatabaseSchemaHandlers,
     StorageHandlers,
     SystemJobsHandlers,
+    DatabaseSemanticsHandlers,
     Protocol,
 ):
     """
