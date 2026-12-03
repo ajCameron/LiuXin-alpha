@@ -3,7 +3,8 @@
 Implemented **2026-11-28**. Public contracts live in
 `LiuXin_alpha.providers.api`; the source-neutral implementation lives in
 `providers.snapshot`. This domain is separate from file-format capability
-providers and the legacy metadata Source interface.
+providers and the legacy metadata Source interface. For a walkthrough of how the
+pieces fit together, start with [How Providers work](how-providers-work.md).
 
 Providers describe foreign records, identifiers, claims, relationships and asset
 advertisements. Catalog owns canonical identity and curated writes. Providers
