@@ -1,6 +1,16 @@
-"""Version one of the public, source-neutral Provider contract."""
+"""
+Version one of the public, source-neutral Provider contract.
 
-from .errors import (
+External Provider packages import from here. The contract depends on no other
+LiuXin package, so a Provider can be built and tested on its own.
+
+Example:
+    >>> from LiuXin_alpha.providers.api import API_VERSION, ProviderRecordRef
+    >>> API_VERSION, ProviderRecordRef("openlibrary", "work", "OL45883W").kind
+    (1, 'work')
+"""
+
+from LiuXin_alpha.providers.api.errors import (
     ProviderAssetNotFound,
     ProviderContractError,
     ProviderCursorError,
@@ -10,7 +20,7 @@ from .errors import (
     ProviderUnavailable,
     ProviderUnsupported,
 )
-from .models import (
+from LiuXin_alpha.providers.api.models import (
     API_VERSION,
     MAX_PAGE_SIZE,
     ClaimValue,
@@ -31,8 +41,16 @@ from .models import (
     RecordRelation,
     SourceRecord,
 )
-from .provider import BaseProvider, ProviderAPI, ProviderBrowseAPI
-from .streams import AssetProviderAPI, ProviderAssetStream, ProviderByteReader
+from LiuXin_alpha.providers.api.provider_api import (
+    BaseProvider,
+    ProviderAPI,
+    ProviderBrowseAPI,
+)
+from LiuXin_alpha.providers.api.streams import (
+    AssetProviderAPI,
+    ProviderAssetStream,
+    ProviderByteReader,
+)
 
 __all__ = [
     "API_VERSION",

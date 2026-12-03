@@ -18,6 +18,9 @@ Catalog, metadata and storage owners.
   and validation status, including gated performance lanes.
 - [Native metadata API](native-metadata.md): creation, shared records, relationships,
   vocabulary trees, bounded batches, search discovery and reconciliation receipts.
+- [Proposed metadata enrichment service](../providers/metadata-enrichment-service.md):
+  multi-source lookup, explainable proposals, revision-checked application and
+  recovery ownership; design only.
 - [Transport permissions](transport_permissions.md): server roles, authentication,
   endpoint exposure and restricted read-only clients.
 - [Workflow ownership](core-program-workflows.md): operation providers and service owners.

@@ -1,4 +1,19 @@
-"""Bounded OPDS navigation with durable foreign identities and explicit origins."""
+"""
+Bounded OPDS navigation with durable foreign identities and explicit origins.
+
+OPDSProvider reads OPDS 1.2 Atom and OPDS 2.0 JSON feeds one page at a time. It
+keeps the records it has seen, and pending continuations, in a small SQLite
+state file, so identities stay stable and cursors survive between requests.
+Publications advertise their direct acquisition links (plain or open access)
+and cover images; indirect, borrow, buy and sample links are not advertised.
+
+Example:
+    >>> provider = OPDSProvider("gutenberg-opds", {  # doctest: +SKIP
+    ...     "url": "https://www.gutenberg.org/ebooks.opds/",
+    ...     "state_path": "/srv/liuxin/opds/gutenberg.sqlite",
+    ... })
+    >>> root = provider.browse(limit=20)  # doctest: +SKIP
+"""
 
 import base64
 import json
@@ -13,7 +28,7 @@ from pathlib import Path
 from typing import Any, cast
 from urllib.parse import quote, urljoin
 
-from .api import (
+from LiuXin_alpha.providers.api import (
     BaseProvider,
     ExternalAssetDescriptor,
     ExternalIdentifier,
@@ -32,12 +47,17 @@ from .api import (
     ProviderUnsupported,
     SourceRecord,
 )
-from .api.models import Operation, page_size
-from .http import HttpByteReader, HttpClient, check_media_type, origin
-from .json_values import mapping, revision, sequence, string
-from .paging import check_cursor, request_scope
-from .remote import asset, claims
-from .serialization import read_asset, read_record, record_data
+from LiuXin_alpha.providers.api.models import Operation, page_size
+from LiuXin_alpha.providers.http import (
+    HttpByteReader,
+    HttpClient,
+    check_media_type,
+    origin,
+)
+from LiuXin_alpha.providers.json_values import mapping, revision, sequence, string
+from LiuXin_alpha.providers.paging import check_cursor, request_scope
+from LiuXin_alpha.providers.remote import asset, claims
+from LiuXin_alpha.providers.serialization import read_asset, read_record, record_data
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 DC = "{http://purl.org/dc/terms/}"
@@ -46,9 +66,36 @@ COVER = "http://opds-spec.org/image"
 
 
 class OPDSProvider(BaseProvider):
-    """Browse one page at a time; this adapter never crawls an entire catalogue."""
+    """
+    Browse one page at a time; this adapter never crawls an entire catalogue.
+
+    A record must have been seen in a browsed or searched feed before get_record
+    resolves it. Collections are records of kind ``collection`` whose external ID
+    is the feed URL; publications use the feed's identifier.
+
+    Example:
+        >>> page = provider.browse(limit=20)  # doctest: +SKIP
+        >>> provider.browse(page.items[0].ref)  # doctest: +SKIP
+    """
 
     def __init__(self, provider_id: str, options: Mapping[str, object]) -> None:
+        """
+        Validate the options, open or create the state file and describe the feed.
+
+        Example:
+            >>> provider = OPDSProvider("my-feed", {"url": "https://example.org/opds", "state_path": "/tmp/feed.sqlite"})  # doctest: +SKIP
+
+
+        :param provider_id: Configured ID of this instance.
+        :param options: ``url`` (root feed) and ``state_path`` are required;
+            ``search_url`` (one ``{searchTerms}`` placeholder), ``allowed_origins``,
+            and ``username``/``password`` for Basic authentication are optional.
+            Credentials are sent only to the root feed's origin.
+        :return: None.
+        :raises ValueError: If an option is malformed, or the state file belongs
+            to another provider ID or feed URL.
+        :raises ProviderUnavailable: If ``url`` or ``state_path`` is missing or empty.
+        """
         self.url = string(options.get("url"))
         self.search_url = options.get("search_url")
         if self.search_url is not None and (
@@ -113,16 +160,62 @@ class OPDSProvider(BaseProvider):
 
     @property
     def description(self) -> ProviderDescription:
+        """
+        Return the description built at construction.
+
+        Search is advertised only when a search template is configured.
+
+        Example:
+            >>> provider.description.capabilities.browse  # doctest: +SKIP
+            True
+
+
+        :return: The description.
+        """
         return self._description
 
     def close(self) -> None:
+        """
+        Close the state file.
+
+        Example:
+            >>> provider.close()  # doctest: +SKIP
+
+
+        :return: None.
+        """
         with self._lock:
             self._db.close()
 
     def _headers(self, url: str) -> dict[str, str]:
+        """
+        Return the credential headers for a URL on the root feed's origin, else none.
+
+        Example:
+            >>> provider._headers("https://cdn.example.net/book.epub")  # doctest: +SKIP
+            {}
+
+
+        :param url: URL about to be requested.
+        :return: The Authorization header, or an empty dict.
+        """
         return self._credentials if origin(url) == origin(self.url) else {}
 
     def _link(self, base: str, href: Any) -> str:
+        """
+        Resolve a feed link against its base and require a configured origin.
+
+        Example:
+            >>> provider._link("https://example.org/opds/", "page2.xml")  # doctest: +SKIP
+            'https://example.org/opds/page2.xml'
+
+
+        :param base: URL the link is relative to.
+        :param href: The link's href value.
+        :return: The absolute URL.
+        :raises ProviderUnavailable: If href is not text or the target is outside
+            the configured origins.
+        """
         target = urljoin(base, string(href))
         if origin(target) not in self.client.origins:
             raise ProviderUnavailable("OPDS link is outside configured origins.")
@@ -131,6 +224,23 @@ class OPDSProvider(BaseProvider):
     def _parse_json(
         self, data: dict[str, Any], url: str
     ) -> tuple[list[Any], str | None]:
+        """
+        Parse an OPDS 2.0 JSON feed into records, their assets and the next page's URL.
+
+        Navigation and facet links become collection records; publications become
+        publication records, identified by ``metadata.identifier``, else their self
+        link, else their first direct acquisition link.
+
+        Example:
+            >>> entries, next_url = provider._parse_json(feed, "https://example.org/opds.json")  # doctest: +SKIP
+
+
+        :param data: Decoded feed object.
+        :param url: URL the feed was read from, for resolving links.
+        :return: (record, assets) pairs in feed order, and the next URL or None.
+        :raises ProviderUnavailable: If the feed is malformed, links leave the
+            configured origins, or there is more than one next link.
+        """
         entries: list[Any] = []
         collections = [data, *[mapping(x) for x in sequence(data.get("groups", []))]]
         for collection in collections:
@@ -157,6 +267,17 @@ class OPDSProvider(BaseProvider):
                 links = [mapping(x) for x in sequence(publication.get("links", []))]
 
                 def relations(link: dict[str, Any]) -> list[str]:
+                    """
+                    Return a link's relations, whether given as one string or a list.
+
+                    Example:
+                        >>> relations({"rel": "self"})  # doctest: +SKIP
+                        ['self']
+
+
+                    :param link: Decoded link object.
+                    :return: Its relation values.
+                    """
                     rel = link.get("rel", [])
                     return [rel] if isinstance(rel, str) else sequence(rel)
 
@@ -252,6 +373,25 @@ class OPDSProvider(BaseProvider):
         return entries, next_url
 
     def _parse_atom(self, raw: bytes, url: str) -> tuple[list[Any], str | None]:
+        """
+        Parse an OPDS 1.2 Atom feed into records, their assets and the next page's URL.
+
+        Documents with a DOCTYPE or entity declaration are refused before parsing.
+        Entries without acquisition links but with an Atom or OPDS link become
+        collection records; the rest become publication records identified by
+        their Atom id. ``xml:base`` is honoured.
+
+        Example:
+            >>> entries, next_url = provider._parse_atom(raw, "https://example.org/opds")  # doctest: +SKIP
+
+
+        :param raw: Feed bytes.
+        :param url: URL the feed was read from, for resolving links.
+        :return: (record, assets) pairs in feed order, and the next URL or None.
+        :raises ProviderUnavailable: If the XML is refused or malformed, is not an
+            Atom feed, links leave the configured origins, or there is more than
+            one next link.
+        """
         if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():
             raise ProviderUnavailable(
                 "OPDS XML declarations/entities are not accepted."
@@ -386,6 +526,21 @@ class OPDSProvider(BaseProvider):
         return entries, next_links[0] if next_links else None
 
     def _fetch(self, url: str) -> tuple[list[SourceRecord], str | None]:
+        """
+        Read and parse one feed page and replace what the state file holds for it.
+
+        The page's previous records and assets are deleted first, so an
+        advertisement the feed has withdrawn cannot be opened later.
+
+        Example:
+            >>> records, next_url = provider._fetch("https://example.org/opds")  # doctest: +SKIP
+
+
+        :param url: Feed page URL on a configured origin.
+        :return: The page's distinct records, in feed order, and the next URL or None.
+        :raises ProviderUnavailable: If the request fails, the feed is malformed, or
+            it repeats an identity with different content.
+        """
         raw = self.client.read(url, credential_headers=self._headers(url))
         try:
             entries, next_url = (
@@ -438,8 +593,22 @@ class OPDSProvider(BaseProvider):
             raise ProviderUnavailable("Malformed OPDS catalogue metadata.") from None
 
     def get_record(self, ref: ProviderRecordRef) -> SourceRecord:
+        """
+        Return a record from the state file, as last seen in its feed.
+
+        Example:
+            >>> provider.get_record(page.items[0].ref)  # doctest: +SKIP
+
+
+        :param ref: Reference to a record this provider has returned.
+        :return: The record.
+        :raises ProviderRecordNotFound: If it belongs to another provider or has not
+            been seen in a feed yet.
+        """
         if ref.provider_id != self.description.provider_id:
-            raise ProviderRecordNotFound("Record belongs to another OPDS source.")
+            raise ProviderRecordNotFound(
+                "Record belongs to another OPDS source.", ref=ref
+            )
         with self._lock:
             row = self._db.execute(
                 "SELECT payload FROM records WHERE kind=? AND id=?",
@@ -447,7 +616,7 @@ class OPDSProvider(BaseProvider):
             ).fetchone()
         if row is None:
             raise ProviderRecordNotFound(
-                "Browse the feed before resolving this identity."
+                "Browse the feed before resolving this identity.", ref=ref
             )
         return read_record(json.loads(row[0]), ref.provider_id)
 
@@ -459,6 +628,28 @@ class OPDSProvider(BaseProvider):
         cursor: ProviderCursor | None,
         limit: int,
     ) -> ProviderPage[SourceRecord]:
+        """
+        Return one page of a feed's records, following next links past empty pages.
+
+        A continuation stores the unreturned records, the next URL and the pages
+        visited in the state file under a random token. Following empty pages
+        stops with ProviderUnavailable each time the visited count reaches a
+        multiple of eight, and one traversal visits at most 256 feed pages.
+
+        Example:
+            >>> provider._browse("browse", request_scope("root"), provider.url, None, 20)  # doctest: +SKIP
+
+
+        :param operation: ``browse`` or ``search``.
+        :param scope: Request fingerprint from request_scope.
+        :param url: First feed page of the request.
+        :param cursor: Continuation from a previous page, or None.
+        :param limit: Most records to return, from 1 to MAX_PAGE_SIZE.
+        :return: A live page of records.
+        :raises ProviderCursorError: If the cursor is misbound or unknown, names a
+            snapshot, or the traversal loops or exceeds its page budget.
+        :raises ProviderUnavailable: If too many empty pages follow in one request.
+        """
         page_size(limit)
         pid = self.description.provider_id
         check_cursor(
@@ -521,6 +712,20 @@ class OPDSProvider(BaseProvider):
         cursor: ProviderCursor | None = None,
         limit: int = 100,
     ) -> ProviderPage[SourceRecord]:
+        """
+        List the root feed, or a collection record's feed, one page at a time.
+
+        Example:
+            >>> root = provider.browse(limit=20)  # doctest: +SKIP
+
+
+        :param ref: Collection record to open, or None for the root feed.
+        :param cursor: Continuation from a previous page of the same feed, or None.
+        :param limit: Most records to return, from 1 to MAX_PAGE_SIZE.
+        :return: A live page of records.
+        :raises ProviderRecordNotFound: If the record has not been seen.
+        :raises ProviderUnsupported: If the record is a publication, not a collection.
+        """
         if ref is not None:
             self.get_record(ref)
             if ref.kind != "collection":
@@ -538,6 +743,19 @@ class OPDSProvider(BaseProvider):
     def search(
         self, query: str, *, cursor: ProviderCursor | None = None, limit: int = 100
     ) -> ProviderPage[SourceRecord]:
+        """
+        Fill the configured search template with the query and page its results.
+
+        Example:
+            >>> provider.search("Austen", limit=20)  # doctest: +SKIP
+
+
+        :param query: Search text, percent-encoded into the template.
+        :param cursor: Continuation from a previous page of the same search, or None.
+        :param limit: Most records to return, from 1 to MAX_PAGE_SIZE.
+        :return: A live page of records.
+        :raises ProviderUnsupported: If no search template is configured.
+        """
         if not isinstance(self.search_url, str):
             raise ProviderUnsupported(
                 "Configure this feed's OPDS search template first."
@@ -554,6 +772,20 @@ class OPDSProvider(BaseProvider):
         cursor: ProviderCursor | None = None,
         limit: int = 100,
     ) -> ProviderPage[ExternalAssetDescriptor]:
+        """
+        Page the advertisements stored for a record when its feed was last read.
+
+        Example:
+            >>> provider.assets(page.items[0].ref)  # doctest: +SKIP
+
+
+        :param ref: Record whose assets to list.
+        :param cursor: Continuation from a previous page for the same record, or None.
+        :param limit: Most descriptors to return, from 1 to MAX_PAGE_SIZE.
+        :return: A page of descriptors ordered by asset ID.
+        :raises ProviderRecordNotFound: If the record has not been seen.
+        :raises ProviderCursorError: If the cursor is misbound or names a snapshot.
+        """
         self.get_record(ref)
         page_size(limit)
         scope = request_scope(ref.kind, ref.external_id)
@@ -593,22 +825,42 @@ class OPDSProvider(BaseProvider):
 
     @contextmanager
     def open_asset(self, ref: ProviderAssetRef) -> Generator[ProviderAssetStream]:
+        """
+        Re-read the asset's feed page, then stream it if the feed still advertises it.
+
+        Re-reading first means an expired or revoked advertisement is not opened
+        from stale state.
+
+        Example:
+            >>> with provider.open_asset(ref) as stream:  # doctest: +SKIP
+            ...     data = stream.reader.read(65536)
+
+
+        :param ref: Reference to an asset this provider advertised.
+        :return: A context manager yielding the stream; the response closes on exit.
+        :raises ProviderAssetNotFound: If the asset is foreign, unknown or no longer
+            advertised.
+        :raises ProviderUnavailable: If the feed or file request fails or the media
+            type differs.
+        """
         if ref.provider_id != self.description.provider_id:
-            raise ProviderAssetNotFound("Asset belongs to another OPDS source.")
+            raise ProviderAssetNotFound(
+                "Asset belongs to another OPDS source.", ref=ref
+            )
         with self._lock:
             row = self._db.execute(
                 "SELECT a.payload,r.feed FROM assets a JOIN records r ON r.kind=a.kind AND r.id=a.record_id WHERE a.id=?",
                 (ref.external_id,),
             ).fetchone()
         if row is None:
-            raise ProviderAssetNotFound("Unknown OPDS asset.")
+            raise ProviderAssetNotFound("Unknown OPDS asset.", ref=ref)
         self._fetch(row[1])  # Expired/revoked advertisements must not be resurrected.
         with self._lock:
             current = self._db.execute(
                 "SELECT payload FROM assets WHERE id=?", (ref.external_id,)
             ).fetchone()
         if current is None:
-            raise ProviderAssetNotFound("OPDS asset is no longer advertised.")
+            raise ProviderAssetNotFound("OPDS asset is no longer advertised.", ref=ref)
         descriptor = read_asset(json.loads(current[0]), ref.provider_id)
         url = descriptor.locations[0].locator
         with self.client.open(url, credential_headers=self._headers(url)) as response:
