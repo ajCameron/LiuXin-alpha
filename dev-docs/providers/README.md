@@ -9,8 +9,9 @@ Providers describe foreign records, identifiers, claims, relationships and asset
 advertisements. Catalog owns canonical identity and curated writes. Providers
 optionally open source-specific byte streams. Storage owns durable byte retention,
 verified asset identity and replicas. Metadata browsing does not import records
-or acquire files. A future promotion workflow must use
-the public Catalog/metadata and Storage APIs explicitly, with source provenance.
+or acquire files. [Promotion](promotion.md) turns one record into a new Work and
+Expression through the metadata API, remembering which record made which Work;
+files, editions and copies are not promoted yet.
 
 The proposed [metadata enrichment service](metadata-enrichment-service.md)
 describes multi-source matching, reviewable field-level proposals and explicit
