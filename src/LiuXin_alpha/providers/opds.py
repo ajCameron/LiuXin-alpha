@@ -1,4 +1,6 @@
-"""Bounded OPDS navigation with durable foreign identities and explicit origins."""
+"""
+Bounded OPDS navigation with durable foreign identities and explicit origins.
+"""
 
 import base64
 import json
@@ -46,7 +48,9 @@ COVER = "http://opds-spec.org/image"
 
 
 class OPDSProvider(BaseProvider):
-    """Browse one page at a time; this adapter never crawls an entire catalogue."""
+    """
+    Browse one page at a time; this adapter never crawls an entire catalogue.
+    """
 
     def __init__(self, provider_id: str, options: Mapping[str, object]) -> None:
         self.url = string(options.get("url"))

@@ -1,4 +1,5 @@
-"""Immutable source assertions; none of these values establishes local ownership.
+"""
+Immutable source assertions; none of these values establishes local ownership.
 
 Source keys, values, locations and cursors are preserved exactly. Only explicitly
 named vocabulary tokens (provider IDs, kinds and algorithms) have a syntax rule.
@@ -19,25 +20,50 @@ type Operation = Literal["lookup", "search", "enumerate_records", "assets", "bro
 type PageStatus = Literal["complete", "more", "truncated"]
 
 
+# Todo: This feels like it belongs in utils somewhere - have seen this pattern before
 def has_type(value: object, expected: type[object] | tuple[type[object], ...]) -> bool:
-    """Validate values arriving from untyped plugins despite static annotations."""
+    """
+    Validate values arriving from untyped plugins despite static annotations.
+
+    :param value:
+    :param expected:
+    :return:
+    """
     return isinstance(value, expected)
 
 
+# Todo: Agai, feels like a util
 def text(value: str, name: str) -> None:
-    """Validate nonempty source text without rewriting it."""
+    """
+    Validate nonempty source text without rewriting it.
+
+    :param value:
+    :param name:
+    :return:
+    """
     if not has_type(value, str) or not value or "\x00" in value:
         raise ValueError(f"{name} must be nonempty text without NUL.")
 
 
 def token(value: str, name: str) -> None:
-    """Require an already canonical vocabulary token; never silently merge IDs."""
+    """
+    Require an already canonical vocabulary token; never silently merge IDs.
+
+    :param value:
+    :param name:
+    :return:
+    """
     if not has_type(value, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_.-]*", value):
         raise ValueError(f"{name} must be a lowercase vocabulary token.")
 
 
 def page_size(value: int) -> int:
-    """Reject coercion and unbounded page requests."""
+    """
+    Reject coercion and unbounded page requests.
+
+    :param value:
+    :return:
+    """
     if type(value) is not int or not 1 <= value <= MAX_PAGE_SIZE:
         raise ValueError(f"limit must be an integer from 1 to {MAX_PAGE_SIZE}.")
     return value
@@ -63,7 +89,9 @@ class ProviderRecordRef:
 
 @dataclass(frozen=True, slots=True)
 class ProviderAssetRef:
-    """Identify an advertised asset in one configured source, without verifying it."""
+    """
+    Identify an advertised asset in one configured source, without verifying it.
+    """
 
     provider_id: str
     external_id: str
@@ -75,7 +103,8 @@ class ProviderAssetRef:
 
 @dataclass(frozen=True, slots=True)
 class ProviderCapabilities:
-    """Advertise implemented operations; every optional operation has an API method.
+    """
+    Advertise implemented operations; every optional operation has an API method.
 
     ``remote`` describes source access, not permission to connect. Transport and
     credential policy belong to the configured plugin and application host.
@@ -132,7 +161,9 @@ class ProviderDescription:
 
 @dataclass(frozen=True, slots=True)
 class ExternalIdentifier:
-    """Preserve a source identifier; namespace-specific matching belongs to its adapter."""
+    """
+    Preserve a source identifier; namespace-specific matching belongs to its adapter.
+    """
 
     namespace: str
     value: str
@@ -144,7 +175,9 @@ class ExternalIdentifier:
 
 @dataclass(frozen=True, slots=True)
 class PartialDate:
-    """Retain calendar precision without substituting a day or month."""
+    """
+    Retain calendar precision without substituting a day or month.
+    """
 
     year: int
     month: int | None = None
@@ -170,7 +203,8 @@ type ClaimValue = str | int | float | bool | PartialDate
 
 @dataclass(frozen=True, slots=True)
 class MetadataClaim:
-    """Retain a typed source assertion, with optional language and source citation.
+    """
+    Retain a typed source assertion, with optional language and source citation.
 
     Uncertain or non-calendar dates may remain raw text. No claim automatically
     becomes a canonical field, and confidence does not establish truth.
@@ -202,7 +236,9 @@ class MetadataClaim:
 
 @dataclass(frozen=True, slots=True)
 class RecordRelation:
-    """Describe a source relation, such as publication contains title, without merging entities."""
+    """
+    Describe a source relation, such as publication contains title, without merging entities.
+    """
 
     predicate: str
     target: ProviderRecordRef
@@ -215,7 +251,8 @@ class RecordRelation:
 
 @dataclass(frozen=True, slots=True)
 class SourceRecord:
-    """Describe one retrievable source entity and its source-owned revision.
+    """
+    Describe one retrievable source entity and its source-owned revision.
 
     Every returned reference must be accepted by get_record. A revision is an
     assertion from the source, not a local optimistic-lock or verification token.
@@ -248,7 +285,9 @@ class SourceRecord:
 
 @dataclass(frozen=True, slots=True)
 class ExternalDigest:
-    """Preserve the encoding and spelling of an unverified source digest."""
+    """
+    Preserve the encoding and spelling of an unverified source digest.
+    """
 
     algorithm: str
     value: str
@@ -263,7 +302,9 @@ class ExternalDigest:
 
 @dataclass(frozen=True, slots=True)
 class ExternalLocation:
-    """Advertise an opaque source location; it is neither a credential nor an open stream."""
+    """
+    Advertise an opaque source location; it is neither a credential nor an open stream.
+    """
 
     scheme: str
     locator: str
@@ -275,7 +316,9 @@ class ExternalLocation:
 
 @dataclass(frozen=True, slots=True)
 class ExternalAssetDescriptor:
-    """Advertise a possible asset; missing size, digests and locations are legitimate."""
+    """
+    Advertise a possible asset; missing size, digests and locations are legitimate.
+    """
 
     ref: ProviderAssetRef
     record_ref: ProviderRecordRef
@@ -319,7 +362,8 @@ class ExternalAssetDescriptor:
 
 @dataclass(frozen=True, slots=True)
 class ProviderCursor:
-    """Bind an opaque continuation to an instance, snapshot, operation and request scope.
+    """
+    Bind an opaque continuation to an instance, snapshot, operation and request scope.
 
     Adapters must check all bindings before using token. Tokens are not authority
     and must not embed credentials. Changing page size is permitted.
@@ -349,7 +393,8 @@ class ProviderCursor:
 
 @dataclass(frozen=True, slots=True)
 class ProviderPage[T: SourceRecord | ExternalAssetDescriptor]:
-    """Return a bounded page with explicit completion semantics.
+    """
+    Return a bounded page with explicit completion semantics.
 
     complete: the request is exhausted in this snapshot. more: a bound cursor
     continues it. truncated: results are incomplete with no continuation. A page

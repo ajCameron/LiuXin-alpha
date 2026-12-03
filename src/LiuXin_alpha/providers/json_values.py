@@ -1,4 +1,6 @@
-"""Strict, small JSON boundary helpers shared by service adapters."""
+"""
+Strict, small JSON boundary helpers shared by service adapters.
+"""
 
 import hashlib
 import json

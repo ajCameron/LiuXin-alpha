@@ -1,4 +1,5 @@
-"""Compose configured provider instances and enforce their public read boundary.
+"""
+Compose configured provider instances and enforce their public read boundary.
 
 The registry is immutable after construction. Construction borrows instances,
 starts no resources and performs no discovery; it never owns Provider lifetime.
@@ -73,6 +74,7 @@ class _CheckedReader:
         return value
 
 
+# Todo: Wire this into the central plugin registry
 class ProviderRegistry:
     """Bind unique configured IDs to borrowed implementations, with passive discovery."""
 

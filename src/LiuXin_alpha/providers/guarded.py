@@ -1,4 +1,9 @@
-"""Borrow a provider through a caller-owned admission policy without global state."""
+
+
+# Todo: Not clear why you'd want to do this - examples?
+"""
+Borrow a provider through a caller-owned admission policy without global state.
+"""
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager
@@ -19,12 +24,21 @@ from LiuXin_alpha.providers.registry import ProviderRegistry
 
 
 class GuardedProvider:
-    """Check each new operation; an admitted stream retains its original lifetime."""
+    """
+    Check each new operation; an admitted stream retains its original lifetime.
+    """
 
     def __init__(self, provider: ProviderAPI, admission: Callable[[], None]) -> None:
+        """
+        Startup.
+
+        :param provider:
+        :param admission:
+        """
         self._description = provider.description
         self._registry = ProviderRegistry((provider,), admission=lambda _: admission())
 
+    # Todo: Dock strings for all of the below
     @property
     def description(self) -> ProviderDescription:
         return self._description

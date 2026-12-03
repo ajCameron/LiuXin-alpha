@@ -1,7 +1,13 @@
-"""Synchronous source operations with bounded pages and explicit capabilities."""
+
+# Todo: Rename provider_api
+
+"""
+Synchronous source operations with bounded pages and explicit capabilities.
+"""
 
 from typing import Protocol, runtime_checkable
 
+# Todo: Kill all relative importd
 from .errors import ProviderUnsupported
 from .models import (
     ExternalAssetDescriptor,
@@ -27,11 +33,15 @@ class ProviderAPI(Protocol):
 
     @property
     def description(self) -> ProviderDescription:
-        """Return stable instance identity and implemented operation capabilities."""
+        """
+        Return stable instance identity and implemented operation capabilities.
+        """
         ...
 
     def get_record(self, ref: ProviderRecordRef) -> SourceRecord:
-        """Retrieve exactly this source entity, or raise ProviderRecordNotFound."""
+        """
+        Retrieve exactly this source entity, or raise ProviderRecordNotFound.
+        """
         ...
 
     def lookup(
@@ -41,19 +51,25 @@ class ProviderAPI(Protocol):
         cursor: ProviderCursor | None = None,
         limit: int = 100,
     ) -> ProviderPage[SourceRecord]:
-        """Find records by identifier using explicitly documented source matching."""
+        """
+        Find records by identifier using explicitly documented source matching.
+        """
         ...
 
     def search(
         self, query: str, *, cursor: ProviderCursor | None = None, limit: int = 100
     ) -> ProviderPage[SourceRecord]:
-        """Search with source-defined semantics and explicit completeness."""
+        """
+        Search with source-defined semantics and explicit completeness.
+        """
         ...
 
     def enumerate_records(
         self, *, cursor: ProviderCursor | None = None, limit: int = 100
     ) -> ProviderPage[SourceRecord]:
-        """Traverse source records within a snapshot, preserving identity."""
+        """
+        Traverse source records within a snapshot, preserving identity.
+        """
         ...
 
     def assets(
@@ -63,13 +79,17 @@ class ProviderAPI(Protocol):
         cursor: ProviderCursor | None = None,
         limit: int = 100,
     ) -> ProviderPage[ExternalAssetDescriptor]:
-        """Advertise assets for one record; never download or verify their bytes."""
+        """
+        Advertise assets for one record; never download or verify their bytes.
+        """
         ...
 
 
 @runtime_checkable
 class ProviderBrowseAPI(Protocol):
-    """Optional hierarchical navigation; a missing reference selects the root."""
+    """
+    Optional hierarchical navigation; a missing reference selects the root.
+    """
 
     def browse(
         self,
@@ -78,12 +98,15 @@ class ProviderBrowseAPI(Protocol):
         cursor: ProviderCursor | None = None,
         limit: int = 100,
     ) -> ProviderPage[SourceRecord]:
-        """Return bounded child records without recursively crawling a source."""
+        """
+        Return bounded child records without recursively crawling a source.
+        """
         ...
 
 
 class BaseProvider:
-    """Supply explicit unsupported defaults; override description and get_record.
+    """
+    Supply explicit unsupported defaults; override description and get_record.
 
     This convenience class is optional. Structural implementations can implement
     ProviderAPI directly. Advertise only the optional methods actually supported.
@@ -91,11 +114,15 @@ class BaseProvider:
 
     @property
     def description(self) -> ProviderDescription:
-        """Return the configured description supplied by the concrete adapter."""
+        """
+        Return the configured description supplied by the concrete adapter.
+        """
         raise NotImplementedError
 
     def get_record(self, ref: ProviderRecordRef) -> SourceRecord:
-        """Retrieve one record in the concrete adapter."""
+        """
+        Retrieve one record in the concrete adapter.
+        """
         raise NotImplementedError
 
     def lookup(
@@ -105,19 +132,25 @@ class BaseProvider:
         cursor: ProviderCursor | None = None,
         limit: int = 100,
     ) -> ProviderPage[SourceRecord]:
-        """Reject identifier lookup unless the adapter implements and advertises it."""
+        """
+        Reject identifier lookup unless the adapter implements and advertises it.
+        """
         raise ProviderUnsupported("Identifier lookup is not supported.")
 
     def search(
         self, query: str, *, cursor: ProviderCursor | None = None, limit: int = 100
     ) -> ProviderPage[SourceRecord]:
-        """Reject search unless the adapter implements and advertises it."""
+        """
+        Reject search unless the adapter implements and advertises it.
+        """
         raise ProviderUnsupported("Search is not supported.")
 
     def enumerate_records(
         self, *, cursor: ProviderCursor | None = None, limit: int = 100
     ) -> ProviderPage[SourceRecord]:
-        """Reject enumeration unless the adapter implements and advertises it."""
+        """
+        Reject enumeration unless the adapter implements and advertises it.
+        """
         raise ProviderUnsupported("Enumeration is not supported.")
 
     def assets(
@@ -127,5 +160,7 @@ class BaseProvider:
         cursor: ProviderCursor | None = None,
         limit: int = 100,
     ) -> ProviderPage[ExternalAssetDescriptor]:
-        """Reject asset browsing unless the adapter implements and advertises it."""
+        """
+        Reject asset browsing unless the adapter implements and advertises it.
+        """
         raise ProviderUnsupported("Asset advertisements are not supported.")

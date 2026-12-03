@@ -1,4 +1,6 @@
-"""Indexed immutable foreign records with atomic, streaming snapshot builds."""
+"""
+Indexed immutable foreign records with atomic, streaming snapshot builds.
+"""
 
 import hashlib
 import json
@@ -12,6 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, cast
 
+# Todo: No relative imports
 from .api import (
     BaseProvider,
     ExternalAssetDescriptor,
@@ -41,7 +44,15 @@ def build_index(
     kind: str,
     metadata: dict[str, str] | None = None,
 ) -> str:
-    """Build beside the destination and replace only a recognized source index."""
+    """
+    Build beside the destination and replace only a recognized source index.
+
+    :param destination:
+    :param records:
+    :param kind:
+    :param metadata:
+    :return:
+    """
     destination = Path(destination)
     if destination.is_symlink():
         raise ValueError("Index destination cannot be a symlink.")
@@ -118,7 +129,9 @@ def build_index(
 
 
 class IndexedProvider(BaseProvider):
-    """Read a pinned SQLite snapshot with indexed identity and identifier access."""
+    """
+    Read a pinned SQLite snapshot with indexed identity and identifier access.
+    """
 
     def __init__(
         self,

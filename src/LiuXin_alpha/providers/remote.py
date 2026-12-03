@@ -1,4 +1,6 @@
-"""Common paging and selected-asset mechanics for independently packaged sources."""
+"""
+Common paging and selected-asset mechanics for independently packaged sources."
+"""
 
 import json
 from collections.abc import Generator, Iterable
@@ -37,7 +39,15 @@ def claims(
     language: str | None = None,
     source_uri: str | None = None,
 ) -> tuple[MetadataClaim, ...]:
-    """Preserve repeated primitive assertions, skipping absent/empty values."""
+    """
+    Preserve repeated primitive assertions, skipping absent/empty values.
+
+    :param field:
+    :param values:
+    :param language:
+    :param source_uri:
+    :return:
+    """
     if not isinstance(values, (list, tuple)):
         values = [values]
     return tuple(

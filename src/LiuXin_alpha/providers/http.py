@@ -14,8 +14,10 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from .api import ProviderAssetNotFound, ProviderUnavailable
 
 
+# Todo: This lot is concievably useful elsewhere - so maybe better in utls?
 class HttpByteReader:
-    """Return available HTTP bytes without waiting to fill the caller's buffer.
+    """
+    Return available HTTP bytes without waiting to fill the caller's buffer.
 
     ``HTTPResponse.read(size)`` can keep collecting a slow trickle indefinitely.
     Its ``read1`` performs at most one underlying read, allowing the consumer to
@@ -32,8 +34,15 @@ class HttpByteReader:
         return cast(bytes, self._response.read1(size))
 
 
+# Todo: We shhhould be able to type headers with a protocol
 def check_media_type(headers: Any, expected: str | None) -> None:
-    """Reject an explicit representation mismatch, such as a login HTML page."""
+    """
+    Reject an explicit representation mismatch, such as a login HTML page.
+
+    :param headers:
+    :param expected:
+    :return:
+    """
     actual = headers.get("Content-Type")
     if expected and actual:
         actual = actual.split(";", 1)[0].strip().lower()
@@ -43,7 +52,12 @@ def check_media_type(headers: Any, expected: str | None) -> None:
 
 
 def origin(url: str) -> str:
-    """Validate a credential-free HTTP(S) URL and return its canonical origin."""
+    """
+    Validate a credential-free HTTP(S) URL and return its canonical origin.
+
+    :param url:
+    :return:
+    """
     parsed = urlsplit(url)
     if (
         parsed.scheme not in ("http", "https")
@@ -87,8 +101,11 @@ class _Redirects(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, target)
 
 
+# Todo: This is definitely a utils thing...
 class HttpClient:
-    """Identity-encoded reads with finite waits, response caps and no hidden retries."""
+    """
+    Identity-encoded reads with finite waits, response caps and no hidden retries.
+    """
 
     def __init__(
         self,
