@@ -1,4 +1,5 @@
-"""Remember which Provider record each catalogue entity was made from.
+"""
+Remember which Provider record each catalogue entity was made from.
 
 A row says that one entity (a Work, an Expression, ...) came from one source
 record, at the revision the source reported, and what wrote it. Promoting the
@@ -357,7 +358,20 @@ def _select(
     parameters: tuple[object, ...],
     schema: str | None,
 ) -> list[EntitySource]:
-    """Read links matching a fixed condition, or none when the table is absent."""
+    """
+    Read links matching a fixed condition, or none when the table is absent.
+
+    Example:
+        >>> _select(connection, "entity_type=? AND entity_id=?", ("work", 7), None)  # doctest: +SKIP
+        []
+
+
+    :param connection: A catalogue connection.
+    :param where: A fixed SQL condition with ``?`` placeholders.
+    :param parameters: Values for the placeholders.
+    :param schema: PostgreSQL schema, or None for SQLite.
+    :return: Links in write order.
+    """
     if not present(connection, schema):
         return []
     cursor = connection.execute(

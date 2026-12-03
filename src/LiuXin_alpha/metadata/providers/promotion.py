@@ -1,4 +1,5 @@
-"""Propose the Work and Expression a Provider record describes, without a catalogue.
+"""
+Propose the Work and Expression a Provider record describes, without a catalogue.
 
 A record is a list of source claims. Promotion keeps the few that a new Work
 and its first Expression can hold: one title, the authors in order, candidate

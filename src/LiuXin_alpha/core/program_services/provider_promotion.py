@@ -1,4 +1,5 @@
-"""Promote one Provider record into a new Work and Expression through Core.
+"""
+Promote one Provider record into a new Work and Expression through Core.
 
 The record is read through the runtime's Provider registry before any catalogue
 transaction opens, so a slow source never holds the catalogue writer. The write
@@ -27,7 +28,8 @@ if TYPE_CHECKING:
 
 
 def providers_promote_preview(runtime: CoreRuntime, query: CoreQuery) -> object:
-    """Read one record and say what promoting it would create, without writing.
+    """
+    Read one record and say what promoting it would create, without writing.
 
     Example:
         >>> runtime.query("providers.promote.preview", {"ref": ref})["outcome"]  # doctest: +SKIP
@@ -50,7 +52,8 @@ def providers_promote_preview(runtime: CoreRuntime, query: CoreQuery) -> object:
 
 
 def providers_promote(runtime: CoreRuntime, command: CoreCommand) -> object:
-    """Create the Work and Expression one record describes, or return the earlier ones.
+    """
+    Create the Work and Expression one record describes, or return the earlier ones.
 
     Example:
         >>> runtime.command("providers.promote", {"ref": ref})["outcome"]  # doctest: +SKIP
@@ -92,7 +95,13 @@ def providers_promote(runtime: CoreRuntime, command: CoreCommand) -> object:
 
 
 def _record(runtime: CoreRuntime, payload: Mapping[str, Any]) -> SourceRecord:
-    """Read the named record through the registry, keeping its stable error codes.
+    """
+    Read the named record through the registry, keeping its stable error codes.
+
+    Example:
+        >>> _record(runtime, {"ref": ref}).ref == ProviderRecordRef(**ref)  # doctest: +SKIP
+        True
+
 
     :param runtime: Runtime holding the configured Provider registry.
     :param payload: Request payload with a ``ref`` object.
@@ -114,7 +123,13 @@ def _record(runtime: CoreRuntime, payload: Mapping[str, Any]) -> SourceRecord:
 
 
 def _promotion(run: Callable[[], Promotion]) -> dict[str, Any]:
-    """Run a plan or promotion and report a record that cannot become a Work.
+    """
+    Run a plan or promotion and report a record that cannot become a Work.
+
+    Example:
+        >>> _promotion(lambda: plan_promotion(record, catalog=catalog, database=db))["outcome"]  # doctest: +SKIP
+        'new'
+
 
     :param run: Plans or promotes one record.
     :return: The promotion as JSON-ready values.
