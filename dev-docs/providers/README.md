@@ -236,6 +236,9 @@ Malformed Core payloads use `invalid_payload`. Unexpected adapter exceptions
 become `provider_unavailable` without publishing their raw text; the local
 exception retains its cause for diagnosis. Explicit `ProviderError` messages
 must be safe for clients. Failures do not automatically retry source operations.
+`ProviderRecordNotFound` and `ProviderAssetNotFound` carry the requested
+reference as a `ref` attribute when the raiser had one; it stays local and is
+not part of the message Core returns.
 
 ## External plugin boundary and verification
 

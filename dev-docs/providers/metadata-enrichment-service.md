@@ -169,4 +169,27 @@ remote permission parity. Default tests should use deterministic local fixtures;
 public-network probes remain explicitly gated. No live-source compatibility or
 parity claim follows from this design note alone.
 
+## Open questions from review (2026-12-03)
+
+- **Existing routes.** Core already has `metadata.identify.start` and
+  `metadata.covers.start`, which run the calibre-derived web sources as managed
+  jobs, and the generic `jobs.get`, `jobs.list`, `jobs.cancel` and `jobs.result`.
+  - `metadata.enrichment.get` and `metadata.enrichment.cancel` would duplicate the
+    jobs routes. `metadata.enrichment.start`, the jobs routes and
+    `metadata.enrichment.apply` would follow the existing pattern, as
+    `providers.acquire.start` and `metadata.identify.start` do.
+  - The note should say whether enrichment replaces `metadata.identify.start`
+    and `metadata.covers.start`.
+- **Two source systems.** Google Books, Open Library, Internet Archive and
+  Wikidata exist both as legacy web sources (`metadata/web_sources/`) and as
+  Providers. Enrichment should consume one contract. One option is to wrap the
+  remaining legacy sources (Amazon, ISBNdb and others) as Providers and retire
+  the duplicates.
+- **Proposal lifetime.** Where a proposal lives between lookup and apply is
+  open. Keeping it in the job result, with an expiry, and having apply take the
+  job ID and a proposal version would reuse job records as this note intends.
+- **Layering.** `metadata` may import `providers` but not `catalog` or `caches`
+  (`scripts/check_layer_direction.py`). Core therefore passes current values and
+  revisions in and receives a neutral proposal, as the ownership table implies.
+
 Return to [Providers](README.md) or [Core](../core/README.md).
