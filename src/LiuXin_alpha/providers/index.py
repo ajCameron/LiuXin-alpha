@@ -1,5 +1,15 @@
 """
 Indexed immutable foreign records with atomic, streaming snapshot builds.
+
+build_index writes a read-only SQLite snapshot of source records and asset
+advertisements; IndexedProvider serves it through the Provider API. The snapshot
+ID is a digest of the indexed content, so it changes whenever the records do.
+
+Example:
+    >>> snapshot = build_index(Path("books.index"), records, kind="local-files")  # doctest: +SKIP
+    >>> provider = IndexedProvider("local-books", Path("books.index"))  # doctest: +SKIP
+    >>> provider.description.snapshot_id == snapshot  # doctest: +SKIP
+    True
 """
 
 import hashlib
@@ -14,8 +24,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, cast
 
-# Todo: No relative imports
-from .api import (
+from LiuXin_alpha.providers.api import (
     BaseProvider,
     ExternalAssetDescriptor,
     ExternalIdentifier,
@@ -30,9 +39,9 @@ from .api import (
     ProviderRecordRef,
     SourceRecord,
 )
-from .api.models import Operation, page_size
-from .paging import check_cursor, request_scope
-from .serialization import read_asset, read_record, record_data
+from LiuXin_alpha.providers.api.models import Operation, page_size
+from LiuXin_alpha.providers.paging import check_cursor, request_scope
+from LiuXin_alpha.providers.serialization import read_asset, read_record, record_data
 
 FORMAT = "liuxin-provider-index-1"
 
@@ -47,11 +56,25 @@ def build_index(
     """
     Build beside the destination and replace only a recognized source index.
 
-    :param destination:
-    :param records:
-    :param kind:
-    :param metadata:
-    :return:
+    Records stream into a temporary file in the destination's folder, which is
+    synced and then renamed over the destination, so readers see the old index
+    or the new one, never a partial one. An existing file is replaced only if it
+    is an index of this format. Each record's search text is its claim values,
+    casefolded.
+
+    Example:
+        >>> snapshot = build_index(Path("books.index"), [(record, [asset])], kind="local-files")  # doctest: +SKIP
+
+
+    :param destination: Index file to create or replace; not a symlink.
+    :param records: Records, each with the asset advertisements for that record.
+    :param kind: Provider kind recorded in the index and used for its description.
+    :param metadata: Extra metadata entries; ``format``, ``kind`` and ``snapshot``
+        are always set by the build.
+    :return: The snapshot ID: hex SHA-256 of the indexed records and assets.
+    :raises ValueError: If the destination is a symlink or an unrelated file, or an
+        asset belongs to another record.
+    :raises sqlite3.IntegrityError: If two records or two assets share an identity.
     """
     destination = Path(destination)
     if destination.is_symlink():
@@ -131,6 +154,14 @@ def build_index(
 class IndexedProvider(BaseProvider):
     """
     Read a pinned SQLite snapshot with indexed identity and identifier access.
+
+    Search is a casefolded substring match over each record's claim values.
+    Pages are ordered by identity, and cursors are bound to the snapshot, so a
+    rebuilt index invalidates continuations from the old one.
+
+    Example:
+        >>> provider = IndexedProvider("local-books", Path("books.index"))  # doctest: +SKIP
+        >>> provider.search("austen", limit=20)  # doctest: +SKIP
     """
 
     def __init__(
@@ -141,6 +172,22 @@ class IndexedProvider(BaseProvider):
         label: str | None = None,
         open_asset: bool = False,
     ) -> None:
+        """
+        Open the index read-only and describe it from its metadata.
+
+        Example:
+            >>> provider = IndexedProvider("local-books", Path("books.index"), label="My books")  # doctest: +SKIP
+
+
+        :param provider_id: Configured ID of this instance.
+        :param catalogue: Index file written by build_index.
+        :param label: Display label, or None to use the index's kind.
+        :param open_asset: Whether to advertise open_asset; a subclass that
+            implements it passes True.
+        :return: None.
+        :raises ValueError: If the file is not an index of this format.
+        :raises sqlite3.Error: If the file cannot be opened.
+        """
         self._lock = threading.RLock()
         self._db = sqlite3.connect(
             Path(catalogue).resolve().as_uri() + "?mode=ro",
@@ -171,29 +218,82 @@ class IndexedProvider(BaseProvider):
 
     @property
     def description(self) -> ProviderDescription:
+        """
+        Return the description built from the index's metadata.
+
+        Example:
+            >>> provider.description.snapshot_id  # doctest: +SKIP
+
+
+        :return: The description, with the index's snapshot ID.
+        """
         return self._description
 
     def close(self) -> None:
+        """
+        Close the index connection.
+
+        Example:
+            >>> provider.close()  # doctest: +SKIP
+
+
+        :return: None.
+        """
         with self._lock:
             self._db.close()
 
     def _rows(self, sql: str, args: tuple[Any, ...]) -> list[Any]:
+        """
+        Run one query under the connection lock.
+
+        Example:
+            >>> provider._rows("SELECT payload FROM assets WHERE id=?", ("1",))  # doctest: +SKIP
+
+
+        :param sql: Query text.
+        :param args: Query parameters.
+        :return: All result rows.
+        """
         with self._lock:
             return self._db.execute(sql, args).fetchall()
 
     def get_record(self, ref: ProviderRecordRef) -> SourceRecord:
+        """
+        Read one record from the snapshot.
+
+        Example:
+            >>> provider.get_record(ProviderRecordRef("local-books", "book", "1"))  # doctest: +SKIP
+
+
+        :param ref: Reference to a record of this provider.
+        :return: The record.
+        :raises ProviderRecordNotFound: If it is absent or belongs to another provider.
+        """
         rows = self._rows(
             "SELECT payload FROM records WHERE kind=? AND id=?",
             (ref.kind, ref.external_id),
         )
         if ref.provider_id != self.description.provider_id or not rows:
-            raise ProviderRecordNotFound("Record is absent from this snapshot.")
+            raise ProviderRecordNotFound(
+                "Record is absent from this snapshot.", ref=ref
+            )
         return read_record(json.loads(rows[0][0]), ref.provider_id)
 
     def get_asset(self, ref: ProviderAssetRef) -> ExternalAssetDescriptor:
+        """
+        Read one asset advertisement from the snapshot, for subclasses that open assets.
+
+        Example:
+            >>> provider.get_asset(ProviderAssetRef("local-books", "1/epub"))  # doctest: +SKIP
+
+
+        :param ref: Reference to an asset of this provider.
+        :return: The asset descriptor.
+        :raises ProviderAssetNotFound: If it is absent or belongs to another provider.
+        """
         rows = self._rows("SELECT payload FROM assets WHERE id=?", (ref.external_id,))
         if ref.provider_id != self.description.provider_id or not rows:
-            raise ProviderAssetNotFound("Asset is absent from this snapshot.")
+            raise ProviderAssetNotFound("Asset is absent from this snapshot.", ref=ref)
         return read_asset(json.loads(rows[0][0]), ref.provider_id)
 
     def _page(
@@ -207,6 +307,27 @@ class IndexedProvider(BaseProvider):
         *,
         assets: bool = False,
     ) -> ProviderPage[Any]:
+        """
+        Read one keyset page of records or assets that match a condition.
+
+        The cursor token is the last row's ``(kind, id)`` key; it must still match
+        the condition, so a token cannot be moved to another query.
+
+        Example:
+            >>> provider._page("search", scope, None, 20, "instr(search,?)>0", ("austen",))  # doctest: +SKIP
+
+
+        :param operation: Operation the page and its cursor belong to.
+        :param scope: Request fingerprint from request_scope.
+        :param cursor: Continuation from a previous page, or None.
+        :param limit: Most items, from 1 to MAX_PAGE_SIZE.
+        :param condition: SQL condition on the table, with ``?`` placeholders.
+        :param args: Values for the condition's placeholders.
+        :param assets: Whether to page the assets table instead of records.
+        :return: A page, with a cursor when more rows follow.
+        :raises ProviderCursorError: If the cursor is misbound, malformed or not in
+            this query's results.
+        """
         page_size(limit)
         description = self.description
         check_cursor(
@@ -262,6 +383,18 @@ class IndexedProvider(BaseProvider):
     def search(
         self, query: str, *, cursor: ProviderCursor | None = None, limit: int = 100
     ) -> ProviderPage[SourceRecord]:
+        """
+        Find records whose claim values contain the query, ignoring case.
+
+        Example:
+            >>> provider.search("austen", limit=20)  # doctest: +SKIP
+
+
+        :param query: Text to look for in each record's claim values.
+        :param cursor: Continuation from a previous page of the same search, or None.
+        :param limit: Most records to return, from 1 to MAX_PAGE_SIZE.
+        :return: A page of records ordered by identity.
+        """
         return self._page(
             "search",
             request_scope(query),
@@ -278,6 +411,21 @@ class IndexedProvider(BaseProvider):
         cursor: ProviderCursor | None = None,
         limit: int = 100,
     ) -> ProviderPage[SourceRecord]:
+        """
+        Find records carrying exactly this identifier namespace and value.
+
+        Values are compared as stored, so ``978-0-14-143951-8`` does not match
+        ``9780141439518``.
+
+        Example:
+            >>> provider.lookup(ExternalIdentifier("isbn", "9780141439518"))  # doctest: +SKIP
+
+
+        :param identifier: Identifier to match exactly.
+        :param cursor: Continuation from a previous page of the same lookup, or None.
+        :param limit: Most records to return, from 1 to MAX_PAGE_SIZE.
+        :return: A page of records ordered by identity.
+        """
         return self._page(
             "lookup",
             request_scope(identifier.namespace, identifier.value),
@@ -290,6 +438,17 @@ class IndexedProvider(BaseProvider):
     def enumerate_records(
         self, *, cursor: ProviderCursor | None = None, limit: int = 100
     ) -> ProviderPage[SourceRecord]:
+        """
+        List every record in the snapshot, ordered by identity.
+
+        Example:
+            >>> provider.enumerate_records(limit=500)  # doctest: +SKIP
+
+
+        :param cursor: Continuation from a previous page, or None for the first.
+        :param limit: Most records to return, from 1 to MAX_PAGE_SIZE.
+        :return: A page of records.
+        """
         return self._page("enumerate_records", request_scope(), cursor, limit)
 
     def assets(
@@ -299,6 +458,19 @@ class IndexedProvider(BaseProvider):
         cursor: ProviderCursor | None = None,
         limit: int = 100,
     ) -> ProviderPage[ExternalAssetDescriptor]:
+        """
+        List the asset advertisements indexed for one record.
+
+        Example:
+            >>> provider.assets(ProviderRecordRef("local-books", "book", "1"))  # doctest: +SKIP
+
+
+        :param ref: Record whose assets to list.
+        :param cursor: Continuation from a previous page for the same record, or None.
+        :param limit: Most descriptors to return, from 1 to MAX_PAGE_SIZE.
+        :return: A page of descriptors ordered by asset ID.
+        :raises ProviderRecordNotFound: If the record is absent.
+        """
         self.get_record(ref)
         return self._page(
             "assets",

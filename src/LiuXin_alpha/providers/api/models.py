@@ -21,25 +21,49 @@ type PageStatus = Literal["complete", "more", "truncated"]
 
 
 # Todo: This feels like it belongs in utils somewhere - have seen this pattern before
+#   Review note (2026-12-03): providers may not import utils or any other domain
+#   package (scripts/check_layer_direction.py), and external Provider packages import
+#   has_type, text, token and page_size from here, so they are part of the Provider
+#   SDK. A shared home would be a neutral package that providers may import, with
+#   these names re-exported here.
 def has_type(value: object, expected: type[object] | tuple[type[object], ...]) -> bool:
     """
     Validate values arriving from untyped plugins despite static annotations.
 
-    :param value:
-    :param expected:
-    :return:
+    Plugins are not type-checked against this package, so a value annotated as
+    ``str`` may arrive as anything. This is ``isinstance``, named for that purpose.
+
+    Example:
+        >>> has_type("abc", str), has_type(3, (str, bytes))
+        (True, False)
+
+
+    :param value: Value supplied by a plugin or caller.
+    :param expected: Type, or tuple of types, the value must be an instance of.
+    :return: Whether the value is an instance of the expected type.
     """
     return isinstance(value, expected)
 
 
 # Todo: Agai, feels like a util
+#   Review note (2026-12-03): see has_type above.
 def text(value: str, name: str) -> None:
     """
     Validate nonempty source text without rewriting it.
 
-    :param value:
-    :param name:
-    :return:
+    The value is not stripped or normalized; only emptiness and NUL are rejected.
+
+    Example:
+        >>> text("Pride and Prejudice", "title")
+        >>> text("", "title")
+        Traceback (most recent call last):
+        ValueError: title must be nonempty text without NUL.
+
+
+    :param value: Text to check.
+    :param name: Field name used in the error message.
+    :return: None.
+    :raises ValueError: If the value is not a string, is empty or contains NUL.
     """
     if not has_type(value, str) or not value or "\x00" in value:
         raise ValueError(f"{name} must be nonempty text without NUL.")
@@ -49,9 +73,21 @@ def token(value: str, name: str) -> None:
     """
     Require an already canonical vocabulary token; never silently merge IDs.
 
-    :param value:
-    :param name:
-    :return:
+    A token is lowercase ASCII letters and digits, then any of those or ``_.-``.
+    Values are not lowercased for the caller, so ``"OPDS"`` and ``"opds"`` cannot
+    become the same identity by accident.
+
+    Example:
+        >>> token("open-library", "provider_id")
+        >>> token("OpenLibrary", "provider_id")
+        Traceback (most recent call last):
+        ValueError: provider_id must be a lowercase vocabulary token.
+
+
+    :param value: Token to check.
+    :param name: Field name used in the error message.
+    :return: None.
+    :raises ValueError: If the value is not a string in token syntax.
     """
     if not has_type(value, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_.-]*", value):
         raise ValueError(f"{name} must be a lowercase vocabulary token.")
@@ -61,8 +97,17 @@ def page_size(value: int) -> int:
     """
     Reject coercion and unbounded page requests.
 
-    :param value:
-    :return:
+    Example:
+        >>> page_size(100)
+        100
+        >>> page_size(True)
+        Traceback (most recent call last):
+        ValueError: limit must be an integer from 1 to 1000.
+
+
+    :param value: Requested page size; booleans and other integer subclasses are rejected.
+    :return: The page size, unchanged.
+    :raises ValueError: If the value is not an int from 1 to MAX_PAGE_SIZE.
     """
     if type(value) is not int or not 1 <= value <= MAX_PAGE_SIZE:
         raise ValueError(f"limit must be an integer from 1 to {MAX_PAGE_SIZE}.")
@@ -71,10 +116,15 @@ def page_size(value: int) -> int:
 
 @dataclass(frozen=True, slots=True)
 class ProviderRecordRef:
-    """Identify one entity kind in one configured source instance.
+    """
+    Identify one entity kind in one configured source instance.
 
     ``external_id`` is opaque. A publication and a title may share a numeric key
     without denoting the same record. Identity is stable across query operations.
+
+    Example:
+        >>> ProviderRecordRef("openlibrary", "work", "OL45883W").kind
+        'work'
     """
 
     provider_id: str
@@ -82,6 +132,18 @@ class ProviderRecordRef:
     external_id: str
 
     def __post_init__(self) -> None:
+        """
+        Validate the provider ID and kind as tokens and the external ID as text.
+
+        Example:
+            >>> ProviderRecordRef("openlibrary", "Work", "OL45883W")
+            Traceback (most recent call last):
+            ValueError: kind must be a lowercase vocabulary token.
+
+
+        :return: None.
+        :raises ValueError: If a field fails its token or text rule.
+        """
         token(self.provider_id, "provider_id")
         token(self.kind, "kind")
         text(self.external_id, "external_id")
@@ -91,12 +153,28 @@ class ProviderRecordRef:
 class ProviderAssetRef:
     """
     Identify an advertised asset in one configured source, without verifying it.
+
+    Example:
+        >>> ProviderAssetRef("gutenberg", "1342/epub").external_id
+        '1342/epub'
     """
 
     provider_id: str
     external_id: str
 
     def __post_init__(self) -> None:
+        """
+        Validate the provider ID as a token and the external ID as text.
+
+        Example:
+            >>> ProviderAssetRef("gutenberg", "")
+            Traceback (most recent call last):
+            ValueError: external_id must be nonempty text without NUL.
+
+
+        :return: None.
+        :raises ValueError: If a field fails its token or text rule.
+        """
         token(self.provider_id, "provider_id")
         text(self.external_id, "external_id")
 
@@ -108,6 +186,10 @@ class ProviderCapabilities:
 
     ``remote`` describes source access, not permission to connect. Transport and
     credential policy belong to the configured plugin and application host.
+
+    Example:
+        >>> ProviderCapabilities(search=True, remote=True).lookup
+        False
     """
 
     lookup: bool = False
@@ -119,6 +201,18 @@ class ProviderCapabilities:
     browse: bool = False
 
     def __post_init__(self) -> None:
+        """
+        Require every flag to be a real bool, not a truthy value.
+
+        Example:
+            >>> ProviderCapabilities(search=1)
+            Traceback (most recent call last):
+            ValueError: search must be a boolean.
+
+
+        :return: None.
+        :raises ValueError: If a flag is not a bool.
+        """
         for name in (
             "lookup",
             "search",
@@ -134,10 +228,16 @@ class ProviderCapabilities:
 
 @dataclass(frozen=True, slots=True)
 class ProviderDescription:
-    """Describe an instance passively, without source probing or credentials.
+    """
+    Describe an instance passively, without source probing or credentials.
 
     ``kind`` identifies the implementation family; ``provider_id`` identifies a
     configuration. A pinned snapshot ID must change when its record set changes.
+
+    Example:
+        >>> description = ProviderDescription("local-books", "local-files", "My books")
+        >>> description.capabilities.search, description.api_version
+        (False, 1)
     """
 
     provider_id: str
@@ -148,6 +248,18 @@ class ProviderDescription:
     api_version: int = API_VERSION
 
     def __post_init__(self) -> None:
+        """
+        Validate identities, label and capabilities, and require API version one.
+
+        Example:
+            >>> ProviderDescription("local-books", "local-files", "My books", api_version=2)
+            Traceback (most recent call last):
+            ValueError: Unsupported Provider API version.
+
+
+        :return: None.
+        :raises ValueError: If a field is malformed or the API version is not API_VERSION.
+        """
         token(self.provider_id, "provider_id")
         token(self.kind, "kind")
         text(self.label, "label")
@@ -163,12 +275,30 @@ class ProviderDescription:
 class ExternalIdentifier:
     """
     Preserve a source identifier; namespace-specific matching belongs to its adapter.
+
+    The value is kept as the source spelled it: an ISBN keeps its hyphens.
+
+    Example:
+        >>> ExternalIdentifier("isbn", "978-0-14-143951-8").value
+        '978-0-14-143951-8'
     """
 
     namespace: str
     value: str
 
     def __post_init__(self) -> None:
+        """
+        Validate the namespace as a token and the value as text.
+
+        Example:
+            >>> ExternalIdentifier("ISBN", "9780141439518")
+            Traceback (most recent call last):
+            ValueError: namespace must be a lowercase vocabulary token.
+
+
+        :return: None.
+        :raises ValueError: If a field fails its token or text rule.
+        """
         token(self.namespace, "namespace")
         text(self.value, "value")
 
@@ -177,6 +307,10 @@ class ExternalIdentifier:
 class PartialDate:
     """
     Retain calendar precision without substituting a day or month.
+
+    Example:
+        >>> PartialDate(1813).month is None
+        True
     """
 
     year: int
@@ -184,6 +318,19 @@ class PartialDate:
     day: int | None = None
 
     def __post_init__(self) -> None:
+        """
+        Require integer components, a month for any day, and a real calendar date.
+
+        Example:
+            >>> PartialDate(1813, 2, 30)
+            Traceback (most recent call last):
+            ValueError: day is out of range for month
+
+
+        :return: None.
+        :raises ValueError: If a component is not an int, a day lacks a month, or
+            the date does not exist.
+        """
         if type(self.year) is not int:
             raise ValueError("year must be an integer.")
         if self.day is not None and self.month is None:
@@ -208,6 +355,10 @@ class MetadataClaim:
 
     Uncertain or non-calendar dates may remain raw text. No claim automatically
     becomes a canonical field, and confidence does not establish truth.
+
+    Example:
+        >>> MetadataClaim("title", "Pride and Prejudice", language="en").field
+        'title'
     """
 
     field: str
@@ -217,6 +368,21 @@ class MetadataClaim:
     source_uri: str | None = None
 
     def __post_init__(self) -> None:
+        """
+        Validate the field token, the value's exact type and the optional fields.
+
+        Text must not contain NUL, floats must be finite and confidence must lie
+        from zero to one.
+
+        Example:
+            >>> MetadataClaim("pages", float("nan"))
+            Traceback (most recent call last):
+            ValueError: Claim numbers must be finite.
+
+
+        :return: None.
+        :raises ValueError: If a field is malformed.
+        """
         token(self.field, "field")
         if type(self.value) not in (str, int, float, bool, PartialDate):
             raise ValueError("Unsupported claim value type.")
@@ -238,12 +404,29 @@ class MetadataClaim:
 class RecordRelation:
     """
     Describe a source relation, such as publication contains title, without merging entities.
+
+    Example:
+        >>> relation = RecordRelation("edition_of", ProviderRecordRef("openlibrary", "work", "OL45883W"))
+        >>> relation.target.kind
+        'work'
     """
 
     predicate: str
     target: ProviderRecordRef
 
     def __post_init__(self) -> None:
+        """
+        Validate the predicate as a token and the target as a record reference.
+
+        Example:
+            >>> RecordRelation("edition_of", "OL45883W")
+            Traceback (most recent call last):
+            ValueError: target must be a ProviderRecordRef.
+
+
+        :return: None.
+        :raises ValueError: If a field is malformed.
+        """
         token(self.predicate, "predicate")
         if not has_type(self.target, ProviderRecordRef):
             raise ValueError("target must be a ProviderRecordRef.")
@@ -256,6 +439,14 @@ class SourceRecord:
 
     Every returned reference must be accepted by get_record. A revision is an
     assertion from the source, not a local optimistic-lock or verification token.
+
+    Example:
+        >>> record = SourceRecord(
+        ...     ProviderRecordRef("openlibrary", "work", "OL45883W"),
+        ...     claims=[MetadataClaim("title", "Pride and Prejudice")],
+        ... )
+        >>> type(record.claims)
+        <class 'tuple'>
     """
 
     ref: ProviderRecordRef
@@ -266,6 +457,18 @@ class SourceRecord:
     source_uri: str | None = None
 
     def __post_init__(self) -> None:
+        """
+        Validate the reference and element types, and freeze the sequences as tuples.
+
+        Example:
+            >>> SourceRecord(ProviderRecordRef("openlibrary", "work", "OL1W"), claims=["title"])
+            Traceback (most recent call last):
+            ValueError: Invalid claims element.
+
+
+        :return: None.
+        :raises ValueError: If the reference or an element is malformed.
+        """
         if not has_type(self.ref, ProviderRecordRef):
             raise ValueError("ref must be a ProviderRecordRef.")
         for name, cls in (
@@ -287,6 +490,10 @@ class SourceRecord:
 class ExternalDigest:
     """
     Preserve the encoding and spelling of an unverified source digest.
+
+    Example:
+        >>> ExternalDigest("md5", "9E107D9D372BB6826BD81D3542A419D6").value
+        '9E107D9D372BB6826BD81D3542A419D6'
     """
 
     algorithm: str
@@ -294,6 +501,18 @@ class ExternalDigest:
     encoding: Literal["hex", "base64", "opaque"] = "hex"
 
     def __post_init__(self) -> None:
+        """
+        Validate the algorithm token, the value text and the encoding name.
+
+        Example:
+            >>> ExternalDigest("sha256", "abc", encoding="base32")
+            Traceback (most recent call last):
+            ValueError: Unknown digest encoding.
+
+
+        :return: None.
+        :raises ValueError: If a field is malformed.
+        """
         token(self.algorithm, "algorithm")
         text(self.value, "value")
         if self.encoding not in ("hex", "base64", "opaque"):
@@ -304,12 +523,28 @@ class ExternalDigest:
 class ExternalLocation:
     """
     Advertise an opaque source location; it is neither a credential nor an open stream.
+
+    Example:
+        >>> ExternalLocation("https", "https://example.org/book.epub").scheme
+        'https'
     """
 
     scheme: str
     locator: str
 
     def __post_init__(self) -> None:
+        """
+        Validate the scheme as a token and the locator as text.
+
+        Example:
+            >>> ExternalLocation("HTTPS", "https://example.org/book.epub")
+            Traceback (most recent call last):
+            ValueError: scheme must be a lowercase vocabulary token.
+
+
+        :return: None.
+        :raises ValueError: If a field is malformed.
+        """
         token(self.scheme, "scheme")
         text(self.locator, "locator")
 
@@ -318,6 +553,15 @@ class ExternalLocation:
 class ExternalAssetDescriptor:
     """
     Advertise a possible asset; missing size, digests and locations are legitimate.
+
+    Example:
+        >>> descriptor = ExternalAssetDescriptor(
+        ...     ProviderAssetRef("gutenberg", "1342/epub"),
+        ...     ProviderRecordRef("gutenberg", "ebook", "1342"),
+        ...     media_type="application/epub+zip",
+        ... )
+        >>> descriptor.size_bytes is None
+        True
     """
 
     ref: ProviderAssetRef
@@ -331,6 +575,24 @@ class ExternalAssetDescriptor:
     revision: str | None = None
 
     def __post_init__(self) -> None:
+        """
+        Validate references, roles, size and element types, and freeze sequences as tuples.
+
+        The asset and its record must belong to the same provider; roles are unique
+        tokens; size is a nonnegative int when given.
+
+        Example:
+            >>> ExternalAssetDescriptor(
+            ...     ProviderAssetRef("gutenberg", "1342/epub"),
+            ...     ProviderRecordRef("opds", "entry", "1342"),
+            ... )
+            Traceback (most recent call last):
+            ValueError: Asset and record must belong to the same provider.
+
+
+        :return: None.
+        :raises ValueError: If a field is malformed.
+        """
         if not has_type(self.ref, ProviderAssetRef) or not has_type(
             self.record_ref, ProviderRecordRef
         ):
@@ -367,6 +629,11 @@ class ProviderCursor:
 
     Adapters must check all bindings before using token. Tokens are not authority
     and must not embed credentials. Changing page size is permitted.
+
+    Example:
+        >>> cursor = ProviderCursor("opds", None, "search", "scope-hash", "page-2")
+        >>> cursor.operation
+        'search'
     """
 
     provider_id: str
@@ -376,6 +643,18 @@ class ProviderCursor:
     token: str
 
     def __post_init__(self) -> None:
+        """
+        Validate the bindings and token as text and the operation name.
+
+        Example:
+            >>> ProviderCursor("opds", None, "download", "scope-hash", "page-2")
+            Traceback (most recent call last):
+            ValueError: Unknown cursor operation.
+
+
+        :return: None.
+        :raises ValueError: If a field is malformed.
+        """
         token(self.provider_id, "provider_id")
         if self.snapshot_id is not None:
             text(self.snapshot_id, "snapshot_id")
@@ -400,6 +679,11 @@ class ProviderPage[T: SourceRecord | ExternalAssetDescriptor]:
     continues it. truncated: results are incomplete with no continuation. A page
     without a stable snapshot may continue a live service query; it does not
     promise a stable record set across requests.
+
+    Example:
+        >>> page = ProviderPage("openlibrary", (), "complete")
+        >>> page.items, page.next_cursor
+        ((), None)
     """
 
     provider_id: str
@@ -410,6 +694,23 @@ class ProviderPage[T: SourceRecord | ExternalAssetDescriptor]:
     total_hint: int | None = None
 
     def __post_init__(self) -> None:
+        """
+        Enforce the page invariants and freeze the items as a tuple.
+
+        Items are records or asset descriptors of this provider, unique and at
+        most MAX_PAGE_SIZE. Only a ``more`` page carries a cursor, and that cursor
+        needs items and the page's provider and snapshot. ``total_hint`` is at
+        least the number of items.
+
+        Example:
+            >>> ProviderPage("openlibrary", (), "more")
+            Traceback (most recent call last):
+            ValueError: Only a continuing page must carry a cursor.
+
+
+        :return: None.
+        :raises ValueError: If an invariant does not hold.
+        """
         token(self.provider_id, "provider_id")
         values = tuple(self.items)
         if len(values) > MAX_PAGE_SIZE or any(
