@@ -106,6 +106,33 @@ snapshot (CB-06).
   returns a `LocalCoreClient`. `Any` in Core is down to 771. Type checker results
   are unchanged apart from one fewer pyright error.
 
+- **2026-12-02, mismatches:** the first four mismatches below are fixed at their
+  owners and Core's casts are gone. The Catalog's agent rename and sort repair
+  are still cast, as before.
+- **2026-12-02, step 2 (moves):** the four older handler files are gone. Their
+  routes are endpoint families (`database_semantics`, `storage_graph`, `rows`,
+  `catalog_entities`, `storage_files`, `cache`, `browse`) with handler protocols
+  and `CoreProgramAPI` aliases; route names, fields and capabilities are
+  unchanged. The services split further to stay under the 450-line module bound
+  and McCabe complexity 10: `schema_identities`, `trees`,
+  `storage_resource_specs`, `storage_resources`, `storage_policies`, `rows`,
+  `row_queries`, `row_admin`, `catalog_entities`, `catalog_graph`,
+  `catalog_writes`, `browse_rows`, `work_files`, `browse` and `acquisition`.
+  Duplicate helpers became the shared ones. `CoreApplicationAPI` is no longer
+  exported. The facade test's cap on `program_api.py` rose from 250 to 350
+  lines, because it holds one alias per handler (179).
+- **Still open in step 2:** `_row_values` moving to `databases`,
+  `CacheQuery.from_payload` and the shared predicate rules, dataclass returns,
+  `typing.overload` for `_repository`, and the `api/` package rename.
+- **2026-12-02, protocols:** `CoreRuntime` and `CoreServices` type the library
+  as `CoreLibrary` (`core/collaborators.py`, the 16 members Core calls) and the
+  database as `DatabaseAPI`. `LibraryServices` and `create_core` keep the
+  concrete classes because they build the graph. The Catalog stays concrete:
+  `Catalog` does not satisfy `CatalogAPI` (`db` and the repositories are
+  declared as mutable attributes of other types), and `MetadataAPI` and
+  `CatalogCache` take the concrete class. Making `CatalogAPI` describe `Catalog`
+  is a catalog-package task.
+
 ### Mismatches the checker found
 
 Typing the composition root showed where code and its declared interfaces

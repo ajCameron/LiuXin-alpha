@@ -16,10 +16,16 @@ from unittest.mock import Mock
 import pytest
 
 from LiuXin_alpha.core import CoreCommand, CoreQuery
-from LiuXin_alpha.core import browse_api as browse
-from LiuXin_alpha.core import database_semantics_api as trees
-from LiuXin_alpha.core import storage_graph_api as graph
 from LiuXin_alpha.core.errors import CoreDispatchError
+from LiuXin_alpha.core.program_services import (
+    acquisition,
+    browse,
+    browse_rows,
+    storage_policies,
+    storage_resource_specs,
+    storage_resources,
+    trees,
+)
 
 
 def _tree_runtime(rows: dict[int, dict[str, int | None]]) -> SimpleNamespace:
@@ -146,9 +152,7 @@ def test_tree_walk_lineage_and_search_have_distinct_ordering() -> None:
     query = CoreQuery(
         "tree.search", {"table": "nodes", "row_id": 1, "row_ids": [4, 1, 4, 99]}
     )
-    assert trees.CoreDatabaseSemanticsAPI.tree_search(runtime, query) == {
-        "row_ids": [1, 4]
-    }
+    assert trees.tree_search(runtime, query) == {"row_ids": [1, 4]}
 
 
 def test_tree_walk_and_lineage_reject_repeated_ids() -> None:
@@ -188,7 +192,7 @@ def test_tree_nest_validates_all_children_and_retains_duplicates() -> None:
         "tree.nest", {"table": "nodes", "parent_id": 1, "child_ids": [2, 99]}
     )
     with pytest.raises(CoreDispatchError) as caught:
-        trees.CoreDatabaseSemanticsAPI.tree_nest(runtime, command)
+        trees.tree_nest(runtime, command)
     assert caught.value.code == "row_not_found"
     runtime.database.macros.update_row.assert_not_called()
     runtime.database.macros.transaction.assert_called_once_with(serialized=True)
@@ -196,7 +200,7 @@ def test_tree_nest_validates_all_children_and_retains_duplicates() -> None:
     command = CoreCommand(
         "tree.nest", {"table": "nodes", "parent_id": 1, "child_ids": [2, 2]}
     )
-    result = trees.CoreDatabaseSemanticsAPI.tree_nest(runtime, command)
+    result = trees.tree_nest(runtime, command)
     assert runtime.database.macros.transaction.call_count == 2
     runtime.database.macros.transaction.assert_called_with(serialized=True)
     assert result["child_ids"] == [2, 2]
@@ -223,7 +227,7 @@ def test_tree_delete_requires_literal_true(confirmation: object) -> None:
         "tree.delete", {"table": "nodes", "row_id": 1, "confirm": confirmation}
     )
     with pytest.raises(CoreDispatchError) as caught:
-        trees.CoreDatabaseSemanticsAPI.tree_delete(runtime, command)
+        trees.tree_delete(runtime, command)
     assert caught.value.code == "confirmation_required"
     runtime.database.macros.get_row.assert_not_called()
     runtime.database.macros.delete_row.assert_not_called()
@@ -244,7 +248,7 @@ def test_tree_delete_counts_reverse_breadth_first_attempts() -> None:
     command = CoreCommand(
         "tree.delete", {"table": "nodes", "row_id": 1, "confirm": True}
     )
-    result = trees.CoreDatabaseSemanticsAPI.tree_delete(runtime, command)
+    result = trees.tree_delete(runtime, command)
     assert [
         call.args[1] for call in runtime.database.macros.delete_row.call_args_list
     ] == [4, 3, 2, 1]
@@ -260,7 +264,7 @@ def test_tree_root_and_array_ids_require_integers(value) -> None:
         "tree.search", {"table": "nodes", "row_id": 1, "row_ids": [value]}
     )
     with pytest.raises(CoreDispatchError) as array:
-        trees.CoreDatabaseSemanticsAPI.tree_search(_branching_runtime(), query)
+        trees.tree_search(_branching_runtime(), query)
     assert scalar.value.code == array.value.code == "invalid_payload"
 
 
@@ -288,7 +292,7 @@ def test_graph_health_is_a_permissive_label_filter(
     :param expected: Whether the row-label helper should regard the supplied fields as healthy.
     :return: None if the permissive filter matches its documented treatment of the status fields.
     """
-    assert graph._healthy_replica(row) is expected
+    assert storage_policies._healthy_replica(row) is expected
 
 
 def test_graph_plan_can_select_one_store_for_each_zero_shortfall() -> None:
@@ -310,7 +314,7 @@ def test_graph_plan_can_select_one_store_for_each_zero_shortfall() -> None:
         [{"store_id": 2, "store_name": "destination"}],
     ]
     runtime = SimpleNamespace(database=SimpleNamespace(macros=macros))
-    result = graph.CoreStorageGraphAPI().policy_plan(
+    result = storage_policies.storage_policy_plan(
         runtime, CoreQuery("storage.policy.plan", {"asset_id": 7})
     )
     assert result["assessment"]["replication"]["meets_target"] is True
@@ -322,30 +326,33 @@ def test_graph_plan_can_select_one_store_for_each_zero_shortfall() -> None:
     assert result["replication_shortfall"] == result["backup_shortfall"] == 0
 
 
-def test_graph_violations_use_minimums_not_targets() -> None:
+def test_graph_violations_use_minimums_not_targets(monkeypatch) -> None:
     """
     Exclude an Asset meeting minimums even when a supplied assessment says both targets remain unmet.
 
     Example:
-        >>> test_graph_violations_use_minimums_not_targets()
+        >>> test_graph_violations_use_minimums_not_targets(monkeypatch)  # doctest: +SKIP
 
 
+    :param monkeypatch: Pytest fixture replacing the module's per-Asset assessment.
     :return: None if the violations route uses minimum flags rather than target flags in its selection.
     """
     macros = Mock()
     macros.get_rows.return_value = [{"digital_asset_id": 7}]
     runtime = SimpleNamespace(database=SimpleNamespace(macros=macros))
-    adapter = graph.CoreStorageGraphAPI()
-    adapter._assess = Mock(
+    assess = Mock(
         return_value={
             "asset_id": 7,
             "replication": {"meets_minimum": True, "meets_target": False},
             "backup": {"meets_minimum": True, "meets_target": False},
         }
     )
-    result = adapter.policy_violations(runtime, CoreQuery("storage.policy.violations"))
+    monkeypatch.setattr(storage_policies, "_assess", assess)
+    result = storage_policies.storage_policy_violations(
+        runtime, CoreQuery("storage.policy.violations")
+    )
     assert result["records"] == [] and result["complete"] is True
-    adapter._assess.assert_called_once_with(runtime, 7)
+    assess.assert_called_once_with(runtime, 7)
 
 
 def test_graph_empty_headings_and_id_alias_bypass_membership_checks() -> None:
@@ -359,13 +366,16 @@ def test_graph_empty_headings_and_id_alias_bypass_membership_checks() -> None:
     :return: None if schema-membership fallback and timestamp restrictions retain their documented boundaries.
     """
     runtime = SimpleNamespace(database=SimpleNamespace())
-    spec = graph._RESOURCES["asset"]
-    assert graph._normalise_values(runtime, spec, {"unknown": 3}) == {
+    spec = storage_resource_specs.RESOURCES["asset"]
+    assert storage_resources._normalise_values(runtime, spec, {"unknown": 3}) == {
         "digital_asset_unknown": 3
     }
-    assert graph._column_name(spec, "id", headings={"unrelated"}) == "digital_asset_id"
+    assert (
+        storage_resources._column_name(spec, "id", headings={"unrelated"})
+        == "digital_asset_id"
+    )
     with pytest.raises(CoreDispatchError, match="timestamps"):
-        graph._normalise_values(
+        storage_resources._normalise_values(
             runtime, spec, {"created_timestamp_ep_k": 1}, allow_id=True
         )
 
@@ -394,10 +404,10 @@ def test_browse_recent_sort_direction_differs_between_routes() -> None:
         database=object(), services=SimpleNamespace(read_source=source)
     )
     values = {"category": "all", "sort": "recent", "ascending": True}
-    categories = browse.CoreBrowseAPI.category_items(
+    categories = browse.browse_category_items(
         runtime, CoreQuery("browse.category.items", values)
     )
-    works = browse.CoreBrowseAPI.works(runtime, CoreQuery("browse.works", values))
+    works = browse.browse_works(runtime, CoreQuery("browse.works", values))
     assert [row["work_id"] for row in categories["records"]] == [2, 1]
     assert [row["work_id"] for row in works["records"]] == [1, 2]
 
@@ -416,7 +426,7 @@ def test_browse_table_signature_retry_also_catches_internal_type_errors() -> Non
     runtime = SimpleNamespace(
         services=SimpleNamespace(read_source=SimpleNamespace(get_tables=get_tables))
     )
-    assert browse._tables(runtime) == {"works"}
+    assert browse_rows.table_names(runtime) == {"works"}
     assert [call.kwargs for call in get_tables.call_args_list] == [
         {"force_refresh": False},
         {},
@@ -443,7 +453,7 @@ def test_browse_search_failure_falls_back_to_bounded_equality_scan() -> None:
         ),
     )
     runtime = SimpleNamespace(services=SimpleNamespace(read_source=source))
-    assert browse._search_rows(runtime, "items", "item_manifestation_id", 7) == [
+    assert browse_rows.search_rows(runtime, "items", "item_manifestation_id", 7) == [
         {"item_id": 1, "item_manifestation_id": 7}
     ]
     source.get_all_rows.assert_called_once_with("items", iterator_return=True)
@@ -472,10 +482,10 @@ def test_acquisition_remote_hint_precedes_existing_local_bytes(tmp_path: Path) -
     }
     source = SimpleNamespace(get_row_from_id=Mock(return_value=row))
     runtime = SimpleNamespace(services=SimpleNamespace(read_source=source))
-    resolved = browse._resolution(runtime, kind="legacy-file", row=row)
+    resolved = acquisition._resolution(runtime, kind="legacy-file", row=row)
     assert resolved["delivery"] == "redirect" and resolved["readable"] is False
     with pytest.raises(CoreDispatchError) as caught:
-        browse.CoreBrowseAPI.acquisition_read(
+        acquisition.acquisition_read(
             runtime, CoreQuery("acquisition.read", {"kind": "legacy-file", "id": 7})
         )
     assert caught.value.code == "acquisition_redirect"
@@ -515,10 +525,10 @@ def test_acquisition_store_hint_does_not_prove_a_read_will_succeed(
         "asset_replica_store_id": 1,
         "asset_replica_storage_key": "missing.epub",
     }
-    resolved = browse._resolution(runtime, kind="replica", row=row)
+    resolved = acquisition._resolution(runtime, kind="replica", row=row)
     assert resolved["delivery"] == "core" and resolved["readable"] is True
     with pytest.raises(CoreDispatchError) as caught:
-        browse._resource_bytes(runtime, kind="replica", row=row)
+        acquisition._resource_bytes(runtime, kind="replica", row=row)
     assert caught.value.code == "acquisition_unavailable"
     reader.assert_called_once()
 
@@ -536,7 +546,7 @@ def test_acquisition_unavailable_resolution_uses_redirect_error_code() -> None:
     source = SimpleNamespace(get_row_from_id=Mock(return_value={"file_id": 7}))
     runtime = SimpleNamespace(services=SimpleNamespace(read_source=source))
     with pytest.raises(CoreDispatchError) as caught:
-        browse.CoreBrowseAPI.acquisition_read(
+        acquisition.acquisition_read(
             runtime, CoreQuery("acquisition.read", {"kind": "legacy-file", "id": 7})
         )
     assert caught.value.code == "acquisition_redirect"

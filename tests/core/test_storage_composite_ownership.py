@@ -345,7 +345,7 @@ def test_composite_delete_checks_references_and_revision(composite_core):
 
 
 def test_composite_readback_failure_retains_commit_receipt(composite_core, monkeypatch):
-    from LiuXin_alpha.core import storage_graph_api
+    from LiuXin_alpha.core.program_services import storage_resources
 
     runtime = composite_core
     first, _second = _assets(runtime)
@@ -354,8 +354,8 @@ def test_composite_readback_failure_retains_commit_receipt(composite_core, monke
         raise OSError("readback unavailable")
 
     monkeypatch.setattr(
-        storage_graph_api,
-        "_macros",
+        storage_resources,
+        "storage_macros",
         lambda _runtime: SimpleNamespace(get_row=fail_readback),
     )
     with pytest.raises(CoreHandlerError) as failed:

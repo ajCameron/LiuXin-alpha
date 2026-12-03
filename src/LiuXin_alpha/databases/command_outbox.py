@@ -6,14 +6,19 @@ import json
 import time
 from typing import Any
 
-from LiuXin_alpha.databases.command_journal import fetchone, install, reserve
-from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection
+from LiuXin_alpha.databases.command_journal import (
+    JournalConnection,
+    fetchone,
+    install,
+    positional,
+    reserve,
+)
 from LiuXin_alpha.databases.maintenance.schema import table_sql
 
 TABLE = "application_command_outbox"
 
 
-def present(connection: RowSQLConnection, schema: str | None) -> bool:
+def present(connection: JournalConnection, schema: str | None) -> bool:
     """Inspect pending-delivery support without installing it."""
     if schema:
         return (
@@ -35,7 +40,7 @@ def present(connection: RowSQLConnection, schema: str | None) -> bool:
 
 
 def add(
-    connection: RowSQLConnection,
+    connection: JournalConnection,
     command_id: str,
     intent: dict[str, Any],
     schema: str | None,
@@ -57,7 +62,7 @@ def add(
 
 
 def pending(
-    connection: RowSQLConnection, schema: str | None, limit: int = 32
+    connection: JournalConnection, schema: str | None, limit: int = 32
 ) -> list[tuple[str, dict[str, Any]]]:
     """Read a bounded page; the durable jobs request key arbitrates duplicate delivery."""
     if type(limit) is not int or not 1 <= limit <= 500:
@@ -69,13 +74,14 @@ def pending(
         (limit,),
     )
     try:
-        return [(row[0], json.loads(row[1])) for row in cursor.fetchall()]
+        rows = [positional(row) for row in cursor.fetchall()]
+        return [(row[0], json.loads(row[1])) for row in rows]
     finally:
         cursor.close()
 
 
 def acknowledge(
-    connection: RowSQLConnection, command_id: str, job_id: str, schema: str | None
+    connection: JournalConnection, command_id: str, job_id: str, schema: str | None
 ) -> None:
     """Record an already accepted ledger run; a lost acknowledgement is replayable."""
     saved = fetchone(
@@ -94,7 +100,7 @@ def acknowledge(
 
 
 def job_id(
-    connection: RowSQLConnection, command_id: str, schema: str | None
+    connection: JournalConnection, command_id: str, schema: str | None
 ) -> str | None:
     """Resolve delivery without treating assignment as completion of the job."""
     if not present(connection, schema):

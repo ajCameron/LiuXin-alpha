@@ -7,8 +7,8 @@ import pytest
 
 from LiuXin_alpha.caches.api import CacheAPI, CacheReconciliationError, CacheState
 from LiuXin_alpha.catalog.catalog import Catalog
-from LiuXin_alpha.core.application_api import CoreApplicationAPI
 from LiuXin_alpha.core.commands import CoreCommand
+from LiuXin_alpha.core.program_services import catalog_writes
 from LiuXin_alpha.core.services import CoreServices
 from tests.databases.caches.test_metadata_api import MODES
 from tests.databases.caches.test_metadata_api import metadata_db as metadata_db
@@ -18,7 +18,7 @@ from tests.databases.caches.test_metadata_api import (
 
 
 def write_field(services, single, work, title):
-    api = CoreApplicationAPI()
+    api = catalog_writes
     payload = {"src_table": "works", "dst_column": "work_title"}
     if single:
         payload.update(src_id=work, dst_value=title)

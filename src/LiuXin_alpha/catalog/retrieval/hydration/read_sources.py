@@ -35,6 +35,29 @@ from LiuXin_alpha.catalog.api.retrieval.hydration.metadata_read_source_api impor
     MetadataTableColumns,
 )
 from LiuXin_alpha.databases.row import Row
+from LiuXin_alpha.metadata.api.containers_api.wemi_containers_api.relation_target_api import (
+    SupportsRowMapping,
+)
+
+
+def as_row_mapping(row: Row | None) -> SupportsRowMapping | None:
+    """
+    Present a Row read by ID as the protocol's row mapping, without converting it.
+
+    A Row read by ID carries the table inferred from its columns and a dict
+    payload, which is what ``SupportsRowMapping`` promises. Row's own types are
+    wider because Rows can also be drafts or missing-load sentinels, and these
+    reads never return those.
+
+    Example:
+        >>> as_row_mapping(None) is None
+        True
+
+
+    :param row: Row returned by a database or cache read by ID, or None for a miss.
+    :return: The same object, typed as the protocol's row mapping.
+    """
+    return cast("SupportsRowMapping | None", row)
 
 
 class DatabaseMetadataReadSource:
@@ -117,7 +140,7 @@ class DatabaseMetadataReadSource:
         """
         return cast(set[str], self.database.get_column_headings(table))
 
-    def get_row_from_id(self, table: str, row_id: int) -> Row | None:
+    def get_row_from_id(self, table: str, row_id: int) -> SupportsRowMapping | None:
         """
         Delegate row lookup with the supplied table and ID.
 
@@ -132,7 +155,7 @@ class DatabaseMetadataReadSource:
         :return: Database result, conventionally a Row or None; no copy or sentinel
             conversion occurs.
         """
-        return self.database.get_row_from_id(table, row_id)
+        return as_row_mapping(self.database.get_row_from_id(table, row_id))
 
     def get_all_rows(
         self,
@@ -538,7 +561,7 @@ class CacheMetadataReadSource:
             return cast(set[str], self.database.get_column_headings(table))
         return set()
 
-    def get_row_from_id(self, table: str, row_id: int) -> Row | None:
+    def get_row_from_id(self, table: str, row_id: int) -> SupportsRowMapping | None:
         """
         Read a cache row and wrap a non-None hit as read-only metadata Row.
 
@@ -564,12 +587,12 @@ class CacheMetadataReadSource:
             UnsupportedCacheQueryError,
         ):
             if self.allow_database_fallback:
-                return self.database.get_row_from_id(table, row_id)
+                return as_row_mapping(self.database.get_row_from_id(table, row_id))
             return None
         if lookup.is_hit and lookup.value is not None:
-            return self._row_from_mapping(lookup.value)
+            return as_row_mapping(self._row_from_mapping(lookup.value))
         if not lookup.complete and self.allow_database_fallback:
-            return self.database.get_row_from_id(table, row_id)
+            return as_row_mapping(self.database.get_row_from_id(table, row_id))
         return None
 
     def get_all_rows(

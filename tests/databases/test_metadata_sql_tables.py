@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import pytest
 
 from LiuXin_alpha.catalog.catalog import Catalog
+from LiuXin_alpha.core.program_services import storage_policies, storage_resources
 from LiuXin_alpha.core.queries import CoreQuery
-from LiuXin_alpha.core.storage_graph_api import CoreStorageGraphAPI
 from LiuXin_alpha.databases import metadata_sql
 from LiuXin_alpha.databases.api.metadata_sql_api import MetadataSQLAPI
 from LiuXin_alpha.errors import InputIntegrityError
@@ -276,7 +276,7 @@ def test_pages_bound_materialization_and_preserve_completion(db, monkeypatch):
     ):
         seen.clear()
         closed.clear()
-        result = CoreStorageGraphAPI.resource_list(
+        result = storage_resources.storage_resource_list(
             runtime,
             CoreQuery(
                 "storage.resource.list",
@@ -342,10 +342,11 @@ def test_policy_scan_batches_shared_references_and_preserves_assessments(
             },
         )
     runtime = SimpleNamespace(database=db)
-    service = CoreStorageGraphAPI()
-    expected = [service._assess(runtime, asset) for asset in assets]
+    expected = [storage_policies._assess(runtime, asset) for asset in assets]
     counts = _count_reads(db, monkeypatch)
-    result = service.policy_violations(runtime, CoreQuery("storage.policy.violations"))
+    result = storage_policies.storage_policy_violations(
+        runtime, CoreQuery("storage.policy.violations")
+    )
     assert [row for row in result["records"] if row["asset_id"] in assets] == expected
     assert [table for table, _ in counts].count("digital_assets") == 1
     assert [table for table, _ in counts].count("asset_replicas") == 1

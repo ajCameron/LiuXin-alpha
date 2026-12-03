@@ -63,10 +63,10 @@ def test_command_keeps_its_captured_result_contract(
 @pytest.mark.parametrize(
     "module",
     (
-        "application_api",
-        "database_semantics_api",
-        "storage_graph_api",
-        "browse_api",
+        "program_services.rows",
+        "program_services.trees",
+        "program_services.storage_resources",
+        "program_services.browse",
         "program_services.payloads",
     ),
 )
@@ -83,9 +83,9 @@ def test_required_ids_are_strict_wire_integers(module, value):
 @pytest.mark.parametrize(
     "module",
     (
-        "application_api",
-        "database_semantics_api",
-        "storage_graph_api",
+        "program_services.rows",
+        "program_services.trees",
+        "program_services.storage_resource_specs",
         "program_services.payloads",
     ),
 )

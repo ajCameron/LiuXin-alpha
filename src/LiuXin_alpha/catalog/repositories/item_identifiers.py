@@ -185,7 +185,7 @@ class ItemIdentifierRepository(BaseRepository):
         self._require_table_row("items", item_id)
         return tuple(
             self._as_mapping(row)
-            for row in self.db.metadata_sql.get_item_identifiers_for_items([item_id])[
+            for row in self._metadata_sql().get_item_identifiers_for_items([item_id])[
                 item_id
             ]
         )

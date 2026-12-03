@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from LiuXin_alpha.catalog.api.metadata_results import MetadataReconciliationError
 from LiuXin_alpha.core.commands import CoreCommand
@@ -26,7 +26,6 @@ from LiuXin_alpha.databases import command_journal as journal
 if TYPE_CHECKING:
     from LiuXin_alpha.core.queries import CoreQuery
     from LiuXin_alpha.core.runtime import CoreRuntime
-    from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection
 
 
 _command: ContextVar[CoreCommand | None] = ContextVar(
@@ -131,10 +130,7 @@ def execute(
 
     def apply(bound: Any) -> dict[str, Any]:
         nonlocal replayed
-        # The journal reads rows by position, as the catalogue's drivers return them.
-        connection = cast(
-            "RowSQLConnection | None", macros.current_transaction_connection()
-        )
+        connection = macros.current_transaction_connection()
         if connection is None:
             raise RuntimeError(
                 "Recoverable commands require an active managed transaction"
@@ -365,7 +361,7 @@ def lookup(runtime: CoreRuntime, query: CoreQuery) -> dict[str, Any]:
         if pending
         else database.macros.read_transaction() as connection
     ):
-        saved = journal.read(cast("RowSQLConnection", connection), command_id, schema)
+        saved = journal.read(connection, command_id, schema)
     if saved is None:
         return {"command_id": command_id, "state": "not_found", "effects": "unknown"}
     _authorize(saved["authority"])
@@ -376,9 +372,7 @@ def lookup(runtime: CoreRuntime, query: CoreQuery) -> dict[str, Any]:
         if pending
         else database.macros.read_transaction() as connection
     ):
-        delivered_job = command_outbox.job_id(
-            cast("RowSQLConnection", connection), command_id, schema
-        )
+        delivered_job = command_outbox.job_id(connection, command_id, schema)
     outcome = {
         "command_id": command_id,
         "operation": saved["operation"],

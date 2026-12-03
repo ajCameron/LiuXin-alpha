@@ -46,6 +46,12 @@ Implementation ownership is by responsibility:
 | `storage_integrity`, `storage_repair`, `storage_recovery` | Verification, bounded repair, interrupted-ingest recovery |
 | `storage_evacuation` | Core envelope adapter for evacuation |
 | `evacuation_models`, `evacuation_planning`, `evacuation_execution`, `storage_placement` | Typed evacuation workflow and shared placement rules |
+| `schema_identities`, `trees` | Normalized database identities and parent-linked tree tables |
+| `rows`, `row_queries`, `row_admin` | Schema, row and relation reads, structured row queries, administrative row writes |
+| `catalog_entities`, `catalog_graph`, `catalog_writes` | Catalog entity CRUD and matching, composed Catalog reads, agent/WEMI/metadata/field writes |
+| `storage_files`, `cache` | Store and stored-file routes; cache status, reload and read-source refresh |
+| `storage_resource_specs`, `storage_resources`, `storage_policies` | Managed-storage resource registry and row operations, policy assessment and assignment |
+| `browse_rows`, `work_files`, `browse`, `acquisition` | Shared row reads, a Work's files, category and Work projections, file and cover acquisition |
 
 The [2026-11-23 integration review](integration-review-2026-11-23.md) distinguishes
 native metadata operations from the older Catalog and Item/file-shaped routes.

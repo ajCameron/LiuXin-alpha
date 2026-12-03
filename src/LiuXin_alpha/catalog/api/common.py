@@ -269,8 +269,12 @@ class DatabaseHandle(Protocol):
         ...
 
     @property
-    def metadata_sql(self) -> MetadataSQLAPI:
+    def metadata_sql(self) -> MetadataSQLAPI | None:
         """Expose physical-table helpers for Catalog's specialised relationship reads.
+
+        The helpers are None before the database is bound and after cleanup;
+        repositories read them through ``BaseRepository._metadata_sql()``, which
+        refuses an unbound database.
 
         Example:
             ``handle.metadata_sql.get_expressions_for_work(work_id)`` reads

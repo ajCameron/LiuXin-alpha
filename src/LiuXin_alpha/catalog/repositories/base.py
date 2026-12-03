@@ -24,6 +24,7 @@ from LiuXin_alpha.databases.schema_specs import StorageLinkSpec
 from LiuXin_alpha.metadata.text_identity import normalize_identity_text
 
 from ..api.common import (
+    CatalogError,
     CatalogMutationError,
     CatalogNotFoundError,
     DatabaseHandle,
@@ -34,6 +35,8 @@ from ..api.common import (
 )
 
 if TYPE_CHECKING:
+    from LiuXin_alpha.databases.api import MetadataSQLAPI
+
     from ..matching.policy import MatchingPolicy
 
 
@@ -122,6 +125,28 @@ class BaseRepository:
         self.db = db
         self._repositories: Any = None
         self._matching_policy: MatchingPolicy | None = None
+
+    def _metadata_sql(self) -> MetadataSQLAPI:
+        """
+        Return the database's physical-table helpers, refusing an unbound database.
+
+        ``Database.metadata_sql`` is None before the database is bound and after
+        cleanup, so a repository reading through it fails with a Catalog error
+        rather than an attribute error on None.
+
+        Example:
+            >>> repository._metadata_sql().lock_agent_rows(connection, (1,))  # doctest: +SKIP
+
+
+        :return: The bound database's metadata SQL helpers.
+        :raises CatalogError: If the database is not bound.
+        """
+        sql = self.db.metadata_sql
+        if sql is None:
+            raise CatalogError(
+                "The database is not bound, so its metadata SQL helpers are unavailable."
+            )
+        return sql
 
     def bind_repositories(self, repositories: Any) -> None:
         """

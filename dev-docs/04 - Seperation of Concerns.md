@@ -191,7 +191,7 @@ transaction-aware reconciliation and failure rules.
 ### Application catalogue reads
 
 Core owns application read-source selection and browse category policy. In
-particular, `core.browse_api` selects tags or labels once at catalogue scope for
+particular, `core.program_services.browse` selects tags or labels once at catalogue scope for
 category totals, entries and linked-work queries. Populated tags take precedence;
 empty tags yield to available labels. The two families are never summed or merged.
 Surface adapters preserve that decision, including absent sources and read errors.
