@@ -1903,6 +1903,8 @@ class ProviderHandlers(Protocol):
         :param runtime: Runtime with a Provider registry and a catalogue.
         :param query: Query whose payload names the record's ``ref``.
         :return: The promotion plan: ``new`` with how names resolve, or ``existing``.
+        :raises CoreDispatchError: The request is invalid, the source fails, or the
+            record cannot become a Work.
         """
         ...
 
@@ -1914,6 +1916,8 @@ class ProviderHandlers(Protocol):
         :param runtime: Runtime with a Provider registry, metadata API and catalogue.
         :param command: Command with the record's ``ref`` and an optional ``expected_revision``.
         :return: The promotion: ``created`` with the new ids, or ``existing``.
+        :raises CoreDispatchError: The request is invalid, the source fails, the
+            record changed, or it cannot become a Work; nothing is written.
         """
         ...
 
