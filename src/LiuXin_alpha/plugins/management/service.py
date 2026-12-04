@@ -215,7 +215,8 @@ class PluginManager:
                 entry = replace(
                     entry,
                     actions=("configuration.get",),
-                    reason="Legacy plugin settings belong to another process configuration scope",
+                    reason=((entry.reason + "; ") if entry.reason else "")
+                    + "Legacy plugin settings belong to another process configuration scope",
                 )
             result.append(entry)
         return inventory.merge_registered(result)

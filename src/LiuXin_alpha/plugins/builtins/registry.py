@@ -16,11 +16,13 @@ Example:
 # Todo: Make sure all MD extractors can cope with a file or path being passed in
 
 from LiuXin_alpha.utils.logging import default_log
+from LiuXin_alpha.plugins.availability import import_failed, observe
 from LiuXin_alpha.file_formats.plugin_defaults import builtin_plugins as file_builtin_plugins
 
 try:
     from LiuXin_alpha.plugins.builtins.device_drivers import get_device_driver_plugins
 except Exception as e:
+    import_failed('LiuXin_alpha.plugins.builtins.device_drivers.get_device_driver_plugins', e)
     default_log.log_exception("Failed to import device driver plugins", e, "DEBUG")
 
     def get_device_driver_plugins():
@@ -44,6 +46,10 @@ try:
     from LiuXin_alpha.library.catalogs.bibtex import BIBTEX
     from LiuXin_alpha.library.catalogs.epub_mobi import EPUB_MOBI
 except Exception as e:
+    import_failed('LiuXin_alpha.library.catalogs.csv_xml.CSV_XML', e)
+    import_failed('LiuXin_alpha.library.catalogs.bibtex.BIBTEX', e)
+    import_failed('LiuXin_alpha.library.catalogs.epub_mobi.EPUB_MOBI', e)
+    observe("legacy:catalog-exporters", "discovery", "unavailable", error=e, reason="Catalogue exporter implementations are unavailable")
     default_log.log_exception("Failed to import catalog plugins", e, "DEBUG")
     CSV_XML = BIBTEX = EPUB_MOBI = None
 
@@ -51,6 +57,8 @@ try:
     from LiuXin_alpha.metadata.liuxin_plugins.md_synthesizer import SynthesisMDInputTransform
     from LiuXin_alpha.metadata.liuxin_plugins.isbn_extractor import ISBNMDInputTransform
 except Exception as e:
+    import_failed('LiuXin_alpha.metadata.liuxin_plugins.md_synthesizer.SynthesisMDInputTransform', e)
+    import_failed('LiuXin_alpha.metadata.liuxin_plugins.isbn_extractor.ISBNMDInputTransform', e)
     default_log.log_exception("Failed to import metadata transform plugins", e, "DEBUG")
     SynthesisMDInputTransform = ISBNMDInputTransform = None
 

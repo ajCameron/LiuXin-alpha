@@ -1,0 +1,40 @@
+[
+  {
+    "name": "device-drivers",
+    "label": "Calibre device drivers",
+    "status": "unavailable",
+    "installed": false,
+    "reason": "The device implementation package was removed. Device integrations need a separately implemented host."
+  },
+  {
+    "name": "catalog-exporters",
+    "label": "Calibre catalogue exporters",
+    "status": "unavailable",
+    "installed": false,
+    "reason": "The library.catalogs implementations are absent. This compatibility family does not provide a working export capability."
+  },
+  {
+    "name": "folder-store-driver",
+    "label": "Legacy folder-store driver interface",
+    "status": "retired",
+    "reason": "No active host uses this interface. Supported storage plugins use the Storage backend registry."
+  },
+  {
+    "name": "abstract-plugin-api",
+    "label": "Legacy abstract plugin API",
+    "status": "retired",
+    "reason": "No active host uses these duplicate interfaces. Native plugins use plugins.base and their domain contracts."
+  },
+  {
+    "name": "database-trigger",
+    "label": "Legacy database-trigger plugin interface",
+    "status": "retired",
+    "reason": "No active plugin host executes this interface. Database trigger ownership remains with the database driver."
+  },
+  {
+    "name": "application-families",
+    "label": "Calibre application and archive contracts",
+    "status": "compatibility",
+    "reason": "Retained domain adapters, not a generic native plugin SDK. GUI and other optional integrations require their owning host."
+  }
+]

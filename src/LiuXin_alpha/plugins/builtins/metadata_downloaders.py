@@ -12,6 +12,7 @@ Example:
 
 
 from LiuXin_alpha.utils.logging import default_log
+from LiuXin_alpha.plugins.availability import import_failed
 
 web_md_plugins = []
 
@@ -21,6 +22,7 @@ try:
     default_log.info("About to attempt to load GoogleBooks web_sources")
     from LiuXin_alpha.metadata.web_sources.google import GoogleBooks
 except Exception as e:
+    import_failed('LiuXin_alpha.metadata.web_sources.google.GoogleBooks', e)
     debug_str = "Unable to import {0} from {1}".format("LiuXin.metadata.web_sources.google", "GoogleBooks")
     default_log.log_exception(debug_str, e, "DEBUG")
 else:
@@ -32,6 +34,7 @@ else:
 try:
     from LiuXin_alpha.metadata.web_sources.google_images import GoogleImages
 except Exception as e:
+    import_failed('LiuXin_alpha.metadata.web_sources.google_images.GoogleImages', e)
     debug_str = "Unable to import {0} from {1}".format("LiuXin.metadata.web_sources.google_images", "GoogleImages")
     default_log.log_exception(debug_str, e, "DEBUG")
 else:
@@ -43,6 +46,7 @@ else:
 try:
     from LiuXin_alpha.metadata.web_sources.amazon import Amazon
 except Exception as e:
+    import_failed('LiuXin_alpha.metadata.web_sources.amazon.Amazon', e)
     debug_str = "Unable to import {0} from {1}".format("LiuXin.metadata.web_sources.amazon", "Amazon")
     default_log.log_exception(debug_str, e, "DEBUG")
 else:
@@ -52,6 +56,7 @@ else:
 try:
     from LiuXin_alpha.metadata.web_sources.edelweiss import Edelweiss
 except Exception as e:
+    import_failed('LiuXin_alpha.metadata.web_sources.edelweiss.Edelweiss', e)
     debug_str = "Unable to import {0} from {1}".format("LiuXin.metadata.web_sources.edelweiss", "Edelweiss")
     default_log.log_exception(debug_str, e, "DEBUG")
 else:
@@ -63,6 +68,7 @@ else:
 try:
     from LiuXin_alpha.metadata.web_sources.openlibrary import OpenLibrary
 except Exception as e:
+    import_failed('LiuXin_alpha.metadata.web_sources.openlibrary.OpenLibrary', e)
     debug_str = "Unable to import {0} from {1}".format("LiuXin.metadata.web_sources.openlibrary", "OpenLibrary")
     default_log.log_exception(debug_str, e, "DEBUG")
 else:
@@ -74,6 +80,7 @@ else:
 try:
     from LiuXin_alpha.metadata.web_sources.isbndb import ISBNDB
 except Exception as e:
+    import_failed('LiuXin_alpha.metadata.web_sources.isbndb.ISBNDB', e)
     debug_str = "Unable to import {0} from {1}".format("LiuXin.metadata.web_sources.isbndb", "ISBNDB")
     default_log.log_exception(debug_str, e, "DEBUG")
 else:
@@ -83,6 +90,7 @@ else:
 try:
     from LiuXin_alpha.metadata.local_sources.isfdb import ISFDB
 except Exception as e:
+    import_failed('LiuXin_alpha.metadata.local_sources.isfdb.ISFDB', e)
     debug_str = "Unable to import {0} from {1}".format("LiuXin.metadata.local_sources.isfdb", "ISFDB")
     default_log.log_exception(debug_str, e, "DEBUG")
 else:
@@ -92,6 +100,7 @@ else:
 try:
     from LiuXin_alpha.metadata.web_sources.overdrive import OverDrive
 except Exception as e:
+    import_failed('LiuXin_alpha.metadata.web_sources.overdrive.OverDrive', e)
     debug_str = "Unable to import {0} from {1}".format("LiuXin.metadata.web_sources.overdrive", "OverDrive")
     default_log.log_exception(debug_str, e, "DEBUG")
 else:
@@ -103,6 +112,7 @@ else:
 try:
     from LiuXin_alpha.metadata.web_sources.douban import Douban
 except Exception as e:
+    import_failed('LiuXin_alpha.metadata.web_sources.douban.Douban', e)
     debug_str = "Unable to import {0} from {1}".format("LiuXin.metadata.web_sources.douban", "Douban")
     default_log.log_exception(debug_str, e, "DEBUG")
 else:
@@ -112,6 +122,7 @@ else:
 try:
     from LiuXin_alpha.metadata.web_sources.ozon import Ozon
 except Exception as e:
+    import_failed('LiuXin_alpha.metadata.web_sources.ozon.Ozon', e)
     debug_str = "Unable to import {0} from {1}".format("LiuXin.metadata.web_sources.ozon", "Ozon")
     default_log.log_exception(debug_str, e, "DEBUG")
 else:
@@ -121,6 +132,7 @@ else:
 try:
     from LiuXin_alpha.metadata.web_sources.big_book_search import BigBookSearch
 except Exception as e:
+    import_failed('LiuXin_alpha.metadata.web_sources.big_book_search.BigBookSearch', e)
     debug_str = "Unable to import {0} from {1}".format("LiuXin.metadata.web_sources.big_book_search", "BigBookSearch")
     default_log.log_exception(debug_str, e, "DEBUG")
 else:

@@ -26,6 +26,7 @@ libraries, connect to services, build Storage backends or resolve credentials.
 | `utility:…` | Utility extension resolver | Diagnostic only |
 | `maintenance:…` | Attached library maintenance runtime | Diagnostic only |
 | `terminal:…` | Registered terminal session extensions | Diagnostic only |
+| `legacy:…` | Declared compatibility/retired/unavailable families | Diagnostic only |
 
 Names are percent-encoded inside stable IDs. Distribution, contribution and
 instance rows have separate identities and parent relationships. Installed,
@@ -33,6 +34,12 @@ desired enabled state, availability and observed runtime state are distinct.
 `unknown` means there is no observation; an installed wheel is not proof that a
 plugin can initialize. Capabilities describe implementations and may depend on
 configuration; live Provider descriptions remain authoritative for execution.
+
+As of **2026-12-04**, rows also report `support_status` and structured, bounded
+discovery/initialization/shutdown observations. Missing device/exporter families
+and retired interfaces have explicit diagnostic rows. A failed superseded cleanup
+does not label a working replacement unavailable. See the
+[availability contract](lifecycle-and-availability.md#passive-availability-and-legacy-families).
 
 Duplicate Provider entry-point names are explicitly ambiguous and cannot be
 configured. Missing packages retain their configured instances and policy rows.
@@ -82,7 +89,9 @@ its process scope and refuses writes when the selected component owner differs.
 The host notices external file changes before selection/customization reads.
 Disabled ZIPs are skipped before import; disabled bundled classes are skipped
 before initialization. Enablement may require an explicit host refresh/reopen to
-initialize a previously excluded plugin. No arbitrary unload or teardown is implied.
+initialize a previously excluded plugin. Refresh retires displaced owned instances
+through the [synchronous lifecycle](lifecycle-and-availability.md); disabling alone
+does not forcibly cancel an admitted operation.
 Management commands sharing a component owner serialize their legacy edits and
 refresh the existing settings before applying them. The legacy file backend does
 not provide a cross-process transaction to older direct configuration writers;
@@ -176,6 +185,12 @@ ZIP manifests optionally use `liuxin-plugin.json`, version 1, with matching `nam
 management is not a sandbox. No install, upgrade, removal, public package publishing
 or GUI has been added. Database, Storage, utility, maintenance and terminal lifecycle
 mutation remain with their existing domain owners.
+
+The accepted [package installation direction](package-installation.md) proposes
+catalogue/PyPI installation and local-wheel installation through this central
+administrative boundary. Implementation is tracked as PL-06; Python distribution
+installation, update and removal are not current management operations. The ZIP
+host remains an explicitly labelled compatibility route during migration.
 
 The private Provider handoff ZIP remains excluded from Git and build inputs.
 

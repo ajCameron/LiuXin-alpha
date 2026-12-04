@@ -113,7 +113,8 @@ def application() -> list[PluginDescription]:
         module = sys.modules.get(module_name)
         if module is not None:
             for plugin in getattr(module, "_initialized_plugins", ()) or ():
-                observed.add(plugin.name)
+                if not getattr(plugin, "_retired", False):
+                    observed.add(plugin.name)
     enabled = config["enabled_plugins"]
     disabled = config["disabled_plugins"] | default_disabled_plugins
     rows = [
@@ -133,23 +134,41 @@ def application() -> list[PluginDescription]:
         )
         for name, entry in entries.items()
     ]
-    loader = sys.modules.get("LiuXin_alpha.plugins.loading")
-    outcomes = {} if loader is None else loader.loading_observations()
-    return [
-        replace(
-            row,
-            runtime_state=outcomes[row.name][0],
-            available=False,
-            reason="Latest plugin initialization failed ("
-            + str(outcomes[row.name][1])
-            + ")",
+    from LiuXin_alpha.plugins.availability import observations
+
+    evidence = observations()
+    result = []
+    for row in rows:
+        declaration = entries[row.name].get("declaration")
+        relevant = tuple(
+            item for item in evidence if item.identity in (row.id, declaration)
         )
-        if row.name in outcomes
-        and outcomes[row.name][1] is not None
-        and row.name not in observed
-        else row
-        for row in rows
-    ]
+        failures = [
+            item
+            for item in relevant
+            if item.error_type is not None or item.state == "unavailable"
+        ]
+        row = replace(row, support_status="compatibility", observations=relevant)
+        if row.name in observed:
+            row = replace(row, available=True)
+            cleanup = [item for item in failures if item.phase == "shutdown"]
+            if cleanup:
+                row = replace(
+                    row, reason="A superseded plugin instance failed to shut down"
+                )
+        elif failures:
+            failed = failures[-1]
+            row = replace(
+                row,
+                available=False,
+                runtime_state=failed.state,
+                reason=failed.reason
+                or "Latest plugin lifecycle operation failed ("
+                + str(failed.error_type)
+                + ")",
+            )
+        result.append(row)
+    return result
 
 
 def diagnostics() -> list[PluginDescription]:
@@ -157,6 +176,7 @@ def diagnostics() -> list[PluginDescription]:
     from LiuXin_alpha.databases.database_driver_plugins.registry import (
         get_registered_database_driver_names,
     )
+    from LiuXin_alpha.plugins.availability import observations
     from LiuXin_alpha.storage.utils.backend_registry import DEFAULT_BACKEND_REGISTRY
     from LiuXin_alpha.utils.plugins import UNIVERSAL_PLUGINS
     from LiuXin_alpha.utils.plugins import plugins as utility_plugins
@@ -204,6 +224,27 @@ def diagnostics() -> list[PluginDescription]:
                 reason="Utility resolver recorded a failure"
                 if available is False
                 else None,
+            )
+        )
+    evidence = observations()
+    for entry in json.loads(
+        Path(__file__).with_name("legacy_families.json").read_text()
+    ):
+        identity = plugin_id("legacy", entry["name"])
+        result.append(
+            PluginDescription(
+                identity,
+                entry["label"],
+                "legacy",
+                installed=entry.get("installed", True),
+                available=False
+                if entry["status"] in ("unavailable", "retired")
+                else None,
+                support_status=entry["status"],
+                reason=entry["reason"],
+                observations=tuple(
+                    item for item in evidence if item.identity == identity
+                ),
             )
         )
     return result

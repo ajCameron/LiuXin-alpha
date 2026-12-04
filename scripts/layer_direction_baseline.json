@@ -31,7 +31,7 @@
     {"expression": "module_name_old_style", "kind": "deferred", "line": 250, "source": "LiuXin_alpha.file_formats.markdown"},
     {"expression": "f'{__name__}.{name}'", "kind": "deferred", "line": 54, "source": "LiuXin_alpha.metadata.local_sources"},
     {"expression": "f'{__name__}.{name}'", "kind": "deferred", "line": 77, "source": "LiuXin_alpha.metadata.web_sources"},
-    {"expression": "plugin_module", "kind": "deferred", "line": 393, "source": "LiuXin_alpha.plugins.zipplugin"},
+    {"expression": "plugin_module", "kind": "deferred", "line": 459, "source": "LiuXin_alpha.plugins.zipplugin"},
     {"expression": "module_name", "kind": "deferred", "line": 119, "source": "LiuXin_alpha.surfaces.cli.serve"},
     {"expression": "module_name", "kind": "deferred", "line": 35, "source": "LiuXin_alpha.utils.decompression.archives"},
     {"expression": "f'{qt_pkg}.QtGui'", "kind": "deferred", "line": 148, "source": "LiuXin_alpha.utils.image_tools.img_fallback"},

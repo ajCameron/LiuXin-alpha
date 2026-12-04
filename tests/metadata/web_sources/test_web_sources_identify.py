@@ -15,9 +15,10 @@ from datetime import datetime
 from threading import Event
 
 from LiuXin_alpha.metadata.book.base import calibreMetaInformation
+from LiuXin_alpha.plugins.base import Plugin
 
 
-class _Plugin:
+class _Plugin(Plugin):
     """
     Provide the Plugin test fixture or double with explicit deterministic behavior.
 
@@ -42,6 +43,7 @@ class _Plugin:
             operation.
         :return: None; the function records state or raises through its assertions.
         """
+        super().__init__(None)
         self.name = name
         self.version = (1, 0, 0)
         self._results = list(results)
@@ -555,7 +557,7 @@ def test_worker_records_plugin_failures() -> None:
     """
     from LiuXin_alpha.metadata.web_sources.identify import Worker
 
-    class BadPlugin:
+    class BadPlugin(Plugin):
         """
         Provide the BadPlugin test fixture or double with explicit deterministic behavior.
 
@@ -585,7 +587,7 @@ def test_worker_records_plugin_failures() -> None:
             del log, result_queue, abort, kwargs
             raise RuntimeError("offline failure")
 
-    plugin = BadPlugin()
+    plugin = BadPlugin(None)
     worker = Worker(plugin, {}, Event())
 
     worker.run()

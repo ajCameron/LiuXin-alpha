@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import quote
 
+from LiuXin_alpha.plugins.availability import PluginObservation
+
 
 def plugin_id(family: str, name: str) -> str:
     """Encode an exact domain name in a stable, unambiguous management identity."""
@@ -34,6 +36,10 @@ class PluginDescription:
     capabilities: tuple[str, ...] = ()
     actions: tuple[str, ...] = ()
     reason: str | None = None
+    support_status: Literal["native", "compatibility", "unavailable", "retired"] = (
+        "native"
+    )
+    observations: tuple[PluginObservation, ...] = ()
 
 
 class PluginManagementError(ValueError):

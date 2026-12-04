@@ -12,7 +12,9 @@ import os
 import shutil
 import sys
 import traceback
-from collections.abc import Iterable, Iterator
+from pathlib import Path
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 from LiuXin_alpha.file_formats import plugin_runtime
@@ -505,28 +507,62 @@ def add_plugin(path_to_zip_file: str | os.PathLike) -> Plugin:
     """
     make_config_dir()
 
-    plugin = load_plugin(path_to_zip_file)
+    from LiuXin_alpha.plugins.configuration import refresh_configuration
+    from LiuXin_alpha.plugins.installation import replace_archive
+    from LiuXin_alpha.plugins.lifecycle import mutation_scope
+    from LiuXin_alpha.plugins.loading import retire_plugins
 
-    if plugin.name in {provider.name for provider in builtin_plugins()}:
-        raise NameConflict(
-            f"A builtin plugin with the name {plugin.name!r} already exists"
-        )
+    displaced = []
+    with mutation_scope(), loader.transaction():
+        plugin_type = load_plugin(path_to_zip_file)
+        name = plugin_type.name
+        if (
+            not isinstance(name, str)
+            or not name
+            or name in (".", "..")
+            or any(character in name for character in ("/", "\\", "\x00"))
+        ):
+            raise InvalidPlugin("Plugin name must be a single nonempty file name.")
+        if name in {provider.name for provider in builtin_plugins()}:
+            raise NameConflict(
+                f"A builtin plugin with the name {name!r} already exists"
+            )
 
-    plugin = initialize_plugin(plugin, path_to_zip_file)
-    plugins = config["plugins"]
-
-    # Plugins will be stored in the plugin_dir
-    zfp = os.path.join(plugin_dir, plugin.name + ".zip")
-    if os.path.exists(zfp):
-        os.remove(zfp)
-    shutil.copyfile(path_to_zip_file, zfp)
-
-    plugins[plugin.name] = zfp
-    config["plugins"] = plugins
-
-    initialize_plugins()
-
-    return plugin
+        # Validate initialization before changing installed bytes. Its resources
+        # are separate from the instance composed from the published archive.
+        validation = initialize_plugin(plugin_type, path_to_zip_file)
+        validation.retire()
+        refresh_configuration()
+        previous = dict(config["plugins"])
+        destination = Path(plugin_dir) / (name + ".zip")
+        with replace_archive(Path(path_to_zip_file), destination):
+            try:
+                config["plugins"] = {**previous, name: str(destination)}
+                disabled = is_disabled(plugin_type)
+                handle = (
+                    load_plugin(destination)(str(destination)) if disabled else None
+                )
+                initialize_plugins(
+                    _retire=displaced.extend, _required_name=None if disabled else name
+                )
+            except BaseException as error:
+                try:
+                    if dict(config["plugins"]) != previous:
+                        config["plugins"] = previous
+                except BaseException as rollback:
+                    raise BaseExceptionGroup(
+                        "Plugin installation and configuration rollback failed",
+                        [error, rollback],
+                    ) from None
+                raise
+        installed = find_plugin(name)
+        # A disabled installation remains uninitialized. The returned object is
+        # a metadata handle owned by the caller, not a secretly enabled instance.
+        result = installed if installed is not None else handle
+    # Publication has committed. Cleanup errors must never restore old files or
+    # modules underneath the new fleet, and callbacks need access to dispatch.
+    retire_plugins(displaced)
+    return result
 
 
 def remove_plugin(plugin_or_name: Plugin | str) -> bool:
@@ -543,24 +579,39 @@ def remove_plugin(plugin_or_name: Plugin | str) -> bool:
     :return: The normalized value, metadata record, path, stream result or collection
         described above.
     """
+    from LiuXin_alpha.plugins.configuration import refresh_configuration
+    from LiuXin_alpha.plugins.installation import remove_archive
+    from LiuXin_alpha.plugins.lifecycle import mutation_scope
+    from LiuXin_alpha.plugins.loading import retire_plugins
+
     name = getattr(plugin_or_name, "name", plugin_or_name)
-    plugins = config["plugins"]
-    removed = False
-    if name in plugins:
-        removed = True
-        try:
-            zfp = os.path.join(plugin_dir, name + ".zip")
-            if os.path.exists(zfp):
-                os.remove(zfp)
-            zfp = plugins[name]
-            if os.path.exists(zfp):
-                os.remove(zfp)
-        except OSError:
-            pass
-        plugins.pop(name)
-    config["plugins"] = plugins
-    initialize_plugins()
-    return removed
+    displaced = []
+    with mutation_scope(), loader.transaction():
+        refresh_configuration()
+        previous = dict(config["plugins"])
+        if name not in previous:
+            return False
+        archive = Path(plugin_dir) / (name + ".zip")
+        if not archive.exists():
+            archive = Path(previous[name])
+        with remove_archive(archive):
+            try:
+                config["plugins"] = {
+                    key: value for key, value in previous.items() if key != name
+                }
+                initialize_plugins(_retire=displaced.extend)
+            except BaseException as error:
+                try:
+                    if dict(config["plugins"]) != previous:
+                        config["plugins"] = previous
+                except BaseException as rollback:
+                    raise BaseExceptionGroup(
+                        "Plugin removal and configuration rollback failed",
+                        [error, rollback],
+                    ) from None
+                raise
+    retire_plugins(displaced)
+    return True
 
 
 # }}}
@@ -849,6 +900,9 @@ def all_metadata_synthesis_plugins() -> Iterator[MDInputTransform]:
 # Initialize plugins {{{
 _initialized_plugins: tuple[Plugin, ...] | None = None
 _initializing = False
+_preferences_factory: Callable | None = None
+_host_open = False
+_stopped = False
 
 
 def initialize_plugin(
@@ -869,11 +923,29 @@ def initialize_plugin(
     :return: The normalized value, metadata record, path, stream result or collection
         described above.
     """
+    p = None
     try:
-        p = plugin(path_to_zip_file)
-        p.initialize()
+        from LiuXin_alpha.plugins.preferences.host import initialization_preferences
+
+        supplied = (
+            _preferences_factory(plugin) if _preferences_factory is not None else None
+        )
+        from LiuXin_alpha.plugins.lifecycle import callback_scope
+
+        with initialization_preferences(supplied), callback_scope():
+            p = plugin(path_to_zip_file)
+            p.initialize()
         return p
-    except Exception as exc:
+    except BaseException as exc:
+        if p is not None:
+            try:
+                p.retire()
+            except BaseException as cleanup:
+                raise BaseExceptionGroup(
+                    "Plugin initialization and cleanup failed", [exc, cleanup]
+                ) from None
+        if not isinstance(exc, Exception):
+            raise
         print("Failed to initialize plugin:", plugin.name, plugin.version)
         tb = traceback.format_exc()
         raise InvalidPlugin(
@@ -896,37 +968,134 @@ def has_external_plugins() -> bool:
     return bool(config["plugins"])
 
 
-def initialize_plugins(perf: bool = False) -> None:
-    """Refresh the host registry and bind its exact instances into file dispatch.
+def initialize_plugins(
+    perf: bool = False,
+    *,
+    preferences: Callable | None = None,
+    _only_if_missing: bool = False,
+    _retire: Callable | None = None,
+    _required_name: str | None = None,
+) -> None:
+    """Compose and own a replacement fleet, retiring the old fleet after publication.
 
-    Priority is descending, with installed providers first on ties. Conflicting
-    installed names are skipped without deleting archives or changing settings.
-    Reentrant lookups see the prior host snapshot (empty on first startup).
-    An interrupted refresh preserves the previously bound file registry.
+    Reentrant lookups see the previous application snapshot. Startup failure
+    preserves it. Shutdown failures leave the new fleet published and propagate
+    with structured loading observations. No registry lock is held during cleanup.
     """
-    global _initialized_plugins, _initializing
-    with plugin_runtime.initialization_scope():
-        if _initializing:
-            return
-        _initializing = True
+
+    def build():
+        global _initializing
+        from threading import get_ident
+
+        _initializing = get_ident()
         try:
-            plugins = plugin_runtime.replace_plugins(
-                lambda: build_plugins(
-                    builtin_plugins(), config["plugins"], plugin_dir, perf=perf
-                )
+            from LiuXin_alpha.plugins.configuration import refresh_configuration
+
+            refresh_configuration()
+            plugins = build_plugins(
+                builtin_plugins(),
+                config["plugins"],
+                plugin_dir,
+                perf=perf,
+                preferences=preferences
+                if preferences is not None
+                else _preferences_factory,
             )
-            _initialized_plugins = tuple(plugins)
+            if _required_name is not None and not any(
+                p.name == _required_name for p in plugins
+            ):
+                from LiuXin_alpha.plugins.loading import retire_plugins
+
+                retire_plugins(plugins)
+                raise InvalidPlugin(
+                    "Installed plugin failed to initialize from its published archive."
+                )
+            return plugins
         finally:
             _initializing = False
 
+    def publish(plugins):
+        global _initialized_plugins, _preferences_factory, _stopped
+        _initialized_plugins = tuple(plugins)
+        _stopped = False
+        if preferences is not None:
+            _preferences_factory = preferences
+
+    def needed():
+        if _only_if_missing and _stopped:
+            raise RuntimeError(
+                "Application plugin host is closed; explicitly reopen it."
+            )
+        return not _initializing and (
+            not _only_if_missing or _initialized_plugins is None
+        )
+
+    plugin_runtime.replace_plugins(
+        build,
+        publish=publish,
+        needed=needed,
+        retire=_retire,
+    )
+
 
 def initialized_plugins() -> Iterator[Plugin]:
-    """Return a stable snapshot, initializing the application on first lookup."""
+    """Return a stable snapshot, composing the process host on its first lookup."""
+    from threading import get_ident
+
     with plugin_runtime.initialization_scope():
-        if _initialized_plugins is None and not _initializing:
-            initialize_plugins()
+        if _stopped and _initializing != get_ident():
+            raise RuntimeError(
+                "Application plugin host is closed; explicitly reopen it."
+            )
+        missing = _initialized_plugins is None and _initializing != get_ident()
+    if missing:
+        initialize_plugins(_only_if_missing=True)
+    with plugin_runtime.initialization_scope():
         plugins = _initialized_plugins or ()
     yield from plugins
+
+
+def shutdown_plugins() -> None:
+    """Detach application/file dispatch and retire the fleet owned by this host."""
+    global _initialized_plugins, _stopped
+    from LiuXin_alpha.plugins.lifecycle import mutation_scope
+    from LiuXin_alpha.plugins.loading import retire_plugins
+
+    displaced = []
+    with mutation_scope(), plugin_runtime.initialization_scope():
+        previous = _initialized_plugins or ()
+        _initialized_plugins = ()
+        _stopped = True
+        plugin_runtime.bind_plugins((), retire=displaced.extend)
+    retire_plugins((*previous, *displaced))
+
+
+@contextmanager
+def open_plugins(*, preferences: Callable):
+    """Own one explicit process host, supplying settings before construction.
+
+    Nested or competing hosts are rejected. Refresh and installation retain this
+    same settings owner. Leaving the context detaches dispatch and retires owned
+    instances; a later host must reopen explicitly.
+    """
+    global _host_open, _preferences_factory
+    with plugin_runtime.initialization_scope():
+        if _host_open:
+            raise RuntimeError("An application plugin host is already open.")
+        _host_open = True
+        previous_factory = _preferences_factory
+        previous = _initialized_plugins
+    try:
+        initialize_plugins(preferences=preferences)
+        yield
+    finally:
+        try:
+            if _initialized_plugins is not previous:
+                shutdown_plugins()
+        finally:
+            with plugin_runtime.initialization_scope():
+                _preferences_factory = previous_factory
+                _host_open = False
 
 
 # }}}

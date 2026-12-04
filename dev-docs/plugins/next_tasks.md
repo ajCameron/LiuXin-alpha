@@ -1,13 +1,22 @@
 # Plugin next tasks
 
 Reviewed **2026-10-20**, working tree based on `fc5de7af`.
-Status: **proposed follow-up**. The package merger, namespace retirement, shared
+Original status: **proposed follow-up**. The package merger, namespace retirement, shared
 priority rules and passive startup are implemented. The
 [composition contract](plugin-composition.md) remains the supported behaviour.
 
-**Priority update, 2026-11-29:** the central API and host adapter in PL-05 are
-implemented for review; migrate remaining legacy component owners explicitly. PL-01 through PL-04 remain outstanding;
-their original ordering below predates this update.
+**Implementation update, 2026-12-04:** PL-01 and PL-02 are implemented; PL-03 has
+an explicit supported/compatibility/unavailable/retired inventory, with historical
+interface modules retained. PL-05 now includes actual application composition,
+metadata-source declarations and safe legacy adoption. PL-04 remains an ongoing
+format-domain constraint, with import/conversion regression coverage. The
+[lifecycle contract](lifecycle-and-availability.md) and
+[review record](lifecycle-review-2026-12-04.md) supersede the earlier proposed
+wording below where noted.
+
+PL-01 through PL-05 below retain their original acceptance criteria. They are not
+an outstanding-work list; the implementation update above records current status.
+PL-06 is the newly accepted distribution direction and remains to be implemented.
 
 ## PL-01 — Report provider availability explicitly
 
@@ -15,7 +24,8 @@ their original ordering below predates this update.
 contributions and configured instances, missing/duplicate package evidence,
 bounded passive descriptors and observed loader/utility failures. It deliberately
 leaves unprobed availability unknown. Import failures inside the older bundled
-composition functions still need structured reporting at their owning boundary.
+composition functions gained structured reporting at their owning boundary on
+2026-12-04.
 
 **Architecture A13.** Add a structured discovery/initialization outcome
 containing provider identity, capability and failure reason. Start with unsupported
@@ -75,11 +85,33 @@ canonical source history with management; captured workers preserve settings on
 retry. The installed Gutenberg example consumes its injected context and shared
 `network_timeout`. Standalone adapters report that they cannot persist writes.
 
-The supported legacy mapping adapter is opt-in at construction. Remaining work is
-per-plugin migration of existing component files/declarations and supplying this
-same context to future CLI contributions. Preserve captured legacy owners until a
-reviewed migration; do not silently copy credentials into settings. Per-plugin
-remote credentials and sandboxing remain separate work. Coordinate with CORE-06.
+The supported legacy mapping adapter is supplied by the explicit application host
+as of 2026-12-04. Native declarations and metadata-source Option records use the
+same API; supported source component files are adopted once through Core commands.
+Original files are retained and literal credentials require environment references.
+Remaining work includes future CLI contributions and undeclared legacy global
+settings, per-plugin remote credentials and sandboxing. Coordinate with CORE-06.
+
+## PL-06 — Standardize installation on Python packages
+
+**Direction accepted, 2026-12-04; implementation proposed.**
+[Package installation](package-installation.md) records PyPI as the normal public
+source and local wheels as the Install from file path. Both should share installed
+package discovery, lifecycle, preferences and management. An approachable plugin
+catalogue should hide packaging mechanics from users who do not need them.
+
+Extend package discovery to the older application families, define installation
+environment/dependency/recovery policy, then add the installation interface.
+Plan passive package inspection, wheels-only installation with pinned artifact
+hashes for dependencies too, and explicit activation. These controls do not sandbox
+Python code or make PyPI a trust guarantee. Inventory and migrate ZIP consumers
+towards retirement of the custom loader; retain labelled compatibility for the
+demonstrated transition needs.
+
+Done when public-package and local-wheel installation share the same supported
+runtime path, update failures have a documented recovery outcome, activation timing
+is explicit, and installed-artifact tests prove both routes. Domain execution
+owners and passive discovery remain intact.
 
 ## Validation and close-out
 

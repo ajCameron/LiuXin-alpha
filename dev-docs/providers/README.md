@@ -67,6 +67,11 @@ acquisition/import work belongs to an explicit job workflow, not metadata querie
 
 ## Installing and composing external plugins
 
+The accepted [package installation direction](../plugins/package-installation.md)
+makes PyPI the normal public source and local wheels the Install from file option.
+Both use installed-package discovery. A user-facing installer is proposed; the
+package composition and optional ZIP bridge below describe current capabilities.
+
 The preferred distribution is an independent Python package with an entry point
 in `liuxin.providers`. Its name must match its exported
 `plugins.provider_host.ProviderPlugin(name, factory, api_version=1)` specification.

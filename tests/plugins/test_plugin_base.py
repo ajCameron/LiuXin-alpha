@@ -72,10 +72,10 @@ def test_base_plugin_preserves_zip_resource_and_context_lifecycle(
     assert plugin.load_resources(["payload.txt", "missing.txt"]) == {
         "payload.txt": b"plugin payload"
     }
-    assert plugin_archive not in sys.path
+    assert str(plugin_archive) not in sys.path
     with plugin:
-        assert plugin_archive in sys.path
-    assert plugin_archive not in sys.path
+        assert str(plugin_archive) in sys.path
+    assert str(plugin_archive) not in sys.path
 
 
 def test_zip_plugin_can_import_owned_conversion_contract(tmp_path: Path) -> None:

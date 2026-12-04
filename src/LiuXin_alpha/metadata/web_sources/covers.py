@@ -171,7 +171,9 @@ class Worker(Thread):
                 )
                 if getattr(self.plugin, "can_get_multiple_covers", False):
                     kwargs["get_best_cover"] = self.get_best_cover
-                self.plugin.download_cover(**kwargs)
+                with self.plugin.operation():
+                    if not self.abort.is_set():
+                        self.plugin.download_cover(**kwargs)
             except Exception:
                 self.log.exception("Failed to download cover from", self.plugin.name)
         self.time_spent = time.time() - start_time

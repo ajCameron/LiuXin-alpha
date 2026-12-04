@@ -19,6 +19,11 @@ from collections.abc import Sequence
 from pathlib import Path
 
 REQUIRED_MEMBERS = {
+    "LiuXin_alpha/plugins/availability.py",
+    "LiuXin_alpha/plugins/installation.py",
+    "LiuXin_alpha/plugins/lifecycle.py",
+    "LiuXin_alpha/plugins/preferences/application.py",
+    "LiuXin_alpha/plugins/management/legacy_families.json",
     "LiuXin_alpha/caches/predicates.py",
     "LiuXin_alpha/utils/calibre_compat/caches/search/adapter.py",
     "LiuXin_alpha/utils/calibre_compat/caches/search/upstream.py",

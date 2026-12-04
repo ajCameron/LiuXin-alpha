@@ -15,6 +15,7 @@ from threading import RLock
 from typing import TYPE_CHECKING
 
 from LiuXin_alpha.plugins.base import Plugin
+from LiuXin_alpha.plugins.lifecycle import callback_scope
 
 if TYPE_CHECKING:
     from LiuXin_alpha.plugins.preferences import CapturedPluginPreferences
@@ -29,9 +30,38 @@ def loading_observations() -> dict[str, tuple[str, str | None]]:
         return dict(_observations)
 
 
-def _observe(name: str, state: str, error: Exception | None = None) -> None:
+def _observe(name: str, state: str, error: BaseException | None = None) -> None:
+    from LiuXin_alpha.plugins.availability import observe
+    from LiuXin_alpha.plugins.management.models import plugin_id
+
     with _observation_lock:
         _observations[name] = state, None if error is None else type(error).__name__
+        while len(_observations) > 4096:
+            del _observations[next(iter(_observations))]
+    phase = (
+        "shutdown"
+        if state in ("retired", "shutdown_failed")
+        else "discovery"
+        if state == "load_failed"
+        else "initialization"
+    )
+    observe(plugin_id("application", name), phase, state, error=error)
+
+
+def retire_plugins(plugins: Iterable[Plugin]) -> None:
+    """Attempt every owned cleanup in reverse order and report all failures."""
+    failures: list[BaseException] = []
+    unique = {id(plugin): plugin for plugin in plugins}
+    for plugin in reversed(tuple(unique.values())):
+        try:
+            plugin.retire()
+        except BaseException as error:
+            _observe(plugin.name, "shutdown_failed", error)
+            failures.append(error)
+        else:
+            _observe(plugin.name, "retired")
+    if failures:
+        raise BaseExceptionGroup("Plugin shutdown failed", failures)
 
 
 def build_plugins(
@@ -50,6 +80,7 @@ def build_plugins(
     name shadows an installed entry without deleting its files or configuration.
     Ordinary provider failures are isolated; interrupts propagate to the host.
     """
+    from LiuXin_alpha.plugins.availability import observe
     from LiuXin_alpha.plugins.configuration import name_is_disabled
     from LiuXin_alpha.plugins.zipplugin import loader
 
@@ -76,26 +107,54 @@ def build_plugins(
             sys.stdout, sys.stderr = stdout, stderr
 
     candidates.extend((provider, None) for provider in providers)
-    for provider, path in candidates:
-        if name_is_disabled(provider.name):
-            continue
-        started = time.monotonic()
+    try:
+        for provider, path in candidates:
+            observe(
+                provider.__module__ + "." + provider.__qualname__,
+                "discovery",
+                "imported",
+            )
+            if name_is_disabled(provider.name):
+                continue
+            started = time.monotonic()
+            plugin = None
+            try:
+                from LiuXin_alpha.plugins.preferences.host import (
+                    initialization_preferences,
+                )
+
+                supplied = preferences(provider) if preferences is not None else None
+                with initialization_preferences(supplied), callback_scope():
+                    plugin = provider(path)
+                    plugin.initialize()
+                plugins.append(plugin)
+                _observe(provider.name, "initialized")
+            except BaseException as error:
+                if plugin is not None:
+                    try:
+                        retire_plugins((plugin,))
+                    except BaseException as cleanup:
+                        raise BaseExceptionGroup(
+                            "Plugin initialization and cleanup failed", [error, cleanup]
+                        ) from None
+                if not isinstance(error, Exception):
+                    raise
+                _observe(provider.name, "initialization_failed", error)
+                print(f"Failed to initialize plugin: {provider.name}", file=stderr)
+                traceback.print_exc(file=stderr)
+            finally:
+                sys.stdout, sys.stderr = stdout, stderr
+            if perf:
+                print(
+                    f"{provider.name:>50}: {time.monotonic() - started:.3f}",
+                    file=stdout,
+                )
+        return sorted(plugins, key=lambda plugin: plugin.priority, reverse=True)
+    except BaseException as error:
         try:
-            from LiuXin_alpha.plugins.preferences.host import initialization_preferences
-
-            supplied = preferences(provider) if preferences is not None else None
-            with initialization_preferences(supplied):
-                plugin = provider(path)
-                plugin.initialize()
-            plugins.append(plugin)
-            _observe(provider.name, "initialized")
-        except Exception as error:
-            _observe(provider.name, "initialization_failed", error)
-            print(f"Failed to initialize plugin: {provider.name}", file=stderr)
-            traceback.print_exc(file=stderr)
-        finally:
-            sys.stdout, sys.stderr = stdout, stderr
-        if perf:
-            print(f"{provider.name:>50}: {time.monotonic() - started:.3f}", file=stdout)
-
-    return sorted(plugins, key=lambda plugin: plugin.priority, reverse=True)
+            retire_plugins(plugins)
+        except BaseException as cleanup:
+            raise BaseExceptionGroup(
+                "Plugin startup and cleanup failed", [error, cleanup]
+            ) from None
+        raise

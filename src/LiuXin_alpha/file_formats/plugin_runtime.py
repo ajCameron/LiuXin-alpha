@@ -15,7 +15,8 @@ import traceback
 import typing as _typing
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
-from threading import RLock
+from contextvars import ContextVar
+from threading import RLock, get_ident
 from typing import Any, BinaryIO
 
 from LiuXin_alpha.file_formats.conversion.plugin import (
@@ -24,6 +25,7 @@ from LiuXin_alpha.file_formats.conversion.plugin import (
 )
 from LiuXin_alpha.file_formats.conversion.profiles import InputProfile, OutputProfile
 from LiuXin_alpha.plugins.base import Plugin
+from LiuXin_alpha.plugins.lifecycle import mutation_scope
 from LiuXin_alpha.plugins.configuration import config, is_disabled
 from LiuXin_alpha.plugins.configuration import (
     customize_plugin as customize_plugin,
@@ -44,7 +46,9 @@ __copyright__ = "2008, Kovid Goyal <kovid at kovidgoyal.net>"
 
 basestring = str
 _initialized_plugins: list[Plugin] | None = None
+_owned_plugins: tuple[Plugin, ...] = ()
 _initialization_lock = RLock()
+_building_thread: int | None = None
 
 
 @contextmanager
@@ -54,63 +58,114 @@ def initialization_scope() -> Iterator[None]:
         yield
 
 
-def replace_plugins(builder: Callable[[], Iterable[Plugin]]) -> tuple[Plugin, ...]:
-    """Build and bind a fleet, restoring the previous binding if startup aborts.
+def _publish_plugins(plugins: Iterable[Plugin]) -> None:
+    """Replace dispatch indexes while the initialization lock is held."""
+    global _initialized_plugins
+    _initialized_plugins = list(plugins)
+    reread_filetype_plugins()
+    reread_metadata_plugins()
 
-    Reentrant format lookups see an empty fleet while building. Other threads
-    wait for publication instead of starting a second standalone registry.
+
+def _retire_plugins(plugins: Iterable[Plugin], retained: Iterable[Plugin] = ()) -> None:
+    from LiuXin_alpha.plugins.loading import retire_plugins
+
+    retained_ids = {id(plugin) for plugin in retained}
+    retire_plugins(plugin for plugin in plugins if id(plugin) not in retained_ids)
+
+
+def replace_plugins(
+    builder: Callable[[], Iterable[Plugin]],
+    *,
+    publish: Callable[[tuple[Plugin, ...]], None] | None = None,
+    needed: Callable[[], bool] | None = None,
+    retire: Callable[[Iterable[Plugin]], None] | None = None,
+) -> tuple[Plugin, ...]:
+    """Own a new fleet, publish it atomically, then retire superseded instances.
+
+    Cleanup runs outside the registry lock so admitted callbacks can finish.
+    Cleanup failure is reported after publication; it does not resurrect the old
+    fleet. Failed construction instead restores the previous dispatch snapshot.
     """
-    with _initialization_lock:
-        previous = _initialized_plugins
-        bind_plugins(())
+    global _initialized_plugins, _owned_plugins, _building_thread
+    plugins: tuple[Plugin, ...] = ()
+    try:
+        with mutation_scope():
+            if needed is not None and not needed():
+                return tuple(_initialized_plugins or ())
+            with _initialization_lock:
+                previous, previous_owned = _initialized_plugins, _owned_plugins
+                _building_thread = get_ident()
+            try:
+                plugins = tuple(builder())
+                with _initialization_lock:
+                    _publish_plugins(plugins)
+                    _owned_plugins = plugins
+                    if publish is not None:
+                        publish(plugins)
+            except BaseException:
+                with _initialization_lock:
+                    _publish_plugins(previous or ())
+                    _initialized_plugins = previous
+                    _owned_plugins = previous_owned
+                raise
+            finally:
+                _building_thread = None
+    except BaseException as error:
         try:
-            plugins = tuple(builder())
-            bind_plugins(plugins)
-            return plugins
-        except BaseException:
-            if previous is None:
-                reset_plugins()
-            else:
-                bind_plugins(previous)
-            raise
+            _retire_plugins(plugins)
+        except BaseException as cleanup:
+            raise BaseExceptionGroup("Plugin startup and cleanup failed", [error, cleanup]) from None
+        raise
+    retained_ids = {id(plugin) for plugin in plugins}
+    displaced = tuple(plugin for plugin in previous_owned if id(plugin) not in retained_ids)
+    (retire or _retire_plugins)(displaced)
+    return plugins
 
 
 def _ensure_plugins() -> None:
-    """Initialize the standalone file-plugin fleet on first use."""
+    """Initialize the standalone fleet once without holding a lock during cleanup."""
     with _initialization_lock:
-        if _initialized_plugins is not None:
+        if _initialized_plugins is not None or _building_thread == get_ident():
             return
-        from LiuXin_alpha.file_formats.plugin_defaults import build_plugins
+    from LiuXin_alpha.file_formats.plugin_defaults import build_plugins
 
-        replace_plugins(build_plugins)
+    replace_plugins(build_plugins, needed=lambda: _initialized_plugins is None)
 
 
-def bind_plugins(plugins: Iterable[Plugin]) -> None:
-    """Bind host-owned plugin instances and rebuild file-hook/metadata indexes."""
-    global _initialized_plugins
-    with _initialization_lock:
-        _initialized_plugins = list(plugins)
-        reread_filetype_plugins()
-        reread_metadata_plugins()
+def bind_plugins(
+    plugins: Iterable[Plugin], *, retire: Callable[[Iterable[Plugin]], None] | None = None
+) -> None:
+    """Borrow host-owned instances; their owner retains shutdown responsibility."""
+    global _owned_plugins
+    incoming = tuple(plugins)
+    with mutation_scope(), _initialization_lock:
+        previous_owned = _owned_plugins
+        _publish_plugins(incoming)
+        _owned_plugins = ()
+    retained_ids = {id(plugin) for plugin in incoming}
+    (retire or _retire_plugins)(plugin for plugin in previous_owned if id(plugin) not in retained_ids)
 
 
 def reset_plugins() -> None:
-    """Discard the bound fleet so the next operation reloads persisted settings."""
-    global _initialized_plugins
-    with _initialization_lock:
+    """Detach dispatch and retire owned instances; the next operation composes anew."""
+    global _initialized_plugins, _owned_plugins
+    with mutation_scope(), _initialization_lock:
+        previous_owned = _owned_plugins
         _initialized_plugins = None
+        _owned_plugins = ()
         _on_import.clear()
         _on_postimport.clear()
         _on_preprocess.clear()
         _on_postprocess.clear()
         _metadata_readers.clear()
         _metadata_writers.clear()
+    _retire_plugins(previous_owned)
 
 
 def initialized_plugins() -> Iterator[Plugin]:
-    """Yield the active file-plugin instances in their established order."""
+    """Yield a stable snapshot of active instances without transferring ownership."""
+    _ensure_plugins()
     with _initialization_lock:
-        _ensure_plugins()
         plugins = tuple(_initialized_plugins or ())
     yield from plugins
 
@@ -214,23 +269,22 @@ def _run_filetype_plugins(
         if is_disabled(plugin):
             continue
 
-        plugin.site_customization = customization.get(plugin.name, "")
         # Some file type plugins out there override the output streams with buggy implementations
         oo, oe = sys.stdout, sys.stderr
 
-        with plugin:
+        with plugin.operation(site_customization=customization.get(plugin.name, "")):
             try:
                 nfp = plugin.run(path_to_file)
                 if not nfp:
                     nfp = path_to_file
-            except BaseException:
+            except Exception:
                 print(
                     f"Running file type plugin {plugin.name} failed with traceback:",
                     file=oe,
                 )
                 traceback.print_exc(file=oe)
-
-        sys.stdout, sys.stderr = oo, oe
+            finally:
+                sys.stdout, sys.stderr = oo, oe
 
     def normalized_path(value: str) -> str:
         """Compare hook outputs using the historical platform-normalized path."""
@@ -280,11 +334,10 @@ def run_plugins_on_postimport(db: Any, book_id: int, fmt: str) -> None:
     for plugin in _on_postimport.get(fmt, []):
         if is_disabled(plugin):
             continue
-        plugin.site_customization = customization.get(plugin.name, "")
-        with plugin:
+        with plugin.operation(site_customization=customization.get(plugin.name, "")):
             try:
                 plugin.postimport(book_id, fmt, db)
-            except BaseException:
+            except Exception:
                 print(f"Running file type plugin {plugin.name} failed with traceback:")
                 traceback.print_exc()
 
@@ -414,180 +467,46 @@ def metadata_writers() -> set[MetadataWriterPlugin]:
     return ans
 
 
-class QuickMetadata:
-    """
-    Context manager which turns the quick metadata option on and off.
+class _MetadataFlag:
+    """A nestable option inherited within a context, isolated from other callers."""
 
-    Example:
-        Exercise QuickMetadata through a consuming regression::
+    def __init__(self) -> None:
+        self._depth: ContextVar[int] = ContextVar(type(self).__name__, default=0)
 
-            python -m pytest -q tests/plugins/test_plugin_base.py
-    """
+    def __enter__(self) -> None:
+        self._depth.set(self._depth.get() + 1)
 
-    def __init__(self: _typing.Self) -> None:
-        """
-        Initialize and validate the quickmetadata state.
+    def __exit__(self, *args: Any) -> None:
+        depth = self._depth.get()
+        if depth == 0:
+            raise RuntimeError("Metadata flag exited without a matching entry.")
+        self._depth.set(depth - 1)
 
-        Example:
-            Exercise QuickMetadata.  init   through a consuming regression::
-
-                python -m pytest -q tests/plugins/test_plugin_base.py
-
-
-        :return: None; validated state is stored on the receiving object.
-        """
-        self.quick = False
-
-    def __enter__(self: _typing.Self) -> None:
-        """
-        Implement the conversion resource's enter lifecycle operation.
-
-        Example:
-            Exercise QuickMetadata.  enter   through a consuming regression::
-
-                python -m pytest -q tests/plugins/test_plugin_base.py
+    @property
+    def enabled(self) -> bool:
+        return self._depth.get() > 0
 
 
-        :return: None; the operation mutates state, writes output or performs cleanup in
-            place.
-        """
-        self.quick = True
+class QuickMetadata(_MetadataFlag):
+    """Request a quick read within this context and its nested calls."""
 
-    def __exit__(self: _typing.Self, *args: Any) -> None:
-        """
-        Implement the conversion resource's exit lifecycle operation.
-
-        Example:
-            Exercise QuickMetadata.  exit   through a consuming regression::
-
-                python -m pytest -q tests/plugins/test_plugin_base.py
+    quick = property(lambda self: self.enabled)
 
 
-        :param args: Positional values forwarded to the compatibility implementation.
-        :return: None; the operation mutates state, writes output or performs cleanup in
-            place.
-        """
-        self.quick = False
+class ApplyNullMetadata(_MetadataFlag):
+    """Permit empty metadata values within this context and its nested calls."""
+
+    apply_null = property(lambda self: self.enabled)
+
+
+class ForceIdentifiers(_MetadataFlag):
+    """Replace identifiers within this context and its nested calls."""
+
+    force_identifiers = property(lambda self: self.enabled)
 
 
 quick_metadata = QuickMetadata()
-
-
-class ApplyNullMetadata:
-    """
-    Context manager which turns the apply null metadata option on and off.
-
-    Example:
-        Exercise ApplyNullMetadata through a consuming regression::
-
-            python -m pytest -q tests/plugins/test_plugin_base.py
-    """
-
-    def __init__(self: _typing.Self) -> None:
-        """
-        Initialize and validate the applynullmetadata state.
-
-        Example:
-            Exercise ApplyNullMetadata.  init   through a consuming regression::
-
-                python -m pytest -q tests/plugins/test_plugin_base.py
-
-
-        :return: None; validated state is stored on the receiving object.
-        """
-        self.apply_null = False
-
-    def __enter__(self: _typing.Self) -> None:
-        """
-        Implement the conversion resource's enter lifecycle operation.
-
-        Example:
-            Exercise ApplyNullMetadata.  enter   through a consuming regression::
-
-                python -m pytest -q tests/plugins/test_plugin_base.py
-
-
-        :return: None; the operation mutates state, writes output or performs cleanup in
-            place.
-        """
-        self.apply_null = True
-
-    def __exit__(self: _typing.Self, *args: _typing.Any) -> None:
-        """
-        Implement the conversion resource's exit lifecycle operation.
-
-        Example:
-            Exercise ApplyNullMetadata.  exit   through a consuming regression::
-
-                python -m pytest -q tests/plugins/test_plugin_base.py
-
-
-        :param args: Positional values forwarded to the compatibility implementation.
-        :return: None; the operation mutates state, writes output or performs cleanup in
-            place.
-        """
-        self.apply_null = False
-
-
 apply_null_metadata = ApplyNullMetadata()
-
-
-class ForceIdentifiers:
-    """
-    Context manager which turns the force_identifiers option on and off.
-
-    Example:
-        Exercise ForceIdentifiers through a consuming regression::
-
-            python -m pytest -q tests/plugins/test_plugin_base.py
-    """
-
-    def __init__(self: _typing.Self) -> None:
-        """
-        Initialize and validate the forceidentifiers state.
-
-        Example:
-            Exercise ForceIdentifiers.  init   through a consuming regression::
-
-                python -m pytest -q tests/plugins/test_plugin_base.py
-
-
-        :return: None; validated state is stored on the receiving object.
-        """
-        self.force_identifiers = False
-
-    def __enter__(self: _typing.Self) -> None:
-        """
-        Implement the conversion resource's enter lifecycle operation.
-
-        Example:
-            Exercise ForceIdentifiers.  enter   through a consuming regression::
-
-                python -m pytest -q tests/plugins/test_plugin_base.py
-
-
-        :return: None; the operation mutates state, writes output or performs cleanup in
-            place.
-        """
-        self.force_identifiers = True
-
-    def __exit__(self: _typing.Self, *args: Any) -> None:
-        """
-        Implement the conversion resource's exit lifecycle operation.
-
-        Example:
-            Exercise ForceIdentifiers.  exit   through a consuming regression::
-
-                python -m pytest -q tests/plugins/test_plugin_base.py
-
-
-        :param args: Positional values forwarded to the compatibility implementation.
-        :return: None; the operation mutates state, writes output or performs cleanup in
-            place.
-        """
-        self.force_identifiers = False
-
-
 force_identifiers = ForceIdentifiers()
 
 
@@ -643,14 +562,13 @@ def get_file_type_metadata(
     if ftype in _metadata_readers.keys():
         for plugin in _metadata_readers[ftype]:
             if not is_disabled(plugin):
-                with plugin:
+                with plugin.operation(quick=quick_metadata.quick):
                     try:
-                        plugin.quick = quick_metadata.quick
                         if hasattr(stream, "seek"):
                             stream.seek(0)
                         mi = plugin.get_metadata(stream, ftype.lower().strip())
                         break
-                    except BaseException:
+                    except Exception:
                         traceback.print_exc()
                         continue
 
@@ -718,13 +636,14 @@ def set_file_type_metadata(
     if ftype in _metadata_writers.keys():
         for plugin in _metadata_writers[ftype]:
             if not is_disabled(plugin):
-                with plugin:
+                with plugin.operation(
+                    apply_null=apply_null_metadata.apply_null,
+                    force_identifiers=force_identifiers.force_identifiers,
+                ):
                     try:
-                        plugin.apply_null = apply_null_metadata.apply_null
-                        plugin.force_identifiers = force_identifiers.force_identifiers
                         plugin.set_metadata(stream, _record_for_writer(plugin, mi), ftype.lower().strip())
                         break
-                    except BaseException:
+                    except Exception:
                         if report_error is None:
                             from LiuXin_alpha.utils.logging import prints
 

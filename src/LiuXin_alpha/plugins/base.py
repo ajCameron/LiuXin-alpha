@@ -5,8 +5,12 @@ from __future__ import annotations
 import pathlib
 import sys
 import zipfile
+from collections.abc import Iterator
+from contextlib import ExitStack, contextmanager, nullcontext
+from threading import RLock
 from typing import Any
 
+from LiuXin_alpha.plugins.lifecycle import callback_scope
 from LiuXin_alpha.utils.libraries.calibre_zipfile import ZipFile as LiuXinZipFile
 from LiuXin_alpha.utils.localization import trans as _
 from LiuXin_alpha.utils.ptempfiles import PersistentTemporaryFile, TemporaryDirectory
@@ -34,18 +38,85 @@ class Plugin:
     minimum_calibre_version = (0, 4, 118)
     can_be_disabled = True
     plugin_type = _("Base")
+    preference_fields: dict[str, Any] | None = None
+    preference_application_keys: tuple[str, ...] = ()
+    preference_schema_version = 1
 
     def __init__(self, plugin_path: str | pathlib.Path | None) -> None:
         self.plugin_path = plugin_path
         self.site_customization: str | None = None
-        from LiuXin_alpha.plugins.preferences.host import initializing_preferences
+        self._operation_lock = RLock()
+        self._resource_contexts: list[ExitStack] = []
+        self._active_operations = 0
+        self._retired = False
         from LiuXin_alpha.plugins.management.models import plugin_id
+        from LiuXin_alpha.plugins.preferences.host import initializing_preferences
 
         self.settings = initializing_preferences(plugin_id("application", self.name))
         self.prefs = PluginPreferences()
 
     def initialize(self) -> None:
         """Initialize the plugin after discovery."""
+
+    def shutdown(self) -> None:
+        """Release instance resources, including resources from partial initialization.
+
+        Hosts call this through ``retire`` after admitted synchronous operations
+        finish. Implementations must tolerate incomplete initialization. This is
+        separate from a format/archive's per-operation ``close`` method.
+        """
+
+    def retire(self) -> None:
+        """Stop admitting work and call the shutdown hook at most once.
+
+        Waiting for an operation does not cancel it. A failed shutdown leaves the
+        instance retired; hosts must report the failure rather than reuse it.
+        """
+        with self._zip_execution(current=False), self._operation_lock:
+            if self._retired:
+                return
+            if self._resource_contexts or self._active_operations:
+                raise RuntimeError("Cannot retire a plugin from its own operation.")
+            self._retired = True
+            with callback_scope():
+                self.shutdown()
+
+    def _zip_execution(self, *, current: bool = True):
+        """Use the compatibility loader's admission lock only for ZIP classes."""
+        if getattr(type(self), "__liuxin_zip_generation__", None) is None:
+            return nullcontext()
+        from LiuXin_alpha.plugins.zipplugin import loader
+
+        return loader.execution(type(self), current=current)
+
+    @contextmanager
+    def operation(self, **attributes: Any) -> Iterator[Plugin]:
+        """Serialize a synchronous call and restore its temporary attributes.
+
+        Reentrant calls restore the enclosing call's state. Hosts must use this
+        boundary when invoking shared instances; direct method calls are the
+        caller's responsibility. Asynchronous plugins need a separate async host.
+        """
+        with self._zip_execution(), self._operation_lock, callback_scope():
+            if self._retired:
+                raise RuntimeError("Plugin instance has been retired.")
+            missing = object()
+            previous = {name: self.__dict__.get(name, missing) for name in attributes}
+            self._active_operations += 1
+            try:
+                for name, value in attributes.items():
+                    setattr(self, name, value)
+                with self:
+                    yield self
+            finally:
+                try:
+                    for name, value in previous.items():
+                        if value is missing:
+                            self.__dict__.pop(name, None)
+                        else:
+                            setattr(self, name, value)
+                finally:
+                    self._active_operations -= 1
 
     def config_widget(self) -> Any:
         """Return a custom configuration widget when the plugin provides one."""
@@ -96,40 +167,60 @@ class Plugin:
             return False
 
     def __enter__(self, *args: Any, **kwargs: Any) -> None:
-        """Expose a ZIP plugin's modules on ``sys.path`` for the context lifetime."""
-        if self.plugin_path is None:
-            return
-
-        plugin_zip = LiuXinZipFile(self.plugin_path)
-        extensions = {
-            name.rpartition(".")[-1].lower() for name in plugin_zip.namelist()
-        }
-        zip_safe = not any(
-            extension in extensions for extension in ("pyd", "so", "dll", "dylib")
-        )
-        if zip_safe:
-            sys.path.insert(0, self.plugin_path)
-            self.sys_insertion_path = self.plugin_path
-        else:
-            self._sys_insertion_tdir = TemporaryDirectory("plugin_unzip")
-            self.sys_insertion_path = self._sys_insertion_tdir.__enter__(
-                *args, **kwargs
-            )
-            plugin_zip.extractall(self.sys_insertion_path)
-            sys.path.insert(0, self.sys_insertion_path)
-        plugin_zip.close()
+        """Admit a synchronous call and expose ZIP resources until its matching exit."""
+        resources = ExitStack()
+        resources.enter_context(self._zip_execution())
+        resources.enter_context(callback_scope())
+        self._operation_lock.acquire()
+        try:
+            if self._retired:
+                raise RuntimeError("Plugin instance has been retired.")
+            if self.plugin_path is not None:
+                with LiuXinZipFile(self.plugin_path) as plugin_zip:
+                    extensions = {
+                        name.rpartition(".")[-1].lower()
+                        for name in plugin_zip.namelist()
+                    }
+                    if extensions.intersection({"pyd", "so", "dll", "dylib"}):
+                        path = resources.enter_context(
+                            TemporaryDirectory("plugin_unzip")
+                        )
+                        plugin_zip.extractall(path)
+                    else:
+                        path = str(self.plugin_path)
+                # A distinct object lets nested contexts remove their own entry,
+                # even if a caller already had an equal path on sys.path.
+                entry = _ResourcePath(path)
+                sys.path.insert(0, entry)
+                resources.callback(_remove_resource_path, entry)
+            self._resource_contexts.append(resources)
+        except BaseException:
+            try:
+                resources.close()
+            finally:
+                self._operation_lock.release()
+            raise
 
     def __exit__(self, *args: Any) -> None:
-        """Remove paths and extracted resources installed by ``__enter__``."""
-        insertion_path = getattr(self, "sys_insertion_path", None)
-        temporary_directory = getattr(self, "_sys_insertion_tdir", None)
-        if insertion_path in sys.path:
-            sys.path.remove(insertion_path)
-        if hasattr(temporary_directory, "__exit__"):
-            temporary_directory.__exit__(*args)
+        """Release exactly this context's resources, including after a failed call."""
+        try:
+            self._resource_contexts.pop().__exit__(*args)
+        finally:
+            self._operation_lock.release()
 
     def cli_main(self, args: Any) -> None:
         """Run the plugin command-line entry point when implemented."""
         raise NotImplementedError(
             f"The {self.name} plugin has no command line interface"
         )
+
+
+class _ResourcePath(str):
+    """Give each temporary sys.path insertion a distinct identity."""
+
+
+def _remove_resource_path(entry: str) -> None:
+    for index, path in enumerate(sys.path):
+        if path is entry:
+            del sys.path[index]
+            break

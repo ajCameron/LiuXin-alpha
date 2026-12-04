@@ -33,6 +33,7 @@ def registry(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     monkeypatch.setattr(plugin_defaults, "plugin_dir", str(tmp_path))
     monkeypatch.setattr(application, "_initialized_plugins", None)
     monkeypatch.setattr(application, "_initializing", False)
+    monkeypatch.setattr(application, "_stopped", False)
     previous = plugin_runtime._initialized_plugins
     plugin_runtime.reset_plugins()
     yield settings
@@ -152,6 +153,155 @@ def test_failed_discovery_can_retry_first_startup(registry, monkeypatch):
     monkeypatch.setattr(application, "builtin_plugins", lambda: [])
     assert tuple(application.initialized_plugins()) == ()
     assert plugin_runtime._initialized_plugins == []
+
+
+def test_refresh_retires_owned_instances_after_publishing_replacement(
+    registry, monkeypatch
+):
+    closed = []
+    selected_at_cleanup = []
+
+    class Owned(InputFormatPlugin):
+        name = "Owned"
+
+        def shutdown(self):
+            closed.append(self)
+            selected_at_cleanup.append(application.find_plugin(self.name))
+
+    monkeypatch.setattr(application, "builtin_plugins", lambda: [Owned])
+    application.initialize_plugins()
+    first = application.find_plugin("Owned")
+    application.initialize_plugins()
+    second = application.find_plugin("Owned")
+    assert first is not second
+    assert closed == [first]
+    assert selected_at_cleanup == [second]
+    with pytest.raises(RuntimeError, match="retired"), first.operation():
+        pytest.fail("retired instance ran")
+
+
+def test_startup_interrupt_cleans_new_instances_and_keeps_old_fleet(
+    registry, monkeypatch
+):
+    closed = []
+
+    class Stable(InputFormatPlugin):
+        name = "Stable"
+
+    class New(InputFormatPlugin):
+        name = "New"
+
+        def shutdown(self):
+            closed.append(self.name)
+
+    class Interrupted(New):
+        name = "Interrupted"
+
+        def initialize(self):
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(application, "builtin_plugins", lambda: [Stable])
+    application.initialize_plugins()
+    previous = application.find_plugin("Stable")
+    monkeypatch.setattr(application, "builtin_plugins", lambda: [New, Interrupted])
+    with pytest.raises(KeyboardInterrupt):
+        application.initialize_plugins()
+    assert closed == ["Interrupted", "New"]
+    assert application.find_plugin("Stable") is previous
+    with previous.operation():
+        pass
+
+
+def test_cleanup_failure_reports_error_without_resurrecting_old_fleet(
+    registry, monkeypatch
+):
+    class BrokenCleanup(InputFormatPlugin):
+        name = "Cleanup"
+
+        def shutdown(self):
+            raise ValueError("cleanup failed")
+
+    class Replacement(InputFormatPlugin):
+        name = "Replacement"
+
+    monkeypatch.setattr(application, "builtin_plugins", lambda: [BrokenCleanup])
+    application.initialize_plugins()
+    monkeypatch.setattr(application, "builtin_plugins", lambda: [Replacement])
+    with pytest.raises(ExceptionGroup, match="shutdown failed"):
+        application.initialize_plugins()
+    assert [p.name for p in application.initialized_plugins()] == ["Replacement"]
+    assert [p.name for p in plugin_runtime.initialized_plugins()] == ["Replacement"]
+
+
+def test_refresh_does_not_block_running_callback_lookup(registry, monkeypatch):
+    running, building, looked_up = Event(), Event(), Event()
+    calls = []
+
+    class Example(InputFormatPlugin):
+        name = "Callback fixture"
+
+        def initialize(self):
+            calls.append(self)
+            if len(calls) == 2:
+                building.set()
+                assert looked_up.wait(5), "refresh blocked callback lookup"
+
+    monkeypatch.setattr(application, "builtin_plugins", lambda: [Example])
+    application.initialize_plugins()
+    first = application.find_plugin(Example.name)
+
+    def operation():
+        with first.operation():
+            running.set()
+            assert building.wait(5)
+            assert application.find_plugin(Example.name) is first
+            assert tuple(plugin_runtime.initialized_plugins()) == (first,)
+            looked_up.set()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        active = executor.submit(operation)
+        assert running.wait(5)
+        refresh = executor.submit(application.initialize_plugins)
+        active.result(timeout=10)
+        refresh.result(timeout=10)
+    assert first._retired
+    assert application.find_plugin(Example.name) is calls[1]
+
+
+def test_callback_may_lookup_but_cannot_refresh_or_shutdown_host(registry, monkeypatch):
+    monkeypatch.setattr(application, "builtin_plugins", lambda: [InputFormatPlugin])
+    application.initialize_plugins()
+    plugin = next(application.initialized_plugins())
+    with plugin.operation():
+        assert next(application.initialized_plugins()) is plugin
+        for mutation in (
+            application.initialize_plugins,
+            application.shutdown_plugins,
+            plugin_runtime.reset_plugins,
+        ):
+            with pytest.raises(RuntimeError, match="callbacks cannot mutate"):
+                mutation()
+    assert not plugin._retired
+
+
+def test_shutdown_detaches_once_and_requires_explicit_reopen(registry, monkeypatch):
+    closed = []
+
+    class Example(InputFormatPlugin):
+        def shutdown(self):
+            closed.append(self)
+
+    monkeypatch.setattr(application, "builtin_plugins", lambda: [Example])
+    application.initialize_plugins()
+    first = next(application.initialized_plugins())
+    application.shutdown_plugins()
+    application.shutdown_plugins()
+    assert closed == [first]
+    assert tuple(plugin_runtime.initialized_plugins()) == ()
+    with pytest.raises(RuntimeError, match="closed"):
+        tuple(application.initialized_plugins())
+    application.initialize_plugins()
+    assert next(application.initialized_plugins()) is not first
 
 
 @pytest.mark.parametrize("host", (False, True))

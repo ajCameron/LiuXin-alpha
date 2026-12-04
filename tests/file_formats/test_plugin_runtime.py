@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import io
 import json
 import os
@@ -9,6 +11,8 @@ import subprocess
 import sys
 import textwrap
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -178,6 +182,108 @@ def test_metadata_fallback_flags_and_rebinding(isolated_runtime) -> None:
     plugin_runtime.bind_plugins([reader])
     assert not plugin_runtime.can_set_metadata("example")
     assert not plugin_runtime.metadata_writers()
+
+
+@pytest.mark.parametrize(
+    "flag,attribute",
+    [
+        (plugin_runtime.quick_metadata, "quick"),
+        (plugin_runtime.apply_null_metadata, "apply_null"),
+        (plugin_runtime.force_identifiers, "force_identifiers"),
+    ],
+)
+def test_metadata_flags_restore_nested_context_and_isolate_threads(flag, attribute):
+    assert not getattr(flag, attribute)
+    with flag:
+        with pytest.raises(ValueError), flag:
+            assert getattr(flag, attribute)
+            raise ValueError("nested failure")
+        assert getattr(flag, attribute)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            assert executor.submit(getattr, flag, attribute).result(timeout=10) is False
+    assert not getattr(flag, attribute)
+
+
+def test_metadata_flag_tasks_restore_after_cancellation():
+    flag = plugin_runtime.quick_metadata
+
+    async def exercise():
+        entered = asyncio.Event()
+        wait_forever = asyncio.Event()
+
+        async def enabled():
+            with flag:
+                entered.set()
+                await wait_forever.wait()
+
+        task = asyncio.create_task(enabled())
+        await entered.wait()
+        assert flag.quick is False
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert flag.quick is False
+
+    asyncio.run(exercise())
+    assert flag.quick is False
+
+
+def test_shared_writer_serializes_and_restores_operation_flags(isolated_runtime):
+    entered, release, second_attempted, second_entered = Event(), Event(), Event(), Event()
+    writes = []
+
+    class Writer(MetadataWriterPlugin):
+        file_types = {"example"}
+        writes_subjects = True
+
+        def set_metadata(self, stream, mi, ftype):
+            if mi.title == "first":
+                entered.set()
+                assert release.wait(10)
+            else:
+                second_entered.set()
+            writes.append((mi.title, self.apply_null, self.force_identifiers))
+
+    writer = Writer(None)
+    plugin_runtime.bind_plugins([writer])
+
+    def first():
+        with plugin_runtime.apply_null_metadata, plugin_runtime.force_identifiers:
+            plugin_runtime.set_file_type_metadata(io.BytesIO(), SimpleNamespace(title="first"), "example")
+
+    def second():
+        second_attempted.set()
+        plugin_runtime.set_file_type_metadata(io.BytesIO(), SimpleNamespace(title="second"), "example")
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        one = executor.submit(first)
+        assert entered.wait(10)
+        two = executor.submit(second)
+        try:
+            assert second_attempted.wait(10)
+            assert not second_entered.wait(0.1)
+        finally:
+            release.set()
+        one.result(timeout=10)
+        two.result(timeout=10)
+    assert writes == [("first", True, True), ("second", False, False)]
+    assert writer.apply_null is False
+    assert "force_identifiers" not in writer.__dict__
+
+
+def test_writer_interrupt_propagates_and_restores_state(isolated_runtime):
+    class Interrupted(MetadataWriterPlugin):
+        file_types = {"example"}
+        writes_subjects = True
+
+        def set_metadata(self, stream, mi, ftype):
+            raise KeyboardInterrupt
+
+    writer = Interrupted(None)
+    plugin_runtime.bind_plugins([writer])
+    with pytest.raises(KeyboardInterrupt), plugin_runtime.apply_null_metadata:
+        plugin_runtime.set_file_type_metadata(io.BytesIO(), SimpleNamespace(title="test"), "example")
+    assert writer.apply_null is False
 
 
 def test_installed_zip_converter_is_available_without_application_host(

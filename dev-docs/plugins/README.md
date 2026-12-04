@@ -1,6 +1,7 @@
 # Plugins
 
-Reviewed **2026-10-20** against the working tree based on `fc5de7af`.
+Lifecycle and management follow-up implemented **2026-12-04**.
+The earlier package-boundary review was **2026-10-20**, based on `fc5de7af`.
 
 `LiuXin_alpha.plugins` owns plugin mechanics and application plugin
 composition. On 2026-10-19, the former `customize` package was consolidated in
@@ -13,6 +14,16 @@ Start with the [composition contract](plugin-composition.md) for startup,
 provider ordering, refresh and failure handling. Its
 [import migration table](plugin-composition.md#import-migration) covers repository
 and external ZIP-plugin callers of the retired namespace.
+
+[Lifecycle and availability](lifecycle-and-availability.md) specifies operation
+admission, ownership and shutdown, recoverable ZIP replacement, actual application
+composition through Core preferences, and the classification of legacy families.
+The [December review](lifecycle-review-2026-12-04.md) records the validation.
+
+[Package installation](package-installation.md) records the accepted direction:
+PyPI packages by default, local wheels for Install from file, one installed-package
+discovery model, and an explicitly labelled legacy ZIP route during migration.
+The installation interface and application-plugin package migration are proposed.
 
 [Unified management](management.md) documents passive inventory, deployment and
 process scopes, Provider policy, recoverable configuration, queue admission and
@@ -67,10 +78,11 @@ External record Providers now have a separate
 The [Gutenberg example](../../external_plugins/gutenberg/README.md) is an independent
 package with an optional ZIP adapter; it is not a bundled metadata-file plugin.
 
-The moved `cache`, `folder_store_driver` and abstract `api` modules retain legacy
-contracts. Unsupported device providers still refer to the removed device
-package. Their relocation does not restore those integrations. Provider failure
-reporting and process-wide registry/conversion state also need follow-up.
+The old cache contract lives in `utils.calibre_compat.caches.base`. Folder-store,
+abstract API and database-trigger interfaces are classified as retired, with no
+active composition host. Device and catalogue-export families are explicitly
+unavailable. Structured discovery/initialization/shutdown evidence is now exposed
+by management; process-wide conversion state remains with its domain owner.
 
 Database, storage and terminal registries remain with their domain owners;
 this merger does not unify every registry in the project. The
@@ -91,8 +103,7 @@ Package-structure tests reject the retired namespace; the
 [installed-wheel checks](../hacking/packaging.md) verify the distributed boundary.
 For resource telemetry and broader lanes, see [test streams](../hacking/test-streams.md).
 
-[Next tasks](next_tasks.md) records proposed changes, dependencies and completion
-checks. No runtime change is implied by this documentation review.
+[Next tasks](next_tasks.md) records completed follow-ups and remaining boundaries.
 
 The [capability providers proposal](format-capability-providers.md) of 2026-11-16
 sets out a replacement for the one-plugin-per-format model: typed capability
