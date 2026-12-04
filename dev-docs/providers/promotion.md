@@ -96,6 +96,33 @@ trigger on each entity table removes the entity's links, and each promotion
 re-creates a missing trigger. PostgreSQL identity columns never reuse ids, so a
 stale row there only names a missing entity.
 
+## Live check
+
+`tests/providers/test_live_promotion.py` promotes one real record end to end,
+with the same switches as the [other live provider tests](standard-providers.md):
+both must be set, and one service is chosen per run.
+
+```bash
+LIUXIN_RUN_LIVE_PROVIDER_TESTS=1 LIUXIN_LIVE_PROVIDER=openlibrary PYTHONPATH=src \
+  python -m pytest -q -s tests/providers/test_live_promotion.py
+```
+
+It searches for one record (OPDS browses), previews it, promotes it with the
+previewed revision, and promotes it again. All of this runs in a throwaway SQLite
+catalogue. It then checks that the outcomes are `new`, `created` and `existing`,
+that the ids match, the title is stored, one credit exists per author, and two
+source links are written.
+
+Limits:
+
+- at most six GET requests, four in the normal flow, at most one per second;
+- 8-second socket waits and 512 KiB per response;
+- a 150-second deadline;
+- no assets are opened.
+
+The printed report has no URLs. If the adapter package isn't installed, the
+probe uses its source under `external_plugins/`.
+
 ## Not yet
 
 - Manifestations, Items and files: a promoted Work has no edition or copy yet.
