@@ -1869,7 +1869,7 @@ class NativeFieldHandlers(Protocol):
 
 
 class ProviderHandlers(Protocol):
-    """Require the source-neutral Provider read dispatcher."""
+    """Require the source-neutral Provider dispatchers and record promotion."""
 
     def providers_start(self, runtime: CoreRuntime, command: CoreCommand) -> object:
         """Capture a managed provider refresh or create-only acquisition workflow.
@@ -1890,6 +1890,34 @@ class ProviderHandlers(Protocol):
         :param runtime: Runtime holding explicitly configured, borrowed providers.
         :param query: Named Provider query with typed references and bounded page intent.
         :return: Passive descriptors, a source record, or a page of source assertions.
+        """
+        ...
+
+    def providers_promote_preview(
+        self, runtime: CoreRuntime, query: CoreQuery
+    ) -> object:
+        """Read one record and say what promoting it would create, without writing.
+
+        See :func:`LiuXin_alpha.core.program_services.provider_promotion.providers_promote_preview`.
+
+        :param runtime: Runtime with a Provider registry and a catalogue.
+        :param query: Query whose payload names the record's ``ref``.
+        :return: The promotion plan: ``new`` with how names resolve, or ``existing``.
+        :raises CoreDispatchError: The request is invalid, the source fails, or the
+            record cannot become a Work.
+        """
+        ...
+
+    def providers_promote(self, runtime: CoreRuntime, command: CoreCommand) -> object:
+        """Create the Work and Expression one record describes, or return the earlier ones.
+
+        See :func:`LiuXin_alpha.core.program_services.provider_promotion.providers_promote`.
+
+        :param runtime: Runtime with a Provider registry, metadata API and catalogue.
+        :param command: Command with the record's ``ref`` and an optional ``expected_revision``.
+        :return: The promotion: ``created`` with the new ids, or ``existing``.
+        :raises CoreDispatchError: The request is invalid, the source fails, the
+            record changed, or it cannot become a Work; nothing is written.
         """
         ...
 
