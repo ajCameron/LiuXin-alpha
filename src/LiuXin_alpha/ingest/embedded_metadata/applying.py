@@ -34,6 +34,10 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+from LiuXin_alpha.ingest.embedded_metadata.identifiers import (
+    SortedIdentifiers,
+    sort_identifiers,
+)
 from LiuXin_alpha.ingest.embedded_metadata.models import (
     DECISION_ERROR,
     DECISION_REUSE,
@@ -524,7 +528,14 @@ class _BookWriter:
             item_ids=tuple(item_ids),
             file_ids=tuple(file_ids),
             created=names.created,
-            not_stored=_not_stored(book, primary, languages, names.unknown_languages),
+            not_stored=(
+                *_not_stored(book, primary, languages, names.unknown_languages),
+                *(
+                    note
+                    for facts, _file_id in formats
+                    for note in _format_identifiers(facts).not_stored
+                ),
+            ),
         )
 
     def _checked_formats(
@@ -659,11 +670,11 @@ class _BookWriter:
         data: dict[str, Any] = {}
         if publisher is not None:
             data["agents"] = [{"agent_id": publisher, "role": "pbl"}]
-        identifiers = dict(facts.get("identifiers") or {})
+        identifiers = _format_identifiers(facts).stored
         if identifiers:
             data["identifiers"] = [
-                {"scheme": str(scheme), "value": str(value), "source": ORIGIN}
-                for scheme, value in sorted(identifiers.items())
+                {"scheme": scheme, "value": value, "source": ORIGIN}
+                for scheme, value in identifiers
             ]
         if data:
             api.mutations.attach_metadata(
@@ -958,6 +969,33 @@ def _not_stored(
     if isinstance(cover, Mapping):
         values.append(f"cover: {cover.get('format')}, {cover.get('bytes')} bytes")
     return tuple(values)
+
+
+def _format_identifiers(facts: Mapping[str, Any]) -> SortedIdentifiers:
+    """
+    Sort a planned format's identifiers into those its Manifestation can hold and the rest.
+
+    A plan holds identifiers as a mapping of scheme to value; older plans and
+    edited ones may hold ``[scheme, value]`` pairs instead.
+
+    Example:
+        >>> _format_identifiers({"identifiers": {"goodreads": "1", "isbn": "9780306406157"}}).stored
+        (('isbn', '9780306406157'),)
+
+
+    :param facts: The format's facts from the plan.
+    :return: The sorted identifiers.
+    """
+    raw = facts.get("identifiers") or {}
+    if isinstance(raw, Mapping):
+        pairs = [(str(scheme), str(value)) for scheme, value in sorted(raw.items())]
+    else:
+        pairs = [
+            (str(item[0]), str(item[1]))
+            for item in raw
+            if isinstance(item, (list, tuple)) and len(item) == 2
+        ]
+    return sort_identifiers(pairs)
 
 
 def _book_result(book: Mapping[str, Any], outcome: str, **values: Any) -> AppliedBook:

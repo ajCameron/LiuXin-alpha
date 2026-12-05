@@ -23,6 +23,7 @@ FLAG_AMBIGUOUS_NAME = "ambiguous_name"
 FLAG_UNKNOWN_LANGUAGE = "unknown_language"
 FLAG_FORMATS_DISAGREE = "formats_disagree"
 FLAG_MATCH_ERROR = "match_error"
+FLAG_IDENTIFIERS_NOT_STORED = "identifiers_not_stored"
 
 DECISION_REUSE = "reuse"
 DECISION_NEW = "new"
