@@ -228,7 +228,7 @@ def ingest_metadata_apply(
         metadata=services.metadata,
         catalog=services.catalog,
         database=runtime.database,
-        storage=runtime.library.storage,
+        storage=_ingest_storage(runtime),
         plan_path=str(Path(plan_path).expanduser().resolve()),
         limit=limit,
     )
@@ -238,6 +238,46 @@ def ingest_metadata_apply(
         write_report(report, target),
         include_books=bool(payload.get("books_in_result", False)),
     )
+
+
+def _ingest_storage(runtime: CoreRuntime) -> Any:
+    """
+    Return the StorageManager for an apply, loading the catalogue's Stores on first need.
+
+    A surface may open Core without storage for a faster start (the terminal
+    does unless given ``--enable-storage-manager``). The apply step still has
+    to read each file's Replicas and link Items to Assets, so it loads the
+    configured Stores into a manager the database owns and closes. Later
+    applies in the same Core reuse it. No Store is started.
+
+    Example:
+        >>> storage = _ingest_storage(runtime)  # doctest: +SKIP
+
+
+    :param runtime: Runtime whose library may have been opened without storage.
+    :return: The library's StorageManager, or the database's once loaded.
+    :raises CoreDispatchError: If the Stores cannot be loaded.
+    """
+    try:
+        return runtime.library.storage
+    except RuntimeError:
+        pass
+    database: Any = runtime.database
+    storage = getattr(database, "storage", None)
+    if storage is not None:
+        return storage
+    bootstrap = getattr(database, "bootstrap_storage_manager", None)
+    if bootstrap is None:
+        raise CoreDispatchError(
+            "Applying a plan needs the catalogue's Stores, and this Core has no storage manager."
+        )
+    try:
+        bootstrap(startup_on_add=False, strict=True)
+    except Exception as exc:
+        raise CoreDispatchError(
+            f"Applying a plan needs the catalogue's Stores, which could not be loaded: {exc}"
+        ) from exc
+    return database.storage
 
 
 def ingest_remote_html_start(

@@ -37,6 +37,11 @@ from LiuXin_alpha.storage.storage_manager.database_codec import (
     _encode,
     _storage_value_types,
 )
+from LiuXin_alpha.storage.storage_manager.database_lookups import (
+    AssetRecordMapping,
+    ReplicaRecordMapping,
+    StorageRowLookups,
+)
 from LiuXin_alpha.storage.storage_manager.database_mappings import (
     RepositoryItemTargetMapping,
     RepositoryRecordMapping,
@@ -201,6 +206,7 @@ class DatabaseStorageMetadataRepository:
         self.db = db
         self._types = _storage_value_types(additional_types)
         self._transaction_reads = local()
+        self.lookups = StorageRowLookups(lambda: self.macros, _database_scalar_text)
         self.cache: Any | None = None
         self._cached_tables: frozenset[str] = frozenset()
         self._cache_tables: frozenset[str] = frozenset()
@@ -454,11 +460,7 @@ class DatabaseStorageMetadataRepository:
         self._cached_tables = frozenset(cached_tables)
         self._cache_tables = frozenset(available)
 
-    def asset_records(
-        self,
-    ) -> RepositoryRecordMapping[
-        manager_api.DigitalAssetID, manager_api.DigitalAssetRecord
-    ]:
+    def asset_records(self) -> AssetRecordMapping:
         """
         Return a new mapping facade over Asset reads/upserts/removals. Assignment checks
         value.digital_asset_id against the key, but adds no revision, reference, or transaction
@@ -471,17 +473,16 @@ class DatabaseStorageMetadataRepository:
         :return: A new RepositoryRecordMapping bound to this adapter's Asset operations.
         """
 
-        return RepositoryRecordMapping(
+        return AssetRecordMapping(
             get_one=self.get_asset,
             load_all=self._load_assets,
             upsert=self.upsert_asset,
             remove=self.remove_asset,
             key_of=lambda record: record.digital_asset_id,
+            ids_with_digests=self.lookups.asset_ids_with_digests,
         )
 
-    def replica_records(
-        self,
-    ) -> RepositoryRecordMapping[manager_api.ReplicaID, manager_api.ReplicaRecord]:
+    def replica_records(self) -> ReplicaRecordMapping:
         """
         Return a new mapping facade over Replica reads/upserts/removals. Assignment checks
         value.replica_id against the key, but adds no revision, reference, or transaction checks.
@@ -494,12 +495,13 @@ class DatabaseStorageMetadataRepository:
         :return: A new RepositoryRecordMapping bound to this adapter's Replica operations.
         """
 
-        return RepositoryRecordMapping(
+        return ReplicaRecordMapping(
             get_one=self.get_replica,
             load_all=self._load_replicas,
             upsert=self.upsert_replica,
             remove=self.remove_replica,
             key_of=lambda record: record.replica_id,
+            ids_at_location=self.lookups.replica_ids_at,
         )
 
     def composite_records(

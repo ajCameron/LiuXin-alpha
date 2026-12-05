@@ -132,6 +132,16 @@ missing or wrong.
   authors are dropped; a book left with none is flagged `no_authors`.
 - **Identifiers.** Record identifiers (`uri`, `uuid`, `calibre`) say which file
   or record this was, not which Work. They are not offered to the Work matcher.
+  - A Manifestation holds only some schemes: ISBNs, `asin`, `uuid`,
+    `calibre_uuid`, `oclc`, `handle` and `local-call`. The values are checked too
+    (an ISBN's checksum, for example).
+  - `mobi-asin`, `amazon` and calibre's `amazon_xx` forms are stored as `asin`,
+    but only when the value is shaped like an ASIN (ten letters and digits).
+    Calibre writes the book's UUID as the MOBI ASIN when it has no real one, and
+    that is not stored as an ASIN.
+  - Any other identifier, such as `goodreads`, `google`, `doi` or `issn` on a
+    format, or a bad ISBN, is flagged `identifiers_not_stored` and reported when
+    the plan is applied. It never fails the book (added 2026-12-05).
 
 Other flags:
 - `possible_duplicate_in_run`: the same title, authors and languages appear in
@@ -139,6 +149,8 @@ Other flags:
 - `formats_disagree`: a book's formats carry different dates, publishers,
   identifiers or series.
 - `match_error`: a lookup raised an exception.
+- `identifiers_not_stored`: a format carries identifiers its Manifestation
+  can't hold (see the rules above).
 
 ## Known limits
 
@@ -163,8 +175,10 @@ written. Before applying, you can edit the plan:
 - set a name's `"decision"` to `"reuse"` with an `"entity_id"` to pick the row
   for an ambiguous match.
 
-It runs in the Core process, which owns the cache, not in a job worker. Each book
-is one `metadata.batch`. Any failure rolls back that whole book and the run
+It runs in the Core process, which owns the cache, not in a job worker. If Core
+was opened without a storage manager (the terminal is, unless given
+`--enable-storage-manager`), the first apply loads the catalogue's Stores into one
+the database owns, without starting any. Each book is one `metadata.batch`. Any failure rolls back that whole book and the run
 continues with the next. On success the cache reconciles once, from the change
 log.
 
@@ -210,6 +224,9 @@ These are reported per book under `not_stored`:
 - **Covers.** There is no write path yet for storing a cover's bytes as an image
   in a managed Store. The cover stays inside its original file, which is never
   deleted.
+- **Identifiers a Manifestation can't hold.** Each is reported as
+  `identifier: <scheme>=<value> (<reason>)`, with the reason `no place on a
+  Manifestation`, `not an ASIN` or `invalid value`.
 
 ### The report
 
