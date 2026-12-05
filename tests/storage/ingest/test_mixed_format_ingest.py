@@ -940,3 +940,108 @@ def test_recoverable_container_failure_logs_a_traceback(
     assert context["run_id"] == str(report.run_id)
     assert context["error_type"]
     assert context["path"].endswith("broken.zip")
+
+
+def test_asset_lookup_reads_only_digest_candidates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    A DB-backed manager finds existing Assets by digest without reading every Asset.
+
+    Each new file used to read every registered Asset twice and load every
+    Replica twice, so an ingest grew with the square of the catalogue. Lookups
+    now read only Assets sharing a digest value and the Replica rows at the
+    file's location: adding a second tree to a catalogue that already holds the
+    first reads a few records per file, and a file whose bytes are already
+    catalogued still resolves to the existing Asset.
+
+    Example:
+        >>> test_asset_lookup_reads_only_digest_candidates(tmp_path, monkeypatch)  # doctest: +SKIP
+
+
+    :param tmp_path: Pytest temporary directory for the source trees and catalogue.
+    :param monkeypatch: Pytest fixture used to count Asset reads and Replica loads.
+    :return: None after the stated regression assertions pass.
+    """
+    from LiuXin_alpha.storage.storage_manager.database_repository import (
+        DatabaseStorageMetadataRepository,
+    )
+
+    files = 40
+    first_tree = tmp_path / "first"
+    second_tree = tmp_path / "second"
+    first_tree.mkdir()
+    second_tree.mkdir()
+    for index in range(files):
+        (first_tree / f"book-{index:02d}.txt").write_bytes(f"first {index}".encode())
+        (second_tree / f"book-{index:02d}.txt").write_bytes(f"second {index}".encode())
+    (second_tree / "copy-of-first-00.txt").write_bytes(b"first 0")
+    reads: list[object] = []
+    original_get_record = DatabaseStorageMetadataRepository._get_record
+
+    def counting_get_record(
+        self: object, table: str, id_column: str, key: object, loader: object
+    ) -> object:
+        """
+        Count Asset record reads, then read as usual.
+
+        The mappings hold bound ``get_asset`` methods, so the count sits on the
+        record read beneath them.
+
+        Example:
+            >>> counting_get_record(repository, "digital_assets", "digital_asset_id", 1, load)  # doctest: +SKIP
+
+
+        :param self: The repository.
+        :param table: Table being read.
+        :param id_column: Its identity column.
+        :param key: Requested record key.
+        :param loader: Family decoder.
+        :return: The decoded record.
+        """
+        if table == "digital_assets":
+            reads.append(key)
+        return original_get_record(self, table, id_column, key, loader)  # type: ignore[arg-type]
+
+    replica_scans: list[str] = []
+    original_record_rows = DatabaseStorageMetadataRepository._record_rows
+
+    def counting_record_rows(self: object, table: str, **options: object) -> object:
+        """
+        Count whole-table Replica loads, then load as usual.
+
+        Example:
+            >>> counting_record_rows(repository, "asset_replicas", order_by=("asset_replica_id",))  # doctest: +SKIP
+
+
+        :param self: The repository.
+        :param table: Table being loaded.
+        :param options: The usual ``_record_rows`` options.
+        :return: The loaded rows.
+        """
+        if table == "asset_replicas":
+            replica_scans.append(table)
+        return original_record_rows(self, table, **options)  # type: ignore[arg-type]
+
+    with _open_database(tmp_path / "catalogue.sqlite") as database:
+        manager = StorageManager(db=database, startup_on_add=True)
+        assert MixedFormatIngestCoordinator(manager).ingest(first_tree).ok
+
+        monkeypatch.setattr(
+            DatabaseStorageMetadataRepository, "_get_record", counting_get_record
+        )
+        monkeypatch.setattr(
+            DatabaseStorageMetadataRepository, "_record_rows", counting_record_rows
+        )
+        second = MixedFormatIngestCoordinator(manager).ingest(second_tree)
+        monkeypatch.undo()
+
+        assert second.ok, [issue.message for issue in second.issues]
+        assert second.files_adopted == files + 1
+        assert second.assets_created == files
+        assert len(tuple(manager.iter_digital_asset_records())) == 2 * files
+        # A full scan reads every Asset for each lookup: thousands of reads here.
+        assert len(reads) <= 10 * (files + 1), len(reads)
+        # Checking a location for a live Replica no longer loads every Replica per file.
+        assert len(replica_scans) <= 5, len(replica_scans)
+        manager.close()

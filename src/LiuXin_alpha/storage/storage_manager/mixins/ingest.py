@@ -797,15 +797,7 @@ class DigitalAssetIngestMixin(_StorageManagerState):
             asset_created = False
 
         with self._lock:
-            conflicting = next(
-                (
-                    record
-                    for record in self._replicas.values()
-                    if record.location == location
-                    and record.state is not manager_api.ReplicaState.DELETED
-                ),
-                None,
-            )
+            conflicting = self._live_replica_at_locked(location)
         if conflicting is not None:
             if conflicting.digital_asset_id != asset_record.digital_asset_id:
                 raise storage_errors.StoragePreconditionFailed(

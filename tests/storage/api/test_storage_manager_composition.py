@@ -216,6 +216,7 @@ def test_durable_storage_owners_remain_physically_separated() -> None:
         "durable_manager.py": 750,
         "storage_manager/database_binding.py": 130,
         "storage_manager/database_codec.py": 160,
+        "storage_manager/database_lookups.py": 150,
         "storage_manager/database_mappings.py": 250,
         "storage_manager/database_domain_repositories.py": 480,
         "storage_manager/database_unit_of_work.py": 240,

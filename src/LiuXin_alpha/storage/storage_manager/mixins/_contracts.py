@@ -183,6 +183,22 @@ class _StorageManagerMechanics(Protocol):
         ...
 
     @abstractmethod
+    def _live_replica_at_locked(
+        self, location: storage_models.Location
+    ) -> manager_api.ReplicaRecord | None:
+        """
+        Return the first non-DELETED Replica at a location while the caller holds the lock.
+
+        Example:
+            >>> record = manager._live_replica_at_locked(location)  # doctest: +SKIP
+
+
+        :param location: Store and key to check.
+        :return: The live Replica claiming the location, or None.
+        """
+        ...
+
+    @abstractmethod
     def _find_asset_locked(
         self, digests: tuple[storage_models.Digest, ...], size_bytes: int | None
     ) -> manager_api.DigitalAssetRecord | None:
