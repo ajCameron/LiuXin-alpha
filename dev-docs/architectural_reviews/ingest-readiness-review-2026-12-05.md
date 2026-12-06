@@ -9,7 +9,8 @@ Status (updated 2026-12-06; see the [IR01–IR03 follow-up](#follow-up-2026-12-0
   - In a recognised calibre library, it supplies its folder's book-level values (decided 2026-12-06; see the [IR04 follow-up](#follow-up-2026-12-06-ir04)).
 - **Once merged:** trials can grow past a few thousand files. Mixed ingest's cost per file no longer grows with the catalogue, and the IR01 and IR02 workarounds below are no longer needed.
 - **IR07 resolved** on branch `ingest-isbn-match-20261206`, stacked on the IR04 branch. Validated locally; not merged.
-- **Still open:** IR05.
+- **IR05 resolved** on branch `ingest-zip-books-20261206`, stacked on the IR07 branch. Validated locally; not merged.
+- **All seven findings now have fixes on branches.**
 
 As first written:
 
@@ -71,7 +72,7 @@ No Python 3.14 interpreter could be reached. Everything ran under 3.13, on a cop
 | IR02 | Apply and stream need `--enable-storage-manager`, which nothing says | Blocks first use | Resolved on branch, not merged |
 | IR03 | Mixed ingest scans every Asset for each file | Blocks archive scale | Resolved on branch, not merged |
 | IR04 | A calibre library's `metadata.opf` is planned as a book format | Wrong records | Resolved on branch, not merged |
-| IR05 | Ebook files that are also ZIP containers are catalogued twice | Duplicate records | Open |
+| IR05 | Ebook files that are also ZIP containers are catalogued twice | Duplicate records | Resolved on branch, not merged |
 | IR06 | Smaller trial irritants | Minor | Resolved on branch, not merged (RAR extractor is environment) |
 | IR07 | A bad ISBN makes the dry run's Work check raise | Minor | Resolved on branch, not merged (added in the follow-up) |
 
@@ -393,6 +394,59 @@ Branch `ingest-isbn-match-20261206`, stacked on `ingest-opf-sidecars-20261206`.
 - The book is still flagged `identifiers_not_stored` for those values.
 
 **Test:** `test_a_malformed_identifier_does_not_stop_the_work_check`. It catalogues *Frankenstein*, then plans a copy whose only identifier is ISBN `123`. The copy's Work check now runs and flags `possible_duplicate_in_catalogue`; before, it ended in `error` and `match_error`. The test fails without the fix.
+
+## Follow-up 2026-12-06: IR05
+
+Branch `ingest-zip-books-20261206`, stacked on `ingest-isbn-match-20261206`.
+
+**Decision (owner, 2026-12-06):**
+- Single-book formats are a single format and are never expanded.
+- Other ZIP files are judged by heuristics, such as whether they contain EPUBs or other book formats.
+
+The existing but unused `is_zip_archive_book`/`is_comic` helpers in `file_formats/compression/compressed_ebooks.py` were the starting point.
+
+**Fix.**
+
+- **Single-book formats are terminal.** Mixed ingest's terminal suffixes now cover every format in `BOOK_EXTENSIONS` except `zip` and `rar`. Before, PMLZ, TXTZ, KEPUB, OEBZIP, AZW4 and others were missing, so their ZIP signature got them expanded.
+- **The `.zip` heuristic.** The new `classify_archive_members` (beside the old helpers) decides from member names:
+
+  | Members | Verdict |
+  | --- | --- |
+  | HTML or XHTML pages with their stylesheets, images and package files, as calibre's ZIP output writes them | One book, not expanded |
+  | Only images (a comic, as calibre reads it) | One book, not expanded |
+  | Any standalone book format: EPUB, PDF, MOBI, DOCX, plain text, PML and so on | Container, expanded |
+  | A nested archive, or anything unrecognised | Container, expanded |
+
+  The first heuristic tried also called a single text file plus images one book. Plain text is a book format in its own right, so a ZIP holding one (Project Gutenberg's `12345.zip`) is a container: expanding it catalogues the text as the book, with nothing lost.
+- **Mixed ingest** reads only the archive's central directory, through the existing range reader (`_zip_is_one_book`). An unknown size or unreadable directory keeps the old behaviour. `--expand-ebook-containers` still expands zipped books.
+- **The dry run** ([`embedded_metadata/archives.py`](../../src/LiuXin_alpha/ingest/embedded_metadata/archives.py)):
+  - a container `.zip` is skipped as `archive_container`, since its members are planned from its own Store;
+  - a book `.zip` is read as a format;
+  - the ZIP reader only knows packaged ebooks, so when it finds none, the main member (an OPF, else the largest HTML page) is read with the existing readers. The readers themselves are unchanged.
+
+**Evidence.**
+
+| Trial file | Before | After |
+| --- | --- | --- |
+| `zip_md_test_file_1.zip` (calibre ZIP output: split HTML pages and CSS) | Expanded into its own Store, and a read failure as a format | Not expanded; planned as one book, "20,000 Leagues Under the Sea", from its main page |
+| `zip_md_test_file_2.zip` (three `.txt` files) | Expanded, and a read failure as a format | Still expanded; the archive is skipped |
+| `zip_md_test_file_3.zip` (one EPUB) | Expanded, and also planned as a format | Still expanded; the archive is skipped |
+| `.pmlz` and `.txtz` | Expanded into Stores | Not expanded |
+
+The plan's failures are now only the genuinely unreadable files: the empty MOBI, the fake PDF, and the RAR with no extractor.
+
+**Tests:**
+- `test_classify_archive_members`, covering 12 member lists, and `test_main_book_member_prefers_package_then_largest_page`;
+- `test_zip_holding_one_book_is_a_format_and_others_are_expanded`, where 2 of 6 archives are expanded;
+- `test_a_zipped_book_is_planned_and_a_container_zip_is_skipped`.
+
+The last two fail without their fixes.
+
+**Validation:**
+- `tests/storage/ingest`, `tests/ingest`, `tests/file_formats/compression`, the four CLI ingest/init files and the ZIP metadata reader's tests gave 281 passed and 16 skipped;
+- the existing nested-container tests still pass unchanged.
+
+**Not covered:** RAR archives. A `.rar` is still expanded when an extractor is available, as before.
 
 ## Notes for trials
 
