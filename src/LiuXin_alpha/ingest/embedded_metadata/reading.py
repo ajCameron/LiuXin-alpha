@@ -17,10 +17,13 @@ import re
 import tempfile
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import date, datetime
 from typing import Any, BinaryIO
 
+from LiuXin_alpha.ingest.embedded_metadata.integrity import check_integrity
 from LiuXin_alpha.ingest.embedded_metadata.models import (
+    FLAG_FILE_DAMAGED,
     FLAG_NO_AUTHORS,
     FLAG_PARTIAL_DATE,
     FLAG_TITLE_FROM_FILENAME,
@@ -180,13 +183,15 @@ def read_file(
     Files recorded as larger than ``max_bytes`` are not opened. Streams that
     cannot seek are copied to a temporary file first, still within the limit.
     Any exception from opening or reading becomes a failure for this file only.
+    A file whose container structure looks cut off or broken still yields its
+    facts, with ``damage`` set and the ``file_damaged`` note.
 
     Example:
         >>> import io
         >>> file = IngestFile(1, "a.epub", "epub", 3)
         >>> facts = read_file(lambda key: io.BytesIO(b"abc"), file, reader=lambda stream, force_type: None)
         >>> facts.title, facts.notes
-        ('a', ('title_from_filename', 'no_authors'))
+        ('a', ('title_from_filename', 'no_authors', 'file_damaged'))
 
 
     :param open_stream: Callable returning a binary stream for a storage key.
@@ -207,11 +212,16 @@ def read_file(
     try:
         with source, _seekable(source, max_bytes) as stream:
             metadata = reader(stream, force_type=file.extension)
+            damage = check_integrity(stream, file.extension)
     except _TooLargeError as exc:
         return FileFailure(file, "too_large", str(exc))
     except Exception as exc:  # Readers raise many unrelated error types.
         return FileFailure(file, "read", _describe(exc))
-    return normalise(metadata, file, today=today)
+    facts = normalise(metadata, file, today=today)
+    if damage is None:
+        return facts
+    # Readers are forgiving, so a cut-off file can still yield metadata.
+    return replace(facts, damage=damage, notes=(*facts.notes, FLAG_FILE_DAMAGED))
 
 
 def normalise(

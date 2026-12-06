@@ -94,6 +94,13 @@ The stream's loop is in the terminal command,
    - A stream that can't seek is copied to a temporary file first.
    - Files over the size limit (512 MiB by default) are not read.
    - A failure is recorded against its file and never stops the run.
+   - Readers are forgiving, so a cut-off file can still yield metadata. A cheap
+     structural check then looks for damage: a ZIP-based format's central
+     directory and member bounds, a PDF's `%%EOF` marker, a MOBI/AZW/PDB record
+     table, or an empty file. Damage is recorded on the format as `damage` and the
+     book is flagged `file_damaged`, but it is still planned. The check doesn't
+     decompress anything, so damage inside an intact archive can pass (added
+     2026-12-06).
    - The readers' own error logs are muted for the run, since the plan records every failure.
    - Tags already in the catalogue are passed to the readers, for keyword splitting.
 3. **Normalise.** Apply the agreed boundary rules (see below).
@@ -151,6 +158,8 @@ Other flags:
 - `match_error`: a lookup raised an exception.
 - `identifiers_not_stored`: a format carries identifiers its Manifestation
   can't hold (see the rules above).
+- `file_damaged`: one of the book's files looks cut off or broken (see Read
+  above); its format's `damage` says why.
 
 ## Known limits
 
