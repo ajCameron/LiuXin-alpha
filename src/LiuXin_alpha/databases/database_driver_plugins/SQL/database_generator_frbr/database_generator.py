@@ -1310,14 +1310,27 @@ class SQLiteDatabaseGenerator(SQLiteTableLinkingMixin, DatabaseGeneratorAPI):
                 )
             seen_interlink_pairs[current_pair] = idx
 
+            # An entry may say its link table sits beside a direct FK on purpose
+            # (for example typed translation links beside an Expression's own
+            # language); only undeclared duplicates are worth a warning.
+            redundant_with_fk = _require_toml_bool(
+                entry.get("redundant_with_fk", False),
+                context=f"interlinks[{idx}].redundant_with_fk",
+            )
             if current_pair in fk_pairs:
-                if warn_on_redundant_links:
+                if warn_on_redundant_links and not redundant_with_fk:
                     LiuXin_warning_print(
                         "Warning - interlink request duplicates an existing FK edge: "
                         + repr(current_pair)
+                        + " (set redundant_with_fk = true if the link table is intended)"
                     )
                 if not allow_redundant_links:
                     continue
+            elif redundant_with_fk:
+                LiuXin_warning_print(
+                    "Warning - interlink declares redundant_with_fk but no FK edge exists: "
+                    + repr(current_pair)
+                )
 
             if (c_table1 not in current_tables) or (c_table2 not in current_tables):
                 LiuXin_warning_print(
