@@ -8,7 +8,8 @@ Status (updated 2026-12-06; see the [IR01–IR03 follow-up](#follow-up-2026-12-0
   - Calibre's `metadata.opf` is no longer a format.
   - In a recognised calibre library, it supplies its folder's book-level values (decided 2026-12-06; see the [IR04 follow-up](#follow-up-2026-12-06-ir04)).
 - **Once merged:** trials can grow past a few thousand files. Mixed ingest's cost per file no longer grows with the catalogue, and the IR01 and IR02 workarounds below are no longer needed.
-- **Still open:** IR05, and IR07, found while fixing IR01.
+- **IR07 resolved** on branch `ingest-isbn-match-20261206`, stacked on the IR04 branch. Validated locally; not merged.
+- **Still open:** IR05.
 
 As first written:
 
@@ -72,7 +73,7 @@ No Python 3.14 interpreter could be reached. Everything ran under 3.13, on a cop
 | IR04 | A calibre library's `metadata.opf` is planned as a book format | Wrong records | Resolved on branch, not merged |
 | IR05 | Ebook files that are also ZIP containers are catalogued twice | Duplicate records | Open |
 | IR06 | Smaller trial irritants | Minor | Resolved on branch, not merged (RAR extractor is environment) |
-| IR07 | A bad ISBN makes the dry run's Work check raise | Minor | Open (added in the follow-up) |
+| IR07 | A bad ISBN makes the dry run's Work check raise | Minor | Resolved on branch, not merged (added in the follow-up) |
 
 ### IR01. Identifier schemes fail whole books
 
@@ -381,6 +382,17 @@ The owner chose option 2 for calibre libraries, and asked for them to be detecte
 
   The test checks the plan, the Work title, both Manifestations' 1823 year, the ISBN on both, the description, and the Goodreads ID under `not_stored`. It fails when calibre sidecars are treated as plain ones.
 - **Suite:** `tests/ingest` gave 168 passed.
+
+## Follow-up 2026-12-06: IR07
+
+Branch `ingest-isbn-match-20261206`, stacked on `ingest-opf-sidecars-20261206`.
+
+**Fix.** `check_work` in [`planning.py`](../../src/LiuXin_alpha/ingest/embedded_metadata/planning.py) now offers the Work matcher only the identifiers whose values pass `normalise_identifier_pair`.
+- Unknown schemes still pass, since the matcher accepts them.
+- Malformed values of known schemes are left out. That covers a bad ISBN checksum, and also a malformed DOI or UUID, which raised in the same way.
+- The book is still flagged `identifiers_not_stored` for those values.
+
+**Test:** `test_a_malformed_identifier_does_not_stop_the_work_check`. It catalogues *Frankenstein*, then plans a copy whose only identifier is ISBN `123`. The copy's Work check now runs and flags `possible_duplicate_in_catalogue`; before, it ended in `error` and `match_error`. The test fails without the fix.
 
 ## Notes for trials
 
