@@ -8,12 +8,12 @@ from xml.etree.ElementTree import ParseError
 import pytest
 from conftest import make_archive, rdf
 from LiuXin_alpha.core.factory import create_core
-from LiuXin_alpha.providers.api import (
+from liuxin_alpha_plugins.providers.api import (
     ExternalIdentifier,
     ProviderCursorError,
     ProviderRecordRef,
 )
-from LiuXin_alpha.providers.registry import ProviderRegistry
+from liuxin_alpha_plugins.providers.registry import ProviderRegistry
 
 from liuxin_provider_gutenberg.catalogue import build_catalogue, parse_record
 from liuxin_provider_gutenberg.plugin import open_provider

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from LiuXin_alpha.providers.api import (
+from liuxin_alpha_plugins.providers.api import (
     BaseProvider,
     ExternalAssetDescriptor,
     ExternalIdentifier,
@@ -30,9 +30,9 @@ from LiuXin_alpha.providers.api import (
     ProviderUnavailable,
     SourceRecord,
 )
-from LiuXin_alpha.providers.api.models import page_size, text
-from LiuXin_alpha.providers.http import HttpByteReader
-from LiuXin_alpha.providers.paging import check_cursor, request_scope
+from liuxin_alpha_plugins.providers.api.models import page_size, text
+from liuxin_alpha_plugins.providers.http import HttpByteReader
+from liuxin_alpha_plugins.providers.paging import check_cursor, request_scope
 
 from .catalogue import CATALOGUE_FORMAT, SCHEMA_VERSION, CatalogueAsset, CatalogueRecord
 from .transport import asset_url, mirror_root, open_response

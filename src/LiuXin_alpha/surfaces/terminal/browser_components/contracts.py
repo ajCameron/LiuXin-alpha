@@ -15,6 +15,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, TextIO
 
+from liuxin_alpha_plugins.registry import RegistryAttachment
+
 from LiuXin_alpha.core import CoreClientAPI
 from LiuXin_alpha.surfaces.core import (
     CoreDatabaseView,
@@ -82,6 +84,7 @@ class BrowserState[HostT](ABC):
     _group_alias_to_group: dict[str, str]
     _lifecycle_plugins: list[TerminalLifecyclePluginAPI[HostT]]
     _started: bool
+    _plugin_registry_attachment: RegistryAttachment
     _closed: bool
     _shutdown_reason: str | None
     _history_file: Path

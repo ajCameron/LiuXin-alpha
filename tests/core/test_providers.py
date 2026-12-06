@@ -4,13 +4,7 @@ from dataclasses import asdict
 from types import SimpleNamespace
 
 import pytest
-
-from LiuXin_alpha.core import CoreHttpDaemon, CoreRuntime, RemoteCoreClient
-from LiuXin_alpha.core.authorization import CoreTransportPolicy
-from LiuXin_alpha.core.errors import CoreError
-from LiuXin_alpha.core.factory import create_core
-from LiuXin_alpha.core.proxies.remote import RemoteProxyError
-from LiuXin_alpha.providers.api import (
+from liuxin_alpha_plugins.providers.api import (
     BaseProvider,
     ExternalAssetDescriptor,
     ExternalIdentifier,
@@ -21,7 +15,13 @@ from LiuXin_alpha.providers.api import (
     ProviderRecordRef,
     SourceRecord,
 )
-from LiuXin_alpha.providers.snapshot import SnapshotProvider
+from liuxin_alpha_plugins.providers.snapshot import SnapshotProvider
+
+from LiuXin_alpha.core import CoreHttpDaemon, CoreRuntime, RemoteCoreClient
+from LiuXin_alpha.core.authorization import CoreTransportPolicy
+from LiuXin_alpha.core.errors import CoreError
+from LiuXin_alpha.core.factory import create_core
+from LiuXin_alpha.core.proxies.remote import RemoteProxyError
 
 
 def provider():

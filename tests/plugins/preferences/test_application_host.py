@@ -4,12 +4,12 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from liuxin_alpha_plugins.preferences import PreferenceError, PreferenceScope
 
 from LiuXin_alpha.core.factory import create_core
 from LiuXin_alpha.file_formats import plugin_defaults, plugin_runtime
 from LiuXin_alpha.plugins import application, configuration
 from LiuXin_alpha.plugins.management.service import PluginManager
-from LiuXin_alpha.plugins.preferences import PreferenceError, PreferenceScope
 
 
 @pytest.fixture

@@ -24,6 +24,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
+from liuxin_alpha_plugins.providers.api import ProviderAPI
+from liuxin_alpha_plugins.providers.registry import ProviderRegistry
+
 from LiuXin_alpha.configuration import use_preferences
 from LiuXin_alpha.core.api import CoreAPI
 from LiuXin_alpha.core.authorization import KNOWN_CAPABILITIES, authorize_endpoint
@@ -57,13 +60,13 @@ from LiuXin_alpha.core.payloads import (
 from LiuXin_alpha.core.queries import CoreQuery, CoreQueryResult
 from LiuXin_alpha.core.services import CoreServices
 from LiuXin_alpha.core.wire import to_wire
-from LiuXin_alpha.providers.api import ProviderAPI
-from LiuXin_alpha.providers.registry import ProviderRegistry
 from LiuXin_alpha.utils.jobs import default_job_manager
 from LiuXin_alpha.utils.jobs.manager import JobManagerAPI, JobState
 
 if TYPE_CHECKING:
     from types import TracebackType
+
+    from liuxin_alpha_plugins.preferences.schema import PreferenceDeclaration
 
     from LiuXin_alpha.caches.api import CacheAPI, StorageCacheAPI
     from LiuXin_alpha.caches.field_metadata import FieldMetadata
@@ -76,7 +79,6 @@ if TYPE_CHECKING:
     from LiuXin_alpha.databases.dbprefs import DBPrefs
     from LiuXin_alpha.library import Library
     from LiuXin_alpha.plugins.management.service import PluginManager
-    from LiuXin_alpha.plugins.preferences.schema import PreferenceDeclaration
 
 
 CommandHandler = Callable[["CoreRuntime", CoreCommand], object]
@@ -210,6 +212,7 @@ class CoreRuntime(CoreAPI):
             if library is not library_services.library:
                 raise ValueError("library must be the LibraryServices-owned facade.")
             self._services = library_services.core_services
+        self._plugin_attachments = []
         try:
             from LiuXin_alpha.configuration import configuration_paths
             from LiuXin_alpha.plugins.management.service import PluginManager
@@ -237,7 +240,27 @@ class CoreRuntime(CoreAPI):
             self._providers = ProviderRegistry(
                 providers, admission=self.plugin_manager.admit_provider
             )
-            self.plugin_manager.observe_providers(self._providers.descriptions())
+            self._plugin_attachments.append(
+                self.plugin_manager.attach_providers(self._providers.descriptions())
+            )
+            from LiuXin_alpha.plugins.management.inventory import (
+                maintenance as describe_maintenance,
+            )
+
+            def attached_maintenance():
+                database = self.database
+                attached = getattr(
+                    getattr(database, "driver", None), "_maintenance_runtime", None
+                )
+                return (
+                    ()
+                    if attached is None
+                    else describe_maintenance(attached, str(database.uuid))
+                )
+
+            self._plugin_attachments.append(
+                self.plugin_manager.attach_descriptions(attached_maintenance)
+            )
             self.provider_sources_directory = str(self.plugin_manager.sources.directory)
             from LiuXin_alpha.core.plugin_preferences import PluginPreferencesService
 
@@ -255,6 +278,8 @@ class CoreRuntime(CoreAPI):
                 close_job_manager_on_shutdown=close_job_manager_on_shutdown,
             )
         except BaseException as startup_error:
+            for attachment in self._plugin_attachments:
+                attachment.close()
             if library_services is None:
                 try:
                     self._services._abort_startup()
@@ -817,6 +842,8 @@ class CoreRuntime(CoreAPI):
         self._shutdown = True
         failures: list[BaseException] = []
         with self._command_lock:
+            for attachment in self._plugin_attachments:
+                attachment.close()
             if self._durable_jobs is not None:
                 try:
                     self._durable_jobs.stop(wait=False)

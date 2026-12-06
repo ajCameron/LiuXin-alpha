@@ -16,7 +16,37 @@ wording below where noted.
 
 PL-01 through PL-05 below retain their original acceptance criteria. They are not
 an outstanding-work list; the implementation update above records current status.
-PL-06 is the newly accepted distribution direction and remains to be implemented.
+PL-06 is partially implemented: its [central discovery foundation](central-registry.md)
+and [Core/CLI wheel installation with retained upgrades](package-generations.md)
+are available. New family packaging contracts, the curated catalogue, graphical
+interface and ZIP migration remain proposed.
+
+**2026-12-05:** [Surface extension points](surface-extensions.md) now provide passive
+package declarations and CLI groups/commands, including groups extended by other
+packages. Terminal package adapters and additional surface contracts remain follow-ups.
+
+The [extensible offline manual](extensible-manual.md) now provides built-in and
+package-owned Markdown topics, plugin-owned chapters, CLI search/read commands,
+and package-version-aligned documentation through upgrades and rollback.
+
+## Current roadmap — 2026-12-06
+
+This is the outstanding-work list; PL-01 through PL-06 below retain historical
+acceptance criteria and implementation updates.
+
+| Priority | Work | Completion criteria |
+| --- | --- | --- |
+| 1 — implemented | [CLI execution context](cli-execution-context.md) | Opt-in commands receive per-contribution local preferences, logging, data/cache paths and invocation-owned local/remote Core sessions; legacy handlers remain compatible. |
+| 2 — proposed | Pre-activation validation | A passive `plugins check` report evaluates staged command, extension-point and manual composition together; activation uses the same checks and exposes actionable reasons. Existing wheel dependency/integrity checks and capability probes remain useful foundations. |
+| 3 — proposed | Settings and plugin-data evolution | Specify schema compatibility, explicit migration ownership, recovery and the outcome when older code encounters newer persisted settings/data. Retained code generations alone do not restore data. |
+| 4 — partial | Author tooling | The context example wheel supplies commands, preferences and documentation. Add reusable scaffolding and a published validation harness for authors. |
+| Follow-up — proposed | Catalogue and surface coverage | Add a curated package catalogue and terminal manifest adapter; continue application-family packaging and ZIP migration. |
+| Follow-up — proposed | Installer concurrency and retention | Move network resolution/staging out of long management writer transactions while preserving revision checks and replay. Add explicit retention/cleanup that protects selected generations, rollback choices and running processes. |
+
+The execution-context decision is client-local preferences, one namespace per
+contribution, and both local and remote Core connections. Shared package settings,
+state migrations, pre-activation checks and other surface adapters are separate
+deliverables. Installed plugins continue to run as trusted in-process Python.
 
 ## PL-01 — Report provider availability explicitly
 
@@ -89,21 +119,22 @@ The supported legacy mapping adapter is supplied by the explicit application hos
 as of 2026-12-04. Native declarations and metadata-source Option records use the
 same API; supported source component files are adopted once through Core commands.
 Original files are retained and literal credentials require environment references.
-Remaining work includes future CLI contributions and undeclared legacy global
-settings, per-plugin remote credentials and sandboxing. Coordinate with CORE-06.
+[CLI extension preference integration](cli-execution-context.md) is implemented
+as of 2026-12-06. Remaining work includes undeclared legacy global settings,
+per-plugin remote credentials and sandboxing. Coordinate with CORE-06.
 
 ## PL-06 — Standardize installation on Python packages
 
-**Direction accepted, 2026-12-04; implementation proposed.**
+**Direction accepted, 2026-12-04; initial installer implemented 2026-12-05.**
 [Package installation](package-installation.md) records PyPI as the normal public
 source and local wheels as the Install from file path. Both should share installed
 package discovery, lifecycle, preferences and management. An approachable plugin
 catalogue should hide packaging mechanics from users who do not need them.
 
-Extend package discovery to the older application families, define installation
-environment/dependency/recovery policy, then add the installation interface.
-Plan passive package inspection, wheels-only installation with pinned artifact
-hashes for dependencies too, and explicit activation. These controls do not sandbox
+The initial service provides immutable base-environment constraints, pinned wheel
+plans, retained generations, replayable publication and explicit restart activation
+through Core and CLI. Extend package discovery to older application families and
+add the curated catalogue and graphical interface. These controls do not sandbox
 Python code or make PyPI a trust guarantee. Inventory and migrate ZIP consumers
 towards retirement of the custom loader; retain labelled compatibility for the
 demonstrated transition needs.

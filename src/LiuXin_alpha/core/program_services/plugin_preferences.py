@@ -5,9 +5,10 @@ from __future__ import annotations
 import sqlite3
 from typing import TYPE_CHECKING, Any
 
+from liuxin_alpha_plugins.preferences import PreferenceError
+
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.plugins.management.models import PluginManagementError
-from LiuXin_alpha.plugins.preferences import PreferenceError
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.commands import CoreCommand

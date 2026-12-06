@@ -2,95 +2,38 @@
 
 import json
 import math
-from importlib import metadata
-from pathlib import PurePosixPath
 from typing import Any
+from urllib.parse import quote
+
+from liuxin_alpha_plugins.registry import PluginRegistryError, RegistrySnapshot
 
 from .models import PluginManagementError
 
 GROUP = "liuxin.provider_descriptors"
 
 
-def descriptor(name: str) -> dict[str, Any]:
-    """Read an optional bounded manifest belonging to the selected distribution.
+def descriptor(
+    name: str, *, snapshot: RegistrySnapshot | None = None
+) -> dict[str, Any]:
+    """Inspect the same captured declaration used for implementation resolution."""
+    from liuxin_alpha_plugins.registry.packages import provider_snapshot
 
-    Descriptor entry-point values are package-relative JSON paths, not Python
-    objects. They are never loaded. Ambiguous or invalid declarations fail closed.
-    """
-    providers = tuple(
-        ep for ep in metadata.entry_points(group="liuxin.providers") if ep.name == name
-    )
-    entries = tuple(ep for ep in metadata.entry_points(group=GROUP) if ep.name == name)
-    if len(providers) != 1:
-        raise PluginManagementError(
-            "Provider contribution is missing or ambiguous.", "plugin_unavailable"
-        )
-    if not entries:
-        return {
-            "version": 1,
-            "name": name,
-            "fields": {},
-            "additional_options": True,
-            "capabilities": [],
-            "limited": True,
-        }
-    if len(entries) != 1:
-        raise PluginManagementError(
-            "Provider descriptor is ambiguous.", "plugin_unavailable"
-        )
-    entry = entries[0]
-    package, separator, filename = entry.value.partition(":")
-    if not separator:
-        raise PluginManagementError(
-            "Invalid provider descriptor location.", "plugin_unavailable"
-        )
-    path = PurePosixPath(package.replace(".", "/")) / filename
-    dist = entry.dist
-    owner = providers[0].dist
-    if (
-        dist is None
-        or owner is None
-        or dist.metadata["Name"] != owner.metadata["Name"]
-        or path.is_absolute()
-        or ".." in path.parts
-        or path.suffix != ".json"
-        or str(path) not in {str(file) for file in dist.files or ()}
-    ):
-        raise PluginManagementError(
-            "Invalid provider descriptor ownership.", "plugin_unavailable"
-        )
     try:
-        with open(str(dist.locate_file(path)), "rb") as stream:
-            raw = stream.read(65537)
-        if len(raw) > 65536:
-            raise ValueError()
-        value = json.loads(raw)
-        if (
-            value.get("version") != 1
-            or value.get("name") != name
-            or not isinstance(value.get("fields"), dict)
-        ):
-            raise ValueError()
-        if not isinstance(value.get("capabilities", []), list) or not all(
-            isinstance(item, str) for item in value.get("capabilities", [])
-        ):
-            raise ValueError()
-        for key, field in value["fields"].items():
-            if (
-                not isinstance(key, str)
-                or not isinstance(field, dict)
-                or field.get("type")
-                not in ("string", "boolean", "integer", "number", "array")
-            ):
-                raise ValueError()
-        return value
-    except OSError, ValueError, TypeError, AttributeError:
-        raise PluginManagementError(
-            "Invalid provider descriptor.", "plugin_unavailable"
-        ) from None
+        item = (snapshot if snapshot is not None else provider_snapshot()).registration(
+            "provider:" + quote(name, safe="")
+        )
+        if item.descriptor_error or item.descriptor_json is None:
+            raise PluginRegistryError(
+                item.descriptor_error or "Invalid provider descriptor."
+            )
+        return json.loads(item.descriptor_json)
+    except PluginRegistryError as exc:
+        raise PluginManagementError(str(exc), exc.code) from exc
 
 
-def validate(name: str, options: object) -> dict[str, Any]:
+def validate(
+    name: str, options: object, *, snapshot: RegistrySnapshot | None = None
+) -> dict[str, Any]:
     """Validate managed options and apply declared defaults without opening sources."""
     from LiuXin_alpha.plugins.provider_sources import _validate_options
 
@@ -103,7 +46,7 @@ def validate(name: str, options: object) -> dict[str, Any]:
         raise PluginManagementError(
             "Invalid options; credentials require environment references."
         ) from None
-    spec = descriptor(name)
+    spec = descriptor(name, snapshot=snapshot)
     fields = spec["fields"]
     if not spec.get("additional_options", False) and result.keys() - fields.keys():
         raise PluginManagementError("Unknown provider configuration field.")

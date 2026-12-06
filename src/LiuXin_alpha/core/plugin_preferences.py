@@ -14,11 +14,12 @@ from pathlib import Path
 from typing import Any, cast
 from uuid import uuid4
 
+from liuxin_alpha_plugins.preferences import PreferenceError, PreferenceScope
+from liuxin_alpha_plugins.preferences.models import literal_copy
+from liuxin_alpha_plugins.preferences.schema import PreferenceDeclaration
+
 from LiuXin_alpha.configuration import capture_preferences
 from LiuXin_alpha.plugins.management.service import PluginManager
-from LiuXin_alpha.plugins.preferences import PreferenceError, PreferenceScope
-from LiuXin_alpha.plugins.preferences.models import literal_copy
-from LiuXin_alpha.plugins.preferences.schema import PreferenceDeclaration
 from LiuXin_alpha.plugins.preferences.store import PreferenceStore, digest
 
 
@@ -45,6 +46,17 @@ class PluginPreferencesService:
         """Resolve host-approved passive schema data without loading plugin code."""
         if scope.contribution in self._declarations:
             return self._declarations[scope.contribution]
+        if scope.contribution.startswith("extension:"):
+            from liuxin_alpha_plugins.preferences.extensions import (
+                extension_declaration,
+            )
+
+            row = self.manager.registration(scope.contribution)
+            if row.descriptor_json is None:
+                raise PreferenceError("Extension settings schema is unavailable.")
+            return extension_declaration(
+                scope.contribution, json.loads(row.descriptor_json)
+            )
         if scope.contribution.startswith("provider:"):
             from urllib.parse import unquote
 
@@ -92,7 +104,7 @@ class PluginPreferencesService:
         result = literal_copy(
             {key: source[key] for key in declaration.application_keys if key in source}
         )
-        from LiuXin_alpha.utils.config.secret_references import (
+        from liuxin_alpha_plugins.secret_references import (
             validate_secret_references,
         )
 
@@ -311,7 +323,7 @@ class PluginPreferencesService:
 
     def client(self, scope: PreferenceScope):
         """Compose a live client before application resources or a catalogue open."""
-        from LiuXin_alpha.plugins.preferences import PluginPreferencesClient
+        from liuxin_alpha_plugins.preferences import PluginPreferencesClient
 
         return PluginPreferencesClient(self, scope)
 

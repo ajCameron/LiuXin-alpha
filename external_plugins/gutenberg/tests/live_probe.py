@@ -19,14 +19,14 @@ from LiuXin_alpha.plugins.provider_host import (
     ProviderConfiguration,
     open_provider_plugins,
 )
-from LiuXin_alpha.providers.api import (
+from liuxin_alpha_plugins.providers.api import (
     ExternalIdentifier,
     ProviderAssetRef,
     ProviderAssetStream,
     ProviderByteReader,
     ProviderRecordRef,
 )
-from LiuXin_alpha.providers.registry import ProviderRegistry
+from liuxin_alpha_plugins.providers.registry import ProviderRegistry
 
 from liuxin_provider_gutenberg.catalogue import build_catalogue
 from liuxin_provider_gutenberg.cli import fetch

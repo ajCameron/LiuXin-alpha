@@ -12,8 +12,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
-from .client import CapturedPluginPreferences
-from .models import PreferenceError
+from liuxin_alpha_plugins.preferences.client import CapturedPluginPreferences
+from liuxin_alpha_plugins.preferences.models import PreferenceError
 
 _current: ContextVar[CapturedPluginPreferences | None] = ContextVar(
     "plugin_initialization_preferences", default=None

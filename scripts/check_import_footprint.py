@@ -88,6 +88,17 @@ FORMAT_PROVIDER_FORBIDDEN_MODULES = (
 )
 
 IMPORT_BUDGETS = (
+    *(
+        ImportBudget(name, 0, forbidden_modules=("LiuXin_alpha",))
+        for name in (
+            "liuxin_alpha_plugins.cli",
+            "liuxin_alpha_plugins.preferences",
+            "liuxin_alpha_plugins.registry",
+            "liuxin_alpha_plugins.providers.api",
+            "liuxin_alpha_plugins.providers.plugin",
+            "liuxin_alpha_plugins.providers.remote",
+        )
+    ),
     ImportBudget(
         "LiuXin_alpha.plugins.preferences",
         6,
@@ -95,6 +106,18 @@ IMPORT_BUDGETS = (
         PLUGIN_HOST_PREFIXES,
     ),
     ImportBudget("LiuXin_alpha", 1),
+    ImportBudget(
+        "LiuXin_alpha.plugins.registry",
+        6,
+        PLUGIN_NAMESPACE_FORBIDDEN_DOMAINS,
+        PLUGIN_HOST_PREFIXES,
+    ),
+    ImportBudget(
+        "LiuXin_alpha.plugins.cli",
+        3,
+        PLUGIN_NAMESPACE_FORBIDDEN_DOMAINS,
+        PLUGIN_HOST_PREFIXES,
+    ),
     ImportBudget(
         "LiuXin_alpha.providers",
         2,

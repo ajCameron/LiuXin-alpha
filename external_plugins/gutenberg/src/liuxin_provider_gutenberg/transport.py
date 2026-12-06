@@ -7,7 +7,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from LiuXin_alpha.providers.api import (
+from liuxin_alpha_plugins.providers.api import (
     ProviderAssetNotFound,
     ProviderUnavailable,
     ProviderUnsupported,

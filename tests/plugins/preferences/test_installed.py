@@ -19,7 +19,7 @@ from pathlib import Path
 from importlib import metadata
 from LiuXin_alpha.core.plugin_preferences import PluginPreferencesService
 from LiuXin_alpha.plugins.management.service import PluginManager
-from LiuXin_alpha.plugins.preferences import PluginPreferencesClient,PreferenceScope
+from liuxin_alpha_plugins.preferences import PluginPreferencesClient,PreferenceScope
 root=Path(sys.argv[1]); manager=PluginManager(root/'components')
 service=PluginPreferencesService(manager,{'network_timeout':17,'unrelated':'private'})
 original=metadata.EntryPoint.load
@@ -50,7 +50,7 @@ child=r"""
 import sys,json
 from pathlib import Path
 from LiuXin_alpha.plugins.provider_sources import ProviderSources
-from LiuXin_alpha.plugins.preferences import CapturedPluginPreferences,PreferenceError
+from liuxin_alpha_plugins.preferences import CapturedPluginPreferences,PreferenceError
 saved=json.loads(Path(sys.argv[2]).read_text())
 sources=ProviderSources(sys.argv[1])
 assert sources.get('books').revision != saved['revision']

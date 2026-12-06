@@ -15,9 +15,13 @@ from contextlib import contextmanager
 from typing import Any
 from uuid import uuid4
 
-from LiuXin_alpha.plugins.management.policy import PluginPolicy
+from liuxin_alpha_plugins.preferences.models import (
+    PreferenceError,
+    PreferenceScope,
+    literal_copy,
+)
 
-from .models import PreferenceError, PreferenceScope, literal_copy
+from LiuXin_alpha.plugins.management.policy import PluginPolicy
 
 
 def namespace(scope: PreferenceScope) -> str:

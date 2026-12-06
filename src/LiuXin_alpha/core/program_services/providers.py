@@ -9,16 +9,17 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
-from LiuXin_alpha.core.commands import CoreCommand
-from LiuXin_alpha.core.errors import CoreDispatchError
-from LiuXin_alpha.core.queries import CoreQuery
-from LiuXin_alpha.plugins.management.models import PluginManagementError
-from LiuXin_alpha.providers.api import (
+from liuxin_alpha_plugins.providers.api import (
     ExternalIdentifier,
     ProviderCursor,
     ProviderError,
     ProviderRecordRef,
 )
+
+from LiuXin_alpha.core.commands import CoreCommand
+from LiuXin_alpha.core.errors import CoreDispatchError
+from LiuXin_alpha.core.queries import CoreQuery
+from LiuXin_alpha.plugins.management.models import PluginManagementError
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.runtime import CoreRuntime
@@ -35,6 +36,8 @@ def providers_start(runtime: CoreRuntime, command: CoreCommand) -> object:
     from pathlib import Path
     from uuid import UUID
 
+    from liuxin_alpha_plugins.providers.api import ProviderAssetRef
+
     from LiuXin_alpha.core.payloads import integer_value
     from LiuXin_alpha.core.program_services.payloads import (
         _database_connection,
@@ -42,7 +45,6 @@ def providers_start(runtime: CoreRuntime, command: CoreCommand) -> object:
     )
     from LiuXin_alpha.core.provider_workflows import configuration_fingerprint
     from LiuXin_alpha.plugins.provider_sources import ProviderSources
-    from LiuXin_alpha.providers.api import ProviderAssetRef
 
     directory = runtime.provider_sources_directory
     if directory is None:

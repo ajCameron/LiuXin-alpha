@@ -1,8 +1,10 @@
 # Plugin distribution and installation
 
-Decision agreed **2026-12-04**. Status: **accepted direction; installation UI and
-application-plugin package migration are proposed**. This note does not add a
-package installer or remove the existing ZIP compatibility host.
+Decision agreed **2026-12-04**. Updated **2026-12-05**: Core and CLI now support
+wheel plans, installation, upgrades, removal, explicit activation and rollback
+through [retained package generations](package-generations.md). The recommended
+catalogue, graphical interface and application-plugin migration remain proposed.
+The existing ZIP compatibility host remains available.
 
 ## Decision
 
@@ -60,8 +62,9 @@ for every selected package and dependency, and verify pinned artifact hashes.
 Python's packaging tools support these controls through `--only-binary :all:` and
 `--require-hashes`; hash checking requires pinned, hashed dependencies too. See
 [pip's secure-install guidance](https://pip.pypa.io/en/stable/topics/secure-installs/).
-Define how reviewed package identities and hashes reach the installer as part of
-the service design; the catalogue and installer are not implemented yet.
+The initial advanced interface records resolver-supplied SHA-256 hashes in a
+reviewable plan and verifies them again before installation. These are artifact
+identity checks, not catalogue endorsements; a curated catalogue is still needed.
 
 These controls make the selected artifacts identifiable and avoid running source
 builds during installation. They do not establish that a package is benign. PyPI
@@ -85,11 +88,11 @@ do not merge Provider, file-format, database, Storage and terminal execution
 ownership into one generic runtime.
 
 Central administration belongs with [plugin management](management.md), exposed
-through Core and the relevant user interfaces. Package installation should delegate
-to established packaging tools. The environment destination, dependency conflict
-policy, update recovery and deployment-specific permissions need an implementation
-design before enabling in-application package mutation. Do not assume that the
-current management API already installs, updates or removes Python distributions.
+through Core and CLI. The [generation contract](package-generations.md) defines
+the installation destination, immutable base environment, dependency conflicts,
+recovery and restart timing. Pip performs resolution and installation. Only
+existing installed-package contracts, currently record Providers, gain discovery;
+installing a wheel does not invent discovery contracts for other plugin families.
 
 ## Migration and completion criteria
 
@@ -111,7 +114,7 @@ current management API already installs, updates or removes Python distributions
 The supported [ZIP lifecycle guarantees](lifecycle-and-availability.md#zip-generations-and-installation)
 remain in force during migration. Fixing that loader's defects does not make it
 the preferred foundation for new plugins. Its exception rollback also does not
-provide the future package installer's durable crash-recovery contract.
+provide the native package installer's durable crash-recovery contract.
 
 Track implementation as PL-06 in [next tasks](next_tasks.md). Return to the
 [plugin index](README.md).

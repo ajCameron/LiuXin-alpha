@@ -4,7 +4,7 @@ The device implementation package is absent. Availability is explicit in plugin
 management; this declaration cannot be enabled into a working device integration.
 """
 
-from LiuXin_alpha.plugins.availability import observe
+from liuxin_alpha_plugins.availability import observe
 
 
 def get_device_driver_plugins() -> list:

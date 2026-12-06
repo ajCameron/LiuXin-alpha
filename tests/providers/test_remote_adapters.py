@@ -4,8 +4,7 @@ import json
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-
-from LiuXin_alpha.providers.api import (
+from liuxin_alpha_plugins.providers.api import (
     ExternalIdentifier,
     PartialDate,
     ProviderCursorError,
@@ -14,7 +13,7 @@ from LiuXin_alpha.providers.api import (
     ProviderUnavailable,
     ProviderUnsupported,
 )
-from LiuXin_alpha.providers.registry import ProviderRegistry
+from liuxin_alpha_plugins.providers.registry import ProviderRegistry
 
 
 def respond(provider, responses):

@@ -13,21 +13,24 @@ from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import dataclass, field
 from functools import partial
-from importlib import metadata
-from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from LiuXin_alpha.plugins.preferences import CapturedPluginPreferences
-from LiuXin_alpha.providers.api import API_VERSION, ProviderAPI, ProviderUnavailable
-from LiuXin_alpha.providers.api.models import token
-from LiuXin_alpha.providers.registry import ProviderRegistry
+    from liuxin_alpha_plugins.preferences import CapturedPluginPreferences
+from liuxin_alpha_plugins.providers.api import API_VERSION as API_VERSION
+from liuxin_alpha_plugins.providers.api import ProviderAPI, ProviderUnavailable
+from liuxin_alpha_plugins.providers.api.models import token
+from liuxin_alpha_plugins.providers.plugin import (
+    ProviderFactory as ProviderFactory,
+)
+from liuxin_alpha_plugins.providers.plugin import (
+    ProviderPlugin as ProviderPlugin,
+)
+from liuxin_alpha_plugins.providers.registry import ProviderRegistry
+from liuxin_alpha_plugins.registry import RegistrySnapshot, plugin_id
 
 ENTRY_POINT_GROUP = "liuxin.providers"
-type ProviderFactory = Callable[
-    [str, Mapping[str, object]], AbstractContextManager[ProviderAPI]
-]
 
 
 def _contribution(spec: ProviderPlugin) -> object:
@@ -35,74 +38,20 @@ def _contribution(spec: ProviderPlugin) -> object:
     return spec
 
 
-@dataclass(frozen=True, slots=True)
-class ProviderPlugin:
-    """One versioned factory, exported identically by package and ZIP adapters.
-
-    ``name`` matches the entry-point name. Construction must be passive; the
-    factory's context owns opening and closing configured source instances.
-    Options are adapter-defined, never copied into discovery descriptions.
-    An optional ``refresh(provider_id, options, destination, check)`` builds an
-    atomic local snapshot and returns its content revision. It calls ``check``
-    between bounded units of work so a worker can cancel before activation.
-    Preference-aware hosts use ``context_factory(id, options, preferences)`` and
-    ``context_refresh(id, options, destination, check, preferences)`` when supplied.
-    These receive an injected client before initialization; old factories retain
-    their explicit options contract. Standalone contexts cannot persist settings.
-    """
-
-    name: str
-    factory: ProviderFactory = field(repr=False)
-    api_version: int = API_VERSION
-    refresh: (
-        Callable[[str, Mapping[str, object], Path, Callable[[], None]], str] | None
-    ) = field(default=None, repr=False)
-
-    context_factory: (
-        Callable[
-            [str, Mapping[str, object], CapturedPluginPreferences],
-            AbstractContextManager[ProviderAPI],
-        ]
-        | None
-    ) = field(default=None, repr=False)
-    context_refresh: (
-        Callable[
-            [
-                str,
-                Mapping[str, object],
-                Path,
-                Callable[[], None],
-                CapturedPluginPreferences,
-            ],
-            str,
-        ]
-        | None
-    ) = field(default=None, repr=False)
-
-    def __post_init__(self) -> None:
-        token(self.name, "plugin name")
-        for hook in (self.context_factory, self.context_refresh):
-            if hook is not None and not callable(hook):
-                raise ValueError("Preference-aware provider hooks must be callable.")
-        if type(self.api_version) is not int or self.api_version != API_VERSION:
-            raise ValueError("Unsupported Provider plugin API version.")
-        if not callable(self.factory):
-            raise ValueError("Provider plugin factory must be callable.")
-        if self.refresh is not None and not callable(self.refresh):
-            raise ValueError("Provider refresh hook must be callable.")
-
-
-def load_provider_plugin(name: str) -> ProviderPlugin:
+def load_provider_plugin(
+    name: str, *, snapshot: RegistrySnapshot | None = None
+) -> ProviderPlugin:
     """Explicitly load one installed package for a managed worker operation."""
     token(name, "plugin name")
-    entries = tuple(
-        ep for ep in metadata.entry_points(group=ENTRY_POINT_GROUP) if ep.name == name
-    )
-    if len(entries) != 1:
+    from liuxin_alpha_plugins.registry.packages import provider_snapshot
+
+    try:
+        captured = snapshot if snapshot is not None else provider_snapshot()
+        result = captured.resolve(plugin_id("provider", name)).load()
+    except ValueError as exc:
         raise ProviderUnavailable(
-            "Managed provider requires exactly one installed package."
-        )
-    result = entries[0].load()
+            "Managed provider requires exactly one available installed package."
+        ) from exc
     if not isinstance(result, ProviderPlugin) or result.name != name:
         raise ProviderUnavailable("Installed provider specification is invalid.")
     return result
@@ -163,17 +112,29 @@ class InstalledProviderPlugin:
     version: str
 
 
-def installed_provider_plugins() -> tuple[InstalledProviderPlugin, ...]:
-    """List installed package contributions, including ambiguous duplicate names."""
+def installed_provider_plugins(
+    *, snapshot: RegistrySnapshot | None = None
+) -> tuple[InstalledProviderPlugin, ...]:
+    """List captured package metadata, including ambiguous duplicate names."""
+    from liuxin_alpha_plugins.registry.packages import provider_snapshot
+
+    captured = snapshot if snapshot is not None else provider_snapshot()
+    names = {
+        r.description.id: r.description.name
+        for r in captured.registrations
+        if r.description.kind == "distribution"
+    }
     return tuple(
         sorted(
             (
                 InstalledProviderPlugin(
-                    ep.name,
-                    ep.dist.metadata["Name"] or "" if ep.dist else "",
-                    ep.dist.version if ep.dist else "",
+                    r.description.name,
+                    names.get(r.description.parent_id or "", ""),
+                    r.description.version or "",
                 )
-                for ep in metadata.entry_points(group=ENTRY_POINT_GROUP)
+                for r in captured.registrations
+                if r.description.family == "provider"
+                and r.description.origin == "installed"
             ),
             key=lambda item: (item.name, item.distribution, item.version),
         )
@@ -185,6 +146,7 @@ def open_provider_plugins(
     configurations: Iterable[ProviderConfiguration],
     *,
     zip_plugins: Iterable[ProviderZipPlugin] = (),
+    snapshot: RegistrySnapshot | None = None,
     admission: Callable[[str, str], None] | None = None,
     preferences: Callable[[ProviderConfiguration], CapturedPluginPreferences]
     | None = None,
@@ -205,9 +167,24 @@ def open_provider_plugins(
     selected = {c.plugin for c in configs}
     candidates: dict[str, list[Callable[[], object]]] = {name: [] for name in selected}
     if selected:
-        for ep in metadata.entry_points(group=ENTRY_POINT_GROUP):
-            if ep.name in selected:
-                candidates[ep.name].append(ep.load)
+        from liuxin_alpha_plugins.registry.packages import provider_snapshot
+
+        captured = snapshot if snapshot is not None else provider_snapshot()
+        for name in selected:
+            matches = [
+                r
+                for r in captured.registrations
+                if r.description.id == plugin_id("provider", name)
+                and r.description.origin == "installed"
+            ]
+            if matches:
+                if len(matches) != 1:
+                    raise ValueError(
+                        f"Provider plugin {name!r} must have exactly one installed contribution."
+                    )
+                candidates[name].append(
+                    captured.resolve(plugin_id("provider", name)).load
+                )
         for plugin in zip_plugins:
             for zip_spec in plugin.provider_plugins():
                 if not isinstance(zip_spec, ProviderPlugin):
@@ -251,7 +228,7 @@ def open_provider_plugins(
                         "Factory returned a different configured provider ID."
                     )
                 if admission is not None:
-                    from LiuXin_alpha.providers.guarded import GuardedProvider
+                    from liuxin_alpha_plugins.providers.guarded import GuardedProvider
 
                     provider = GuardedProvider(
                         provider, partial(admission, config.plugin, config.provider_id)
@@ -272,8 +249,9 @@ def standalone_preferences(
     revision: str | None = None,
 ) -> CapturedPluginPreferences:
     """Adapt explicit standalone options without creating an application or claiming persistence."""
+    from liuxin_alpha_plugins.preferences import CapturedPluginPreferences
+
     from LiuXin_alpha.plugins.management.models import plugin_id
-    from LiuXin_alpha.plugins.preferences import CapturedPluginPreferences
     from LiuXin_alpha.plugins.preferences.store import digest
 
     return CapturedPluginPreferences(

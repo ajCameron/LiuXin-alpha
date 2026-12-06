@@ -4,6 +4,7 @@ import json
 from contextlib import contextmanager
 
 import pytest
+from liuxin_alpha_plugins.providers.plugin import ProviderPlugin
 
 from LiuXin_alpha.core.factory import create_core
 from LiuXin_alpha.core.workflow_delivery import WorkflowHandler, publish
@@ -13,7 +14,6 @@ from LiuXin_alpha.plugins.management.models import PluginManagementError
 from LiuXin_alpha.plugins.provider_builtins import local_files
 from LiuXin_alpha.plugins.provider_host import (
     ProviderConfiguration,
-    ProviderPlugin,
     open_provider_plugins,
 )
 from tests.core.test_native_metadata_postgres_live import pg_database as pg_database
@@ -62,7 +62,7 @@ def test_host_rechecks_open_instance_policy_and_closes(manager, installed):
 def test_admitted_stream_finishes_after_disable(manager):
     from io import BytesIO
 
-    from LiuXin_alpha.providers.api import (
+    from liuxin_alpha_plugins.providers.api import (
         BaseProvider,
         ExternalAssetDescriptor,
         ProviderAssetRef,
@@ -71,7 +71,7 @@ def test_admitted_stream_finishes_after_disable(manager):
         ProviderDescription,
         ProviderRecordRef,
     )
-    from LiuXin_alpha.providers.guarded import GuardedProvider
+    from liuxin_alpha_plugins.providers.guarded import GuardedProvider
 
     closed = []
     asset = ExternalAssetDescriptor(

@@ -51,6 +51,9 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
+      - name: Build plugin SDK dependency
+        uses: ./.github/actions/plugin-sdk
+
       - name: Install test and backend dependencies
         run: |
           python -m pip install --upgrade pip

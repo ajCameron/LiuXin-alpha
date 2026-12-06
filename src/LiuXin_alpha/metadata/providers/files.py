@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from typing import Any, BinaryIO, cast
 
-from LiuXin_alpha.providers.api import (
+from liuxin_alpha_plugins.providers.api import (
     ExternalAssetDescriptor,
     ExternalDigest,
     ExternalIdentifier,
@@ -23,7 +23,7 @@ from LiuXin_alpha.providers.api import (
     ProviderUnavailable,
     SourceRecord,
 )
-from LiuXin_alpha.providers.index import IndexedProvider, build_index
+from liuxin_alpha_plugins.providers.index import IndexedProvider, build_index
 
 DEFAULT_EXTENSIONS = frozenset(
     {

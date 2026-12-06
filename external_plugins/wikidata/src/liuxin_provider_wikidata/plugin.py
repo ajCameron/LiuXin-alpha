@@ -3,8 +3,8 @@
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 
-from LiuXin_alpha.plugins.provider_host import ProviderPlugin
-from LiuXin_alpha.providers.api import ProviderAPI
+from liuxin_alpha_plugins.providers.api import ProviderAPI
+from liuxin_alpha_plugins.providers.plugin import ProviderPlugin
 
 from .provider import Provider
 

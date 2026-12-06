@@ -11,8 +11,8 @@ from LiuXin_alpha.plugins.provider_host import (
     ProviderConfiguration,
     open_provider_plugins,
 )
-from LiuXin_alpha.providers.api import ProviderAssetRef, ProviderRecordRef
-from LiuXin_alpha.providers.registry import ProviderRegistry
+from liuxin_alpha_plugins.providers.api import ProviderAssetRef, ProviderRecordRef
+from liuxin_alpha_plugins.providers.registry import ProviderRegistry
 
 from .catalogue import build_catalogue
 

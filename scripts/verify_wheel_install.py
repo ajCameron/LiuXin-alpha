@@ -326,6 +326,8 @@ def _run_installed_runtime(wheel: Path) -> dict[str, object]:
                 "--ignore-installed",
                 "--target",
                 str(install_root),
+                "--find-links",
+                str(wheel.resolve().parent),
                 requirement,
             ],
             cwd=temporary_root,

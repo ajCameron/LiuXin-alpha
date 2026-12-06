@@ -19,6 +19,28 @@ from collections.abc import Sequence
 from pathlib import Path
 
 REQUIRED_MEMBERS = {
+    "LiuXin_alpha/manual/__init__.py",
+    "LiuXin_alpha/manual/catalog.py",
+    "LiuXin_alpha/manual/pages/manual.md",
+    "LiuXin_alpha/manual/pages/plugins-installation.md",
+    "LiuXin_alpha/manual/pages/plugins-extensions.md",
+    "LiuXin_alpha/surfaces/cli/manual.py",
+    "LiuXin_alpha/plugins/registry/resources.py",
+    "LiuXin_alpha/plugins/registry/__init__.py",
+    "LiuXin_alpha/plugins/registry/models.py",
+    "LiuXin_alpha/plugins/registry/registry.py",
+    "LiuXin_alpha/plugins/registry/packages.py",
+    "LiuXin_alpha/plugins/registry/extensions.py",
+    "LiuXin_alpha/surfaces/cli/extensions.py",
+    "LiuXin_alpha/plugins/cli.py",
+    "LiuXin_alpha/plugins/preferences/extensions.py",
+    "LiuXin_alpha/surfaces/cli/context.py",
+    "LiuXin_alpha/plugins/packages/__init__.py",
+    "LiuXin_alpha/plugins/packages/service.py",
+    "LiuXin_alpha/plugins/packages/runtime.py",
+    "LiuXin_alpha/plugins/packages/store.py",
+    "LiuXin_alpha/plugins/packages/tooling.py",
+    "LiuXin_alpha/plugins/packages/wheels.py",
     "LiuXin_alpha/plugins/availability.py",
     "LiuXin_alpha/plugins/installation.py",
     "LiuXin_alpha/plugins/lifecycle.py",
@@ -81,6 +103,8 @@ def verify_wheel(wheel_path: Path) -> None:
     """
     with zipfile.ZipFile(wheel_path) as archive:
         members = set(archive.namelist())
+        if any(name.startswith("liuxin_alpha_plugins/") for name in members):
+            raise ValueError("application wheel must depend on, not bundle, the plugin SDK")
         retired_prefixes = ("LiuXin_alpha/customize/", "LiuXin_alpha/plugin_system/")
         if any(name.startswith(retired_prefixes) for name in members):
             raise ValueError("wheel contains a retired plugin package")

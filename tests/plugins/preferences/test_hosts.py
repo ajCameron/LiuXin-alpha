@@ -7,21 +7,21 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-
-from LiuXin_alpha.core.plugin_preferences import PluginPreferencesService
-from LiuXin_alpha.plugins.preferences import (
+from liuxin_alpha_plugins.preferences import (
     CapturedPluginPreferences,
     PluginPreferencesClient,
     PreferenceError,
     PreferenceScope,
 )
-from LiuXin_alpha.plugins.preferences.schema import PreferenceDeclaration
-from LiuXin_alpha.plugins.provider_host import ProviderPlugin
-from LiuXin_alpha.providers.api import (
+from liuxin_alpha_plugins.preferences.schema import PreferenceDeclaration
+from liuxin_alpha_plugins.providers.api import (
     BaseProvider,
     ProviderDescription,
     ProviderUnavailable,
 )
+from liuxin_alpha_plugins.providers.plugin import ProviderPlugin
+
+from LiuXin_alpha.core.plugin_preferences import PluginPreferencesService
 
 from .test_providers import runtime
 
@@ -122,8 +122,8 @@ def test_legacy_mapping_adapter_uses_injected_owner_before_constructor(tmp_path)
 def test_passive_contract_and_standalone_format_dont_start_core(tmp_path):
     code = """
 import sys
-from LiuXin_alpha.plugins.preferences import CapturedPluginPreferences, PluginPreferencesClient
-from LiuXin_alpha.plugins.preferences.schema import PreferenceDeclaration
+from liuxin_alpha_plugins.preferences import CapturedPluginPreferences, PluginPreferencesClient
+from liuxin_alpha_plugins.preferences.schema import PreferenceDeclaration
 PreferenceDeclaration("extension:standalone", {"value": {"type": "integer", "default": 1}})
 assert not any(name == "LiuXin_alpha.core" or name.startswith("LiuXin_alpha.core.") for name in sys.modules)
 from LiuXin_alpha.file_formats.conversion.plugin import InputFormatPlugin

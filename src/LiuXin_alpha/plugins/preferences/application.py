@@ -2,10 +2,10 @@
 
 from typing import Any
 
-from LiuXin_alpha.plugins.management.models import plugin_id
+from liuxin_alpha_plugins.preferences.models import PreferenceError, literal_copy
+from liuxin_alpha_plugins.preferences.schema import PreferenceDeclaration
 
-from .models import PreferenceError, literal_copy
-from .schema import PreferenceDeclaration
+from LiuXin_alpha.plugins.management.models import plugin_id
 
 
 def declaration_for(plugin: type) -> PreferenceDeclaration:

@@ -4,15 +4,15 @@ import json
 from contextlib import contextmanager
 
 import pytest
+from liuxin_alpha_plugins.preferences import PluginPreferencesClient, PreferenceScope
+from liuxin_alpha_plugins.preferences.schema import PreferenceDeclaration
+from liuxin_alpha_plugins.providers.plugin import ProviderPlugin
 
 from LiuXin_alpha.core.errors import CoreError
 from LiuXin_alpha.core.factory import create_core
 from LiuXin_alpha.core.workflow_delivery import WorkflowHandler, publish
 from LiuXin_alpha.jobs.handler_api import JobHandlerRegistry
 from LiuXin_alpha.jobs.worker import JobWorker
-from LiuXin_alpha.plugins.preferences import PluginPreferencesClient, PreferenceScope
-from LiuXin_alpha.plugins.preferences.schema import PreferenceDeclaration
-from LiuXin_alpha.plugins.provider_host import ProviderPlugin
 from tests.core.test_native_metadata_postgres_live import pg_database as pg_database
 from tests.core.test_workflow_delivery import delivery_service
 from tests.databases.caches.test_metadata_api import (  # noqa: F401

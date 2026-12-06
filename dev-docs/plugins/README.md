@@ -1,5 +1,16 @@
 # Plugins
 
+[Surface extension points](surface-extensions.md) let packages add CLI commands and
+expose command groups for other packages to extend through the central registry.
+
+The [CLI execution context](cli-execution-context.md) supplies opt-in commands with
+local preferences, logging, data paths and managed local/remote Core sessions.
+The [current roadmap](next_tasks.md#current-roadmap--2026-12-06) records the remaining
+validation, state-evolution, authoring and operational work.
+
+The [extensible manual](extensible-manual.md) uses the same mechanism for offline
+Markdown pages and chapters, available through `liuxin manual`.
+
 Lifecycle and management follow-up implemented **2026-12-04**.
 The earlier package-boundary review was **2026-10-20**, based on `fc5de7af`.
 
@@ -20,10 +31,15 @@ admission, ownership and shutdown, recoverable ZIP replacement, actual applicati
 composition through Core preferences, and the classification of legacy families.
 The [December review](lifecycle-review-2026-12-04.md) records the validation.
 
+[Central registry](central-registry.md) documents shared declarations, atomic
+snapshots, deferred resolution and scoped attachments across existing families.
+
 [Package installation](package-installation.md) records the accepted direction:
 PyPI packages by default, local wheels for Install from file, one installed-package
 discovery model, and an explicitly labelled legacy ZIP route during migration.
-The installation interface and application-plugin package migration are proposed.
+Core and CLI provide [installation and retained upgrades](package-generations.md).
+The recommended catalogue, graphical interface and application-plugin package
+migration remain proposed.
 
 [Unified management](management.md) documents passive inventory, deployment and
 process scopes, Provider policy, recoverable configuration, queue admission and
@@ -45,6 +61,8 @@ component-file migration uses an explicit host adapter.
 | Application startup, lookups and installation/removal | `plugins.application` |
 | External record Provider package discovery and ZIP contribution bridge | `plugins.provider_host` |
 | Shared inventory, policy and configuration administration | `plugins.management` |
+| Shared declarations, snapshots and existing package discovery | `plugins.registry` |
+| Wheel planning, staging, activation and rollback | `plugins.packages` |
 | Application plugin families and bundled catalogue | `plugins.contracts`, `plugins.builtins` |
 | Conversion contracts, implementations and standalone dispatch | `file_formats.conversion`, `file_formats.plugin_runtime` |
 | File metadata readers and writers | `metadata.file_sources` |
@@ -84,8 +102,8 @@ active composition host. Device and catalogue-export families are explicitly
 unavailable. Structured discovery/initialization/shutdown evidence is now exposed
 by management; process-wide conversion state remains with its domain owner.
 
-Database, storage and terminal registries remain with their domain owners;
-this merger does not unify every registry in the project. The
+Database, Storage and terminal registration stores retain their domain owners
+and feed the central discovery registry through passive adapters. The
 [architecture review](../architectural_reviews/architecture-review-2026-09-26.md)
 tracks those separate decisions.
 
@@ -111,3 +129,6 @@ base classes, conversions as routes through providers, staged transforms and
 recorded provenance. It is under review and not implemented.
 
 Return to the [developer index](../README.md).
+
+Shared plugin contracts and helpers now live in the separate SDK. See
+[SDK development and migration](sdk-extraction.md) for local wheels and compatibility.

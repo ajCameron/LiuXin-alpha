@@ -7,9 +7,14 @@ Real applications pass their Library facade instead of the database stand-in.
 import json
 from types import SimpleNamespace
 
+from liuxin_alpha_plugins.providers.api import (
+    MetadataClaim,
+    ProviderRecordRef,
+    SourceRecord,
+)
+from liuxin_alpha_plugins.providers.snapshot import SnapshotProvider
+
 from LiuXin_alpha.core.factory import create_core
-from LiuXin_alpha.providers.api import MetadataClaim, ProviderRecordRef, SourceRecord
-from LiuXin_alpha.providers.snapshot import SnapshotProvider
 
 
 def main() -> None:

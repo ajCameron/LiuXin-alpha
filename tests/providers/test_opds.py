@@ -4,14 +4,14 @@ import json
 from dataclasses import replace
 
 import pytest
-
-from LiuXin_alpha.providers.api import (
+from liuxin_alpha_plugins.providers.api import (
     ProviderAssetNotFound,
     ProviderCursorError,
     ProviderUnavailable,
 )
+from liuxin_alpha_plugins.providers.registry import ProviderRegistry
+
 from LiuXin_alpha.providers.opds import OPDSProvider
-from LiuXin_alpha.providers.registry import ProviderRegistry
 
 
 def publication(identity):

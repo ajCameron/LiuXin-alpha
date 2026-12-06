@@ -9,7 +9,9 @@ import pytest
 
 @pytest.fixture
 def installed(monkeypatch, tmp_path):
-    from LiuXin_alpha.plugins.management import inventory, schema
+    from importlib import metadata
+
+    from LiuXin_alpha.plugins.management import schema
 
     root = Path(__file__).resolve().parents[3]
     descriptor = root / "src/LiuXin_alpha/plugins/management/local_files.json"
@@ -37,7 +39,7 @@ def installed(monkeypatch, tmp_path):
     )
     entries = {"liuxin.providers": [provider], schema.GROUP: [description]}
     monkeypatch.setattr(
-        inventory.metadata, "entry_points", lambda *, group: entries.get(group, [])
+        metadata, "entry_points", lambda *, group: entries.get(group, [])
     )
     return entries
 

@@ -9,12 +9,11 @@ This is the sole application registry owner; the customize namespace is retired.
 from __future__ import annotations
 
 import os
-import shutil
 import sys
 import traceback
-from pathlib import Path
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from LiuXin_alpha.file_formats import plugin_runtime

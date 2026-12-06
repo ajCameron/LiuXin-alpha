@@ -12,6 +12,8 @@ from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from liuxin_alpha_plugins.preferences.schema import PreferenceDeclaration
+
     from LiuXin_alpha.caches.api import CacheAPI, StorageCacheAPI
     from LiuXin_alpha.caches.field_metadata import FieldMetadata
     from LiuXin_alpha.catalog.api.retrieval.hydration import MetadataReadSourceAPI
@@ -21,9 +23,10 @@ if TYPE_CHECKING:
     from LiuXin_alpha.databases.dbprefs import DBPrefs
     from LiuXin_alpha.library import Library
     from LiuXin_alpha.plugins.management.service import PluginManager
-    from LiuXin_alpha.plugins.preferences.schema import PreferenceDeclaration
     from LiuXin_alpha.utils.jobs.manager import JobManagerAPI
 
+
+from liuxin_alpha_plugins.providers.api import ProviderAPI
 
 from LiuXin_alpha.configuration import (
     ConfigurationPaths,
@@ -35,7 +38,6 @@ from LiuXin_alpha.core.connections import is_sqlite, resolve_database_connection
 from LiuXin_alpha.core.proxies.local import LocalCoreClient
 from LiuXin_alpha.core.proxies.remote import RemoteCoreClient
 from LiuXin_alpha.core.runtime import CoreRuntime
-from LiuXin_alpha.providers.api import ProviderAPI
 
 
 def create_core(

@@ -1,5 +1,11 @@
 # Working Memory Index
 
+Plugin SDK extraction, **2026-12-06**: see
+[`plugin-sdk-extraction-2026-12-06.md`](plugin-sdk-extraction-2026-12-06.md) for
+the independent SDK repository, compatibility imports, coordinated wheel builds,
+CI revision pin and verification evidence. The canonical guide is
+[`SDK development`](../dev-docs/plugins/sdk-extraction.md).
+
 Core recovery completion and focused review, **2026-11-25**: see
 [`core-recovery-implementation-2026-11-25.md`](core-recovery-implementation-2026-11-25.md)
 for durable command outcomes, workflow delivery, guarded recovery, bounded Core

@@ -7,7 +7,8 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
-from LiuXin_alpha.providers.api import (
+from LiuXin_alpha.storage.api.errors import StorageAlreadyExists
+from liuxin_alpha_plugins.providers.api import (
     ProviderAssetNotFound,
     ProviderAssetRef,
     ProviderAssetStream,
@@ -15,8 +16,7 @@ from LiuXin_alpha.providers.api import (
     ProviderUnavailable,
     ProviderUnsupported,
 )
-from LiuXin_alpha.providers.registry import ProviderRegistry
-from LiuXin_alpha.storage.api.errors import StorageAlreadyExists
+from liuxin_alpha_plugins.providers.registry import ProviderRegistry
 
 from liuxin_provider_gutenberg.cli import fetch
 from liuxin_provider_gutenberg.plugin import open_provider

@@ -14,13 +14,14 @@ from typing import Any
 from urllib.parse import unquote
 from uuid import uuid4
 
-from LiuXin_alpha.plugins.management.policy import PluginPolicy
-from LiuXin_alpha.plugins.preferences.models import (
+from liuxin_alpha_plugins.preferences.models import (
     PreferenceError,
     PreferenceScope,
     literal_copy,
     profile_name,
 )
+
+from LiuXin_alpha.plugins.management.policy import PluginPolicy
 from LiuXin_alpha.plugins.preferences.store import digest
 from LiuXin_alpha.plugins.provider_sources import (
     ProviderSources,
@@ -92,7 +93,7 @@ class ProviderProfileStore:
         self.sources, self.policy = sources, policy
 
     def _base(self, scope: PreferenceScope) -> Path:
-        from LiuXin_alpha.providers.api.models import token
+        from liuxin_alpha_plugins.providers.api.models import token
 
         if scope.instance is None:
             raise PreferenceError(

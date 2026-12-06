@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import quote, urlencode, urlsplit
 
-from LiuXin_alpha.providers.api import (
+from liuxin_alpha_plugins.providers.api import (
     ExternalAssetDescriptor,
     ExternalIdentifier,
     MetadataClaim,
@@ -14,15 +14,15 @@ from LiuXin_alpha.providers.api import (
     ProviderUnavailable,
     SourceRecord,
 )
-from LiuXin_alpha.providers.http import HttpClient, origin
-from LiuXin_alpha.providers.json_values import (
+from liuxin_alpha_plugins.providers.http import HttpClient, origin
+from liuxin_alpha_plugins.providers.json_values import (
     date_claim,
     mapping,
     natural,
     sequence,
     string,
 )
-from LiuXin_alpha.providers.remote import RemoteProvider, asset, claims
+from liuxin_alpha_plugins.providers.remote import RemoteProvider, asset, claims
 
 
 class Provider(RemoteProvider):

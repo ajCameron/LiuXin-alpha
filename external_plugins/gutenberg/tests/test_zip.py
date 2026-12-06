@@ -9,7 +9,7 @@ from LiuXin_alpha.plugins.provider_host import (
     open_provider_plugins,
 )
 from LiuXin_alpha.plugins.zipplugin import loader
-from LiuXin_alpha.providers.registry import ProviderRegistry
+from liuxin_alpha_plugins.providers.registry import ProviderRegistry
 
 
 def test_zip_loads_the_same_factory_without_installing_a_python_package(

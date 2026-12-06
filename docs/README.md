@@ -1,6 +1,6 @@
 # LiuXin user documentation
 
-Updated **2026-10-23**. These guides describe installed commands and everyday
+Updated **2026-12-05**. These guides describe installed commands and everyday
 workflows. Start with [web ingest](web-ingest.md) to record files on a website
 without mirroring it, then acquire selected copies when needed.
 
@@ -13,7 +13,24 @@ installation, bounded drains and retries. The operational guide also covers
 command families and connection settings. Implementation and ownership notes
 belong in [developer documentation](../dev-docs/README.md).
 
-## Manual pages
+## Extensible offline manual
+
+The CLI includes built-in guides and documentation shipped with installed plugins:
+
+```sh
+liuxin manual
+liuxin manual show plugins.installation
+liuxin manual search rollback
+liuxin manual list --section plugins
+```
+
+Use `--profile` or `--system-root` to select the same deployment as your commands.
+Pages show their package and version. The reader works offline, prints Markdown,
+and keeps documentation readable when commands are disabled. Add `--json` for
+structured output. Plugin authors can contribute pages and extensible chapters
+using the [manual contract](../dev-docs/plugins/extensible-manual.md).
+
+## Unix manual pages
 
 The package installs these pages under its installation prefix's `share/man/man1`:
 

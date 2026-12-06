@@ -8,6 +8,10 @@ caller instead of importing the completion command back into this owner.
 from __future__ import annotations
 
 import argparse
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from LiuXin_alpha.surfaces.cli.extensions import CliExtensions
 
 from LiuXin_alpha.constants import __version__
 from LiuXin_alpha.surfaces.cli.capabilities import build_plugins_parser
@@ -23,6 +27,7 @@ from LiuXin_alpha.surfaces.cli.core_cli import build_core_parser
 from LiuXin_alpha.surfaces.cli.diagnostics import build_diagnostics_parsers
 from LiuXin_alpha.surfaces.cli.initialize import build_init_parser
 from LiuXin_alpha.surfaces.cli.jobs import build_jobs_parser
+from LiuXin_alpha.surfaces.cli.manual import build_manual_parser
 from LiuXin_alpha.surfaces.cli.metadata import build_metadata_parser
 from LiuXin_alpha.surfaces.cli.parser_types import CompletionRegistrar
 from LiuXin_alpha.surfaces.cli.postgres import build_postgres_parser
@@ -39,7 +44,7 @@ from LiuXin_alpha.surfaces.cli.workflows import (
 
 
 def create_parser(
-    *, register_completion: CompletionRegistrar
+    *, register_completion: CompletionRegistrar, extensions: CliExtensions | None = None
 ) -> argparse.ArgumentParser:
     """
     Register required command families in stable help order on a fresh parser.
@@ -99,6 +104,10 @@ def create_parser(
     build_squashfs_parser(subparsers)
     build_postgres_parser(subparsers)
     build_plugins_parser(subparsers)
+    build_manual_parser(subparsers)
+    if extensions is not None:
+        extensions.register(subparsers)
+        parser.set_defaults(_cli_extensions=extensions)
     return parser
 
 

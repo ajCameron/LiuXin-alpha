@@ -251,3 +251,6 @@ LiuXin_scratch/*
 /fadedpage-ebooks.json
 /fadedpage-wget-discovery.sqlite3*
 /dev-docs/calibre-master.zip
+
+# SDK checkout used by CI
+/.plugin-sdk/

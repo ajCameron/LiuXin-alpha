@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "contributions": [
+    {
+      "id": "demo",
+      "point": "liuxin.cli.commands",
+      "contract": "liuxin.cli.command.v1",
+      "data": {"kind": "group", "name": "demo", "help": "Execution context example"},
+      "provides": [{"id": "example.context.commands", "contract": "liuxin.cli.command.v1"}]
+    },
+    {
+      "id": "inspect",
+      "point": "example.context.commands",
+      "contract": "liuxin.cli.command.v1",
+      "data": {
+        "kind": "command",
+        "name": "inspect",
+        "help": "Read local plugin settings and optionally query Core health",
+        "context": "liuxin.cli.context.v1",
+        "preferences": {
+          "version": 1,
+          "fields": {"count": {"type": "integer", "default": 2, "minimum": 1}},
+          "application_keys": []
+        },
+        "arguments": [
+          {"names": ["--set-count"], "type": "integer", "help": "Persist a new count in this contribution's selected settings profile"},
+          {"names": ["--health"], "type": "boolean", "help": "Query the selected local or remote Core"}
+        ]
+      },
+      "implementation": "liuxin_context_example.commands:inspect"
+    },
+    {
+      "id": "guide",
+      "point": "liuxin.manual.plugins",
+      "contract": "liuxin.manual.topic.v1",
+      "data": {
+        "kind": "page",
+        "topic": "plugins.context-example",
+        "title": "CLI execution context example",
+        "summary": "Local settings and managed local or remote Core access",
+        "file": "liuxin_context_example:guide.md"
+      }
+    }
+  ]
+}

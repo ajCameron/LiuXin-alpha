@@ -3,10 +3,10 @@
 from types import SimpleNamespace
 
 import pytest
+from liuxin_alpha_plugins.preferences import PluginPreferencesClient, PreferenceScope
 
 from LiuXin_alpha.core.errors import CoreError
 from LiuXin_alpha.core.factory import create_core
-from LiuXin_alpha.plugins.preferences import PluginPreferencesClient, PreferenceScope
 
 
 def runtime(manager):

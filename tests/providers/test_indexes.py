@@ -4,14 +4,7 @@ import hashlib
 import os
 
 import pytest
-
-from LiuXin_alpha.metadata.providers.files import (
-    FileCollectionProvider,
-    build_files,
-    file_asset,
-    open_confined,
-)
-from LiuXin_alpha.providers.api import (
+from liuxin_alpha_plugins.providers.api import (
     ExternalIdentifier,
     MetadataClaim,
     ProviderCursorError,
@@ -19,8 +12,15 @@ from LiuXin_alpha.providers.api import (
     ProviderUnavailable,
     SourceRecord,
 )
-from LiuXin_alpha.providers.index import IndexedProvider, build_index
-from LiuXin_alpha.providers.registry import ProviderRegistry
+from liuxin_alpha_plugins.providers.index import IndexedProvider, build_index
+from liuxin_alpha_plugins.providers.registry import ProviderRegistry
+
+from LiuXin_alpha.metadata.providers.files import (
+    FileCollectionProvider,
+    build_files,
+    file_asset,
+    open_confined,
+)
 
 
 def records(n):

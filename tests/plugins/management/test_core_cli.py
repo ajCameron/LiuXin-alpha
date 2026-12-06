@@ -4,6 +4,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from liuxin_alpha_plugins.providers.guarded import GuardedProvider
 
 from LiuXin_alpha.core import CoreHttpDaemon, RemoteCoreClient
 from LiuXin_alpha.core.authorization import CoreTransportPolicy
@@ -11,7 +12,6 @@ from LiuXin_alpha.core.errors import CoreError
 from LiuXin_alpha.core.factory import create_core
 from LiuXin_alpha.core.proxies.remote import RemoteProxyError
 from LiuXin_alpha.plugins.management.models import PluginManagementError
-from LiuXin_alpha.providers.guarded import GuardedProvider
 from LiuXin_alpha.surfaces.cli.app import main
 from tests.core.test_providers import provider
 

@@ -1,89 +1,101 @@
-"""
-Version one of the public, source-neutral Provider contract.
+"""Compatibility exports from ``liuxin_alpha_plugins.providers.api`` (supported through SDK 0.1.x)."""
 
-External Provider packages import from here. The contract depends on no other
-LiuXin package, so a Provider can be built and tested on its own.
-
-Example:
-    >>> from LiuXin_alpha.providers.api import API_VERSION, ProviderRecordRef
-    >>> API_VERSION, ProviderRecordRef("openlibrary", "work", "OL45883W").kind
-    (1, 'work')
-"""
-
-from LiuXin_alpha.providers.api.errors import (
-    ProviderAssetNotFound,
-    ProviderContractError,
-    ProviderCursorError,
-    ProviderError,
-    ProviderNotFound,
-    ProviderRecordNotFound,
-    ProviderUnavailable,
-    ProviderUnsupported,
+from liuxin_alpha_plugins.providers.api import (
+    API_VERSION as API_VERSION,
 )
-from LiuXin_alpha.providers.api.models import (
-    API_VERSION,
-    MAX_PAGE_SIZE,
-    ClaimValue,
-    ExternalAssetDescriptor,
-    ExternalDigest,
-    ExternalIdentifier,
-    ExternalLocation,
-    MetadataClaim,
-    Operation,
-    PageStatus,
-    PartialDate,
-    ProviderAssetRef,
-    ProviderCapabilities,
-    ProviderCursor,
-    ProviderDescription,
-    ProviderPage,
-    ProviderRecordRef,
-    RecordRelation,
-    SourceRecord,
+from liuxin_alpha_plugins.providers.api import (
+    MAX_PAGE_SIZE as MAX_PAGE_SIZE,
 )
-from LiuXin_alpha.providers.api.provider_api import (
-    BaseProvider,
-    ProviderAPI,
-    ProviderBrowseAPI,
+from liuxin_alpha_plugins.providers.api import (
+    AssetProviderAPI as AssetProviderAPI,
 )
-from LiuXin_alpha.providers.api.streams import (
-    AssetProviderAPI,
-    ProviderAssetStream,
-    ProviderByteReader,
+from liuxin_alpha_plugins.providers.api import (
+    BaseProvider as BaseProvider,
 )
-
-__all__ = [
-    "API_VERSION",
-    "AssetProviderAPI",
-    "ProviderAssetNotFound",
-    "ProviderAssetStream",
-    "ProviderByteReader",
-    "MAX_PAGE_SIZE",
-    "BaseProvider",
-    "ClaimValue",
-    "ExternalAssetDescriptor",
-    "ExternalDigest",
-    "ExternalIdentifier",
-    "ExternalLocation",
-    "MetadataClaim",
-    "Operation",
-    "PageStatus",
-    "PartialDate",
-    "ProviderAPI",
-    "ProviderBrowseAPI",
-    "ProviderAssetRef",
-    "ProviderCapabilities",
-    "ProviderContractError",
-    "ProviderCursor",
-    "ProviderCursorError",
-    "ProviderDescription",
-    "ProviderError",
-    "ProviderNotFound",
-    "ProviderPage",
-    "ProviderRecordNotFound",
-    "ProviderRecordRef",
-    "ProviderUnavailable",
-    "ProviderUnsupported",
-    "RecordRelation",
-    "SourceRecord",
-]
+from liuxin_alpha_plugins.providers.api import (
+    ClaimValue as ClaimValue,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ExternalAssetDescriptor as ExternalAssetDescriptor,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ExternalDigest as ExternalDigest,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ExternalIdentifier as ExternalIdentifier,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ExternalLocation as ExternalLocation,
+)
+from liuxin_alpha_plugins.providers.api import (
+    MetadataClaim as MetadataClaim,
+)
+from liuxin_alpha_plugins.providers.api import (
+    Operation as Operation,
+)
+from liuxin_alpha_plugins.providers.api import (
+    PageStatus as PageStatus,
+)
+from liuxin_alpha_plugins.providers.api import (
+    PartialDate as PartialDate,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderAPI as ProviderAPI,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderAssetNotFound as ProviderAssetNotFound,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderAssetRef as ProviderAssetRef,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderAssetStream as ProviderAssetStream,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderBrowseAPI as ProviderBrowseAPI,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderByteReader as ProviderByteReader,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderCapabilities as ProviderCapabilities,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderContractError as ProviderContractError,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderCursor as ProviderCursor,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderCursorError as ProviderCursorError,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderDescription as ProviderDescription,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderError as ProviderError,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderNotFound as ProviderNotFound,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderPage as ProviderPage,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderRecordNotFound as ProviderRecordNotFound,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderRecordRef as ProviderRecordRef,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderUnavailable as ProviderUnavailable,
+)
+from liuxin_alpha_plugins.providers.api import (
+    ProviderUnsupported as ProviderUnsupported,
+)
+from liuxin_alpha_plugins.providers.api import (
+    RecordRelation as RecordRelation,
+)
+from liuxin_alpha_plugins.providers.api import (
+    SourceRecord as SourceRecord,
+)

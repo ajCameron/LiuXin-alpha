@@ -14,6 +14,9 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, TextIO
+from uuid import uuid4
+
+from liuxin_alpha_plugins.registry import PluginRegistration, PluginRegistry
 
 from LiuXin_alpha.core import CoreClientAPI
 from LiuXin_alpha.surfaces.core import (
@@ -103,6 +106,7 @@ class TextDatabaseBrowser(
         input: TextIO | None = None,
         output: TextIO | None = None,
         history_file: str | Path | None = None,
+        plugin_registry: PluginRegistry | None = None,
         lifecycle_plugins: Sequence[TerminalLifecyclePluginAPI[TextDatabaseBrowser]]
         | None = None,
         job_manager: JobManagerAPI | None = None,
@@ -131,6 +135,7 @@ class TextDatabaseBrowser(
         :param output: Output stream, with a missing/falsey value selecting current sys.stdout.
         :param history_file: Path expanded for a leading user marker, or None for the default history path; an explicit empty string becomes Path('.').
         :param lifecycle_plugins: Optional sequence registered in input order after all default commands.
+        :param plugin_registry: Optional passive registry receiving this session's declarations; defaults to the local Core registry or a session registry for remote clients.
         :param job_manager: Optional manager passed through legacy coercion and retained locally; None selects default_job_manager afterward.
         :param metadata_read_source: Compatibility read source forwarded to coercion and retained when truthy, otherwise replaced locally by the CoreSurfaceModel.
         :return: None after fully initializing the shell; construction does not itself run or shut down a session.
@@ -178,6 +183,30 @@ class TextDatabaseBrowser(
         if lifecycle_plugins:
             for plugin in lifecycle_plugins:
                 self.register_lifecycle_plugin(plugin)
+        from LiuXin_alpha.core.proxies.local import LocalCoreClient
+        from LiuXin_alpha.plugins.management.inventory import terminal
+        from LiuXin_alpha.plugins.management.service import PluginManager
+
+        runtime = core._runtime if isinstance(core, LocalCoreClient) else core
+        manager = getattr(runtime, "plugin_manager", None)
+        self.plugin_registry = (
+            plugin_registry
+            if plugin_registry is not None
+            else (
+                manager.registry
+                if isinstance(manager, PluginManager)
+                else PluginRegistry()
+            )
+        )
+        self.plugin_session_id = str(uuid4())
+        self._plugin_registry_attachment = self.plugin_registry.attach(
+            lambda: (
+                PluginRegistration(row)
+                for row in terminal(
+                    self.iter_lifecycle_plugins(), self.plugin_session_id
+                )
+            )
+        )
 
 
 __all__ = ["TextDatabaseBrowser"]

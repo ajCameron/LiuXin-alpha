@@ -4,12 +4,22 @@ import hashlib
 import json
 import sqlite3
 from collections.abc import Callable, Iterable
+from contextvars import ContextVar
 from dataclasses import replace
+from functools import wraps
 from pathlib import Path
+from threading import RLock
 from typing import Any
 from urllib.parse import unquote
 
-from LiuXin_alpha.providers.api import ProviderDescription, ProviderError
+from liuxin_alpha_plugins.providers.api import ProviderDescription, ProviderError
+from liuxin_alpha_plugins.registry import (
+    PluginRegistration,
+    PluginRegistry,
+    PluginRegistryError,
+    RegistryAttachment,
+    RegistrySnapshot,
+)
 
 from . import inventory, schema
 from .models import PluginDescription, PluginManagementError, plugin_id
@@ -31,6 +41,25 @@ def _replay(receipt: dict[str, Any]) -> dict[str, Any]:
     return {**receipt, "replayed": True}
 
 
+def _inspection(method):
+    """Reuse one lazily captured snapshot throughout a management operation."""
+
+    @wraps(method)
+    def call(self, *args, **kwargs):
+        self._require_open()
+        if self._inspection_scope.get() is not None:
+            return method(self, *args, **kwargs)
+        token = self._inspection_scope.set([])
+        try:
+            return method(self, *args, **kwargs)
+        except PluginRegistryError as exc:
+            raise PluginManagementError(str(exc), exc.code) from exc
+        finally:
+            self._inspection_scope.reset(token)
+
+    return call
+
+
 class PluginManager:
     """An explicitly scoped service, safe to construct before resources open.
 
@@ -46,10 +75,15 @@ class PluginManager:
         *,
         source_directory: str | Path | None = None,
         registered: Callable[[], Iterable[PluginDescription]] = lambda: (),
+        registry: PluginRegistry | None = None,
     ) -> None:
         from LiuXin_alpha.plugins.provider_sources import ProviderSources
 
         self.directory = Path(directory).resolve()
+        from LiuXin_alpha.plugins.packages.runtime import bootstrap
+
+        bootstrap(self.directory)
+        self._closed = False
         self.policy = PluginPolicy(self.directory / "plugins" / "management.sqlite")
         self.sources = ProviderSources(
             source_directory or self.directory / "providers",
@@ -57,13 +91,108 @@ class PluginManager:
         )
         self.registered = registered
         self._providers: tuple[ProviderDescription, ...] = ()
+        self._borrowed: dict[object, tuple[ProviderDescription, ...]] = {}
+        self._borrowed_lock = RLock()
+        self._inspection_scope: ContextVar[list[RegistrySnapshot] | None] = ContextVar(
+            "plugin_management_inspection", default=None
+        )
+        if registry is None:
+            from liuxin_alpha_plugins.registry.packages import discover_packages
+
+            registry = PluginRegistry(
+                (
+                    discover_packages,
+                    lambda: (
+                        PluginRegistration(row) for row in inventory.application()
+                    ),
+                    lambda: (
+                        PluginRegistration(row) for row in inventory.diagnostics()
+                    ),
+                )
+            )
+        self.registry = registry
+        self._projection_attachment = registry.attach_projection(
+            self._project, key="management"
+        )
+        self._registered_attachment = registry.attach(
+            lambda: (PluginRegistration(row) for row in self.registered())
+        )
+
+    @property
+    def packages(self):
+        """Open the package service lazily; inspection does not require pip."""
+        self._require_open()
+        from LiuXin_alpha.plugins.packages.service import PackageService
+
+        return PackageService(self.directory)
+
+    def close(self) -> None:
+        """Detach this manager's declarations without closing borrowed domain hosts."""
+        self._closed = True
+        self._registered_attachment.close()
+        self._projection_attachment.close()
+
+    def _require_open(self) -> None:
+        if self._closed:
+            raise PluginManagementError(
+                "Plugin manager is closed.", "plugin_unavailable"
+            )
+
+    def _capture(self) -> RegistrySnapshot:
+        scope = self._inspection_scope.get()
+        if scope:
+            return scope[0]
+        snapshot = self.registry.refresh()
+        if scope is not None:
+            scope.append(snapshot)
+        return snapshot
+
+    @_inspection
+    def registration(self, identity: str) -> PluginRegistration:
+        """Inspect one unambiguous passive declaration without loading its code."""
+        return self._capture().registration(identity)
+
+    def attach_descriptions(
+        self, source: Callable[[], Iterable[PluginDescription]]
+    ) -> RegistryAttachment:
+        """Attach a passive host view; the returned handle owns declarations only."""
+        self._require_open()
+        return self.registry.attach(
+            lambda: (PluginRegistration(row) for row in source())
+        )
+
+    def attach_format_registry(
+        self, registry: object, *, scope: str
+    ) -> RegistryAttachment:
+        """Observe an explicitly supplied native format registry without constructing providers."""
+        return self.attach_descriptions(lambda: inventory.formats(registry, scope))
 
     def observe_providers(self, descriptions: Iterable[ProviderDescription]) -> None:
         """Capture borrowed registry declarations; this does not claim live health."""
+        self._require_open()
         self._providers = tuple(descriptions)
+
+    def attach_providers(
+        self, descriptions: Iterable[ProviderDescription]
+    ) -> RegistryAttachment:
+        """Capture a host's borrowed source descriptions until explicit detachment."""
+        self._require_open()
+        captured = tuple(descriptions)
+        token = object()
+        with self._borrowed_lock:
+            self._borrowed[token] = captured
+            attachment = self.registry.attach(lambda: ())
+
+        def detach() -> None:
+            with self._borrowed_lock:
+                self._borrowed.pop(token, None)
+                attachment.close()
+
+        return RegistryAttachment(detach)
 
     def admit_provider(self, description: ProviderDescription) -> None:
         """Check the configured contribution, falling back to a borrowed provider kind."""
+        self._require_open()
         self.policy.require(description.kind, description.provider_id)
         try:
             contribution = self.sources.get(description.provider_id).plugin
@@ -71,14 +200,9 @@ class PluginManager:
             contribution = description.kind
         self.policy.require(contribution, description.provider_id)
 
-    def list(self) -> tuple[PluginDescription, ...]:
-        """List passive evidence without loading plugins or probing dependencies."""
-        entries = [
-            *inventory.providers(),
-            *inventory.application(),
-            *inventory.diagnostics(),
-            *self.registered(),
-        ]
+    def _project(self, snapshot: RegistrySnapshot) -> Iterable[PluginRegistration]:
+        """Combine declarations with configured instances and current policy."""
+        entries = [item.description for item in snapshot.registrations]
         known = {item.id for item in entries}
         if self.sources.directory.exists():
             for path in sorted(self.sources.directory.iterdir()):
@@ -147,7 +271,11 @@ class PluginManager:
                         )
                     )
         known = {item.id for item in entries}
-        for description in self._providers:
+        with self._borrowed_lock:
+            borrowed = self._providers + tuple(
+                d for group in self._borrowed.values() for d in group
+            )
+        for description in borrowed:
             parent = plugin_id("provider", description.kind)
             identity = plugin_id("source", description.provider_id)
             if identity in known:
@@ -188,13 +316,13 @@ class PluginManager:
         states = self.policy.states()
         known = {item.id for item in entries}
         for identity in states.keys() - known:
-            if identity.startswith(("provider:", "source:")):
+            if identity.startswith(("provider:", "source:", "extension:")):
                 family, _, name = identity.partition(":")
                 entries.append(
                     PluginDescription(
                         identity,
                         unquote(name),
-                        "provider",
+                        "extension" if family == "extension" else "provider",
                         kind="instance" if family == "source" else "contribution",
                         installed=False,
                         available=False,
@@ -206,7 +334,7 @@ class PluginManager:
                 )
         result = []
         for entry in entries:
-            if entry.family == "provider":
+            if entry.family in ("provider", "extension"):
                 enabled = states.get(entry.id, (True, 0))[0]
                 if entry.kind == "instance" and entry.parent_id:
                     enabled = enabled and states.get(entry.parent_id, (True, 0))[0]
@@ -219,8 +347,29 @@ class PluginManager:
                     + "Legacy plugin settings belong to another process configuration scope",
                 )
             result.append(entry)
-        return inventory.merge_registered(result)
+        originals: dict[str, list[PluginRegistration]] = {}
+        for item in snapshot.registrations:
+            originals.setdefault(item.description.id, []).append(item)
+        for row in result:
+            matches = originals.get(row.id, [])
+            yield (
+                replace(matches.pop(0), description=row)
+                if matches
+                else PluginRegistration(row)
+            )
 
+    @_inspection
+    def list(
+        self,
+        *,
+        family: str | None = None,
+        capability: str | None = None,
+        scope: str | None = None,
+    ) -> tuple[PluginDescription, ...]:
+        """Refresh once and filter the complete passive management snapshot."""
+        return self._capture().list(family=family, capability=capability, scope=scope)
+
+    @_inspection
     def describe(self, identity: str) -> PluginDescription:
         """Resolve an exact management identity without triggering initialization."""
         for item in self.list():
@@ -233,6 +382,7 @@ class PluginManager:
 
         return self.directory == Path(configuration_directory()).resolve()
 
+    @_inspection
     def configuration(self, identity: str) -> dict[str, Any]:
         """Return schema, redacted values, revision and effective timing."""
         item = self.describe(identity)
@@ -245,7 +395,9 @@ class PluginManager:
         if item.family == "provider":
             config = self.sources.get(item.name) if item.kind == "instance" else None
             result.update(
-                schema=schema.descriptor(config.plugin if config else item.name),
+                schema=schema.descriptor(
+                    config.plugin if config else item.name, snapshot=self._capture()
+                ),
                 revision=config.revision if config else None,
                 options=dict(config.options) if config else {},
             )
@@ -265,6 +417,7 @@ class PluginManager:
             )
         return result
 
+    @_inspection
     def validate(
         self,
         identity: str,
@@ -275,7 +428,7 @@ class PluginManager:
     ) -> dict[str, Any]:
         """Validate configuration without changing pointers or opening source data."""
         if identity.startswith("source:"):
-            from LiuXin_alpha.providers.api.models import token
+            from liuxin_alpha_plugins.providers.api.models import token
 
             name = unquote(identity.removeprefix("source:"))
             token(name, "provider_id")
@@ -287,7 +440,7 @@ class PluginManager:
             return {
                 "valid": True,
                 "plugin": plugin,
-                "options": schema.validate(plugin, options),
+                "options": schema.validate(plugin, options, snapshot=self._capture()),
             }
         item = self.describe(identity)
         if item.family != "application" or "configure" not in item.actions:
@@ -298,6 +451,7 @@ class PluginManager:
             raise PluginManagementError("Customization must be a bounded string.")
         return {"valid": True, "customization": customization.strip()}
 
+    @_inspection
     def change(
         self, operation: str, payload: dict[str, Any], command_id: str
     ) -> dict[str, Any]:

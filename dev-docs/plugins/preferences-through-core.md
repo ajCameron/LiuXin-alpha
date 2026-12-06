@@ -141,8 +141,10 @@ submission must reject/retry a detected revision race.
 
 Per-key reads from a captured view can be local and cheap. Live refresh is explicit;
 cached values must retain revision and effective-timing semantics. Durable settings
-changes must not depend on a catalogue being open. Plugin CLI contributions should
-receive this same scoped client in their execution context.
+changes must not depend on a catalogue being open. Plugin CLI contributions receive
+this same scoped client through the opt-in [CLI execution context](cli-execution-context.md).
+Their settings stay with the client-local installation, independently of the Core
+connection they use.
 
 ## Public operations and clients
 
@@ -249,8 +251,9 @@ Validation recorded on **2026-11-29**:
 
 Legacy migration remains explicit per plugin. The API does not add delegated
 remote plugin credentials, automatic component-file migration, a secret vault,
-profile garbage collection, or a new plugin CLI extension system. Future surface
-contributions should receive this same client.
+profile garbage collection, or the separately owned CLI extension system. The
+[CLI execution context](cli-execution-context.md) now supplies this client;
+additional surfaces can follow the same ownership model.
 
 Tracked as PL-05 in [plugin next tasks](next_tasks.md) and CORE-06 in
 [Core next tasks](../core/next_tasks.md).

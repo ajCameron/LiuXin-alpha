@@ -8,7 +8,15 @@ def install_queries(api: PluginHandlers, runtime: ProgramEndpointRegistrar) -> N
     """Register passive inventory and configuration inspection under admin authority."""
     identity = field("id", required=True, field_type="string")
     for name, fields in (
-        ("list", ()),
+        ("packages.status", ()),
+        ("packages.plan.get", (field("plan_id", required=True, field_type="string"),)),
+        (
+            "list",
+            tuple(
+                field(name, field_type="string")
+                for name in ("family", "capability", "scope")
+            ),
+        ),
         ("describe", (identity,)),
         ("configuration.get", (identity,)),
         (
@@ -33,6 +41,32 @@ def install_queries(api: PluginHandlers, runtime: ProgramEndpointRegistrar) -> N
 
 def install_commands(api: PluginHandlers, runtime: ProgramEndpointRegistrar) -> None:
     """Register replayable desired-state edits, leaving admitted operations running."""
+    for name, fields in (
+        (
+            "plan",
+            tuple(
+                field(key, field_type="boolean" if key == "offline" else "string")
+                for key in ("wheel", "package", "remove", "offline", "wheelhouse")
+            ),
+        ),
+        ("apply", (field("plan_id", required=True, field_type="string"),)),
+        ("activate", (field("generation_id", required=True, field_type="string"),)),
+        ("rollback", (field("generation_id", required=True, field_type="string"),)),
+    ):
+        runtime.register_command_handler(
+            "plugins.packages." + name,
+            api.plugins_change,
+            summary="Plan, stage or select managed wheel generations; selection takes effect on restart.",
+            payload_fields=fields
+            + (
+                ()
+                if name == "plan"
+                else (field("expected_revision", required=True, field_type="integer"),)
+            ),
+            tags=("plugins", "write"),
+            remote_capabilities=("admin",),
+            recovery="desired_state",
+        )
     for name in ("enable", "disable", "configure"):
         runtime.register_command_handler(
             "plugins." + name,

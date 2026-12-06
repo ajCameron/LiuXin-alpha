@@ -3,17 +3,17 @@
 from types import SimpleNamespace
 
 import pytest
-
-from LiuXin_alpha.core.errors import CoreError
-from LiuXin_alpha.core.factory import create_core
-from LiuXin_alpha.plugins.management.service import PluginManager
-from LiuXin_alpha.plugins.preferences import (
+from liuxin_alpha_plugins.preferences import (
     CapturedPluginPreferences,
     PluginPreferencesClient,
     PreferenceError,
     PreferenceScope,
 )
-from LiuXin_alpha.plugins.preferences.schema import PreferenceDeclaration
+from liuxin_alpha_plugins.preferences.schema import PreferenceDeclaration
+
+from LiuXin_alpha.core.errors import CoreError
+from LiuXin_alpha.core.factory import create_core
+from LiuXin_alpha.plugins.management.service import PluginManager
 
 
 def declaration():

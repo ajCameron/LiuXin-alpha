@@ -4,14 +4,14 @@ import multiprocessing
 from contextlib import contextmanager
 
 import pytest
-
-from LiuXin_alpha.core.plugin_preferences import PluginPreferencesService
-from LiuXin_alpha.plugins.management.service import PluginManager
-from LiuXin_alpha.plugins.preferences import (
+from liuxin_alpha_plugins.preferences import (
     PluginPreferencesClient,
     PreferenceError,
     PreferenceScope,
 )
+
+from LiuXin_alpha.core.plugin_preferences import PluginPreferencesService
+from LiuXin_alpha.plugins.management.service import PluginManager
 
 from .test_core import declaration
 

@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, cast
 from urllib.parse import quote, urljoin
 
-from LiuXin_alpha.providers.api import (
+from liuxin_alpha_plugins.providers.api import (
     BaseProvider,
     ExternalAssetDescriptor,
     ExternalIdentifier,
@@ -47,17 +47,26 @@ from LiuXin_alpha.providers.api import (
     ProviderUnsupported,
     SourceRecord,
 )
-from LiuXin_alpha.providers.api.models import Operation, page_size
-from LiuXin_alpha.providers.http import (
+from liuxin_alpha_plugins.providers.api.models import Operation, page_size
+from liuxin_alpha_plugins.providers.http import (
     HttpByteReader,
     HttpClient,
     check_media_type,
     origin,
 )
-from LiuXin_alpha.providers.json_values import mapping, revision, sequence, string
-from LiuXin_alpha.providers.paging import check_cursor, request_scope
-from LiuXin_alpha.providers.remote import asset, claims
-from LiuXin_alpha.providers.serialization import read_asset, read_record, record_data
+from liuxin_alpha_plugins.providers.json_values import (
+    mapping,
+    revision,
+    sequence,
+    string,
+)
+from liuxin_alpha_plugins.providers.paging import check_cursor, request_scope
+from liuxin_alpha_plugins.providers.remote import asset, claims
+from liuxin_alpha_plugins.providers.serialization import (
+    read_asset,
+    read_record,
+    record_data,
+)
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 DC = "{http://purl.org/dc/terms/}"

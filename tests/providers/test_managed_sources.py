@@ -3,17 +3,17 @@
 from contextlib import contextmanager
 
 import pytest
-
-from LiuXin_alpha.plugins.provider_host import ProviderPlugin
-from LiuXin_alpha.plugins.provider_sources import ProviderSources
-from LiuXin_alpha.providers.api import (
+from liuxin_alpha_plugins.providers.api import (
     BaseProvider,
     ProviderDescription,
     ProviderRecordRef,
     ProviderUnavailable,
     SourceRecord,
 )
-from LiuXin_alpha.providers.index import IndexedProvider, build_index
+from liuxin_alpha_plugins.providers.index import IndexedProvider, build_index
+from liuxin_alpha_plugins.providers.plugin import ProviderPlugin
+
+from LiuXin_alpha.plugins.provider_sources import ProviderSources
 
 
 @pytest.mark.parametrize(
@@ -191,8 +191,8 @@ def test_refresh_recovers_receipt_saved_before_activation(tmp_path, monkeypatch)
 
 
 def test_refresh_receipt_is_bound_to_captured_settings(tmp_path, monkeypatch):
-    from LiuXin_alpha.plugins.provider_host import standalone_preferences
     from LiuXin_alpha.plugins.provider_builtins import local_files
+    from LiuXin_alpha.plugins.provider_host import standalone_preferences
 
     root = tmp_path / "books"
     root.mkdir()

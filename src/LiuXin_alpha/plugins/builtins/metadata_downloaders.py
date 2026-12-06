@@ -11,8 +11,9 @@ Example:
 """
 
 
+from liuxin_alpha_plugins.availability import import_failed
+
 from LiuXin_alpha.utils.logging import default_log
-from LiuXin_alpha.plugins.availability import import_failed
 
 web_md_plugins = []
 

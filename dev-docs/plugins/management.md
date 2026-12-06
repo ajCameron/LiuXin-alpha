@@ -4,6 +4,8 @@ Implemented on `plugin-management`, 2026-11-29. The Provider foundation is
 [PR #237](https://github.com/ajCameron/LiuXin-alpha/pull/237), based on
 `core-review`. This adds administration inside the existing `plugins` package;
 execution and resource lifetimes remain with each domain host.
+The [central registry](central-registry.md), added 2026-12-04, now supplies shared
+snapshots, including explicitly attached native format providers.
 Validation evidence and known baseline failures are recorded in the
 [implementation review](management-review-2026-11-29.md).
 
@@ -17,8 +19,9 @@ libraries, connect to services, build Storage backends or resolve credentials.
 
 | Identity / family | Owner | Controls here |
 | --- | --- | --- |
-| `distribution:…` | Python package installation | Diagnostic only |
+| `distribution:…` | Python package inventory | Diagnostic row; managed installations use `plugins.packages.*` |
 | `provider:…` | Provider contribution / entry point | Enable, disable, schema |
+| `extension:…` | Passive surface contribution; initially CLI commands/groups | Enable, disable; owning groups govern descendant admission |
 | `source:…` | Configured or borrowed Provider instance | Enable, disable; managed sources also configure |
 | `application:…` | Existing application/file plugin host | Enable, disable, customization where supported |
 | `database:…` | Database driver registry | Diagnostic only |
@@ -52,6 +55,11 @@ queries. Standalone composition can supply `registered=` callbacks. In particula
 `inventory.terminal(browser.iter_lifecycle_plugins(), session_id)` describes an
 existing terminal registration snapshot. This is process/session inventory, not
 discovery of arbitrary extensions running in other processes.
+
+[Surface extension manifests](surface-extensions.md) declare versioned points and
+contributions without importing their packages. Malformed manifests have diagnostic
+`extension-manifest:…` rows. The owning surface validates command grammar and point
+relationships; valid passive metadata alone leaves runtime availability unknown.
 
 Bundled application declarations are generated without executing code by
 `scripts/build_plugin_inventory.py`. Regenerate `bundled.json` when declarations
@@ -143,6 +151,9 @@ Without a selector, local inspection uses normal component-path resolution.
 `plugins inspect` and `capabilities inspect/list` retain the existing active
 capability probes; `plugins list` is passive.
 
+List queries accept exact `family`, `capability` and `scope` filters. For example:
+`liuxin plugins list --family provider --scope deployment --json`.
+
 ```console
 liuxin plugins list
 liuxin plugins list --json
@@ -182,15 +193,17 @@ All eight standard/native Provider contributions carry packaged descriptors.
 
 ZIP manifests optionally use `liuxin-plugin.json`, version 1, with matching `name`,
 `plugin_version` and explicit `can_disable`. Plugin code remains trusted code;
-management is not a sandbox. No install, upgrade, removal, public package publishing
-or GUI has been added. Database, Storage, utility, maintenance and terminal lifecycle
+management is not a sandbox. Public package publishing and a GUI are not provided.
+Database, Storage, utility, maintenance and terminal lifecycle
 mutation remain with their existing domain owners.
 
-The accepted [package installation direction](package-installation.md) proposes
-catalogue/PyPI installation and local-wheel installation through this central
-administrative boundary. Implementation is tracked as PL-06; Python distribution
-installation, update and removal are not current management operations. The ZIP
-host remains an explicitly labelled compatibility route during migration.
+The [native package service](package-generations.md) now provides exact-version
+PyPI/local-wheel plans, staged installation and upgrades, removal, explicit
+activation and rollback through `plugins.packages.*` Core routes and
+`liuxin plugins packages` commands. It shares this component's command journal and
+leaves enablement and configuration intact. The curated catalogue and new family
+packaging contracts remain PL-06 follow-ups. The ZIP host remains an explicitly
+labelled compatibility route during migration.
 
 The private Provider handoff ZIP remains excluded from Git and build inputs.
 

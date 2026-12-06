@@ -1,17 +1,20 @@
 """Check install discovery, explicit selection and provider lifetime rollback."""
 
 from contextlib import contextmanager
+from importlib import metadata
 from types import SimpleNamespace
 
 import pytest
+from liuxin_alpha_plugins.providers.api import ProviderUnavailable
+from liuxin_alpha_plugins.providers.snapshot import SnapshotProvider
 
 from LiuXin_alpha.plugins import provider_host as host
-from LiuXin_alpha.providers.api import ProviderUnavailable
-from LiuXin_alpha.providers.snapshot import SnapshotProvider
 
 
 def entry(name, load):
-    return SimpleNamespace(name=name, load=load, dist=None)
+    return SimpleNamespace(
+        name=name, value="example.plugin:plugin", load=load, dist=None
+    )
 
 
 def fixture_plugin(events):
@@ -35,7 +38,13 @@ def test_discovery_and_disabled_configuration_never_import(monkeypatch):
         pytest.fail("Unselected plugin imported")
 
     monkeypatch.setattr(
-        host.metadata, "entry_points", lambda **kw: [entry("example", forbidden)]
+        metadata,
+        "entry_points",
+        lambda **kw: (
+            []
+            if kw.get("group") != "liuxin.providers"
+            else [entry("example", forbidden)]
+        ),
     )
     assert host.installed_provider_plugins()[0].name == "example"
     with host.open_provider_plugins(
@@ -53,7 +62,11 @@ def test_two_instances_share_factory_but_have_separate_lifetimes(monkeypatch):
         return spec
 
     monkeypatch.setattr(
-        host.metadata, "entry_points", lambda **kw: [entry("example", load)]
+        metadata,
+        "entry_points",
+        lambda **kw: (
+            [] if kw.get("group") != "liuxin.providers" else [entry("example", load)]
+        ),
     )
     with host.open_provider_plugins(
         [
@@ -69,9 +82,13 @@ def test_two_instances_share_factory_but_have_separate_lifetimes(monkeypatch):
 def test_partial_startup_is_rolled_back_without_leaking_credentials(monkeypatch):
     events = []
     monkeypatch.setattr(
-        host.metadata,
+        metadata,
         "entry_points",
-        lambda **kw: [entry("example", lambda: fixture_plugin(events))],
+        lambda **kw: (
+            []
+            if kw.get("group") != "liuxin.providers"
+            else [entry("example", lambda: fixture_plugin(events))]
+        ),
     )
     with pytest.raises(
         ProviderUnavailable, match="^Configured Provider plugin could not be opened.$"
@@ -89,9 +106,13 @@ def test_partial_startup_is_rolled_back_without_leaking_credentials(monkeypatch)
 @pytest.mark.parametrize("count", [0, 2])
 def test_missing_or_ambiguous_contribution_fails_before_import(monkeypatch, count):
     monkeypatch.setattr(
-        host.metadata,
+        metadata,
         "entry_points",
-        lambda **kw: [entry("example", lambda: pytest.fail("loaded"))] * count,
+        lambda **kw: (
+            []
+            if kw.get("group") != "liuxin.providers"
+            else [entry("example", lambda: pytest.fail("loaded"))] * count
+        ),
     )
     with pytest.raises(ValueError, match="exactly one"):
         with host.open_provider_plugins([host.ProviderConfiguration("example", "one")]):
@@ -102,13 +123,19 @@ def test_zip_uses_same_contract_and_does_not_silently_shadow_wheel(monkeypatch):
     events = []
     spec = fixture_plugin(events)
     zip_plugin = SimpleNamespace(provider_plugins=lambda: (spec,))
-    monkeypatch.setattr(host.metadata, "entry_points", lambda **kw: [])
+    monkeypatch.setattr(metadata, "entry_points", lambda **kw: [])
     with host.open_provider_plugins(
         [host.ProviderConfiguration("example", "one")], zip_plugins=[zip_plugin]
     ) as providers:
         assert len(providers) == 1
     monkeypatch.setattr(
-        host.metadata, "entry_points", lambda **kw: [entry("example", lambda: spec)]
+        metadata,
+        "entry_points",
+        lambda **kw: (
+            []
+            if kw.get("group") != "liuxin.providers"
+            else [entry("example", lambda: spec)]
+        ),
     )
     with pytest.raises(ValueError, match="exactly one"):
         with host.open_provider_plugins(
@@ -118,9 +145,7 @@ def test_zip_uses_same_contract_and_does_not_silently_shadow_wheel(monkeypatch):
 
 
 def test_duplicate_instance_ids_are_rejected_before_discovery(monkeypatch):
-    monkeypatch.setattr(
-        host.metadata, "entry_points", lambda **kw: pytest.fail("discovery")
-    )
+    monkeypatch.setattr(metadata, "entry_points", lambda **kw: pytest.fail("discovery"))
     with pytest.raises(ValueError, match="Duplicate"):
         with host.open_provider_plugins(
             [host.ProviderConfiguration("example", "one")] * 2
@@ -133,7 +158,13 @@ def test_duplicate_instance_ids_are_rejected_before_discovery(monkeypatch):
 )
 def test_invalid_entry_points_are_rejected(monkeypatch, result):
     monkeypatch.setattr(
-        host.metadata, "entry_points", lambda **kw: [entry("example", lambda: result)]
+        metadata,
+        "entry_points",
+        lambda **kw: (
+            []
+            if kw.get("group") != "liuxin.providers"
+            else [entry("example", lambda: result)]
+        ),
     )
     with pytest.raises(ProviderUnavailable):
         with host.open_provider_plugins([host.ProviderConfiguration("example", "one")]):
@@ -143,9 +174,13 @@ def test_invalid_entry_points_are_rejected(monkeypatch, result):
 def test_provider_context_closes_after_core_construction_failure(monkeypatch):
     events = []
     monkeypatch.setattr(
-        host.metadata,
+        metadata,
         "entry_points",
-        lambda **kw: [entry("example", lambda: fixture_plugin(events))],
+        lambda **kw: (
+            []
+            if kw.get("group") != "liuxin.providers"
+            else [entry("example", lambda: fixture_plugin(events))]
+        ),
     )
     with pytest.raises(RuntimeError, match="core failed"):
         with host.open_provider_plugins([host.ProviderConfiguration("example", "one")]):

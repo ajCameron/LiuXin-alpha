@@ -18,7 +18,7 @@ from LiuXin_alpha.plugins.base import Plugin
 from LiuXin_alpha.plugins.lifecycle import callback_scope
 
 if TYPE_CHECKING:
-    from LiuXin_alpha.plugins.preferences import CapturedPluginPreferences
+    from liuxin_alpha_plugins.preferences import CapturedPluginPreferences
 
 _observations: dict[str, tuple[str, str | None]] = {}
 _observation_lock = RLock()
@@ -31,7 +31,8 @@ def loading_observations() -> dict[str, tuple[str, str | None]]:
 
 
 def _observe(name: str, state: str, error: BaseException | None = None) -> None:
-    from LiuXin_alpha.plugins.availability import observe
+    from liuxin_alpha_plugins.availability import observe
+
     from LiuXin_alpha.plugins.management.models import plugin_id
 
     with _observation_lock:
@@ -80,7 +81,8 @@ def build_plugins(
     name shadows an installed entry without deleting its files or configuration.
     Ordinary provider failures are isolated; interrupts propagate to the host.
     """
-    from LiuXin_alpha.plugins.availability import observe
+    from liuxin_alpha_plugins.availability import observe
+
     from LiuXin_alpha.plugins.configuration import name_is_disabled
     from LiuXin_alpha.plugins.zipplugin import loader
 

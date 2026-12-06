@@ -4,7 +4,7 @@ from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
-from LiuXin_alpha.providers.api import ProviderAPI
+from liuxin_alpha_plugins.providers.api import ProviderAPI
 
 from .provider_host import ProviderPlugin
 

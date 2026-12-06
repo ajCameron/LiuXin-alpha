@@ -27,6 +27,14 @@ socket.socket = ForbiddenSocket
 from LiuXin_alpha.plugins.management.service import PluginManager
 manager = PluginManager(Path(sys.argv[1]) / "components")
 rows = manager.list()
+snapshot = manager.registry.snapshot()
+assert snapshot.describe("provider:opds").parent_id == "distribution:liuxin-alpha"
+assert snapshot.describe("provider:local-files").parent_id == "distribution:liuxin-alpha"
+reference = snapshot.resolve("provider:opds")
+assert reference.location
+from LiuXin_alpha.plugins.management.schema import descriptor
+assert descriptor("opds", snapshot=snapshot)["fields"]
+assert all(row.family == "provider" for row in manager.list(family="provider"))
 missing = manager.describe("legacy:device-drivers")
 assert missing.support_status == "unavailable" and missing.available is False
 assert missing.actions == ()
@@ -44,6 +52,7 @@ receipt = manager.change("configure", {"id":"source:books", "plugin":"openlibrar
 assert receipt["state"] == "succeeded"
 manager.change("disable", {"id":"provider:openlibrary"}, "installed-disable")
 assert not manager.describe("source:books").enabled
+assert snapshot.describe("provider:openlibrary").enabled is True
 import inspect
 from types import SimpleNamespace
 from LiuXin_alpha.core.factory import create_core

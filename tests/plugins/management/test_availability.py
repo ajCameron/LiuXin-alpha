@@ -3,7 +3,7 @@
 import json
 from dataclasses import asdict
 
-from LiuXin_alpha.plugins import availability
+from liuxin_alpha_plugins import availability
 
 
 def test_import_failure_is_visible_without_initializing_provider(manager, monkeypatch):

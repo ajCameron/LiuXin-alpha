@@ -1,11 +1,11 @@
 """Remote parity and server-established settings authority."""
 
 import pytest
+from liuxin_alpha_plugins.preferences import PluginPreferencesClient, PreferenceScope
 
 from LiuXin_alpha.core import CoreHttpDaemon, RemoteCoreClient
 from LiuXin_alpha.core.authorization import CoreTransportPolicy
 from LiuXin_alpha.core.proxies.remote import RemoteProxyError
-from LiuXin_alpha.plugins.preferences import PluginPreferencesClient, PreferenceScope
 
 from .test_core import client, runtime
 
