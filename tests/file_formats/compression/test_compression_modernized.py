@@ -121,6 +121,85 @@ def test_zip_archive_book_detection(tmp_path: Path) -> None:
     assert is_file_book(str(bad)) is False
 
 
+@pytest.mark.parametrize(
+    ("names", "expected"),
+    [
+        (["Book/ch1.html", "Book/ch2.xhtml", "Book/style.css", "Book/cover.jpg"], "book"),
+        (["index.html", "content.opf", "toc.ncx", "__MACOSX/._index.html"], "book"),
+        (["pages/001.jpg", "pages/002.png", "Thumbs.db"], "book"),
+        (["library/book.epub", "library/cover.jpg"], "container"),
+        (["a.pdf"], "container"),
+        (["12345.txt"], "container"),
+        (["notes/a.txt", "notes/b.txt"], "container"),
+        (["index.pml", "index_img/1.png"], "container"),
+        (["packs/inner.zip", "note.txt"], "container"),
+        (["index.html", "payload.exe"], "container"),
+        ([], "container"),
+        (["folder/"], "container"),
+    ],
+)
+def test_classify_archive_members(names: list[str], expected: str) -> None:
+    """
+    Classify a ``.zip`` as one book or a container of files from its member names.
+
+    HTML pages with their resources, or images alone, are one book; any
+    standalone book format (EPUB, PDF, plain text, PML), nested archive or
+    unknown file makes a container.
+
+    Example:
+        Exercise archive classification through a consuming regression::
+
+            python -m pytest -q tests/file_formats/compression/test_compression_modernized.py
+
+
+    :param names: Member names as the archive lists them.
+    :param expected: ``book`` or ``container``.
+    :return: None.
+    """
+    from LiuXin_alpha.file_formats.compression.compressed_ebooks import (
+        classify_archive_members,
+    )
+
+    assert classify_archive_members(names) == expected
+
+
+def test_main_book_member_prefers_package_then_largest_page() -> None:
+    """
+    Pick the OPF package, else the largest HTML page, as the member to read metadata from.
+
+    Example:
+        Exercise main member selection through a consuming regression::
+
+            python -m pytest -q tests/file_formats/compression/test_compression_modernized.py
+
+
+    :return: None.
+    """
+    from LiuXin_alpha.file_formats.compression.compressed_ebooks import main_book_member
+
+    def info(name: str, size: int) -> zipfile.ZipInfo:
+        """
+        Build a member record of the given size.
+
+        Example:
+            >>> info("a.html", 3).file_size  # doctest: +SKIP
+            3
+
+
+        :param name: Member name.
+        :param size: Uncompressed size.
+        :return: The record.
+        """
+        record = zipfile.ZipInfo(name)
+        record.file_size = size
+        return record
+
+    pages = [info("b/title.xhtml", 10), info("b/body.html", 900), info("b/c.jpg", 5000)]
+    assert main_book_member(pages) == ("b/body.html", "html")
+    assert main_book_member([*pages, info("b/content.opf", 1)]) == ("b/content.opf", "opf")
+    assert main_book_member([info("p/001.jpg", 10)]) is None
+
+
 def test_palmdoc_roundtrip_and_reference_compressor() -> None:
     """
     Perform the test palmdoc roundtrip and reference compressor operation under explicit file-format and conversion rules.

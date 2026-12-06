@@ -21,6 +21,13 @@ from dataclasses import replace
 from datetime import date, datetime
 from typing import Any, BinaryIO
 
+from LiuXin_alpha.ingest.embedded_metadata.archives import (
+    ARCHIVE_BOOK,
+    ARCHIVE_CONTAINER,
+    REASON_ARCHIVE_CONTAINER,
+    archive_kind,
+    zipped_book_metadata,
+)
 from LiuXin_alpha.ingest.embedded_metadata.integrity import check_integrity
 from LiuXin_alpha.ingest.embedded_metadata.models import (
     FLAG_FILE_DAMAGED,
@@ -199,7 +206,10 @@ def read_file(
     metadata only describes a book rather than being a format of one. Calibre's
     ``metadata.opf`` (inside a calibre library, or carrying calibre's markers)
     is read with the role ``metadata_source``; any other is skipped as a
-    ``metadata_sidecar``.
+    ``metadata_sidecar``. A ``.zip`` that contains standalone books (EPUB,
+    PDF, plain text…) is skipped as an ``archive_container`` (mixed ingest expands it, and its
+    members are planned there); a ``.zip`` that is one book is read, through
+    its main member if the ZIP reader finds nothing it knows.
 
     Example:
         >>> import io
@@ -229,13 +239,24 @@ def read_file(
     try:
         with source, _seekable(source, max_bytes) as stream:
             role = None
+            archive = None
             if file.extension == "opf":
                 kind = classify_opf(stream)
                 if kind != OPF_BOOK:
                     if not _calibre_sidecar(file, kind, calibre_roots):
                         return FileSkip(file, REASON_METADATA_SIDECAR)
                     role = ROLE_METADATA_SOURCE
-            metadata = reader(stream, force_type=file.extension)
+            elif file.extension == "zip":
+                archive = archive_kind(stream)
+                if archive == ARCHIVE_CONTAINER:
+                    return FileSkip(file, REASON_ARCHIVE_CONTAINER)
+            try:
+                metadata = reader(stream, force_type=file.extension)
+            except Exception:
+                if archive != ARCHIVE_BOOK:
+                    raise
+                # The ZIP reader only knows packaged ebooks; read the book's own pages.
+                metadata = zipped_book_metadata(stream, reader, max_bytes=max_bytes)
             damage = check_integrity(stream, file.extension)
     except _TooLargeError as exc:
         return FileFailure(file, "too_large", str(exc))

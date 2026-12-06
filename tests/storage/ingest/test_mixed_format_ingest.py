@@ -1045,3 +1045,41 @@ def test_asset_lookup_reads_only_digest_candidates(
         # Checking a location for a live Replica no longer loads every Replica per file.
         assert len(replica_scans) <= 5, len(replica_scans)
         manager.close()
+
+
+def test_zip_holding_one_book_is_a_format_and_others_are_expanded(tmp_path: Path) -> None:
+    """
+    Expand a ``.zip`` only when it holds standalone books; single-book formats are never expanded.
+
+    A zipped HTML book and a ZIP of comic pages are books in their own right.
+    A ZIP holding an EPUB or a plain-text book is a container. ZIP-based
+    single-book formats (PMLZ, TXTZ) are terminal even though their bytes are ZIP.
+
+    Example:
+        >>> test_zip_holding_one_book_is_a_format_and_others_are_expanded(tmp_path)  # doctest: +SKIP
+
+
+    :param tmp_path: Pytest temporary directory for real source/archive bytes.
+    :return: None after the stated regression assertions pass.
+    """
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "html-book.zip").write_bytes(
+        _zip_bytes({"Book/ch1.html": b"<html/>", "Book/style.css": b"p{}"})
+    )
+    (source / "comic.zip").write_bytes(
+        _zip_bytes({"p/001.jpg": b"jpg1", "p/002.jpg": b"jpg2"})
+    )
+    (source / "holds-epub.zip").write_bytes(_zip_bytes({"book.epub": b"epub"}))
+    (source / "gutenberg.zip").write_bytes(_zip_bytes({"12345.txt": b"text"}))
+    (source / "story.pmlz").write_bytes(_zip_bytes({"index.pml": b"pml"}))
+    (source / "story.txtz").write_bytes(_zip_bytes({"index.txt": b"txt"}))
+
+    with StorageManager() as manager:
+        report = MixedFormatIngestCoordinator(manager).ingest(source)
+
+        assert report.ok, [issue.message for issue in report.issues]
+        assert report.files_adopted == 6
+        assert report.containers_processed == 2
+        assert report.members_adopted == 2
+        assert report.loose_files == 4
