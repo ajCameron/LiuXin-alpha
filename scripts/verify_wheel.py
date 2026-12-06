@@ -103,7 +103,10 @@ def verify_wheel(wheel_path: Path) -> None:
     """
     with zipfile.ZipFile(wheel_path) as archive:
         members = set(archive.namelist())
-        if any(name.startswith("liuxin_alpha_plugins/") for name in members):
+        if any(
+            name.startswith(("LiuXin_alpha_plugins/", "liuxin_alpha_plugins/"))
+            for name in members
+        ):
             raise ValueError("application wheel must depend on, not bundle, the plugin SDK")
         retired_prefixes = ("LiuXin_alpha/customize/", "LiuXin_alpha/plugin_system/")
         if any(name.startswith(retired_prefixes) for name in members):

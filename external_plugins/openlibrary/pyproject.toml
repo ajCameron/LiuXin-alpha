@@ -10,7 +10,7 @@ requires-python = ">=3.14"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
 readme = "README.md"
-dependencies = ["liuxin-alpha-plugins>=0.1.0,<0.2"]
+dependencies = ["liuxin-alpha-plugins>=0.2.0,<0.3"]
 
 [project.entry-points."liuxin.providers"]
 openlibrary = "liuxin_provider_openlibrary.plugin:plugin"

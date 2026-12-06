@@ -1,6 +1,6 @@
 """Public management descriptions and operator-facing errors."""
 
-from liuxin_alpha_plugins.registry.models import PluginDescription, plugin_id
+from LiuXin_alpha_plugins.registry.models import PluginDescription, plugin_id
 
 __all__ = ("PluginDescription", "PluginManagementError", "plugin_id")
 

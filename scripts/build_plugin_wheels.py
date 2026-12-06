@@ -27,9 +27,9 @@ def main() -> None:
         parser.error(f"SDK checkout not found at {sdk}; pass --sdk-source PATH")
     project = tomllib.loads(metadata.read_text())["project"]
     if project["name"] != "liuxin-alpha-plugins" or not project["version"].startswith(
-        "0.1."
+        "0.2."
     ):
-        parser.error("Expected a liuxin-alpha-plugins 0.1.x checkout")
+        parser.error("Expected a liuxin-alpha-plugins 0.2.x checkout")
     wheels = args.wheel_dir.resolve()
     wheels.mkdir(parents=True, exist_ok=True)
     sources = [sdk]

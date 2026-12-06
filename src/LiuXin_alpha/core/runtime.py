@@ -24,8 +24,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from liuxin_alpha_plugins.providers.api import ProviderAPI
-from liuxin_alpha_plugins.providers.registry import ProviderRegistry
+from LiuXin_alpha_plugins.providers.api import ProviderAPI
+from LiuXin_alpha_plugins.providers.registry import ProviderRegistry
 
 from LiuXin_alpha.configuration import use_preferences
 from LiuXin_alpha.core.api import CoreAPI
@@ -66,7 +66,7 @@ from LiuXin_alpha.utils.jobs.manager import JobManagerAPI, JobState
 if TYPE_CHECKING:
     from types import TracebackType
 
-    from liuxin_alpha_plugins.preferences.schema import PreferenceDeclaration
+    from LiuXin_alpha_plugins.preferences.schema import PreferenceDeclaration
 
     from LiuXin_alpha.caches.api import CacheAPI, StorageCacheAPI
     from LiuXin_alpha.caches.field_metadata import FieldMetadata

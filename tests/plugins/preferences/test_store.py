@@ -4,7 +4,7 @@ import multiprocessing
 from contextlib import contextmanager
 
 import pytest
-from liuxin_alpha_plugins.preferences import (
+from LiuXin_alpha_plugins.preferences import (
     PluginPreferencesClient,
     PreferenceError,
     PreferenceScope,

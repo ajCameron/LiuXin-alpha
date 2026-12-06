@@ -29,7 +29,7 @@ contribution ID, including its owning distribution. Schemas use the existing
 bounded preference types and validators; they cannot override the identity.
 
 ```python
-from liuxin_alpha_plugins.cli import CliCommandContext
+from LiuXin_alpha_plugins.cli import CliCommandContext
 
 def run(args, context: CliCommandContext) -> int:
     print(context.preferences.get("count"))
@@ -54,7 +54,7 @@ nor a surface. It exposes:
 | `contribution_id` | Registry-assigned command identity |
 | `distribution`, `distribution_version` | Owning package name and installed version |
 | `preferences` | Existing `PluginPreferencesClient`, scoped to this contribution |
-| `logger` | Standard logger named `liuxin_alpha_plugins.cli.<contribution_id>` |
+| `logger` | Standard logger named `LiuXin_alpha_plugins.cli.<contribution_id>` |
 | `data_dir`, `cache_dir` | Client-local paths; computing them creates no directories |
 | `open_core(...)` | Open a session and return a client with named `query`/`command` methods |
 

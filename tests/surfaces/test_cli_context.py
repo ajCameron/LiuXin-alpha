@@ -8,9 +8,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from liuxin_alpha_plugins.cli import CONTEXT_API
-from liuxin_alpha_plugins.preferences import PreferenceError, PreferenceScope
-from liuxin_alpha_plugins.registry import ImplementationReference, PluginRegistry
+from LiuXin_alpha_plugins.cli import CONTEXT_API
+from LiuXin_alpha_plugins.preferences import PreferenceError, PreferenceScope
+from LiuXin_alpha_plugins.registry import ImplementationReference, PluginRegistry
 
 from LiuXin_alpha.configuration import ConfigurationPaths
 from LiuXin_alpha.core.plugin_preferences import PluginPreferencesService
@@ -355,7 +355,7 @@ def test_real_local_core_and_missing_database(setup_command, tmp_path):
 def test_remote_core_keeps_preferences_local_and_preserves_authority(
     setup_command, tmp_path
 ):
-    from liuxin_alpha_plugins.preferences.schema import PreferenceDeclaration
+    from LiuXin_alpha_plugins.preferences.schema import PreferenceDeclaration
 
     from LiuXin_alpha.core import CoreHttpDaemon, create_core
     from LiuXin_alpha.core.authorization import CoreTransportPolicy

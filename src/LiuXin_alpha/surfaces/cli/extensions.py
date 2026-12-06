@@ -16,8 +16,8 @@ if TYPE_CHECKING:
     from LiuXin_alpha.configuration import ConfigurationPaths
     from LiuXin_alpha.core.settings import ResolvedSystemProfile
 
-from liuxin_alpha_plugins.registry import PluginRegistry, RegistrySnapshot
-from liuxin_alpha_plugins.registry.extensions import (
+from LiuXin_alpha_plugins.registry import PluginRegistry, RegistrySnapshot
+from LiuXin_alpha_plugins.registry.extensions import (
     ExtensionPoint,
     bind_extensions,
     discover_extensions,
@@ -163,7 +163,7 @@ def _validate(spec: dict, identity: str) -> None:
     if set(data) - {"kind", "name", "help", "arguments", "context", "preferences"}:
         raise ValueError("Unknown CLI command fields")
     if "context" in data or "preferences" in data:
-        from liuxin_alpha_plugins.preferences.extensions import extension_declaration
+        from LiuXin_alpha_plugins.preferences.extensions import extension_declaration
 
         extension_declaration(identity, spec)
     name = data.get("name")

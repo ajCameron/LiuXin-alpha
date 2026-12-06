@@ -3,7 +3,7 @@
 import argparse
 import json
 
-from liuxin_alpha_plugins.cli import CliCommandContext
+from LiuXin_alpha_plugins.cli import CliCommandContext
 
 
 def inspect(args: argparse.Namespace, context: CliCommandContext) -> int:

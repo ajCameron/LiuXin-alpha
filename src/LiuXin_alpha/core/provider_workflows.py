@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-from liuxin_alpha_plugins.providers.api import ProviderAssetRef, ProviderUnavailable
-from liuxin_alpha_plugins.providers.registry import ProviderRegistry
+from LiuXin_alpha_plugins.providers.api import ProviderAssetRef, ProviderUnavailable
+from LiuXin_alpha_plugins.providers.registry import ProviderRegistry
 
 from LiuXin_alpha.core.workflow_context import checkpoint
 from LiuXin_alpha.plugins.provider_sources import (
@@ -120,7 +120,7 @@ def acquire(
         "max_bytes": max_bytes,
     }
     if plugin_preferences is not None:
-        from liuxin_alpha_plugins.preferences import PreferenceSnapshot
+        from LiuXin_alpha_plugins.preferences import PreferenceSnapshot
 
         identity["settings_revision"] = PreferenceSnapshot(
             plugin_preferences

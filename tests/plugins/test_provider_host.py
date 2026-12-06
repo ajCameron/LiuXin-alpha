@@ -5,8 +5,8 @@ from importlib import metadata
 from types import SimpleNamespace
 
 import pytest
-from liuxin_alpha_plugins.providers.api import ProviderUnavailable
-from liuxin_alpha_plugins.providers.snapshot import SnapshotProvider
+from LiuXin_alpha_plugins.providers.api import ProviderUnavailable
+from LiuXin_alpha_plugins.providers.snapshot import SnapshotProvider
 
 from LiuXin_alpha.plugins import provider_host as host
 

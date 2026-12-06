@@ -150,6 +150,6 @@ def test_same_package_application_imports_are_rejected_below_count_budget() -> N
 
 def test_plugin_preferences_sdk_stays_below_application_hosts():
     budgets = {budget.module: budget for budget in IMPORT_BUDGETS}
-    sdk = budgets["liuxin_alpha_plugins.preferences"]
+    sdk = budgets["LiuXin_alpha_plugins.preferences"]
     assert sdk.max_project_modules == 0
     assert "LiuXin_alpha" in sdk.forbidden_modules

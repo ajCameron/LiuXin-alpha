@@ -1,5 +1,9 @@
 # Plugin SDK TestPyPI release — 2026-12-06
 
+Subsequent development renamed the SDK imports for unreleased 0.2.0; see
+[the namespace handoff](plugin-sdk-namespace-rename-2026-12-06.md). This note records
+the historical 0.1.0 publication. Its production publication deferral still applies.
+
 ## Current decision
 
 The maintainer explicitly deferred production PyPI publication on 2026-12-06:

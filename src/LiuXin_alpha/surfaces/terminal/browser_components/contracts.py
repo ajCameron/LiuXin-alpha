@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, TextIO
 
-from liuxin_alpha_plugins.registry import RegistryAttachment
+from LiuXin_alpha_plugins.registry import RegistryAttachment
 
 from LiuXin_alpha.core import CoreClientAPI
 from LiuXin_alpha.surfaces.core import (

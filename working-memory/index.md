@@ -1,5 +1,12 @@
 # Working Memory Index
 
+Plugin SDK namespace rename, **2026-12-06**: see
+[`plugin-sdk-namespace-rename-2026-12-06.md`](plugin-sdk-namespace-rename-2026-12-06.md).
+Current imports are `LiuXin_alpha_plugins` and the SDK is **0.2.0, unreleased**;
+consumer requirements and the CI pin move together. Distribution naming remains
+`liuxin-alpha-plugins`. Historical TestPyPI 0.1.0 uses lowercase imports.
+Production publication remains deferred. The user's SDK docstring edit is preserved.
+
 Plugin SDK TestPyPI release, **2026-12-06**: see
 [`plugin-sdk-pypi-release-2026-12-06.md`](plugin-sdk-pypi-release-2026-12-06.md)
 for pre-alpha warnings, artifact verification and the publication decision.

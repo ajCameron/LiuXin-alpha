@@ -5,7 +5,7 @@ import sys
 from dataclasses import replace
 
 import pytest
-from liuxin_alpha_plugins.registry import PluginRegistry, RegistrySnapshot
+from LiuXin_alpha_plugins.registry import PluginRegistry, RegistrySnapshot
 
 from LiuXin_alpha.surfaces.cli import app, completion, extensions, parsers
 from tests.plugins.test_extensions import capture, install_manifest

@@ -6,7 +6,7 @@
 > integrations in isolated environments with disposable copies.
 
 The shared authoring code lives in the sibling **LiuXin-alpha-plugins** repository,
-distributed as `liuxin-alpha-plugins`. Import it as `liuxin_alpha_plugins`.
+distributed as `liuxin-alpha-plugins`. Import it as `LiuXin_alpha_plugins`.
 It requires Python 3.14 and has no application or third-party runtime dependency.
 
 The SDK owns CLI context protocols, preference contracts and clients, the passive
@@ -14,10 +14,11 @@ registry, availability observations, Provider contracts and specifications, and
 reusable Provider helpers. LiuXin-alpha owns execution, persistence, management,
 installation, Core connections, and concrete built-in providers including OPDS.
 
-Version `0.1.0` is published and verified on
-[TestPyPI](https://test.pypi.org/project/liuxin-alpha-plugins/0.1.0/) only.
-Production PyPI publication is intentionally deferred while the SDK is pre-alpha.
-Keep using local SDK wheels for application development as described below.
+This checkout requires the unreleased SDK `0.2.0` with the `LiuXin_alpha_plugins`
+namespace. The older `0.1.0` on
+[TestPyPI](https://test.pypi.org/project/liuxin-alpha-plugins/0.1.0/) uses lowercase
+imports and cannot satisfy this checkout. Production PyPI publication remains
+deferred. Use local SDK wheels for application development as described below.
 The SDK's [release guide](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/docs/releases.md)
 records the publication policy and verification process.
 
@@ -46,14 +47,16 @@ tests stay here.
 
 ## Migrating plugin imports
 
-Use `liuxin_alpha_plugins.cli`, `.preferences`, `.registry`, and `.providers.api`.
+Use `LiuXin_alpha_plugins.cli`, `.preferences`, `.registry`, and `.providers.api`.
 Import `ProviderPlugin` and `ProviderFactory` from
-`liuxin_alpha_plugins.providers.plugin`. Provider helper modules retain their
-names below `.providers`. Declare `liuxin-alpha-plugins>=0.1.0,<0.2` as a runtime
+`LiuXin_alpha_plugins.providers.plugin`. Provider helper modules retain their
+names below `.providers`. Declare `liuxin-alpha-plugins>=0.2.0,<0.3` as a runtime
 dependency.
 
-Existing application import paths re-export the same objects throughout SDK
-0.1.x. Entry-point groups, manifests, protocol versions, contribution identities,
+SDK 0.2.0 renames `liuxin_alpha_plugins` to `LiuXin_alpha_plugins`; update static
+and dynamic imports together with the dependency range. No lowercase alias is
+provided. Existing application import paths re-export the same objects throughout
+SDK 0.2.x. Entry-point groups, manifests, protocol versions, contribution identities,
 and saved settings are unchanged. The SDK wheel owns its namespace; the host
 wheel contains compatibility exports, never a second implementation.
 

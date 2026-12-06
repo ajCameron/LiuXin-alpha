@@ -13,7 +13,7 @@ Example:
 
 # Todo: Make sure all MD extractors can cope with a file or path being passed in
 
-from liuxin_alpha_plugins.availability import import_failed, observe
+from LiuXin_alpha_plugins.availability import import_failed, observe
 
 from LiuXin_alpha.file_formats.plugin_defaults import (
     builtin_plugins as file_builtin_plugins,

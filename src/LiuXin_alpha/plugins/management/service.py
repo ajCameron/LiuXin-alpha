@@ -12,8 +12,8 @@ from threading import RLock
 from typing import Any
 from urllib.parse import unquote
 
-from liuxin_alpha_plugins.providers.api import ProviderDescription, ProviderError
-from liuxin_alpha_plugins.registry import (
+from LiuXin_alpha_plugins.providers.api import ProviderDescription, ProviderError
+from LiuXin_alpha_plugins.registry import (
     PluginRegistration,
     PluginRegistry,
     PluginRegistryError,
@@ -97,7 +97,7 @@ class PluginManager:
             "plugin_management_inspection", default=None
         )
         if registry is None:
-            from liuxin_alpha_plugins.registry.packages import discover_packages
+            from LiuXin_alpha_plugins.registry.packages import discover_packages
 
             registry = PluginRegistry(
                 (
@@ -428,7 +428,7 @@ class PluginManager:
     ) -> dict[str, Any]:
         """Validate configuration without changing pointers or opening source data."""
         if identity.startswith("source:"):
-            from liuxin_alpha_plugins.providers.api.models import token
+            from LiuXin_alpha_plugins.providers.api.models import token
 
             name = unquote(identity.removeprefix("source:"))
             token(name, "provider_id")

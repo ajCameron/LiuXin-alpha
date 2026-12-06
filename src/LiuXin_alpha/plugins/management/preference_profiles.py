@@ -14,7 +14,7 @@ from typing import Any
 from urllib.parse import unquote
 from uuid import uuid4
 
-from liuxin_alpha_plugins.preferences.models import (
+from LiuXin_alpha_plugins.preferences.models import (
     PreferenceError,
     PreferenceScope,
     literal_copy,
@@ -93,7 +93,7 @@ class ProviderProfileStore:
         self.sources, self.policy = sources, policy
 
     def _base(self, scope: PreferenceScope) -> Path:
-        from liuxin_alpha_plugins.providers.api.models import token
+        from LiuXin_alpha_plugins.providers.api.models import token
 
         if scope.instance is None:
             raise PreferenceError(

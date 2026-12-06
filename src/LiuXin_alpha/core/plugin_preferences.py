@@ -14,9 +14,9 @@ from pathlib import Path
 from typing import Any, cast
 from uuid import uuid4
 
-from liuxin_alpha_plugins.preferences import PreferenceError, PreferenceScope
-from liuxin_alpha_plugins.preferences.models import literal_copy
-from liuxin_alpha_plugins.preferences.schema import PreferenceDeclaration
+from LiuXin_alpha_plugins.preferences import PreferenceError, PreferenceScope
+from LiuXin_alpha_plugins.preferences.models import literal_copy
+from LiuXin_alpha_plugins.preferences.schema import PreferenceDeclaration
 
 from LiuXin_alpha.configuration import capture_preferences
 from LiuXin_alpha.plugins.management.service import PluginManager
@@ -47,7 +47,7 @@ class PluginPreferencesService:
         if scope.contribution in self._declarations:
             return self._declarations[scope.contribution]
         if scope.contribution.startswith("extension:"):
-            from liuxin_alpha_plugins.preferences.extensions import (
+            from LiuXin_alpha_plugins.preferences.extensions import (
                 extension_declaration,
             )
 
@@ -104,7 +104,7 @@ class PluginPreferencesService:
         result = literal_copy(
             {key: source[key] for key in declaration.application_keys if key in source}
         )
-        from liuxin_alpha_plugins.secret_references import (
+        from LiuXin_alpha_plugins.secret_references import (
             validate_secret_references,
         )
 
@@ -323,7 +323,7 @@ class PluginPreferencesService:
 
     def client(self, scope: PreferenceScope):
         """Compose a live client before application resources or a catalogue open."""
-        from liuxin_alpha_plugins.preferences import PluginPreferencesClient
+        from LiuXin_alpha_plugins.preferences import PluginPreferencesClient
 
         return PluginPreferencesClient(self, scope)
 

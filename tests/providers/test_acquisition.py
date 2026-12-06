@@ -6,7 +6,7 @@ import json
 from contextlib import contextmanager
 
 import pytest
-from liuxin_alpha_plugins.providers.api import (
+from LiuXin_alpha_plugins.providers.api import (
     BaseProvider,
     ExternalAssetDescriptor,
     ExternalDigest,
@@ -16,7 +16,7 @@ from liuxin_alpha_plugins.providers.api import (
     ProviderRecordRef,
     ProviderUnavailable,
 )
-from liuxin_alpha_plugins.providers.plugin import ProviderPlugin
+from LiuXin_alpha_plugins.providers.plugin import ProviderPlugin
 
 from LiuXin_alpha.core import provider_workflows as workflow
 from LiuXin_alpha.plugins.provider_sources import ProviderSources

@@ -3,13 +3,13 @@
 from types import SimpleNamespace
 
 import pytest
-from liuxin_alpha_plugins.preferences import (
+from LiuXin_alpha_plugins.preferences import (
     CapturedPluginPreferences,
     PluginPreferencesClient,
     PreferenceError,
     PreferenceScope,
 )
-from liuxin_alpha_plugins.preferences.schema import PreferenceDeclaration
+from LiuXin_alpha_plugins.preferences.schema import PreferenceDeclaration
 
 from LiuXin_alpha.core.errors import CoreError
 from LiuXin_alpha.core.factory import create_core

@@ -12,19 +12,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from liuxin_alpha_plugins.providers.api import (
+from LiuXin_alpha_plugins.providers.api import (
     ProviderAPI,
     ProviderUnavailable,
     ProviderUnsupported,
 )
-from liuxin_alpha_plugins.providers.api.models import token
-from liuxin_alpha_plugins.providers.registry import ProviderRegistry
-from liuxin_alpha_plugins.secret_references import (
+from LiuXin_alpha_plugins.providers.api.models import token
+from LiuXin_alpha_plugins.providers.registry import ProviderRegistry
+from LiuXin_alpha_plugins.secret_references import (
     validate_secret_references as _validate_options,
 )
 
 if TYPE_CHECKING:
-    from liuxin_alpha_plugins.preferences import CapturedPluginPreferences
+    from LiuXin_alpha_plugins.preferences import CapturedPluginPreferences
 
 from .provider_host import (
     load_provider_plugin,
@@ -274,7 +274,7 @@ class ProviderSources:
                 else:
                     from functools import partial
 
-                    from liuxin_alpha_plugins.providers.guarded import GuardedProvider
+                    from LiuXin_alpha_plugins.providers.guarded import GuardedProvider
 
                     yield GuardedProvider(
                         provider, partial(self.admission, config.plugin, provider_id)
@@ -289,7 +289,7 @@ class ProviderSources:
         config: SourceConfiguration,
         document: Mapping[str, Any] | CapturedPluginPreferences | None,
     ) -> CapturedPluginPreferences:
-        from liuxin_alpha_plugins.preferences import (
+        from LiuXin_alpha_plugins.preferences import (
             CapturedPluginPreferences,
             PreferenceError,
         )

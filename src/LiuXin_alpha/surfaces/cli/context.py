@@ -12,11 +12,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from liuxin_alpha_plugins.cli import CONTEXT_API, CommandCoreClient
-from liuxin_alpha_plugins.preferences import PluginPreferencesClient, PreferenceScope
+from LiuXin_alpha_plugins.cli import CONTEXT_API, CommandCoreClient
+from LiuXin_alpha_plugins.preferences import PluginPreferencesClient, PreferenceScope
 
 if TYPE_CHECKING:
-    from liuxin_alpha_plugins.registry import PluginRegistration, RegistrySnapshot
+    from LiuXin_alpha_plugins.registry import PluginRegistration, RegistrySnapshot
 
     from LiuXin_alpha.configuration import ConfigurationPaths
     from LiuXin_alpha.core.plugin_preferences import PluginPreferencesService
@@ -187,8 +187,8 @@ def command_context(
     """Capture local settings before importing a handler; Core opens on demand."""
     import json
 
-    from liuxin_alpha_plugins.preferences.extensions import extension_declaration
-    from liuxin_alpha_plugins.registry import PluginRegistry
+    from LiuXin_alpha_plugins.preferences.extensions import extension_declaration
+    from LiuXin_alpha_plugins.registry import PluginRegistry
 
     from LiuXin_alpha.core.plugin_preferences import PluginPreferencesService
     from LiuXin_alpha.plugins.management.service import PluginManager
@@ -219,7 +219,7 @@ def command_context(
                 parent.name,
                 row.description.version,
                 preferences,
-                logging.getLogger("liuxin_alpha_plugins.cli." + identity),
+                logging.getLogger("LiuXin_alpha_plugins.cli." + identity),
                 paths.components / "plugins" / "data" / directory,
                 paths.components / "plugins" / "cache" / directory,
                 lifetime,

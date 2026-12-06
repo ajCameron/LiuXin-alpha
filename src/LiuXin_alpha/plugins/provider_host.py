@@ -17,18 +17,18 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from liuxin_alpha_plugins.preferences import CapturedPluginPreferences
-from liuxin_alpha_plugins.providers.api import API_VERSION as API_VERSION
-from liuxin_alpha_plugins.providers.api import ProviderAPI, ProviderUnavailable
-from liuxin_alpha_plugins.providers.api.models import token
-from liuxin_alpha_plugins.providers.plugin import (
+    from LiuXin_alpha_plugins.preferences import CapturedPluginPreferences
+from LiuXin_alpha_plugins.providers.api import API_VERSION as API_VERSION
+from LiuXin_alpha_plugins.providers.api import ProviderAPI, ProviderUnavailable
+from LiuXin_alpha_plugins.providers.api.models import token
+from LiuXin_alpha_plugins.providers.plugin import (
     ProviderFactory as ProviderFactory,
 )
-from liuxin_alpha_plugins.providers.plugin import (
+from LiuXin_alpha_plugins.providers.plugin import (
     ProviderPlugin as ProviderPlugin,
 )
-from liuxin_alpha_plugins.providers.registry import ProviderRegistry
-from liuxin_alpha_plugins.registry import RegistrySnapshot, plugin_id
+from LiuXin_alpha_plugins.providers.registry import ProviderRegistry
+from LiuXin_alpha_plugins.registry import RegistrySnapshot, plugin_id
 
 ENTRY_POINT_GROUP = "liuxin.providers"
 
@@ -43,7 +43,7 @@ def load_provider_plugin(
 ) -> ProviderPlugin:
     """Explicitly load one installed package for a managed worker operation."""
     token(name, "plugin name")
-    from liuxin_alpha_plugins.registry.packages import provider_snapshot
+    from LiuXin_alpha_plugins.registry.packages import provider_snapshot
 
     try:
         captured = snapshot if snapshot is not None else provider_snapshot()
@@ -116,7 +116,7 @@ def installed_provider_plugins(
     *, snapshot: RegistrySnapshot | None = None
 ) -> tuple[InstalledProviderPlugin, ...]:
     """List captured package metadata, including ambiguous duplicate names."""
-    from liuxin_alpha_plugins.registry.packages import provider_snapshot
+    from LiuXin_alpha_plugins.registry.packages import provider_snapshot
 
     captured = snapshot if snapshot is not None else provider_snapshot()
     names = {
@@ -167,7 +167,7 @@ def open_provider_plugins(
     selected = {c.plugin for c in configs}
     candidates: dict[str, list[Callable[[], object]]] = {name: [] for name in selected}
     if selected:
-        from liuxin_alpha_plugins.registry.packages import provider_snapshot
+        from LiuXin_alpha_plugins.registry.packages import provider_snapshot
 
         captured = snapshot if snapshot is not None else provider_snapshot()
         for name in selected:
@@ -228,7 +228,7 @@ def open_provider_plugins(
                         "Factory returned a different configured provider ID."
                     )
                 if admission is not None:
-                    from liuxin_alpha_plugins.providers.guarded import GuardedProvider
+                    from LiuXin_alpha_plugins.providers.guarded import GuardedProvider
 
                     provider = GuardedProvider(
                         provider, partial(admission, config.plugin, config.provider_id)
@@ -249,7 +249,7 @@ def standalone_preferences(
     revision: str | None = None,
 ) -> CapturedPluginPreferences:
     """Adapt explicit standalone options without creating an application or claiming persistence."""
-    from liuxin_alpha_plugins.preferences import CapturedPluginPreferences
+    from LiuXin_alpha_plugins.preferences import CapturedPluginPreferences
 
     from LiuXin_alpha.plugins.management.models import plugin_id
     from LiuXin_alpha.plugins.preferences.store import digest

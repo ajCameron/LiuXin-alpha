@@ -4,8 +4,8 @@ from dataclasses import replace
 from pathlib import PurePosixPath
 
 import pytest
-from liuxin_alpha_plugins.registry import RegistrySnapshot
-from liuxin_alpha_plugins.registry.resources import PackageResources
+from LiuXin_alpha_plugins.registry import RegistrySnapshot
+from LiuXin_alpha_plugins.registry.resources import PackageResources
 
 from LiuXin_alpha.manual.catalog import (
     CONTRACT,

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, TextIO
 from uuid import uuid4
 
-from liuxin_alpha_plugins.registry import PluginRegistration, PluginRegistry
+from LiuXin_alpha_plugins.registry import PluginRegistration, PluginRegistry
 
 from LiuXin_alpha.core import CoreClientAPI
 from LiuXin_alpha.surfaces.core import (

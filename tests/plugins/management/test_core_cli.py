@@ -4,7 +4,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
-from liuxin_alpha_plugins.providers.guarded import GuardedProvider
+from LiuXin_alpha_plugins.providers.guarded import GuardedProvider
 
 from LiuXin_alpha.core import CoreHttpDaemon, RemoteCoreClient
 from LiuXin_alpha.core.authorization import CoreTransportPolicy

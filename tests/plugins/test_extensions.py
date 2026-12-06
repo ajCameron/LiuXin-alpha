@@ -6,8 +6,8 @@ from pathlib import PurePosixPath
 from types import SimpleNamespace
 
 import pytest
-from liuxin_alpha_plugins.registry import PluginRegistry
-from liuxin_alpha_plugins.registry.extensions import (
+from LiuXin_alpha_plugins.registry import PluginRegistry
+from LiuXin_alpha_plugins.registry.extensions import (
     GROUP,
     ExtensionPoint,
     discover_extensions,

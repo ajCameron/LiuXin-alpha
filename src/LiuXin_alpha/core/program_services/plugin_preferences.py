@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from typing import TYPE_CHECKING, Any
 
-from liuxin_alpha_plugins.preferences import PreferenceError
+from LiuXin_alpha_plugins.preferences import PreferenceError
 
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.plugins.management.models import PluginManagementError

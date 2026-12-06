@@ -4,7 +4,7 @@ from dataclasses import asdict
 from types import SimpleNamespace
 
 import pytest
-from liuxin_alpha_plugins.providers.api import (
+from LiuXin_alpha_plugins.providers.api import (
     BaseProvider,
     ExternalAssetDescriptor,
     ExternalIdentifier,
@@ -15,7 +15,7 @@ from liuxin_alpha_plugins.providers.api import (
     ProviderRecordRef,
     SourceRecord,
 )
-from liuxin_alpha_plugins.providers.snapshot import SnapshotProvider
+from LiuXin_alpha_plugins.providers.snapshot import SnapshotProvider
 
 from LiuXin_alpha.core import CoreHttpDaemon, CoreRuntime, RemoteCoreClient
 from LiuXin_alpha.core.authorization import CoreTransportPolicy

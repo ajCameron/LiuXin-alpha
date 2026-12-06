@@ -39,13 +39,13 @@ import pytest
 )
 def test_old_imports_are_the_same_objects(old, new, names):
     legacy = importlib.import_module("LiuXin_alpha." + old)
-    sdk = importlib.import_module("liuxin_alpha_plugins." + new)
+    sdk = importlib.import_module("LiuXin_alpha_plugins." + new)
     for name in names:
         assert getattr(legacy, name) is getattr(sdk, name)
 
 
 def test_observations_share_one_store():
-    from liuxin_alpha_plugins import availability as sdk
+    from LiuXin_alpha_plugins import availability as sdk
 
     from LiuXin_alpha.plugins import availability as legacy
 
@@ -56,7 +56,7 @@ def test_observations_share_one_store():
 
 
 def test_sdk_specification_is_accepted_by_legacy_host():
-    from liuxin_alpha_plugins.providers.plugin import ProviderPlugin
+    from LiuXin_alpha_plugins.providers.plugin import ProviderPlugin
 
     from LiuXin_alpha.plugins.provider_host import load_provider_plugin
     from LiuXin_alpha.plugins.registry import (

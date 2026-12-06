@@ -3,15 +3,15 @@
 from contextlib import contextmanager
 
 import pytest
-from liuxin_alpha_plugins.providers.api import (
+from LiuXin_alpha_plugins.providers.api import (
     BaseProvider,
     ProviderDescription,
     ProviderRecordRef,
     ProviderUnavailable,
     SourceRecord,
 )
-from liuxin_alpha_plugins.providers.index import IndexedProvider, build_index
-from liuxin_alpha_plugins.providers.plugin import ProviderPlugin
+from LiuXin_alpha_plugins.providers.index import IndexedProvider, build_index
+from LiuXin_alpha_plugins.providers.plugin import ProviderPlugin
 
 from LiuXin_alpha.plugins.provider_sources import ProviderSources
 

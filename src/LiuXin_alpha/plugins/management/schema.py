@@ -5,7 +5,7 @@ import math
 from typing import Any
 from urllib.parse import quote
 
-from liuxin_alpha_plugins.registry import PluginRegistryError, RegistrySnapshot
+from LiuXin_alpha_plugins.registry import PluginRegistryError, RegistrySnapshot
 
 from .models import PluginManagementError
 
@@ -16,7 +16,7 @@ def descriptor(
     name: str, *, snapshot: RegistrySnapshot | None = None
 ) -> dict[str, Any]:
     """Inspect the same captured declaration used for implementation resolution."""
-    from liuxin_alpha_plugins.registry.packages import provider_snapshot
+    from LiuXin_alpha_plugins.registry.packages import provider_snapshot
 
     try:
         item = (snapshot if snapshot is not None else provider_snapshot()).registration(

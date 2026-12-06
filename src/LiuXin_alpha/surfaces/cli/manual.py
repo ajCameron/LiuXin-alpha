@@ -8,7 +8,7 @@ from dataclasses import asdict
 
 def cmd_manual(args: argparse.Namespace) -> int:
     """Capture local documentation, then list, search or read it as text or JSON."""
-    from liuxin_alpha_plugins.registry import RegistrySnapshot
+    from LiuXin_alpha_plugins.registry import RegistrySnapshot
 
     from LiuXin_alpha.manual.catalog import ManualCatalog
     from LiuXin_alpha.surfaces.cli.extensions import capture_declarations

@@ -16,7 +16,7 @@ from LiuXin_alpha.metadata.providers.files import (
     open_confined,
     open_files,
 )
-from liuxin_alpha_plugins.providers.api import (
+from LiuXin_alpha_plugins.providers.api import (
     ExternalAssetDescriptor,
     MetadataClaim,
     ProviderRecordRef,
@@ -24,9 +24,9 @@ from liuxin_alpha_plugins.providers.api import (
     RecordRelation,
     SourceRecord,
 )
-from liuxin_alpha_plugins.providers.index import build_index
-from liuxin_alpha_plugins.providers.json_values import mapping, revision
-from liuxin_alpha_plugins.providers.plugin import ProviderPlugin
+from LiuXin_alpha_plugins.providers.index import build_index
+from LiuXin_alpha_plugins.providers.json_values import mapping, revision
+from LiuXin_alpha_plugins.providers.plugin import ProviderPlugin
 
 
 def _quiescent(root: Path) -> None:

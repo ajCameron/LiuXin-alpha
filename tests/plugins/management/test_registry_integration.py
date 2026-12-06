@@ -5,8 +5,8 @@ from importlib import metadata
 from types import SimpleNamespace
 
 import pytest
-from liuxin_alpha_plugins.registry import PluginRegistryError
-from liuxin_alpha_plugins.registry.packages import provider_snapshot
+from LiuXin_alpha_plugins.registry import PluginRegistryError
+from LiuXin_alpha_plugins.registry.packages import provider_snapshot
 
 from LiuXin_alpha.plugins.management.models import PluginManagementError
 from tests.plugins.management.test_core_cli import runtime
@@ -57,7 +57,7 @@ def test_invalid_descriptor_is_visible_and_cannot_resolve(manager, installed):
 
 
 def test_host_resolves_exact_snapshot_without_second_discovery(installed, monkeypatch):
-    from liuxin_alpha_plugins.providers.plugin import ProviderPlugin
+    from LiuXin_alpha_plugins.providers.plugin import ProviderPlugin
 
     from LiuXin_alpha.plugins.provider_host import load_provider_plugin
 

@@ -18,6 +18,7 @@ import pkgutil
 import sys
 
 assert importlib.util.find_spec("LiuXin_alpha") is None
+assert importlib.util.find_spec("liuxin_alpha_plugins") is None
 try:
     metadata.distribution("liuxin-alpha")
 except metadata.PackageNotFoundError:
@@ -25,13 +26,13 @@ except metadata.PackageNotFoundError:
 else:
     raise AssertionError("Application distribution leaked into standalone environment")
 
-import liuxin_alpha_plugins
-from liuxin_alpha_plugins.providers.plugin import ProviderPlugin
-from liuxin_alpha_plugins.registry import PluginRegistry
-from liuxin_alpha_plugins.registry.packages import discover_packages
-from liuxin_alpha_plugins.preferences.extensions import extension_declaration
+import LiuXin_alpha_plugins
+from LiuXin_alpha_plugins.providers.plugin import ProviderPlugin
+from LiuXin_alpha_plugins.registry import PluginRegistry
+from LiuXin_alpha_plugins.registry.packages import discover_packages
+from LiuXin_alpha_plugins.preferences.extensions import extension_declaration
 
-for module in pkgutil.walk_packages(liuxin_alpha_plugins.__path__, liuxin_alpha_plugins.__name__ + "."):
+for module in pkgutil.walk_packages(LiuXin_alpha_plugins.__path__, LiuXin_alpha_plugins.__name__ + "."):
     importlib.import_module(module.name)
 snapshot = PluginRegistry((discover_packages,)).refresh()
 assert not any(name.startswith("liuxin_provider_") or name == "liuxin_context_example.commands" for name in sys.modules)

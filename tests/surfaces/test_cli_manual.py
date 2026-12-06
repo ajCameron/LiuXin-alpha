@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from liuxin_alpha_plugins.registry import RegistrySnapshot
+from LiuXin_alpha_plugins.registry import RegistrySnapshot
 
 from LiuXin_alpha.surfaces.cli import app, completion, extensions
 from tests.plugins.test_manual import installed_manual

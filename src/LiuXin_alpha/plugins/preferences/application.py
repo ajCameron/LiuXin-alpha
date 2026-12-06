@@ -2,8 +2,8 @@
 
 from typing import Any
 
-from liuxin_alpha_plugins.preferences.models import PreferenceError, literal_copy
-from liuxin_alpha_plugins.preferences.schema import PreferenceDeclaration
+from LiuXin_alpha_plugins.preferences.models import PreferenceError, literal_copy
+from LiuXin_alpha_plugins.preferences.schema import PreferenceDeclaration
 
 from LiuXin_alpha.plugins.management.models import plugin_id
 

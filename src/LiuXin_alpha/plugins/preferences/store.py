@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from typing import Any
 from uuid import uuid4
 
-from liuxin_alpha_plugins.preferences.models import (
+from LiuXin_alpha_plugins.preferences.models import (
     PreferenceError,
     PreferenceScope,
     literal_copy,

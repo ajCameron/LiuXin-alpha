@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
-from liuxin_alpha_plugins.providers.api import (
+from LiuXin_alpha_plugins.providers.api import (
     ExternalIdentifier,
     ProviderCursor,
     ProviderError,
@@ -36,7 +36,7 @@ def providers_start(runtime: CoreRuntime, command: CoreCommand) -> object:
     from pathlib import Path
     from uuid import UUID
 
-    from liuxin_alpha_plugins.providers.api import ProviderAssetRef
+    from LiuXin_alpha_plugins.providers.api import ProviderAssetRef
 
     from LiuXin_alpha.core.payloads import integer_value
     from LiuXin_alpha.core.program_services.payloads import (

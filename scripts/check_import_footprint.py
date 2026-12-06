@@ -91,12 +91,12 @@ IMPORT_BUDGETS = (
     *(
         ImportBudget(name, 0, forbidden_modules=("LiuXin_alpha",))
         for name in (
-            "liuxin_alpha_plugins.cli",
-            "liuxin_alpha_plugins.preferences",
-            "liuxin_alpha_plugins.registry",
-            "liuxin_alpha_plugins.providers.api",
-            "liuxin_alpha_plugins.providers.plugin",
-            "liuxin_alpha_plugins.providers.remote",
+            "LiuXin_alpha_plugins.cli",
+            "LiuXin_alpha_plugins.preferences",
+            "LiuXin_alpha_plugins.registry",
+            "LiuXin_alpha_plugins.providers.api",
+            "LiuXin_alpha_plugins.providers.plugin",
+            "LiuXin_alpha_plugins.providers.remote",
         )
     ),
     ImportBudget(

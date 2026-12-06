@@ -16,7 +16,7 @@ from LiuXin_alpha.plugins.provider_host import (
     ProviderConfiguration,
     open_provider_plugins,
 )
-from liuxin_alpha_plugins.providers.registry import ProviderRegistry
+from LiuXin_alpha_plugins.providers.registry import ProviderRegistry
 
 
 def test_installed_distribution_factory(catalogue):

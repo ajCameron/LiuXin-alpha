@@ -8,13 +8,13 @@ from importlib import metadata
 from pathlib import Path
 from urllib.parse import unquote
 
-from liuxin_alpha_plugins.registry import (
+from LiuXin_alpha_plugins.registry import (
     PluginDescription,
     PluginRegistration,
     RegistrySnapshot,
 )
-from liuxin_alpha_plugins.registry.extensions import ExtensionPoint, bind_extensions
-from liuxin_alpha_plugins.registry.resources import PackageResources
+from LiuXin_alpha_plugins.registry.extensions import ExtensionPoint, bind_extensions
+from LiuXin_alpha_plugins.registry.resources import PackageResources
 
 CONTRACT = "liuxin.manual.topic.v1"
 ROOT_POINT = ExtensionPoint("liuxin.manual.topics", CONTRACT)

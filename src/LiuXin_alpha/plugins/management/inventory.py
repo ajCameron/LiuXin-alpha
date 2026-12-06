@@ -14,7 +14,7 @@ from .models import PluginDescription, plugin_id
 
 def providers() -> list[PluginDescription]:
     """Inspect the shared installed-package snapshot without loading code."""
-    from liuxin_alpha_plugins.registry.packages import provider_snapshot
+    from LiuXin_alpha_plugins.registry.packages import provider_snapshot
 
     return list(provider_snapshot().list())
 
@@ -92,7 +92,7 @@ def application() -> list[PluginDescription]:
         )
         for name, entry in entries.items()
     ]
-    from liuxin_alpha_plugins.availability import observations
+    from LiuXin_alpha_plugins.availability import observations
 
     evidence = observations()
     result = []
@@ -131,7 +131,7 @@ def application() -> list[PluginDescription]:
 
 def diagnostics() -> list[PluginDescription]:
     """Adapt passive registries; essential families remain diagnostic-only."""
-    from liuxin_alpha_plugins.availability import observations
+    from LiuXin_alpha_plugins.availability import observations
 
     from LiuXin_alpha.databases.database_driver_plugins.registry import (
         get_registered_database_driver_names,

@@ -11,7 +11,7 @@ Example:
 """
 
 
-from liuxin_alpha_plugins.availability import import_failed
+from LiuXin_alpha_plugins.availability import import_failed
 
 from LiuXin_alpha.utils.logging import default_log
 

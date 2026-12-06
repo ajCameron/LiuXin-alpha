@@ -12,7 +12,7 @@ from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from liuxin_alpha_plugins.preferences.schema import PreferenceDeclaration
+    from LiuXin_alpha_plugins.preferences.schema import PreferenceDeclaration
 
     from LiuXin_alpha.caches.api import CacheAPI, StorageCacheAPI
     from LiuXin_alpha.caches.field_metadata import FieldMetadata
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from LiuXin_alpha.utils.jobs.manager import JobManagerAPI
 
 
-from liuxin_alpha_plugins.providers.api import ProviderAPI
+from LiuXin_alpha_plugins.providers.api import ProviderAPI
 
 from LiuXin_alpha.configuration import (
     ConfigurationPaths,

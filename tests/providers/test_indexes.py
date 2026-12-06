@@ -4,7 +4,7 @@ import hashlib
 import os
 
 import pytest
-from liuxin_alpha_plugins.providers.api import (
+from LiuXin_alpha_plugins.providers.api import (
     ExternalIdentifier,
     MetadataClaim,
     ProviderCursorError,
@@ -12,8 +12,8 @@ from liuxin_alpha_plugins.providers.api import (
     ProviderUnavailable,
     SourceRecord,
 )
-from liuxin_alpha_plugins.providers.index import IndexedProvider, build_index
-from liuxin_alpha_plugins.providers.registry import ProviderRegistry
+from LiuXin_alpha_plugins.providers.index import IndexedProvider, build_index
+from LiuXin_alpha_plugins.providers.registry import ProviderRegistry
 
 from LiuXin_alpha.metadata.providers.files import (
     FileCollectionProvider,

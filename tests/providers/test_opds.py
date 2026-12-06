@@ -4,12 +4,12 @@ import json
 from dataclasses import replace
 
 import pytest
-from liuxin_alpha_plugins.providers.api import (
+from LiuXin_alpha_plugins.providers.api import (
     ProviderAssetNotFound,
     ProviderCursorError,
     ProviderUnavailable,
 )
-from liuxin_alpha_plugins.providers.registry import ProviderRegistry
+from LiuXin_alpha_plugins.providers.registry import ProviderRegistry
 
 from LiuXin_alpha.providers.opds import OPDSProvider
 

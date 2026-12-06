@@ -4,7 +4,7 @@ import json
 from contextlib import contextmanager
 
 import pytest
-from liuxin_alpha_plugins.providers.plugin import ProviderPlugin
+from LiuXin_alpha_plugins.providers.plugin import ProviderPlugin
 
 from LiuXin_alpha.core.factory import create_core
 from LiuXin_alpha.core.workflow_delivery import WorkflowHandler, publish
@@ -62,7 +62,7 @@ def test_host_rechecks_open_instance_policy_and_closes(manager, installed):
 def test_admitted_stream_finishes_after_disable(manager):
     from io import BytesIO
 
-    from liuxin_alpha_plugins.providers.api import (
+    from LiuXin_alpha_plugins.providers.api import (
         BaseProvider,
         ExternalAssetDescriptor,
         ProviderAssetRef,
@@ -71,7 +71,7 @@ def test_admitted_stream_finishes_after_disable(manager):
         ProviderDescription,
         ProviderRecordRef,
     )
-    from liuxin_alpha_plugins.providers.guarded import GuardedProvider
+    from LiuXin_alpha_plugins.providers.guarded import GuardedProvider
 
     closed = []
     asset = ExternalAssetDescriptor(
