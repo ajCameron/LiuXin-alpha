@@ -1,5 +1,10 @@
 # Plugin SDK development
 
+> **PRE-ALPHA — EXPERIMENTAL SOFTWARE**
+>
+> The SDK is not suitable for production use or irreplaceable data. Test
+> integrations in isolated environments with disposable copies.
+
 The shared authoring code lives in the sibling **LiuXin-alpha-plugins** repository,
 distributed as `liuxin-alpha-plugins`. Import it as `liuxin_alpha_plugins`.
 It requires Python 3.14 and has no application or third-party runtime dependency.
@@ -8,6 +13,13 @@ The SDK owns CLI context protocols, preference contracts and clients, the passiv
 registry, availability observations, Provider contracts and specifications, and
 reusable Provider helpers. LiuXin-alpha owns execution, persistence, management,
 installation, Core connections, and concrete built-in providers including OPDS.
+
+Version `0.1.0` is published and verified on
+[TestPyPI](https://test.pypi.org/project/liuxin-alpha-plugins/0.1.0/) only.
+Production PyPI publication is intentionally deferred while the SDK is pre-alpha.
+Keep using local SDK wheels for application development as described below.
+The SDK's [release guide](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/docs/releases.md)
+records the publication policy and verification process.
 
 ## Building both repositories
 

@@ -15,6 +15,9 @@ handoffs live in the [working-memory index](working-memory/index.md).
 
 LiuXin-alpha expects Python 3.14 or newer.
 
+The shared plugin SDK remains **pre-alpha** and is available on TestPyPI only.
+Production PyPI publication is deferred, so local setup uses its source checkout.
+
 Keep the `LiuXin-alpha-plugins` SDK checkout beside this repository. Build its
 local wheel first, then create the development environment:
 

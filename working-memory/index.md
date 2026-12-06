@@ -1,5 +1,13 @@
 # Working Memory Index
 
+Plugin SDK TestPyPI release, **2026-12-06**: see
+[`plugin-sdk-pypi-release-2026-12-06.md`](plugin-sdk-pypi-release-2026-12-06.md)
+for pre-alpha warnings, artifact verification and the publication decision.
+TestPyPI 0.1.0 passed all 154 SDK tests, eight host compatibility tests and
+standalone plugin checks. **Production PyPI publication is explicitly deferred
+by the maintainer; do not retry it without a new decision.** Local SDK wheels
+remain the application setup route. This is separate from the earlier extraction.
+
 Plugin SDK extraction, **2026-12-06**: see
 [`plugin-sdk-extraction-2026-12-06.md`](plugin-sdk-extraction-2026-12-06.md) for
 the independent SDK repository, compatibility imports, coordinated wheel builds,
