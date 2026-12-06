@@ -973,3 +973,58 @@ def test_calibre_library_books_take_their_metadata_from_metadata_opf(
         assert connection.execute(
             "SELECT COUNT(*) FROM comments WHERE comment = 'A historical romance.'"
         ).fetchone() == (1,)
+
+
+def test_a_malformed_identifier_does_not_stop_the_work_check(tmp_path: Path) -> None:
+    """
+    A bad ISBN is left out of the Work check, so the book is still checked for duplicates.
+
+    The matcher used to raise on the malformed value, flagging the book
+    ``match_error`` and skipping the check. A copy of a catalogued book with a
+    bad ISBN must still be found as a possible duplicate.
+
+    Example:
+        python -m pytest -q tests/ingest/test_embedded_metadata_apply.py
+
+
+    :param tmp_path: Pytest temporary folder.
+    :return: None.
+    """
+    first = tmp_path / "books" / "first"
+    first.mkdir(parents=True)
+    (first / "frankenstein.epub").write_bytes(
+        epub_bytes("Frankenstein", ["Mary Shelley"])
+    )
+    database = str(tmp_path / "library.sqlite")
+    with _open(database, create=True) as lifecycle:
+        lifecycle.library.register_unmanaged_disk(
+            disk_path=str(tmp_path / "books"),
+            store_name="shelf",
+            follow_symlinks=False,
+            attach_store_links=True,
+            refresh_storage_manager=False,
+        )
+    _apply(database, _plan(database, tmp_path / "first.json"))
+    second = tmp_path / "books" / "second"
+    second.mkdir()
+    (second / "frankenstein-copy.epub").write_bytes(
+        epub_bytes(
+            "Frankenstein", ["Mary Shelley"], identifiers=[("ISBN", "123")]
+        )
+    )
+    with _open(database) as lifecycle:
+        lifecycle.library.register_unmanaged_disk(
+            disk_path=str(tmp_path / "books"),
+            store_name="shelf",
+            follow_symlinks=False,
+            attach_store_links=True,
+            refresh_storage_manager=False,
+        )
+
+    plan = _plan(database, tmp_path / "second.json")
+
+    book = _book(plan, "Frankenstein")
+    assert book["work_check"]["decision"] != "error"
+    assert "match_error" not in book["flags"]
+    assert "possible_duplicate_in_catalogue" in book["flags"]
+    assert "identifiers_not_stored" in book["flags"]

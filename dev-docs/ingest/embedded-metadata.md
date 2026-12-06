@@ -146,6 +146,9 @@ missing or wrong.
   authors are dropped; a book left with none is flagged `no_authors`.
 - **Identifiers.** Record identifiers (`uri`, `uuid`, `calibre`) say which file
   or record this was, not which Work. They are not offered to the Work matcher.
+  Nor is an identifier whose value is malformed, such as an ISBN with a bad
+  checksum: the matcher would raise and the book would go unchecked (fixed
+  2026-12-06).
   - A Manifestation holds only some schemes: ISBNs, `asin`, `uuid`,
     `calibre_uuid`, `oclc`, `handle` and `local-call`. The values are checked too
     (an ISBN's checksum, for example).
