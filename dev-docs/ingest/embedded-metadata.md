@@ -94,6 +94,11 @@ The stream's loop is in the terminal command,
    - A stream that can't seek is copied to a temporary file first.
    - Files over the size limit (512 MiB by default) are not read.
    - A failure is recorded against its file and never stops the run.
+   - An OPF whose spine names no manifest item holds metadata only, like
+     calibre's `metadata.opf` beside each book in a library folder. It describes
+     the book beside it and is not a format of it, so it is skipped and counted
+     as `metadata_sidecar`. An OPF with a spine (an unpacked OEB or EPUB) is
+     still read as a book (added 2026-12-06).
    - Readers are forgiving, so a cut-off file can still yield metadata. A cheap
      structural check then looks for damage: a ZIP-based format's central
      directory and member bounds, a PDF's `%%EOF` marker, a MOBI/AZW/PDB record

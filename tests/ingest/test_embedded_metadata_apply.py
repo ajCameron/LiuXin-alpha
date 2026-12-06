@@ -758,3 +758,71 @@ def test_damaged_files_are_flagged_but_still_planned(tmp_path: Path) -> None:
     intact = _book(plan, "Valperga")
     assert "file_damaged" not in intact["flags"]
     assert intact["formats"][0]["damage"] is None
+
+
+def test_calibre_metadata_opf_is_a_sidecar_not_a_format(tmp_path: Path) -> None:
+    """
+    Calibre's ``metadata.opf`` is skipped as a sidecar; an OPF with a spine is still a book.
+
+    In a calibre library folder the OPF describes the EPUB beside it. It used
+    to be planned as an ``opf`` format of that book, or as a book of its own
+    when its metadata differed from the EPUB's.
+
+    Example:
+        python -m pytest -q tests/ingest/test_embedded_metadata_apply.py
+
+
+    :param tmp_path: Pytest temporary folder.
+    :return: None.
+    """
+    library = tmp_path / "books" / "Mary Shelley" / "Valperga (1)"
+    library.mkdir(parents=True)
+    (library / "Valperga - Mary Shelley.epub").write_bytes(
+        epub_bytes("Valperga", ["Mary Shelley"])
+    )
+    (library / "cover.jpg").write_bytes(b"\xff\xd8\xff\xe0 not really a jpeg")
+    (library / "metadata.opf").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<package version="2.0" xmlns="http://www.idpf.org/2007/opf"'
+        ' xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        "<metadata><dc:title>Valperga: or, the Life of Castruccio</dc:title>"
+        "<dc:creator>Mary Wollstonecraft Shelley</dc:creator></metadata>"
+        '<guide><reference type="cover" href="cover.jpg"/></guide></package>',
+        encoding="utf-8",
+    )
+    unpacked = tmp_path / "books" / "unpacked"
+    unpacked.mkdir()
+    (unpacked / "chapter.xhtml").write_text(
+        "<html xmlns='http://www.w3.org/1999/xhtml'><body><p>Hi</p></body></html>"
+    )
+    (unpacked / "content.opf").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<package version="2.0" xmlns="http://www.idpf.org/2007/opf"'
+        ' xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        "<metadata><dc:title>Mathilda</dc:title><dc:creator>Mary Shelley</dc:creator>"
+        "</metadata><manifest>"
+        '<item id="c1" href="chapter.xhtml" media-type="application/xhtml+xml"/>'
+        '</manifest><spine><itemref idref="c1"/></spine></package>',
+        encoding="utf-8",
+    )
+    database = str(tmp_path / "library.sqlite")
+    with _open(database, create=True) as lifecycle:
+        lifecycle.library.register_unmanaged_disk(
+            disk_path=str(tmp_path / "books"),
+            store_name="shelf",
+            follow_symlinks=False,
+            attach_store_links=True,
+            refresh_storage_manager=False,
+            # Mixed ingest registers every file; sync store's defaults leave out OPFs.
+            ebook_extensions=("epub", "opf", "xhtml", "jpg"),
+        )
+
+    plan = _plan(database, tmp_path / "plan.json")
+
+    assert plan["summary"]["files_skipped"].get("metadata_sidecar") == 1
+    titles = sorted(book["title"] for book in plan["books"])
+    assert titles == ["Mathilda", "Valperga"]
+    valperga = _book(plan, "Valperga")
+    assert [f["file"]["extension"] for f in valperga["formats"]] == ["epub"]
+    mathilda = _book(plan, "Mathilda")
+    assert [f["file"]["extension"] for f in mathilda["formats"]] == ["opf"]

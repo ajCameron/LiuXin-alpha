@@ -190,6 +190,24 @@ class FileFacts:
 
 
 @dataclass(frozen=True, slots=True)
+class FileSkip:
+    """
+    Record a file that was opened but turned out not to be a book format.
+
+    Example:
+        >>> FileSkip(IngestFile(1, "metadata.opf", "opf"), "metadata_sidecar").reason
+        'metadata_sidecar'
+
+
+    :ivar file: The file that was skipped.
+    :ivar reason: Why, counted with the plan's other skip reasons.
+    """
+
+    file: IngestFile
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
 class FileFailure:
     """
     Record why one file produced no facts.

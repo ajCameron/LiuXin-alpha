@@ -18,7 +18,11 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-from LiuXin_alpha.ingest.embedded_metadata.models import FileFacts, MetadataIngestPlan
+from LiuXin_alpha.ingest.embedded_metadata.models import (
+    FileFacts,
+    FileSkip,
+    MetadataIngestPlan,
+)
 from LiuXin_alpha.ingest.embedded_metadata.planning import plan_books
 from LiuXin_alpha.ingest.embedded_metadata.reading import (
     DEFAULT_MAX_BYTES,
@@ -118,6 +122,8 @@ def plan_store_metadata(
             )
             if isinstance(outcome, FileFacts):
                 facts.append(outcome)
+            elif isinstance(outcome, FileSkip):
+                plan.skipped[outcome.reason] = plan.skipped.get(outcome.reason, 0) + 1
             else:
                 plan.failures.append(outcome)
             if progress is not None:

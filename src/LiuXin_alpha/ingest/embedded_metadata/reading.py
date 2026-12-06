@@ -30,7 +30,12 @@ from LiuXin_alpha.ingest.embedded_metadata.models import (
     FLAG_UNDEFINED_DATE,
     FileFacts,
     FileFailure,
+    FileSkip,
     IngestFile,
+)
+from LiuXin_alpha.ingest.embedded_metadata.sidecars import (
+    REASON_METADATA_SIDECAR,
+    is_metadata_sidecar,
 )
 
 DEFAULT_MAX_BYTES = 512 * 1024 * 1024
@@ -176,7 +181,7 @@ def read_file(
     reader: MetadataReader,
     max_bytes: int = DEFAULT_MAX_BYTES,
     today: date | None = None,
-) -> FileFacts | FileFailure:
+) -> FileFacts | FileFailure | FileSkip:
     """
     Read one file's embedded metadata through its Store and normalise it.
 
@@ -184,7 +189,9 @@ def read_file(
     cannot seek are copied to a temporary file first, still within the limit.
     Any exception from opening or reading becomes a failure for this file only.
     A file whose container structure looks cut off or broken still yields its
-    facts, with ``damage`` set and the ``file_damaged`` note.
+    facts, with ``damage`` set and the ``file_damaged`` note. An OPF that holds
+    metadata only, such as calibre's ``metadata.opf``, is skipped as a
+    ``metadata_sidecar``: it describes a book, it isn't a format of one.
 
     Example:
         >>> import io
@@ -199,7 +206,8 @@ def read_file(
     :param reader: Metadata reader called as ``reader(stream, force_type=extension)``.
     :param max_bytes: Largest file to read.
     :param today: Date used to spot dates whose month and day were filled in; defaults to today.
-    :return: Normalised facts, or the failure that stopped this file.
+    :return: Normalised facts, a skip for a metadata sidecar, or the failure
+        that stopped this file.
     """
     if file.size_bytes is not None and file.size_bytes > max_bytes:
         return FileFailure(
@@ -211,6 +219,8 @@ def read_file(
         return FileFailure(file, "open", _describe(exc))
     try:
         with source, _seekable(source, max_bytes) as stream:
+            if file.extension == "opf" and is_metadata_sidecar(stream):
+                return FileSkip(file, REASON_METADATA_SIDECAR)
             metadata = reader(stream, force_type=file.extension)
             damage = check_integrity(stream, file.extension)
     except _TooLargeError as exc:
