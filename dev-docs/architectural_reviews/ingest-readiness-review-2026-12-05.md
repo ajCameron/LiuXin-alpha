@@ -4,7 +4,9 @@ Status (updated 2026-12-06; see the [IR01–IR03 follow-up](#follow-up-2026-12-0
 
 - **IR01–IR03 resolved** on branch `ingest-trial-fixes-20261205`, stacked on this review. CI green; not merged.
 - **IR06 resolved** on branch `ingest-irritants-20261206`, stacked on that branch. Validated locally; not merged.
-- **IR04 resolved** on branch `ingest-opf-sidecars-20261206`, stacked on the IR06 branch: calibre's `metadata.opf` is skipped as a sidecar. Validated locally; not merged. Using the sidecar as the book's metadata source is a separate, open question (see the [IR04 follow-up](#follow-up-2026-12-06-ir04)).
+- **IR04 resolved** on branch `ingest-opf-sidecars-20261206`, stacked on the IR06 branch. Validated locally; not merged.
+  - Calibre's `metadata.opf` is no longer a format.
+  - In a recognised calibre library, it supplies its folder's book-level values (decided 2026-12-06; see the [IR04 follow-up](#follow-up-2026-12-06-ir04)).
 - **Once merged:** trials can grow past a few thousand files. Mixed ingest's cost per file no longer grows with the catalogue, and the IR01 and IR02 workarounds below are no longer needed.
 - **Still open:** IR05, and IR07, found while fixing IR01.
 
@@ -342,14 +344,43 @@ The parse is bounded and safe: no entities, no network, 2 MiB at most. Anything 
 
 **Note.** `sync store`'s default extensions don't include `opf`, so this only arose through mixed ingest, which registers every file.
 
-**Open question, not decided here: use the sidecar's metadata?** In a calibre library, `metadata.opf` is calibre's record of the book. It is usually better curated than the metadata embedded in the files, which calibre doesn't rewrite on every edit. In the trial fixture they disagree: the EPUB says "Twenty Thousand Leagues Under the Seas" and the sidecar says "Minimal Fixture" by Ada Example.
-
-The options are:
-1. ignore sidecars (this branch);
+**Decision, 2026-12-06: prefer calibre's sidecar.** Three options were considered:
+1. ignore sidecars;
 2. prefer the sidecar's metadata for the folder's book, keeping the embedded values for review;
 3. record the sidecar as a second, lower-precedence source.
 
-`cover.jpg` beside it has the same open question, and also waits on a cover write path.
+The owner chose option 2 for calibre libraries, and asked for them to be detected automatically. Implemented on the same branch:
+
+- **Detection** ([`sidecars.py`](../../src/LiuXin_alpha/ingest/embedded_metadata/sidecars.py)):
+  - an OPF is classed as a book, a sidecar, or a sidecar with calibre markers (namespace, `calibre:` meta, `calibre` identifier);
+  - a `metadata.opf` sidecar is calibre's when it is inside a folder tree whose root holds `metadata.db`, or when it carries those markers;
+  - other sidecars are still skipped.
+- **Planning:**
+  - a calibre sidecar is read with the OPF reader, with the role `metadata_source`;
+  - its folder becomes one book with all its formats, whatever their embedded titles;
+  - book-level values (names, date, description, the Work check) come from the source, and each format keeps its embedded values;
+  - the plan records the source as `metadata_source`;
+  - flags: `metadata_from_sidecar` on every such book, and `embedded_metadata_differs` when a format's title or authors disagree with it;
+  - a source with no readable format in its folder is skipped as `metadata_sidecar`.
+- **Apply:**
+  - the Work's title, sort strings and description come from the source;
+  - its date goes on every Manifestation;
+  - its identifiers join each format's own, under the IR01 rules;
+  - its unstorable identifiers are reported once.
+- **Not stored yet:** `cover.jpg`, which still waits on a cover write path.
+
+**Evidence for the decision:**
+- **Trial corpus:** 22 books, all created on apply.
+  - The `01_minimal` book is now "Minimal Fixture" by Ada Example, from its sidecar, flagged `embedded_metadata_differs` because the EPUB inside says "Twenty Thousand Leagues…".
+  - The `04_unicode_chaos` sidecar, which has no book beside it, is skipped.
+- **Test:** `test_calibre_library_books_take_their_metadata_from_metadata_opf` covers:
+  - a library root with `metadata.db`, and a book folder with two EPUBs whose embedded titles disagree;
+  - a sidecar that supplies the title, author, date, publisher, description, tags, an ISBN and a Goodreads ID;
+  - an orphan sidecar;
+  - a copied-out folder whose sidecar is recognised by calibre markers.
+
+  The test checks the plan, the Work title, both Manifestations' 1823 year, the ISBN on both, the description, and the Goodreads ID under `not_stored`. It fails when calibre sidecars are treated as plain ones.
+- **Suite:** `tests/ingest` gave 168 passed.
 
 ## Notes for trials
 
