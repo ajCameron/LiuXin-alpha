@@ -19,6 +19,7 @@ from typing import Any
 from uuid import UUID
 
 from LiuXin_alpha.ingest.embedded_metadata.models import (
+    ROLE_METADATA_SOURCE,
     FileFacts,
     FileSkip,
     MetadataIngestPlan,
@@ -28,6 +29,10 @@ from LiuXin_alpha.ingest.embedded_metadata.reading import (
     DEFAULT_MAX_BYTES,
     read_file,
     select_files,
+)
+from LiuXin_alpha.ingest.embedded_metadata.sidecars import (
+    REASON_METADATA_SIDECAR,
+    calibre_library_roots,
 )
 from LiuXin_alpha.ingest.embedded_metadata.store_files import store_file_rows
 
@@ -97,7 +102,10 @@ def plan_store_metadata(
     store_row = _store_row(database, store_id)
     store_ref = UUID(str(store_row["store_uuid"]))
     store = library.get_store(store_ref)
-    rows = store_file_rows(database, library.storage, store_ref)
+    rows = list(store_file_rows(database, library.storage, store_ref))
+    calibre_roots = calibre_library_roots(
+        str(row.get("file_storage_key") or "") for row in rows
+    )
     files, skipped = select_files(
         rows,
         readable=set(known_metadata_file_types()),
@@ -118,7 +126,11 @@ def plan_store_metadata(
     ):
         for position, file in enumerate(files, start=1):
             outcome = read_file(
-                store.open_file, file, reader=get_metadata, max_bytes=max_bytes
+                store.open_file,
+                file,
+                reader=get_metadata,
+                max_bytes=max_bytes,
+                calibre_roots=calibre_roots,
             )
             if isinstance(outcome, FileFacts):
                 facts.append(outcome)
@@ -128,9 +140,43 @@ def plan_store_metadata(
                 plan.failures.append(outcome)
             if progress is not None:
                 progress(position, len(files))
+    facts = _without_orphan_sources(facts, plan.skipped)
     plan.files_read = len(facts)
     plan.books = plan_books(catalog, facts, start=first_index)
     return plan
+
+
+def _without_orphan_sources(
+    facts: list[FileFacts], skipped: dict[str, int]
+) -> list[FileFacts]:
+    """
+    Drop metadata sources whose folder has no book file read, counting them as skipped.
+
+    A calibre ``metadata.opf`` describes the book beside it; with no readable
+    format in its folder there is nothing to describe.
+
+    Example:
+        >>> from LiuXin_alpha.ingest.embedded_metadata.models import IngestFile
+        >>> skipped = {}
+        >>> source = FileFacts(IngestFile(1, "a/metadata.opf", "opf"), title="A", role="metadata_source")
+        >>> _without_orphan_sources([source], skipped), skipped
+        ([], {'metadata_sidecar': 1})
+
+
+    :param facts: Facts read in this run.
+    :param skipped: The plan's skip counts, updated in place.
+    :return: The facts without orphaned metadata sources.
+    """
+    folders = {item.file.folder for item in facts if item.role != ROLE_METADATA_SOURCE}
+    kept = []
+    for item in facts:
+        if item.role == ROLE_METADATA_SOURCE and item.file.folder not in folders:
+            skipped[REASON_METADATA_SIDECAR] = (
+                skipped.get(REASON_METADATA_SIDECAR, 0) + 1
+            )
+            continue
+        kept.append(item)
+    return kept
 
 
 def write_plan(plan: MetadataIngestPlan, path: Path) -> Path:

@@ -28,14 +28,19 @@ from LiuXin_alpha.ingest.embedded_metadata.models import (
     FLAG_PARTIAL_DATE,
     FLAG_TITLE_FROM_FILENAME,
     FLAG_UNDEFINED_DATE,
+    ROLE_METADATA_SOURCE,
     FileFacts,
     FileFailure,
     FileSkip,
     IngestFile,
 )
 from LiuXin_alpha.ingest.embedded_metadata.sidecars import (
+    CALIBRE_SIDECAR_NAME,
+    OPF_BOOK,
+    OPF_CALIBRE_SIDECAR,
     REASON_METADATA_SIDECAR,
-    is_metadata_sidecar,
+    classify_opf,
+    in_calibre_library,
 )
 
 DEFAULT_MAX_BYTES = 512 * 1024 * 1024
@@ -181,6 +186,7 @@ def read_file(
     reader: MetadataReader,
     max_bytes: int = DEFAULT_MAX_BYTES,
     today: date | None = None,
+    calibre_roots: Collection[str] = (),
 ) -> FileFacts | FileFailure | FileSkip:
     """
     Read one file's embedded metadata through its Store and normalise it.
@@ -190,8 +196,10 @@ def read_file(
     Any exception from opening or reading becomes a failure for this file only.
     A file whose container structure looks cut off or broken still yields its
     facts, with ``damage`` set and the ``file_damaged`` note. An OPF that holds
-    metadata only, such as calibre's ``metadata.opf``, is skipped as a
-    ``metadata_sidecar``: it describes a book, it isn't a format of one.
+    metadata only describes a book rather than being a format of one. Calibre's
+    ``metadata.opf`` (inside a calibre library, or carrying calibre's markers)
+    is read with the role ``metadata_source``; any other is skipped as a
+    ``metadata_sidecar``.
 
     Example:
         >>> import io
@@ -206,6 +214,7 @@ def read_file(
     :param reader: Metadata reader called as ``reader(stream, force_type=extension)``.
     :param max_bytes: Largest file to read.
     :param today: Date used to spot dates whose month and day were filled in; defaults to today.
+    :param calibre_roots: Folders holding calibre's ``metadata.db`` in this Store.
     :return: Normalised facts, a skip for a metadata sidecar, or the failure
         that stopped this file.
     """
@@ -219,8 +228,13 @@ def read_file(
         return FileFailure(file, "open", _describe(exc))
     try:
         with source, _seekable(source, max_bytes) as stream:
-            if file.extension == "opf" and is_metadata_sidecar(stream):
-                return FileSkip(file, REASON_METADATA_SIDECAR)
+            role = None
+            if file.extension == "opf":
+                kind = classify_opf(stream)
+                if kind != OPF_BOOK:
+                    if not _calibre_sidecar(file, kind, calibre_roots):
+                        return FileSkip(file, REASON_METADATA_SIDECAR)
+                    role = ROLE_METADATA_SOURCE
             metadata = reader(stream, force_type=file.extension)
             damage = check_integrity(stream, file.extension)
     except _TooLargeError as exc:
@@ -228,10 +242,38 @@ def read_file(
     except Exception as exc:  # Readers raise many unrelated error types.
         return FileFailure(file, "read", _describe(exc))
     facts = normalise(metadata, file, today=today)
+    if role is not None:
+        facts = replace(facts, role=role)
     if damage is None:
         return facts
     # Readers are forgiving, so a cut-off file can still yield metadata.
     return replace(facts, damage=damage, notes=(*facts.notes, FLAG_FILE_DAMAGED))
+
+
+def _calibre_sidecar(
+    file: IngestFile, kind: str, calibre_roots: Collection[str]
+) -> bool:
+    """
+    Report whether a sidecar OPF is calibre's record of the book in its folder.
+
+    It must be named ``metadata.opf``, and either lie inside a calibre library
+    or carry calibre's markers.
+
+    Example:
+        >>> _calibre_sidecar(IngestFile(1, "lib/A/B (1)/metadata.opf", "opf"), "sidecar", {"lib"})
+        True
+        >>> _calibre_sidecar(IngestFile(1, "notes/metadata.opf", "opf"), "sidecar", set())
+        False
+
+
+    :param file: The sidecar.
+    :param kind: Its classification from :func:`classify_opf`.
+    :param calibre_roots: Calibre library roots in this Store.
+    :return: Whether to use it as its folder's metadata source.
+    """
+    if file.storage_key.rpartition("/")[2] != CALIBRE_SIDECAR_NAME:
+        return False
+    return kind == OPF_CALIBRE_SIDECAR or in_calibre_library(file.folder, calibre_roots)
 
 
 def normalise(

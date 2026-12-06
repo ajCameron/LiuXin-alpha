@@ -94,11 +94,12 @@ The stream's loop is in the terminal command,
    - A stream that can't seek is copied to a temporary file first.
    - Files over the size limit (512 MiB by default) are not read.
    - A failure is recorded against its file and never stops the run.
-   - An OPF whose spine names no manifest item holds metadata only, like
-     calibre's `metadata.opf` beside each book in a library folder. It describes
-     the book beside it and is not a format of it, so it is skipped and counted
-     as `metadata_sidecar`. An OPF with a spine (an unpacked OEB or EPUB) is
-     still read as a book (added 2026-12-06).
+   - An OPF whose spine names no manifest item holds metadata only: it
+     describes the book beside it rather than being a format of it. An OPF with
+     a spine (an unpacked OEB or EPUB) is still read as a book.
+   - Calibre's `metadata.opf` is used as its folder's **metadata source** (see
+     [Calibre libraries](#calibre-libraries)). Any other metadata-only OPF is
+     skipped and counted as `metadata_sidecar` (added 2026-12-06).
    - Readers are forgiving, so a cut-off file can still yield metadata. A cheap
      structural check then looks for damage: a ZIP-based format's central
      directory and member bounds, a PDF's `%%EOF` marker, a MOBI/AZW/PDB record
@@ -110,7 +111,8 @@ The stream's loop is in the terminal command,
    - Tags already in the catalogue are passed to the readers, for keyword splitting.
 3. **Normalise.** Apply the agreed boundary rules (see below).
 4. **Group.** Files in the same folder with the same title, authors and languages
-   are formats of one book. Languages compare by the catalogue row they resolve
+   are formats of one book. In a calibre book folder every file is a format of
+   the one book, whatever its embedded metadata says. Languages compare by the catalogue row they resolve
    to, so `en` and `eng` agree. The richest format comes first: EPUB, then AZW3,
    MOBI and so on. It supplies the book-level values.
 5. **Match.** Use Catalog's read-only matchers: the Work matcher for the book,
@@ -165,6 +167,41 @@ Other flags:
   can't hold (see the rules above).
 - `file_damaged`: one of the book's files looks cut off or broken (see Read
   above); its format's `damage` says why.
+- `metadata_from_sidecar`: the book-level values come from calibre's
+  `metadata.opf`, not from the files.
+- `embedded_metadata_differs`: a format's own title or authors differ from the
+  `metadata.opf` beside it.
+
+## Calibre libraries
+
+Calibre keeps each book in a folder of its own, `Author/Title (id)`, with the
+book's files, a `cover.jpg` and a `metadata.opf`. That OPF is calibre's record of
+the book: what its owner curated, and usually better than the metadata embedded
+in the files, which calibre doesn't rewrite on every edit. So for these folders
+ingest follows calibre: the folder is one book, and `metadata.opf` supplies its
+values (added 2026-12-06).
+
+- **Recognising one.**
+  - A `metadata.opf` with no spine entries is calibre's when it lies inside a
+    folder tree whose root holds calibre's `metadata.db`.
+  - A book folder copied out of a library still counts if its `metadata.opf`
+    carries calibre's markers: its namespace, a `calibre:` meta entry such as
+    `calibre:timestamp`, or a `calibre` identifier.
+  - Mixed ingest registers every file, so both `metadata.db` and `metadata.opf`
+    are in the Store. `sync store`'s default extensions leave them out.
+- **Planning.**
+  - The book's title, authors, languages, tags, series, publisher, date and
+    description come from `metadata.opf`, and so does the Work check.
+  - Each format keeps its own embedded values in the plan, for review.
+  - The plan records the sidecar as the book's `metadata_source`.
+- **Applying.**
+  - The Work and the description come from the source.
+  - Its date goes on every format's Manifestation.
+  - Its identifiers are added to each format's own, under the same identifier
+    rules as any other.
+- **A `metadata.opf` with no book file beside it** has nothing to describe. It is
+  skipped as `metadata_sidecar`.
+- **`cover.jpg` is not stored yet:** there is no write path for cover images.
 
 ## Known limits
 
