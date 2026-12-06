@@ -267,6 +267,12 @@ The stable process exit contract is:
 | 130 | Graceful cancellation requested with SIGINT |
 | 143 | Graceful cancellation requested with SIGTERM |
 
+When ingest runs behind a read-only source mount, the launcher adds one stderr
+line saying what a non-zero status means. Exit 1 points to the report and
+`liuxin ingest runs issues`. Exit 2 is the only one that says no writable
+fallback was run, because ingest never started. 130 and 143 point to
+`liuxin ingest runs resume`.
+
 Each JSONL line has stable top-level event-log fields (`id`, `ts`, `level`,
 `level_name`, `message`) and a `context` object. The LiuXin event name is
 `context.event`; workflow fields are under `context.details`. Useful first

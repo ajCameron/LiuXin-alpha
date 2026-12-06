@@ -20,6 +20,13 @@ from LiuXin_alpha.ingest.source_mount import (
     SourceMountError,
     mount_namespace_id,
 )
+from LiuXin_alpha.surfaces.cli.storage_commands.constants import (
+    EXIT_INTERRUPTED,
+    EXIT_ISSUES,
+    EXIT_OK,
+    EXIT_TERMINATED,
+    EXIT_USAGE,
+)
 
 
 def launch_mounted_ingest(args: argparse.Namespace) -> int:
@@ -88,15 +95,56 @@ def _wait_worker(process: subprocess.Popen[bytes], payload: bytes) -> int:
         process.communicate(payload)
         code = process.returncode
         assert code is not None
-        if code != 0:
-            print(
-                "Read-only ingest exited unsuccessfully; no writable fallback was run.",
-                file=sys.stderr,
-            )
-        return code if code >= 0 else 128 - code
+        status = code if code >= 0 else 128 - code
+        note = _exit_note(status)
+        if note:
+            print(note, file=sys.stderr)
+        return status
     finally:
         for number, handler in previous.items():
             signal.signal(number, handler)
         if process.poll() is None:
             os.killpg(process.pid, signal.SIGKILL)
             process.wait()
+
+
+def _exit_note(status: int) -> str | None:
+    """
+    Explain a worker exit status in one line, or return None for success.
+
+    Exit 1 also means a run that completed with issues, so it isn't reported
+    as a failure; "no writable fallback" matters only when the worker never
+    started ingest.
+
+    Example:
+        >>> _exit_note(0) is None
+        True
+        >>> _exit_note(130).startswith("Read-only ingest was cancelled")
+        True
+
+
+    :param status: Worker exit status, signals already mapped to 128 + number.
+    :return: The note to print on stderr, or None.
+    """
+    if status == EXIT_OK:
+        return None
+    if status == EXIT_ISSUES:
+        return (
+            "Read-only ingest ended with exit 1: it completed with issues, preflight "
+            "was not ready, or the run failed. The report and the run log say which; "
+            "`liuxin ingest runs issues RUN_UUID` lists a run's issues."
+        )
+    if status == EXIT_USAGE:
+        return (
+            "Read-only ingest did not run (exit 2): the configuration was refused or "
+            "the source could not be mounted read-only. No writable fallback was run."
+        )
+    if status in (EXIT_INTERRUPTED, EXIT_TERMINATED):
+        return (
+            f"Read-only ingest was cancelled (exit {status}). Work already recorded is "
+            "kept; `liuxin ingest runs resume RUN_UUID` continues the run."
+        )
+    return (
+        f"Read-only ingest worker ended with status {status}; "
+        "no writable fallback was run."
+    )
