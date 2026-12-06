@@ -1,10 +1,11 @@
 # Ingest readiness review — 2026-12-05
 
-Status (updated the same day; see the [follow-up](#follow-up-2026-12-05-fixes-for-ir01ir03)):
+Status (updated 2026-12-06; see the [IR01–IR03 follow-up](#follow-up-2026-12-05-fixes-for-ir01ir03) and the [IR06 follow-up](#follow-up-2026-12-06-ir06)):
 
-- **IR01–IR03 resolved** on branch `ingest-trial-fixes-20261205`, stacked on this review. Validated locally; not merged.
+- **IR01–IR03 resolved** on branch `ingest-trial-fixes-20261205`, stacked on this review. CI green; not merged.
+- **IR06 resolved** on branch `ingest-irritants-20261206`, stacked on that branch. Validated locally; not merged.
 - **Once merged:** trials can grow past a few thousand files. Mixed ingest's cost per file no longer grows with the catalogue, and the IR01 and IR02 workarounds below are no longer needed.
-- **Still open:** IR04–IR06, and IR07, found while fixing IR01.
+- **Still open:** IR04, IR05, and IR07, found while fixing IR01.
 
 As first written:
 
@@ -67,7 +68,7 @@ No Python 3.14 interpreter could be reached. Everything ran under 3.13, on a cop
 | IR03 | Mixed ingest scans every Asset for each file | Blocks archive scale | Resolved on branch, not merged |
 | IR04 | A calibre library's `metadata.opf` is planned as a book format | Wrong records | Open |
 | IR05 | Ebook files that are also ZIP containers are catalogued twice | Duplicate records | Open |
-| IR06 | Smaller trial irritants | Minor | Open |
+| IR06 | Smaller trial irritants | Minor | Resolved on branch, not merged (RAR extractor is environment) |
 | IR07 | A bad ISBN makes the dry run's Work check raise | Minor | Open (added in the follow-up) |
 
 ### IR01. Identifier schemes fail whole books
@@ -247,6 +248,77 @@ Validation ran under Python 3.13, with the view described in [Method](#method). 
 - Apply created all 24 books, with 2 identifiers reported under `not_stored`.
 - A second apply skipped all 24.
 - A stream over a ZIP Store added its 2 books.
+
+## Follow-up 2026-12-06: IR06
+
+Branch `ingest-irritants-20261206`, stacked on `ingest-trial-fixes-20261205`.
+
+### Damaged files are flagged
+
+The new [`embedded_metadata/integrity.py`](../../src/LiuXin_alpha/ingest/embedded_metadata/integrity.py) runs after the reader, on the stream it already has open. Its checks are cheap and structural:
+
+| Format | Check |
+| --- | --- |
+| ZIP-based (EPUB, KEPUB, DOCX, ODT, CBZ, HTMLZ, TXTZ, PMLZ, FBZ, ZIP) | The central directory must parse, and every member must lie inside the file |
+| PDF | An `%%EOF` marker in the last 2 KiB |
+| Palm database (MOBI, AZW, AZW3, AZW4, PRC, PDB) | The record table must be complete, and no record may start past the end |
+| Any format | Not empty |
+
+Damage is stored on the format as `damage`, and the book is flagged `file_damaged`. The check never fails a file, and the book is still planned.
+
+- **Trial corpus:** of its 59 files, exactly the 3 broken ones were flagged.
+- **Truncations:** the corpus's MOBI, AZW3, PDF, EPUB and DOCX cut to 50% and to 95% were all caught.
+- **The trial's own file:** `broken/truncated.epub` is now flagged with `ZIP container is damaged: File is not a zip file`.
+- **Limit:** nothing is decompressed, so damage inside an intact archive can pass.
+
+**Test:** `test_damaged_files_are_flagged_but_still_planned`. It fails without the check.
+
+### The read-only launcher explains its exit status
+
+[`ingest_mount.py`](../../src/LiuXin_alpha/surfaces/cli/storage_commands/ingest_mount.py) prints one note per status:
+
+| Exit | Note |
+| --- | --- |
+| 1 | Completed with issues, preflight not ready, or a failed run; points to the report and `liuxin ingest runs issues` |
+| 2 | Ingest never started, and no writable fallback was run |
+| 130, 143 | Cancelled; work already recorded is kept, and `liuxin ingest runs resume` continues |
+| Anything else | Reported with its code |
+
+A successful run prints nothing.
+
+**Test:** `test_launcher_explains_each_exit_status`.
+
+### The schema warnings: a correction and the causes
+
+**Correction.** The original finding said every command prints them. They are printed only when a schema is generated: `liuxin init`, any new catalogue (tests included), and a fresh PostgreSQL schema. Opening an existing catalogue, ingesting and the terminal print none.
+
+There were two causes in [`interlink_table_requests.toml`](../../src/LiuXin_alpha/databases/database_driver_plugins/SQL/database_generator_frbr/interlink_table_requests.toml):
+
+1. **A duplicated forbidden pair.** `(comments, human_agents)` was declared twice. The second entry was a copy-paste whose rationale named the "org agents sidecar". It is removed; the generator already kept the first.
+2. **Six link tables beside a direct FK, on purpose:**
+   - `expressions`–`languages`, with `translation` and `comments_in` types;
+   - `files`–`folders`;
+   - `files`–`stores`, with `primary` and `squashfs_designation` types;
+   - `folders`–`stores`;
+   - `images`–`items`, with `cover` and `contained_in` types;
+   - `languages`–`works`.
+
+   `allow_redundant_links` defaults to true, so these tables exist, and the warning fired on deliberate design every time. Entries can now declare `redundant_with_fk = true`, and the six do. The generator still warns about an undeclared duplicate, and now also about a declaration whose FK edge no longer exists.
+
+**Effect on the schema.** A new SQLite catalogue's 1,272 schema objects are byte-identical before and after. PostgreSQL reads only `interlinks`, ignores the new key, and is unaffected.
+
+**Tests:**
+- `test_shipped_schema_generates_without_warnings` fails on `main`'s TOML;
+- `test_redundant_with_fk_declaration_quiets_only_real_duplicates`.
+
+### Validation
+
+Under Python 3.13 with the view described in [Method](#method):
+
+| Check | Result |
+| --- | --- |
+| `tests/databases/test_frbr_*.py`, `tests/scripts/test_verify_wheel_install.py`, `tests/ingest` and `tests/surfaces/test_cli_ingest_mounts.py` | 376 passed, 19 skipped |
+| End-to-end rerun on a fresh system root | `init` printed no warnings; the exit-1 run printed the new note; the truncated EPUB was flagged |
 
 ## Notes for trials
 
