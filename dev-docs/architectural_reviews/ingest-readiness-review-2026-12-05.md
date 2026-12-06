@@ -4,8 +4,9 @@ Status (updated 2026-12-06; see the [IR01–IR03 follow-up](#follow-up-2026-12-0
 
 - **IR01–IR03 resolved** on branch `ingest-trial-fixes-20261205`, stacked on this review. CI green; not merged.
 - **IR06 resolved** on branch `ingest-irritants-20261206`, stacked on that branch. Validated locally; not merged.
+- **IR04 resolved** on branch `ingest-opf-sidecars-20261206`, stacked on the IR06 branch: calibre's `metadata.opf` is skipped as a sidecar. Validated locally; not merged. Using the sidecar as the book's metadata source is a separate, open question (see the [IR04 follow-up](#follow-up-2026-12-06-ir04)).
 - **Once merged:** trials can grow past a few thousand files. Mixed ingest's cost per file no longer grows with the catalogue, and the IR01 and IR02 workarounds below are no longer needed.
-- **Still open:** IR04, IR05, and IR07, found while fixing IR01.
+- **Still open:** IR05, and IR07, found while fixing IR01.
 
 As first written:
 
@@ -66,7 +67,7 @@ No Python 3.14 interpreter could be reached. Everything ran under 3.13, on a cop
 | IR01 | Most identifier schemes make the whole book fail at apply | Blocks real collections | Resolved on branch, not merged |
 | IR02 | Apply and stream need `--enable-storage-manager`, which nothing says | Blocks first use | Resolved on branch, not merged |
 | IR03 | Mixed ingest scans every Asset for each file | Blocks archive scale | Resolved on branch, not merged |
-| IR04 | A calibre library's `metadata.opf` is planned as a book format | Wrong records | Open |
+| IR04 | A calibre library's `metadata.opf` is planned as a book format | Wrong records | Resolved on branch, not merged |
 | IR05 | Ebook files that are also ZIP containers are catalogued twice | Duplicate records | Open |
 | IR06 | Smaller trial irritants | Minor | Resolved on branch, not merged (RAR extractor is environment) |
 | IR07 | A bad ISBN makes the dry run's Work check raise | Minor | Open (added in the follow-up) |
@@ -319,6 +320,36 @@ Under Python 3.13 with the view described in [Method](#method):
 | --- | --- |
 | `tests/databases/test_frbr_*.py`, `tests/scripts/test_verify_wheel_install.py`, `tests/ingest` and `tests/surfaces/test_cli_ingest_mounts.py` | 376 passed, 19 skipped |
 | End-to-end rerun on a fresh system root | `init` printed no warnings; the exit-1 run printed the new note; the truncated EPUB was flagged |
+
+## Follow-up 2026-12-06: IR04
+
+Branch `ingest-opf-sidecars-20261206`, stacked on `ingest-irritants-20261206`.
+
+**Fix.** [`embedded_metadata/sidecars.py`](../../src/LiuXin_alpha/ingest/embedded_metadata/sidecars.py) decides whether an OPF is a book or a description of one, by structure rather than file name:
+- An OPF is a book when its spine has at least one `itemref` naming a manifest item, as in an unpacked OEB or EPUB.
+- Calibre's `metadata.opf` has no spine entries, at most a cover `<guide>` reference, so it is a metadata sidecar.
+
+`read_file` checks each `.opf` before reading it. A sidecar becomes a `FileSkip`, counted in the plan's `files_skipped` as `metadata_sidecar`, and is never planned as a format or a book.
+
+The parse is bounded and safe: no entities, no network, 2 MiB at most. Anything that doesn't parse as a package document is left to the reader, as before.
+
+**Evidence.**
+- **Trial corpus:** the plan goes from 24 books to 22, with `metadata_sidecar: 2`.
+  - The `01_minimal` folder's EPUB is now planned alone, with no `opf` format.
+  - The `04_unicode_chaos` folder holds a `metadata.opf` and no book file, and no longer yields a phantom book.
+- **Test:** `test_calibre_metadata_opf_is_a_sidecar_not_a_format` covers a calibre folder (EPUB, `metadata.opf`, `cover.jpg`) beside an unpacked OEB whose OPF has a spine. It fails without the check.
+- **Suite:** `tests/ingest` gave 167 passed and 11 skipped.
+
+**Note.** `sync store`'s default extensions don't include `opf`, so this only arose through mixed ingest, which registers every file.
+
+**Open question, not decided here: use the sidecar's metadata?** In a calibre library, `metadata.opf` is calibre's record of the book. It is usually better curated than the metadata embedded in the files, which calibre doesn't rewrite on every edit. In the trial fixture they disagree: the EPUB says "Twenty Thousand Leagues Under the Seas" and the sidecar says "Minimal Fixture" by Ada Example.
+
+The options are:
+1. ignore sidecars (this branch);
+2. prefer the sidecar's metadata for the folder's book, keeping the embedded values for review;
+3. record the sidecar as a second, lower-precedence source.
+
+`cover.jpg` beside it has the same open question, and also waits on a cover write path.
 
 ## Notes for trials
 
