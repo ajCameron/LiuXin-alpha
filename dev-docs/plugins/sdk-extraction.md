@@ -93,3 +93,36 @@ README and authoring guide are the canonical shared API documentation.
 See [CLI execution contexts](cli-execution-context.md),
 [central registry](central-registry.md), and [package installation](package-installation.md)
 for application integration.
+
+## Draft coverage for the remaining families
+
+> **PRE-ALPHA — EXPERIMENTAL DESIGN DRAFTS.** These proposals are not suitable
+> for production use or irreplaceable data. `api.drafts` can change within 0.2.x
+> and does not imply that the application loads or executes the drafted contract.
+
+The SDK now has drafts for cache backends, inherited application/file/metadata/
+archive/conversion/UI hooks, fixed standardization selectors, native utility
+modules and retired/unavailable families. Its
+[draft coverage guide](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/docs/drafts.md)
+and packaged `api/drafts/coverage.json` distinguish 24 families and record their
+current status, source evidence, deliberate omissions and promotion requirements.
+
+Cache and utility registries remain active in their existing host implementations;
+these drafts add no automatic registration or compatibility re-exports. Missing
+device/catalogue implementations remain unavailable. Folder-store, generic ABC
+and database-trigger families remain retired. The device contract is a new
+inventory-only proposal; the folder-store bridge is a read/identity migration
+sketch with locations distinct from modern Store locations.
+
+From the SDK checkout, run:
+
+```sh
+python scripts/check_draft_coverage.py --host ../LiuXin-alpha
+```
+
+This audits public method call shapes against this source without
+importing the application. Its 30 source bindings check argument names, order,
+kinds, requiredness and property/static/classmethod distinctions. This is not
+runtime substitutability proof: annotations/default values, borrowed-resource
+semantics and documented adapter differences need host integration tests before
+promotion. Current application runtime behavior is unchanged.

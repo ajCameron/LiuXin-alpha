@@ -1,5 +1,11 @@
 # Working Memory Index
 
+Remaining plugin-family drafts, **2026-12-07**: see
+[`plugin-sdk-drafts-2026-12-07.md`](plugin-sdk-drafts-2026-12-07.md).
+SDK `d2f10b7` adds `api.drafts`, coverage for 24 families, source audits,
+standalone examples and explicit promotion gates. Drafts are not host support;
+retired/unavailable families remain inactive. Publication remains deferred.
+
 Public plugin authoring API, **2026-12-07**: see
 [`plugin-sdk-public-api-2026-12-07.md`](plugin-sdk-public-api-2026-12-07.md).
 SDK commit `425aef5` adds the domain APIs, independent examples and compatibility
