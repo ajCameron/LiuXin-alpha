@@ -10,8 +10,10 @@ schema versions when available.
 from copy import deepcopy
 from typing import Literal
 
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
+
 from LiuXin_alpha.databases.driver_wrapper._base import DriverWrapperBase
-from LiuXin_alpha.errors import DatabaseIntegrityError, InputIntegrityError
+from LiuXin_alpha.errors import InputIntegrityError
 from LiuXin_alpha.utils.libraries.liuxin_six import six_unicode
 from LiuXin_alpha.utils.logging import default_log
 

@@ -89,10 +89,7 @@ from LiuXin_alpha.caches.cache_plugins.numpy_vectorized.link_table import (
     NumpyVectorizedLinkTable,
 )
 from LiuXin_alpha.databases.row import Row
-from LiuXin_alpha.databases.schema_specs import (
-    StorageColumnSpec,
-    StorageTableSpec,
-)
+from LiuXin_alpha_plugins.api.database.schema import StorageColumnSpec, StorageTableSpec
 
 try:
     import numpy as _numpy
@@ -103,7 +100,7 @@ except Exception:  # pragma: no cover - availability is environment-specific
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
-    from LiuXin_alpha.databases.schema_specs import StorageSchemaSpec
+    from LiuXin_alpha_plugins.api.database.schema import StorageSchemaSpec
 
 
 def _ensure_db(

@@ -12,11 +12,12 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, Any
 
+from LiuXin_alpha_plugins.api.jobs.contracts import JobHandlerAPI, JobRunContext
+from LiuXin_alpha_plugins.api.jobs.models import JobProgressUpdate
+
 from LiuXin_alpha.configuration import use_preferences
 from LiuXin_alpha.core.program_services.payloads import plain
 from LiuXin_alpha.core.wire import to_wire
-from LiuXin_alpha.jobs.handler_api import JobHandlerAPI, JobRunContext
-from LiuXin_alpha.jobs.models import JobProgressUpdate
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.library_services import LibraryServices

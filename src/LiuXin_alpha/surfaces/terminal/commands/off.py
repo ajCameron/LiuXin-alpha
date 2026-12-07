@@ -9,7 +9,7 @@ occur outside that handler and can leave earlier changes in place.
 
 from __future__ import annotations
 
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 from LiuXin_alpha.surfaces.terminal.commands.on import (
     _parse_on_options_and_value_tokens,
     _parse_tag_values,

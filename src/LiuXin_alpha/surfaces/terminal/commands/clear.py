@@ -7,7 +7,7 @@ a windowed console buffer; this adapter does not clear database or history state
 
 from __future__ import annotations
 
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 
 
 class ClearCommand(TerminalCommandAPI):

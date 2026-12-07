@@ -18,12 +18,8 @@ from datetime import datetime
 from enum import StrEnum
 from pathlib import PurePosixPath
 
-from LiuXin_alpha.storage.api.models import Digest
-from LiuXin_alpha.storage.api.storage_manager_api.models.identifiers import (
-    DigitalAssetDerivationID,
-    CompositeDigitalAssetID,
-    DigitalAssetID,
-)
+from LiuXin_alpha_plugins.api.storage.models import Digest
+from LiuXin_alpha_plugins.api.storage.identifiers import DigitalAssetDerivationID, CompositeDigitalAssetID, DigitalAssetID
 
 
 class DigitalAssetDerivationKind(StrEnum):

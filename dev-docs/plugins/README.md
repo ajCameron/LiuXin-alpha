@@ -1,5 +1,9 @@
 # Plugins
 
+The pre-alpha [plugin SDK](sdk-extraction.md) provides the public authoring
+contracts under `LiuXin_alpha_plugins.api`. Its domain APIs share the host's
+existing registration mechanisms and compatibility objects.
+
 [Surface extension points](surface-extensions.md) let packages add CLI commands and
 expose command groups for other packages to extend through the central registry.
 

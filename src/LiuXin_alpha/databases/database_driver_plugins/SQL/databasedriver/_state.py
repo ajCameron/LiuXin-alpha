@@ -10,9 +10,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast, Any
 
 if TYPE_CHECKING:
-    from LiuXin_alpha.databases.api.driver_api import DatabaseDriverAPI
+    from LiuXin_alpha_plugins.api.database.driver import DatabaseDriverAPI
     from LiuXin_alpha.databases.api.database_api import DatabaseAPI
-    from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
+    from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
 
 
 class SQLDriverMixinState:
@@ -27,10 +27,10 @@ class SQLDriverMixinState:
     locations: dict[str, Any] | None
 
 
-def driver_operations(host: object) -> DatabaseDriverAPI:
+def driver_operations(host: object) -> DatabaseDriverAPI[DatabaseAPI]:
     """Type sibling operations supplied by a composed driver or partial test host.
 
     A function also supports unbound mixin helpers called with a structural host;
     it does not require that host to inherit this state class.
     """
-    return cast("DatabaseDriverAPI", host)
+    return cast("DatabaseDriverAPI[DatabaseAPI]", host)

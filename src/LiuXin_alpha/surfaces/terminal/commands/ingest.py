@@ -11,7 +11,7 @@ from __future__ import annotations
 import dataclasses
 import json
 
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 
 
 @dataclasses.dataclass(frozen=True)

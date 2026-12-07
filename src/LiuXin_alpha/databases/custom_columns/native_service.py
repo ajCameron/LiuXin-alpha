@@ -9,6 +9,8 @@ from contextlib import contextmanager
 from dataclasses import replace
 from typing import Any, cast
 
+from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
+
 from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
 from LiuXin_alpha.databases.custom_columns.native_dependencies import (
     dependencies,
@@ -40,7 +42,6 @@ from LiuXin_alpha.databases.custom_columns.native_values import (
     identity,
     validate_definition,
 )
-from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
 from LiuXin_alpha.databases.schema_readers import quote_identifier as q
 from LiuXin_alpha.databases.schema_readers import rows
 from LiuXin_alpha.databases.transaction_participants import after_commit

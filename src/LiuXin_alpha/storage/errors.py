@@ -8,7 +8,7 @@ StorageError or StoreError. No constructors or translation behavior are added.
 
 from __future__ import annotations
 
-from LiuXin_alpha.errors import LiuXinException
+from LiuXin_alpha_plugins.api.database.errors import LiuXinException
 
 
 class StorageError(LiuXinException):

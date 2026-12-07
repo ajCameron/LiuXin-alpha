@@ -18,7 +18,8 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
+
 from LiuXin_alpha.surfaces.terminal.commands.ingest_metadata_stream import (
     DEFAULT_BATCH_FILES,
     StreamOptions,

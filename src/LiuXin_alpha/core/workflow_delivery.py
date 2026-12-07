@@ -6,14 +6,15 @@ import hashlib
 import json
 from typing import TYPE_CHECKING, Any
 
-from LiuXin_alpha.configuration import CapturedPreferences, use_preferences
-from LiuXin_alpha.core.wire import to_wire
-from LiuXin_alpha.databases import command_outbox
-from LiuXin_alpha.jobs.handler_api import (
+from LiuXin_alpha_plugins.api.jobs.contracts import (
     JobHandlerAPI,
     JobOutcomeFailure,
     JobRunContext,
 )
+
+from LiuXin_alpha.configuration import CapturedPreferences, use_preferences
+from LiuXin_alpha.core.wire import to_wire
+from LiuXin_alpha.databases import command_outbox
 from LiuXin_alpha.jobs.models import JobDefinition, JobResultPolicy
 
 if TYPE_CHECKING:
@@ -164,7 +165,7 @@ class WorkflowHandler(JobHandlerAPI):
         # Providers which use an event-like cancellation API return normally.
         # Acknowledgement belongs to the executor and must retain timeout state.
         if run_context.deadline_exceeded():
-            from LiuXin_alpha.jobs.handler_api import JobDeadlineExceeded
+            from LiuXin_alpha_plugins.api.jobs.contracts import JobDeadlineExceeded
 
             raise JobDeadlineExceeded(
                 "Workflow returned after its execution deadline; inspect retained effects",

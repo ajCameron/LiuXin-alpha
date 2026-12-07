@@ -11,11 +11,12 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from uuid import uuid4
 
+from LiuXin_alpha_plugins.api.database.driver_types import QueryConnection
+
 from LiuXin_alpha.databases.connection_hooks import (
     execute_transaction_control,
     flush_connection_work,
 )
-from LiuXin_alpha.databases.db_types.driver_types import QueryConnection
 
 
 # Todo: This should be more strictly typeable

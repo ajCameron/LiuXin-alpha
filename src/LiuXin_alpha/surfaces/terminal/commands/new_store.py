@@ -14,11 +14,9 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
-from LiuXin_alpha.storage.utils.backend_registry import (
-    DEFAULT_BACKEND_REGISTRY,
-    StorageBackendDescriptor,
-)
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha.storage.utils.backend_registry import DEFAULT_BACKEND_REGISTRY
+from LiuXin_alpha_plugins.api.storage.backends import StorageBackendDescriptor
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 from LiuXin_alpha.utils.text.safe_path_to_name import safe_path_to_name
 
 

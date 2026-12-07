@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import abc
 
-from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
+from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
 from typing import Iterable, Optional, Sequence, Union
 
 

@@ -10,7 +10,7 @@ import re
 import uuid
 from typing import Any
 
-from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection
+from LiuXin_alpha_plugins.api.database.driver_types import RowSQLConnection
 
 SCHEMA_VERSION = 1
 TABLES = (

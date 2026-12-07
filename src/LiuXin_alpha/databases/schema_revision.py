@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from contextlib import closing
 
-from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection
-from LiuXin_alpha.errors import DatabaseIntegrityError
+from LiuXin_alpha_plugins.api.database.driver_types import RowSQLConnection
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 
 CURRENT_SCHEMA_REVISION = 1
 

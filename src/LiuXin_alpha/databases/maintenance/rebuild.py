@@ -13,8 +13,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
-from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection
-from LiuXin_alpha.databases.db_types.maintenance_types import RebuildCheckpoint
+from LiuXin_alpha_plugins.api.database.driver_types import RowSQLConnection
+from LiuXin_alpha_plugins.api.maintenance.modes import RebuildCheckpoint
 from LiuXin_alpha.databases.maintenance.journal import inspect_source, now_ms
 from LiuXin_alpha.databases.maintenance.schema import quote, table_sql
 

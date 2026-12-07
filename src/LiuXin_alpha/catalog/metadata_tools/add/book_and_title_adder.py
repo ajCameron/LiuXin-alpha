@@ -10,7 +10,8 @@ import os
 from LiuXin_alpha.catalog.hashes import generate_title_fingerprint
 from LiuXin_alpha.catalog.row_mutations import atomic_write, link_rows, create_row, persist_row
 from LiuXin_alpha.databases.row import Row
-from LiuXin_alpha.errors import DatabaseIntegrityError, InputIntegrityError
+from LiuXin_alpha.errors import InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 from LiuXin_alpha.metadata.standardization import make_title_search_term
 from LiuXin_alpha.metadata.title_names import title_to_title_sort
 from LiuXin_alpha.utils.date import isoformat_timestamp, utcnow

@@ -10,11 +10,8 @@ from contextlib import closing
 from copy import deepcopy
 from typing import Any
 
-from LiuXin_alpha.errors import (
-    DatabaseDriverError,
-    DatabaseIntegrityError,
-    InputIntegrityError,
-)
+from LiuXin_alpha.errors import InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseDriverError, DatabaseIntegrityError
 from LiuXin_alpha.utils.libraries.liuxin_six import force_unicode, six_unicode
 
 

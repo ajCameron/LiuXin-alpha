@@ -8,7 +8,7 @@ changes belong to the host; exceptions propagate to the command dispatcher.
 
 from __future__ import annotations
 
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 
 
 class HelpCommand(TerminalCommandAPI):

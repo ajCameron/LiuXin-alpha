@@ -19,16 +19,8 @@ from LiuXin_alpha.catalog.write.base_writer import CatalogValueWriter
 from LiuXin_alpha.catalog.write.host_api import CatalogWriterHostAPI
 from LiuXin_alpha.catalog.write.link_update import LinkUpdate
 from LiuXin_alpha.databases.db_types.database_types import SrcTableID, DstTableID
-from LiuXin_alpha.databases.db_types.macro_types import (
-    LINK_TYPE_UNSET,
-    LinkRow,
-    LinkValue,
-    UnsetLinkType,
-)
-from LiuXin_alpha.databases.schema_specs import (
-    LinkCardinality,
-    StorageLinkSpec,
-)
+from LiuXin_alpha_plugins.api.database.macro_types import LINK_TYPE_UNSET, LinkRow, LinkValue, UnsetLinkType
+from LiuXin_alpha_plugins.api.database.schema import LinkCardinality, StorageLinkSpec
 
 type CatalogLinkTypeScope = str | UnsetLinkType | None
 type CatalogLinkValues[RawValueT] = (

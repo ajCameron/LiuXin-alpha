@@ -16,11 +16,9 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
+from LiuXin_alpha_plugins.api.database.schema import StorageColumnSpec, StorageTableSpec
+
 from LiuXin_alpha.databases.db_types.database_types import SrcTableID
-from LiuXin_alpha.databases.schema_specs import (
-    StorageColumnSpec,
-    StorageTableSpec,
-)
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api import DatabaseAPI

@@ -37,7 +37,7 @@ from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.link_tables.
 from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.single_table import (
     SchemaBackedMainTableCache,
 )
-from LiuXin_alpha.databases.schema_specs import StorageColumnSpec
+from LiuXin_alpha_plugins.api.database.schema import StorageColumnSpec
 
 if TYPE_CHECKING:
     from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_cache import (

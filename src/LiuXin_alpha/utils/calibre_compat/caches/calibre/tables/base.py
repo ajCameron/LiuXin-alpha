@@ -19,7 +19,7 @@ from LiuXin_alpha.databases.db_types.database_types import MainTableName, InterL
     SrcTableID, DstTableID, MetadataDict
 from LiuXin_alpha.utils.calibre_compat.metadata.field_metadata import calibre_name_to_liuxin_name
 
-from LiuXin_alpha.errors import DatabaseIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 
 null = object()
 

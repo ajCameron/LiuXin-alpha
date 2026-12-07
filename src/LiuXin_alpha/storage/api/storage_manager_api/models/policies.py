@@ -13,19 +13,13 @@ from enum import StrEnum
 from typing import cast
 from uuid import UUID
 
-from LiuXin_alpha.storage.api.models import StoreUUID
+from LiuXin_alpha_plugins.api.storage.models import StoreUUID
 from LiuXin_alpha.storage.api.storage_manager_api.models.composites import (
     CompositeDigitalAssetMembership,
     CompositeDigitalAssetRecord,
 )
-from LiuXin_alpha.storage.api.storage_manager_api.models.identifiers import (
-    BackupPolicyID,
-    DigitalAssetDerivationID,
-    DigitalAssetID,
-    ReplicaID,
-    ReplicationPolicyID,
-)
-from LiuXin_alpha.storage.api.storage_manager_api.models.replicas import ReplicaMode
+from LiuXin_alpha_plugins.api.storage.identifiers import BackupPolicyID, DigitalAssetDerivationID, DigitalAssetID, ReplicaID, ReplicationPolicyID
+from LiuXin_alpha_plugins.api.storage.replica_mode import ReplicaMode
 
 
 class ReplicaSeparationDimension(StrEnum):

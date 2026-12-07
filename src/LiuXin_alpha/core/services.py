@@ -431,7 +431,7 @@ class CoreServices:
         with self._service_scope():
             if self._field_metadata is None:
                 from LiuXin_alpha.caches.field_metadata import FieldMetadata
-                from LiuXin_alpha.databases.schema_specs import StorageSchemaSpec
+                from LiuXin_alpha_plugins.api.database.schema import StorageSchemaSpec
 
                 wrapper = getattr(self.database, "driver_wrapper", None)
                 get_schema = getattr(wrapper, "get_schema_spec", None)

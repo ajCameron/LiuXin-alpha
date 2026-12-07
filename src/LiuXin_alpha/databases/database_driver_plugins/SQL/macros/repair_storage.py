@@ -22,7 +22,7 @@ import re
 import time
 from uuid import uuid4
 
-from LiuXin_alpha.databases.db_types.repair_types import (
+from LiuXin_alpha_plugins.api.database.repair_types import (
     repair_json_scalar,
     PhysicalReference,
 )

@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from LiuXin_alpha.databases.api.database_api import DatabaseAPI
+
 import re
 from collections.abc import Set
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
+
 from LiuXin_alpha.databases.api import DatabaseDriverAPI
 from LiuXin_alpha.databases.database.constants import OPTIONAL_HELPER_TABLES
-from LiuXin_alpha.errors import DatabaseIntegrityError
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.driver_wrapper import DriverWrapper
@@ -78,7 +84,9 @@ def schema_bindings(wrapper: DriverWrapper, helpers: Set[str]) -> dict[str, Any]
     }
 
 
-def same_catalogue(first: DatabaseDriverAPI, second: DatabaseDriverAPI) -> bool:
+def same_catalogue(
+    first: DatabaseDriverAPI[DatabaseAPI], second: DatabaseDriverAPI[DatabaseAPI]
+) -> bool:
     """Conservatively compare physical targets, never treating a file copy as the same DB."""
     if first is second:
         return True
@@ -97,7 +105,7 @@ def same_catalogue(first: DatabaseDriverAPI, second: DatabaseDriverAPI) -> bool:
     return Path(first_path).resolve() == Path(second_path).resolve()
 
 
-def connection_metadata(driver: DatabaseDriverAPI) -> dict[str, Any]:
+def connection_metadata(driver: DatabaseDriverAPI[DatabaseAPI]) -> dict[str, Any]:
     """Return the candidate's metadata and registered backend name when recognizable."""
     values: dict[str, Any] = {"metadata": dict(getattr(driver, "db_metadata", {}))}
     for backend in ("SQLite", "SQLite_apsw", "PostgreSQL"):
@@ -107,7 +115,7 @@ def connection_metadata(driver: DatabaseDriverAPI) -> dict[str, Any]:
     return values
 
 
-def close_driver(driver: DatabaseDriverAPI) -> None:
+def close_driver(driver: DatabaseDriverAPI[DatabaseAPI]) -> None:
     """Delegate complete, non-committing handle cleanup to its owning driver.
 
     Drivers close primary and auxiliary handles together, retain failed handles,

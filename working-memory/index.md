@@ -1,5 +1,12 @@
 # Working Memory Index
 
+Public plugin authoring API, **2026-12-07**: see
+[`plugin-sdk-public-api-2026-12-07.md`](plugin-sdk-public-api-2026-12-07.md).
+SDK commit `425aef5` adds the domain APIs, independent examples and compatibility
+contracts. Host registries and execution remain application-owned; no new
+automatic discovery was added. Version **0.2.0 remains unreleased**, with
+production and TestPyPI publication held. Existing user edits are preserved.
+
 Plugin SDK namespace rename, **2026-12-06**: see
 [`plugin-sdk-namespace-rename-2026-12-06.md`](plugin-sdk-namespace-rename-2026-12-06.md).
 Current imports are `LiuXin_alpha_plugins` and the SDK is **0.2.0, unreleased**;

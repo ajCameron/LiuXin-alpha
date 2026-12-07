@@ -14,8 +14,8 @@ from abc import abstractmethod
 from collections.abc import Iterator, Mapping
 from typing import TYPE_CHECKING
 
-from LiuXin_alpha.databases.db_types.driver_types import QueryConnection
-from LiuXin_alpha.databases.schema_specs import (
+from LiuXin_alpha_plugins.api.database.driver_types import QueryConnection
+from LiuXin_alpha_plugins.api.database.schema import (
     LinkCapabilities,
     StorageLinkSpec,
     StorageSchemaSpec,
@@ -23,10 +23,10 @@ from LiuXin_alpha.databases.schema_specs import (
 )
 
 if TYPE_CHECKING:
-    from LiuXin_alpha.databases.column_metadata import ColumnMetadata
-    from LiuXin_alpha.databases.db_types.column_types import ColumnOptions
-    from LiuXin_alpha.databases.normalized_identities import NormalizedIdentitySpec
-    from LiuXin_alpha.metadata.value_policies import (
+    from LiuXin_alpha_plugins.api.database.column_types import ColumnOptions
+    from LiuXin_alpha_plugins.api.database.columns import ColumnMetadata
+    from LiuXin_alpha_plugins.api.database.identities import NormalizedIdentitySpec
+    from LiuXin_alpha_plugins.api.database.normalization import (
         ColumnEmptyValuePolicy,
         ColumnMergePolicy,
         ColumnNormalizationProfile,

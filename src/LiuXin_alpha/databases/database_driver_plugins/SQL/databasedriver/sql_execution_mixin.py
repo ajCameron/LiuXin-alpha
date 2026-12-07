@@ -7,14 +7,11 @@ from collections.abc import Iterable
 from typing import Optional
 from contextlib import closing
 
-from LiuXin_alpha.databases.db_types.driver_types import (
-    QueryCursor,
-    SQLParameters,
-    RowSQLConnection,
-)
+from LiuXin_alpha_plugins.api.database.driver_types import QueryCursor, SQLParameters, RowSQLConnection
 from LiuXin_alpha.databases.sql_statements import sqlite_row_operation
 from LiuXin_alpha.databases.transactions import transaction_active
-from LiuXin_alpha.errors import DatabaseDriverError, InputIntegrityError
+from LiuXin_alpha.errors import InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseDriverError
 from LiuXin_alpha.utils.libraries.liuxin_six import basestring, force_unicode
 from LiuXin_alpha.utils.logging import default_log
 

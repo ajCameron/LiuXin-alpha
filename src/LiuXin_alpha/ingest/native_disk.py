@@ -10,8 +10,9 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+from LiuXin_alpha_plugins.api.storage.models import Location
+
 from LiuXin_alpha.constants.file_extensions import BOOK_EXTENSIONS
-from LiuXin_alpha.storage.api.models import Location
 from LiuXin_alpha.storage.api.storage_manager_api import (
     DigitalAssetMetadata,
     ReplicaMode,

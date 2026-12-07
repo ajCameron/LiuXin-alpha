@@ -7,7 +7,7 @@ selection, validation, scanning, and result display to the browser handler.
 
 from __future__ import annotations
 
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 
 
 class SearchCommand(TerminalCommandAPI):

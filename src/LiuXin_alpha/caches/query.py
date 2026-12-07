@@ -20,6 +20,18 @@ from math import isnan
 from operator import index
 from typing import Any, cast
 
+from LiuXin_alpha_plugins.api.database.macro_types import LINK_TYPE_UNSET
+from LiuXin_alpha_plugins.api.database.query_types import (
+    BooleanMatch,
+    ComparisonMatch,
+    CountMatch,
+    IdentifierMatch,
+    ProvidedMatch,
+    RowPredicate,
+    TextMatch,
+    ValueMatch,
+)
+
 from LiuXin_alpha.caches.api.cache_api import (
     CacheFilterOperator,
     CachePredicate,
@@ -33,17 +45,6 @@ from LiuXin_alpha.caches.api.cache_api import (
 )
 from LiuXin_alpha.caches.predicates import PredicateEvaluator
 from LiuXin_alpha.caches.query_contracts import QueryLink, QueryStorage, QueryTable
-from LiuXin_alpha.databases.db_types.macro_types import LINK_TYPE_UNSET
-from LiuXin_alpha.databases.db_types.query_types import (
-    BooleanMatch,
-    ComparisonMatch,
-    CountMatch,
-    IdentifierMatch,
-    ProvidedMatch,
-    RowPredicate,
-    TextMatch,
-    ValueMatch,
-)
 
 
 def _freeze_key(value: Any) -> Hashable:

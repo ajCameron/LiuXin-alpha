@@ -23,8 +23,8 @@ from datetime import datetime
 from types import TracebackType
 from typing import Protocol, runtime_checkable
 
-from LiuXin_alpha.storage.api.models import Digest, Location, StoreUUID
-from LiuXin_alpha.storage.api.placement_hints_api import StoragePlacementHints
+from LiuXin_alpha_plugins.api.storage.models import Digest, Location, StoreUUID
+from LiuXin_alpha_plugins.api.storage.placement_hints_api import StoragePlacementHints
 from LiuXin_alpha.storage.api.storage_manager_api.models import (
     BackupPolicyID,
     CompositeDigitalAssetDeclaration,

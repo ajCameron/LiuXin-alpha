@@ -14,11 +14,11 @@ from collections.abc import Callable, Hashable, Iterable, Iterator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, cast
 
-from LiuXin_alpha.databases.db_types.driver_types import (
+from LiuXin_alpha_plugins.api.database.driver_types import (
     SQLConnection,
     SQLiteFunctionConnection,
 )
-from LiuXin_alpha.databases.db_types.maintenance_types import (
+from LiuXin_alpha_plugins.api.maintenance.modes import (
     InstalledPlugin,
     MaintenanceObligation,
     MaintenanceObligationStatus,
@@ -26,7 +26,7 @@ from LiuXin_alpha.databases.db_types.maintenance_types import (
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api import DatabaseAPI, MaintenancePluginAPI
-    from LiuXin_alpha.databases.maintenance.events import RowChangeEvent
+    from LiuXin_alpha_plugins.api.maintenance.events import RowChangeEvent
 
 from LiuXin_alpha.databases.connection_hooks import execute_transaction_control
 from LiuXin_alpha.databases.maintenance.bound_connection import (
@@ -51,7 +51,7 @@ from LiuXin_alpha.databases.maintenance.journal import (
     pending,
     rows,
 )
-from LiuXin_alpha.databases.maintenance.plugins import (
+from LiuXin_alpha_plugins.api.maintenance.plugins import (
     MaintenancePluginContext,
     MaintenancePluginResult,
 )

@@ -25,8 +25,9 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from LiuXin_alpha_plugins.api.database.schema import StorageSchemaSpec
+
     from LiuXin_alpha.databases.custom_columns.native_types import FieldDefinition
-    from LiuXin_alpha.databases.schema_specs import StorageSchemaSpec
 
 type FieldDescriptor = Mapping[str, Any]
 

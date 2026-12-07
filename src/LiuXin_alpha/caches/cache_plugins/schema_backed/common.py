@@ -12,7 +12,7 @@ import dataclasses
 from typing import Any, Optional
 
 from LiuXin_alpha.databases.api import DatabaseAPI
-from LiuXin_alpha.databases.schema_specs import StorageTableSpec
+from LiuXin_alpha_plugins.api.database.schema import StorageTableSpec
 
 
 def _column_type_map(spec: StorageTableSpec) -> dict[str, str]:

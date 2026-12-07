@@ -30,7 +30,8 @@ from LiuXin_alpha.constants.paths import LiuXin_data_folder, LiuXin_default_data
 
 from LiuXin_alpha.databases.database import Database
 
-from LiuXin_alpha.errors import InputIntegrityError, DatabaseIntegrityError
+from LiuXin_alpha.errors import InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 
 from LiuXin_alpha.utils.logging import default_log
 from LiuXin_alpha.utils.ptempfiles import get_scratch_folder, get_ramdisk, ScratchFolderManager, unmount_ramdisk

@@ -14,6 +14,7 @@ Example:
 from __future__ import annotations
 
 import ast
+import importlib.util
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -77,8 +78,8 @@ def path_from_module(module: str) -> Path | None:
     """
     Find a source module file before trying its package __init__.py.
 
-    Check existence beneath SRC_ROOT; this helper does not validate module identifiers
-    or import code.
+    Check the installed SDK or SRC_ROOT without importing concrete drivers.
+    This helper does not validate module identifiers.
 
     Example:
         >>> path_from_module('missing_docstring_test_module') is None
@@ -88,7 +89,13 @@ def path_from_module(module: str) -> Path | None:
     :param module: Dotted module name whose components are joined beneath SRC_ROOT.
     :return: First existing candidate Path, or None.
     """
-    module_path = SRC_ROOT.joinpath(*module.split("."))
+    # Resolve the installed dependency, never a sibling source-tree injection.
+    if module.startswith("LiuXin_alpha_plugins."):
+        spec = importlib.util.find_spec("LiuXin_alpha_plugins")
+        assert spec is not None and spec.origin is not None
+        module_path = Path(spec.origin).parent.joinpath(*module.split(".")[1:])
+    else:
+        module_path = SRC_ROOT.joinpath(*module.split("."))
     file_path = module_path.with_suffix(".py")
     if file_path.exists():
         return file_path
@@ -316,7 +323,8 @@ def _normalize_returns(ret: ast.expr | None) -> str | None:
     """
     if ret is None:
         return None
-    s = ast.unparse(ret)
+    # Host backends specialize the shared context parameter with DatabaseAPI.
+    s = ast.unparse(ret).replace("DatabaseContextT", "DatabaseAPI")
     # If it's a quoted forward-ref like 'SomeType', normalize to SomeType.
     if (s.startswith("'") and s.endswith("'")) or (
         s.startswith('"') and s.endswith('"')
@@ -423,6 +431,8 @@ def resolve_base(base: ast.expr, module: ModuleInfo) -> ClassRef | None:
     :return: ClassRef identifying the base, or None for an unsupported or unresolved
         expression.
     """
+    if isinstance(base, ast.Subscript):
+        return resolve_base(base.value, module)
     if isinstance(base, ast.Name):
         if base.id in module.classes:
             return ClassRef(module=module.module, class_name=base.id)
@@ -490,6 +500,9 @@ def collect_methods(
 
     cls = module.classes.get(class_name)
     if cls is None:
+        exported = module.from_imports.get(class_name)
+        if exported is not None:
+            return collect_methods(exported[0], exported[1], seen, strict=strict)
         if strict:
             raise AssertionError(
                 f"Class {class_name!r} not found in module {module_name!r}"

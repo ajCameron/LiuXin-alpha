@@ -7,7 +7,7 @@ by a column or select the largest values.
 
 from __future__ import annotations
 
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 
 
 def _safe_int(value: str) -> int | None:

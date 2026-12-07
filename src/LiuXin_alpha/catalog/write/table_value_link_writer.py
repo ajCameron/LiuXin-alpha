@@ -24,12 +24,8 @@ from LiuXin_alpha.catalog.write.link_writer import (
     CatalogLinkWriter,
 )
 from LiuXin_alpha.databases.db_types.database_types import SrcTableID, DstTableID
-from LiuXin_alpha.databases.db_types.macro_types import LINK_TYPE_UNSET, LinkRow
-from LiuXin_alpha.databases.schema_specs import (
-    StorageColumnSpec,
-    StorageLinkSpec,
-    StorageTableSpec,
-)
+from LiuXin_alpha_plugins.api.database.macro_types import LINK_TYPE_UNSET, LinkRow
+from LiuXin_alpha_plugins.api.database.schema import StorageColumnSpec, StorageLinkSpec, StorageTableSpec
 
 
 @dataclass(frozen=True, slots=True)

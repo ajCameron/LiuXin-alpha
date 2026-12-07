@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 from LiuXin_alpha.databases.maintenance.journal import now_ms, rows
-from LiuXin_alpha.jobs.handler_api import JobHandlerAPI
+from LiuXin_alpha_plugins.api.jobs.contracts import JobHandlerAPI
 from LiuXin_alpha.jobs.models import JobDefinition, JobRunState
 
 MAINTENANCE_JOB_KIND = "core.maintenance.delivery.v1"

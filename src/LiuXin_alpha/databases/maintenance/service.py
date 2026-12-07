@@ -20,7 +20,7 @@ from LiuXin_alpha.databases.maintenance.engine import MaintenanceEngine
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api import DatabaseAPI, MaintenancePluginAPI
-    from LiuXin_alpha.databases.maintenance.plugins import MaintenancePluginResult
+    from LiuXin_alpha_plugins.api.maintenance.plugins import MaintenancePluginResult
 
 
 class Maintainer(DatabaseMaintainerAPI):

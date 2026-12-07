@@ -8,7 +8,8 @@ from inspect import isawaitable
 from time import perf_counter
 from typing import Literal, ParamSpec, TypeVar, cast
 
-from LiuXin_alpha.databases.db_types.driver_types import RowPage
+from LiuXin_alpha_plugins.api.database.driver_types import RowPage
+
 from LiuXin_alpha.databases.db_types.query_observation import (
     QueryObservation,
     QueryObserver,

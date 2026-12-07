@@ -5,13 +5,15 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from typing import TYPE_CHECKING, Any, cast
 
+from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
+
 from LiuXin_alpha.databases.constants import CUSTOM_DATA_TYPES
 from LiuXin_alpha.databases.custom_columns.native_repository import names
 from LiuXin_alpha.databases.custom_columns.native_service import CustomFieldService
 from LiuXin_alpha.databases.custom_columns.native_types import (
     OwnerRef,
 )
-from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
 from LiuXin_alpha.databases.schema_readers import quote_identifier as quote
 from LiuXin_alpha.databases.transactions import transaction_active, transaction_scope
 from LiuXin_alpha.databases.utils import (
@@ -19,7 +21,6 @@ from LiuXin_alpha.databases.utils import (
     _get_series_values,
     cleanup_tags,
 )
-from LiuXin_alpha.errors import DatabaseIntegrityError
 from LiuXin_alpha.utils.calibre_compat.custom_columns.adapter import (
     CustomColumnAdapter,
 )

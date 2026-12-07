@@ -24,9 +24,10 @@ from LiuXin_alpha.core.wire import to_wire
 from LiuXin_alpha.databases import command_journal as journal
 
 if TYPE_CHECKING:
+    from LiuXin_alpha_plugins.api.database.driver_types import RowSQLConnection
+
     from LiuXin_alpha.core.queries import CoreQuery
     from LiuXin_alpha.core.runtime import CoreRuntime
-    from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection
 
 
 _command: ContextVar[CoreCommand | None] = ContextVar(

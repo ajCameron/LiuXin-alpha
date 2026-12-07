@@ -17,13 +17,8 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, cast
 
 from LiuXin_alpha.databases.db_types.database_types import SrcTableID
-from LiuXin_alpha.databases.db_types.macro_types import LinkRow
-from LiuXin_alpha.databases.schema_specs import (
-    LinkCardinality,
-    StorageColumnSpec,
-    StorageLinkSpec,
-    StorageTableSpec,
-)
+from LiuXin_alpha_plugins.api.database.macro_types import LinkRow
+from LiuXin_alpha_plugins.api.database.schema import LinkCardinality, StorageColumnSpec, StorageLinkSpec, StorageTableSpec
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api import PortableMacrosAPI

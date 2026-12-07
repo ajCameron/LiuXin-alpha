@@ -8,7 +8,11 @@ from collections.abc import Mapping, Sequence
 from contextlib import closing
 from typing import Any, Literal, Protocol, overload
 
-from LiuXin_alpha.databases.db_types.driver_types import QueryConnection, SQLParameters
+from LiuXin_alpha_plugins.api.database.driver_types import (
+    QueryConnection,
+    SQLParameters,
+)
+
 from LiuXin_alpha.databases.schema_readers import rows
 
 

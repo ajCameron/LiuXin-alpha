@@ -15,7 +15,7 @@ from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from LiuXin_alpha.storage.api.models import Location, StoreUUID
+from LiuXin_alpha_plugins.api.storage.models import Location, StoreUUID
 from LiuXin_alpha.storage.api.storage_manager_api.models import (
     DigitalAssetID,
     DigitalAssetIngestResult,

@@ -34,7 +34,11 @@ def main() -> None:
     wheels.mkdir(parents=True, exist_ok=True)
     sources = [sdk]
     if not args.sdk_only:
-        sources += [root, root / "examples/plugins/cli-context"]
+        sources += [
+            sdk / "examples/contracts",
+            root,
+            root / "examples/plugins/cli-context",
+        ]
         sources += sorted(
             p.parent for p in (root / "external_plugins").glob("*/pyproject.toml")
         )

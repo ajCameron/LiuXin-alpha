@@ -20,14 +20,14 @@ import pytest
 
 from LiuXin_alpha.file_formats.conversion.edges import ConversionEdgeKind
 from LiuXin_alpha.file_formats.conversion.report import ConversionReport
-from LiuXin_alpha.file_formats.providers.base import (
+from LiuXin_alpha_plugins.api.formats.base import (
     Provider,
     ProviderAvailability,
     ProviderContext,
     ProviderDefinitionError,
     validate_provider_class,
 )
-from LiuXin_alpha.file_formats.providers.conversion import (
+from LiuXin_alpha_plugins.api.formats.conversion import (
     Converter,
     Exporter,
     HTMLExporter,
@@ -39,14 +39,14 @@ from LiuXin_alpha.file_formats.providers.conversion import (
     OEBTransform,
     Transform,
 )
-from LiuXin_alpha.file_formats.providers.metadata import (
+from LiuXin_alpha_plugins.api.formats.metadata import (
     CalibreMetadataReader,
     CalibreMetadataWriter,
     CoverExtractor,
     WEMIMetadataReader,
     WEMIMetadataWriter,
 )
-from LiuXin_alpha.file_formats.providers.stages import (
+from LiuXin_alpha_plugins.api.formats.stages import (
     HTMLStage,
     OEBStage,
     stage_position,
@@ -615,10 +615,10 @@ def test_stages_run_in_definition_order() -> None:
 @pytest.mark.parametrize(
     "module_name",
     [
-        "LiuXin_alpha.file_formats.providers.base",
-        "LiuXin_alpha.file_formats.providers.stages",
-        "LiuXin_alpha.file_formats.providers.conversion",
-        "LiuXin_alpha.file_formats.providers.metadata",
+        "LiuXin_alpha_plugins.api.formats.base",
+        "LiuXin_alpha_plugins.api.formats.stages",
+        "LiuXin_alpha_plugins.api.formats.conversion",
+        "LiuXin_alpha_plugins.api.formats.metadata",
         "LiuXin_alpha.file_formats.providers.registry",
     ],
 )
@@ -631,7 +631,7 @@ def test_examples_in_the_provider_modules_run(module_name: str) -> None:
 
     Example:
         >>> test_examples_in_the_provider_modules_run(
-        ...     "LiuXin_alpha.file_formats.providers.stages"
+        ...     "LiuXin_alpha_plugins.api.formats.stages"
         ... )
 
 

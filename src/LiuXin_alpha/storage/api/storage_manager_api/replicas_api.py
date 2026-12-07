@@ -12,8 +12,8 @@ import abc
 
 from collections.abc import Iterable, Iterator
 
-from LiuXin_alpha.storage.api.models import StoreUUID
-from LiuXin_alpha.storage.api.placement_hints_api import StoragePlacementHints
+from LiuXin_alpha_plugins.api.storage.models import StoreUUID
+from LiuXin_alpha_plugins.api.storage.placement_hints_api import StoragePlacementHints
 from LiuXin_alpha.storage.api.storage_manager_api.models import (
     CompositeDigitalAssetID,
     CompositeDigitalAssetVerificationReport,

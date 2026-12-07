@@ -16,7 +16,7 @@ import builtins
 from collections.abc import Set
 from types import TracebackType
 
-from LiuXin_alpha.databases.db_types.driver_types import SQLGetOperation
+from LiuXin_alpha_plugins.api.database.driver_types import SQLGetOperation
 from typing import Any, Iterable, Optional, TYPE_CHECKING
 
 from LiuXin_alpha.databases.api.database_api.mixins import (
@@ -51,12 +51,12 @@ from LiuXin_alpha.databases.api.database_api.mixins.dirty_records_mixin_api impo
 
 if TYPE_CHECKING:
     from _thread import RLock
-    from LiuXin_alpha.databases.api.driver_api.driver_api import DatabaseDriverAPI
+    from LiuXin_alpha_plugins.api.database.driver.driver_api import DatabaseDriverAPI
     from LiuXin_alpha.databases.api.driver_wrapper_api.driver_wrapper_api import (
         DatabaseDriverWrapperAPI,
     )
     from LiuXin_alpha.databases.api.row_api import RowAPI
-    from LiuXin_alpha.databases.api.portable_macros_api import DatabaseMacrosAPI
+    from LiuXin_alpha_plugins.api.database.portable_macros_api import DatabaseMacrosAPI
     from LiuXin_alpha.databases.api.metadata_sql_api import MetadataSQLAPI
 
 
@@ -96,7 +96,7 @@ class DatabaseAPI(
     get: SQLGetOperation | None
 
     @abc.abstractmethod
-    def set_driver(self, new_driver: "DatabaseDriverAPI") -> None:
+    def set_driver(self, new_driver: "DatabaseDriverAPI[DatabaseAPI]") -> None:
         """Prepare and install a complete driver binding before retiring old resources.
 
         Validate replacement schema, refresh categories and identity caches, and
@@ -121,7 +121,7 @@ class DatabaseAPI(
 
     @property
     @abc.abstractmethod
-    def driver(self) -> "DatabaseDriverAPI":
+    def driver(self) -> "DatabaseDriverAPI[DatabaseAPI]":
         """
         Return the currently bound backend driver.
 
@@ -154,7 +154,7 @@ class DatabaseAPI(
 
     @property
     @abc.abstractmethod
-    def macros(self) -> "DatabaseMacrosAPI":
+    def macros(self) -> "DatabaseMacrosAPI[DatabaseAPI]":
         """
         Return the currently bound schema-specific SQL macros.
 

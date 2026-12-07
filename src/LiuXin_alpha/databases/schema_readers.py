@@ -4,7 +4,10 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from typing import Any, Protocol
 
-from LiuXin_alpha.databases.db_types.driver_types import QueryConnection, SQLParameters
+from LiuXin_alpha_plugins.api.database.driver_types import (
+    QueryConnection,
+    SQLParameters,
+)
 
 
 class SchemaDriver(Protocol):

@@ -17,7 +17,7 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from threading import RLock, get_ident
-from typing import Any, BinaryIO
+from typing import Any, BinaryIO, Self
 
 from LiuXin_alpha.file_formats.conversion.plugin import (
     InputFormatPlugin,
@@ -470,20 +470,20 @@ def metadata_writers() -> set[MetadataWriterPlugin]:
 class _MetadataFlag:
     """A nestable option inherited within a context, isolated from other callers."""
 
-    def __init__(self) -> None:
+    def __init__(self: Self) -> None:
         self._depth: ContextVar[int] = ContextVar(type(self).__name__, default=0)
 
-    def __enter__(self) -> None:
+    def __enter__(self: Self) -> None:
         self._depth.set(self._depth.get() + 1)
 
-    def __exit__(self, *args: Any) -> None:
+    def __exit__(self: Self, *args: Any) -> None:
         depth = self._depth.get()
         if depth == 0:
             raise RuntimeError("Metadata flag exited without a matching entry.")
         self._depth.set(depth - 1)
 
     @property
-    def enabled(self) -> bool:
+    def enabled(self: Self) -> bool:
         return self._depth.get() > 0
 
 

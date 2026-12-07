@@ -19,7 +19,7 @@ from typing import Any
 from LiuXin_alpha.core.workflow_jobs import (
     run_sync_store_job as _core_run_sync_store_job,
 )
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 
 
 @dataclasses.dataclass(frozen=True)

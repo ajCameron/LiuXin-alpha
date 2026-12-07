@@ -26,7 +26,7 @@ from LiuXin_alpha.catalog.api.common import MetadataCandidate
 from LiuXin_alpha.utils.libraries.liuxin_six import string_types
 
 from LiuXin_alpha.utils.calibre_compat.metadata.field_adaptors import get_adapter
-from LiuXin_alpha.errors import DatabaseIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 from LiuXin_alpha.metadata.author_names import author_to_author_sort
 from LiuXin_alpha.utils.libraries.liuxin_six import dict_iteritems as iteritems, basestring, \
     dict_itervalues as itervalues

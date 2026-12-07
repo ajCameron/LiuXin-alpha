@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 
+from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
+
 from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
 from LiuXin_alpha.databases.custom_columns.native_repository import (
     CustomFieldRepository,
@@ -16,7 +18,6 @@ from LiuXin_alpha.databases.custom_columns.native_repository import (
 )
 from LiuXin_alpha.databases.custom_columns.native_service import CustomFieldService
 from LiuXin_alpha.databases.custom_columns.native_types import FieldDefinition
-from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
 from LiuXin_alpha.databases.schema_readers import quote_identifier as q
 from LiuXin_alpha.databases.schema_readers import rows
 

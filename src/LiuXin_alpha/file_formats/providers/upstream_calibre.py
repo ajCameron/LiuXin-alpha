@@ -37,19 +37,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, Self, cast
 
-from LiuXin_alpha.file_formats.conversion.edges import normalize_format_name
-from LiuXin_alpha.file_formats.providers.base import (
-    ProviderAvailability,
-    ProviderContext,
-    provider_id_from_name,
-)
-from LiuXin_alpha.file_formats.providers.metadata import (
-    CalibreFields,
-    CalibreMetadataReader,
-    CoverExtractor,
-    CoverImage,
-    JSONValue,
-)
+from LiuXin_alpha_plugins.api.formats.edges import normalize_format_name
+from LiuXin_alpha_plugins.api.formats.base import ProviderAvailability, ProviderContext, provider_id_from_name
+from LiuXin_alpha_plugins.api.formats.metadata import CalibreFields, CalibreMetadataReader, CoverExtractor, CoverImage, JSONValue
 
 if TYPE_CHECKING:
     from LiuXin_alpha.file_formats.providers.registry import ProviderRegistry

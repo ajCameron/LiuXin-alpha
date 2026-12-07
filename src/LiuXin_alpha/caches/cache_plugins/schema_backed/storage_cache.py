@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
-    from LiuXin_alpha.databases.schema_specs import StorageSchemaSpec
+    from LiuXin_alpha_plugins.api.database.schema import StorageSchemaSpec
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:

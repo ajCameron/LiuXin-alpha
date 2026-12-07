@@ -24,7 +24,7 @@ from threading import Lock
 
 from LiuXin_alpha.utils.libraries.liuxin_six import iterkeys
 from LiuXin_alpha.catalog.catalog import Catalog
-from LiuXin_alpha.databases.db_types.macro_types import LinkValue
+from LiuXin_alpha_plugins.api.database.macro_types import LinkValue
 
 # Todo: These should be stored in base.tables
 from LiuXin_alpha.utils.calibre_compat.caches.base.base_tables import (
@@ -94,7 +94,7 @@ from LiuXin_alpha.utils.calibre_compat.caches.utils import LazySortMap
 
 from LiuXin_alpha.errors import NoSuchBook, NoSuchFormatInCache, NotInCache, InvalidDBUpdate, InvalidCacheUpdate, InvalidUpdate
 
-from LiuXin_alpha.storage.api.models import Location
+from LiuXin_alpha_plugins.api.storage.models import Location
 
 from LiuXin_alpha.metadata.title_names import title_to_title_sort
 

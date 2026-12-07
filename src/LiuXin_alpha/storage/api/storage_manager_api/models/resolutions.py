@@ -12,7 +12,7 @@ import dataclasses
 from collections.abc import Iterator
 from typing import overload
 
-from LiuXin_alpha.storage.api.models import Location
+from LiuXin_alpha_plugins.api.storage.models import Location
 from LiuXin_alpha.storage.api.storage_manager_api.models.asset_identity import (
     DigitalAssetRecord,
 )
@@ -20,7 +20,7 @@ from LiuXin_alpha.storage.api.storage_manager_api.models.composites import (
     CompositeDigitalAssetMembership,
     CompositeDigitalAssetRecord,
 )
-from LiuXin_alpha.storage.api.storage_manager_api.models.identifiers import ItemID
+from LiuXin_alpha_plugins.api.storage.identifiers import ItemID
 from LiuXin_alpha.storage.api.storage_manager_api.models.replicas import ReplicaRecord
 
 

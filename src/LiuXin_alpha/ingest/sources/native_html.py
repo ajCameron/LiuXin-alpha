@@ -22,12 +22,7 @@ from typing import Any
 from urllib.parse import urljoin, urlparse
 from urllib.robotparser import RobotFileParser
 
-from LiuXin_alpha.ingest.sources.api import (
-    DiscoveredUrlCallback,
-    DiscoverySourceAPI,
-    LogLineCallback,
-    ObservedUrlCallback,
-)
+from LiuXin_alpha_plugins.api.discovery import DiscoveredUrlCallback, DiscoverySourceAPI, LogLineCallback, ObservedUrlCallback
 from LiuXin_alpha.ingest.sources.crawler_defaults import (
     CRAWLER_HTTP_MAX_REQUESTS_PER_HOUR_DEFAULT,
     CRAWLER_HTTP_MAX_REQUESTS_PER_HOUR_PREF_KEY,

@@ -890,3 +890,9 @@ exclude = [
 [project.entry-points."liuxin.provider_descriptors"]
 opds = "LiuXin_alpha.plugins.management:opds.json"
 local-files = "LiuXin_alpha.plugins.management:local_files.json"
+
+[[tool.mypy.overrides]]
+# The authoring contracts used to be configured source targets. Follow their
+# installed, typed SDK owners so follow_imports=skip cannot erase them to Any.
+module = ["LiuXin_alpha_plugins.*"]
+follow_imports = "normal"

@@ -54,7 +54,8 @@ from LiuXin_alpha.utils.libraries.liuxin_six import six_unicode
 from LiuXin_alpha.metadata.containers.calibre_like_book_metadata.help_methods import BookMetadataHelpMixin
 
 
-from LiuXin_alpha.errors import InputIntegrityError, DatabaseIntegrityError, LogicalError
+from LiuXin_alpha.errors import InputIntegrityError, LogicalError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 
 
 

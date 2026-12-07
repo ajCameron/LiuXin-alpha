@@ -1646,7 +1646,7 @@ def test_free_operations_are_segregated_from_contract_exports() -> None:
     )
     assert storage_utils.try_stat.__module__ == ("LiuXin_alpha.storage.utils.store")
     assert driver.transfer_between_drivers.__module__ == (
-        "LiuXin_alpha.storage.utils.driver"
+        "LiuXin_alpha_plugins.storage.driver"
     )
     assert workflow.normalize_archive_path.__module__ == (
         "LiuXin_alpha.storage.utils.workflow"

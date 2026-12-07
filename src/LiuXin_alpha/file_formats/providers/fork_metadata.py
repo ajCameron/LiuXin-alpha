@@ -33,24 +33,13 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
 
-from LiuXin_alpha.file_formats.conversion.edges import normalize_format_name
-from LiuXin_alpha.file_formats.providers.base import (
-    ProviderContext,
-    provider_id_from_name,
-)
+from LiuXin_alpha_plugins.api.formats.edges import normalize_format_name
+from LiuXin_alpha_plugins.api.formats.base import ProviderContext, provider_id_from_name
 from LiuXin_alpha.file_formats.providers.legacy_conversion import (
     LEGACY_LICENCE,
     LEGACY_PRIORITY,
 )
-from LiuXin_alpha.file_formats.providers.metadata import (
-    CalibreFields,
-    CalibreMetadataReader,
-    CoverExtractor,
-    CoverImage,
-    JSONValue,
-    WEMIFields,
-    WEMIMetadataReader,
-)
+from LiuXin_alpha_plugins.api.formats.metadata import CalibreFields, CalibreMetadataReader, CoverExtractor, CoverImage, JSONValue, WEMIFields, WEMIMetadataReader
 from LiuXin_alpha.file_formats.providers.wemi_mapping import wemi_from_calibre
 
 if TYPE_CHECKING:

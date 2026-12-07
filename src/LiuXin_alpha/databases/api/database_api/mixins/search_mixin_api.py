@@ -11,7 +11,7 @@ import abc
 from typing import Any, Optional, Union, Iterator, TYPE_CHECKING, Literal, overload
 
 if TYPE_CHECKING:
-    from LiuXin_alpha.databases.db_types.query_types import SearchIndex
+    from LiuXin_alpha_plugins.api.database.query_types import SearchIndex
     from LiuXin_alpha.databases.api import RowAPI
 
 

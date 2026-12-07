@@ -30,7 +30,7 @@ from LiuXin_alpha.file_formats.archive_preflight import (
 from LiuXin_alpha.file_formats.conversion.plugins._workdir import (
     choose_conversion_workdir,
 )
-from LiuXin_alpha.file_formats.conversion.report import ensure_conversion_report
+from LiuXin_alpha_plugins.api.formats.report import ensure_conversion_report
 from LiuXin_alpha.utils.calibre import CurrentDir, guess_type
 from LiuXin_alpha.utils.localization import trans as _
 

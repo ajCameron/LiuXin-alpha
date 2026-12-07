@@ -19,13 +19,7 @@ from LiuXin_alpha.catalog.write.owned_row_writer import (
 from LiuXin_alpha.catalog.write.table_value_link_writer import (
     CatalogTableValueLinkWriter,
 )
-from LiuXin_alpha.databases.schema_specs import (
-    LinkCardinality,
-    RelationKind,
-    StorageColumnSpec,
-    StorageSchemaSpec,
-    StorageTableSpec,
-)
+from LiuXin_alpha_plugins.api.database.schema import LinkCardinality, RelationKind, StorageColumnSpec, StorageSchemaSpec, StorageTableSpec
 
 type SchemaCatalogWriter = (
     CatalogColumnWriter[object, object]
