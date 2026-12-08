@@ -126,3 +126,18 @@ kinds, requiredness and property/static/classmethod distinctions. This is not
 runtime substitutability proof: annotations/default values, borrowed-resource
 semantics and documented adapter differences need host integration tests before
 promotion. Current application runtime behavior is unchanged.
+
+Every draft family now has a focused guide and an independently runnable example.
+The [guide index](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/docs/drafts.md#family-guides-and-runnable-examples)
+links all 24 families. The SDK member docstrings explain generic types, ownership
+and failure behavior; the installed-wheel tests also execute the published recipes.
+After installing the local SDK and its `examples/contracts` distribution, run:
+
+```sh
+python -m liuxin_api_example.draft_walkthrough --list
+python -m liuxin_api_example.draft_walkthrough --all
+```
+
+The examples use disposable directories and plain Python fixtures. Inactive
+families remain simulations, declaration examples or migration sketches; they do
+not activate GUI, device, catalogue or retired plugin hosts.

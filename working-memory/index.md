@@ -1,5 +1,11 @@
 # Working Memory Index
 
+Draft API documentation and examples, **2026-12-08**: see
+[`plugin-sdk-draft-documentation-2026-12-08.md`](plugin-sdk-draft-documentation-2026-12-08.md).
+SDK `d7ca7f3` documents all 57 draft classes and 210 methods/properties, adds
+12 focused guides and runnable cases/recipes for all 24 families. Installed
+artifact checks: 230 passed; SDK runtime code and signatures are unchanged.
+
 Remaining plugin-family drafts, **2026-12-07**: see
 [`plugin-sdk-drafts-2026-12-07.md`](plugin-sdk-drafts-2026-12-07.md).
 SDK `d2f10b7` adds `api.drafts`, coverage for 24 families, source audits,
