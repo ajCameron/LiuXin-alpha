@@ -1,5 +1,12 @@
 # Working Memory Index
 
+Class-by-class SDK extraction inventory, **2026-12-08**: see
+[`plugin-sdk-class-inventory-2026-12-08.md`](plugin-sdk-class-inventory-2026-12-08.md).
+The ledger distinguishes 81 extracted SDK bases, 28 draft-only host bases and
+24 missing host bases. `DBOutputPlugin` is a required planned family, with a
+SQLite SQL-text export plan. Source drift checks now run in CI; the exporter
+itself is not implemented. SDK pin and publication status are unchanged.
+
 SDK reStructuredText docstrings, **2026-12-08**: see
 [`plugin-sdk-rst-docstrings-2026-12-08.md`](plugin-sdk-rst-docstrings-2026-12-08.md).
 SDK `8511962` aligns docstring markup and quote placement with LiuXin-alpha,

@@ -29,6 +29,14 @@ The [extensible offline manual](extensible-manual.md) now provides built-in and
 package-owned Markdown topics, plugin-owned chapters, CLI search/read commands,
 and package-version-aligned documentation through upgrades and rollback.
 
+**2026-12-08:** The [class-by-class SDK inventory](class-inventory.md) records
+extraction gaps beyond the earlier family manifest. Implement the intended
+`DBOutputPlugin` family and a SQLite SQL-text exporter following the
+[database-output plan](database-output-plan.md); then address the injectable job
+backend, encryption key provider, native authoring bases and cache child bases.
+Draft protocols do not establish usable extracted base classes. These are
+proposed follow-ups; the SQLite exporter is not implemented yet.
+
 ## Current roadmap — 2026-12-06
 
 This is the outstanding-work list; PL-01 through PL-06 below retain historical

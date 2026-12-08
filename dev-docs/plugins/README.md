@@ -4,6 +4,11 @@ The pre-alpha [plugin SDK](sdk-extraction.md) provides the public authoring
 contracts under `LiuXin_alpha_plugins.api`. Its domain APIs share the host's
 existing registration mechanisms and compatibility objects.
 
+The [class-by-class extraction inventory](class-inventory.md) distinguishes moved
+bases from drafts, missing interfaces and deliberate exclusions. Extraction is
+incomplete. The [database-output plan](database-output-plan.md) keeps
+`DBOutputPlugin` as an intended family, starting with a SQLite SQL-text dump.
+
 [Surface extension points](surface-extensions.md) let packages add CLI commands and
 expose command groups for other packages to extend through the central registry.
 

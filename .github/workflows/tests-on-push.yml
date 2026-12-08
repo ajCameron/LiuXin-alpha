@@ -56,6 +56,11 @@ jobs:
           .venv/bin/python -m pip install --upgrade pip
           .venv/bin/python -m pip install ".[test,typing]"
 
+      - name: Check reviewed plugin classes against both repositories
+        run: |
+          .venv/bin/python scripts/check_plugin_class_inventory.py --sdk .plugin-sdk
+          .venv/bin/python -m pytest -q tests/scripts/test_plugin_class_inventory.py
+
       - name: Run ratcheted formatting, lint, type, and import checks
         run: bash scripts/run_type_checks.sh
 

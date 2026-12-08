@@ -90,6 +90,9 @@ existing host integrations; so does the standard provider bundle.
 The SDK's
 [API catalogue](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/docs/api.md),
 README and authoring guide are the canonical shared API documentation.
+The [class-by-class inventory](class-inventory.md) records actual extraction,
+draft-only bases, missing contracts and deliberate exclusions. Family coverage
+does not establish that a usable base class has moved.
 Python docstrings in both repositories use reStructuredText; the SDK's
 [docstring convention](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/docs/authoring.md#python-docstrings)
 follows the application's [style guide](../hacking/Style%20Guide.md#python-docstrings).
