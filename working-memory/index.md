@@ -1,5 +1,11 @@
 # Working Memory Index
 
+SDK reStructuredText docstrings, **2026-12-08**: see
+[`plugin-sdk-rst-docstrings-2026-12-08.md`](plugin-sdk-rst-docstrings-2026-12-08.md).
+SDK `8511962` aligns docstring markup and quote placement with LiuXin-alpha,
+adds draft parameter/result/attribute fields and checks packaged RST in CI.
+Installed artifact suite: 242 passed; SDK/example runtime ASTs are unchanged.
+
 Draft API documentation and examples, **2026-12-08**: see
 [`plugin-sdk-draft-documentation-2026-12-08.md`](plugin-sdk-draft-documentation-2026-12-08.md).
 SDK `d7ca7f3` documents all 57 draft classes and 210 methods/properties, adds

@@ -90,6 +90,11 @@ existing host integrations; so does the standard provider bundle.
 The SDK's
 [API catalogue](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/docs/api.md),
 README and authoring guide are the canonical shared API documentation.
+Python docstrings in both repositories use reStructuredText; the SDK's
+[docstring convention](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/docs/authoring.md#python-docstrings)
+follows the application's [style guide](../hacking/Style%20Guide.md#python-docstrings).
+The SDK checks packaged docstring syntax and draft parameter/result/attribute
+fields in its installed-wheel test suite. Markdown remains the page format.
 See [CLI execution contexts](cli-execution-context.md),
 [central registry](central-registry.md), and [package installation](package-installation.md)
 for application integration.
