@@ -22,11 +22,16 @@ Each new Item is linked to its file's Asset as the primary payload, inside the
 book's transaction. A book whose ``action`` is ``skip`` in the plan is left alone. What the catalogue
 cannot hold yet (series positions, extra languages, covers) is reported as not
 stored for that book.
+
+The report is written when the run ends. A run log, when given, records each
+book as soon as its transaction has finished, with how long it took, so a run
+that is stopped part way still shows what it created.
 """
 
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -44,6 +49,7 @@ from LiuXin_alpha.ingest.embedded_metadata.models import (
     FLAG_PARTIAL_DATE,
 )
 from LiuXin_alpha.ingest.embedded_metadata.planning import NameResolver
+from LiuXin_alpha.ingest.embedded_metadata.run_log import RunLog, noting_stop
 from LiuXin_alpha.ingest.embedded_metadata.store_files import (
     attach,
     linked_item,
@@ -269,13 +275,15 @@ def apply_plan(
     plan_path: str = "",
     limit: int | None = None,
     progress: Progress | None = None,
+    log: RunLog | None = None,
 ) -> ApplyReport:
     """
     Create the planned books, in plan order, each in its own transaction.
 
     Books after the first ``limit`` created are reported as not attempted, so a
     large plan can be applied in runs; files already attached by an earlier run
-    make their books skip.
+    make their books skip. With ``log``, each attempted book's result and
+    write time is logged as soon as its transaction finishes.
 
     Example:
         >>> report = apply_plan(plan, metadata=services.metadata, catalog=services.catalog, database=db, storage=library.storage)  # doctest: +SKIP
@@ -292,6 +300,7 @@ def apply_plan(
     :param plan_path: Where the plan came from, for the report.
     :param limit: Optional maximum number of books to create.
     :param progress: Optional callback receiving books done and books planned.
+    :param log: Optional run log for each book.
     :return: One result per planned book.
     """
     store = dict(plan["store"])
@@ -305,15 +314,35 @@ def apply_plan(
     report = ApplyReport(store=store, plan_path=plan_path)
     books = list(plan["books"])
     created = 0
-    for position, book in enumerate(books, start=1):
-        if limit is not None and created >= limit:
-            report.books.append(_not_attempted(book))
-        else:
-            result = writer.apply(book)
-            created += result.outcome == OUTCOME_CREATED
-            report.books.append(result)
-        if progress is not None:
-            progress(position, len(books))
+    started = time.perf_counter()
+    if log is not None:
+        log.write(
+            "apply_started",
+            plan_path=plan_path,
+            store_id=store.get("store_id"),
+            books=len(books),
+            limit=limit,
+        )
+    with noting_stop(log, "apply_stopped", lambda: {"after_books": len(report.books)}):
+        for position, book in enumerate(books, start=1):
+            if limit is not None and created >= limit:
+                report.books.append(_not_attempted(book))
+            else:
+                began = time.perf_counter()
+                result = writer.apply(book)
+                created += result.outcome == OUTCOME_CREATED
+                report.books.append(result)
+                if log is not None:
+                    seconds = round(time.perf_counter() - began, 4)
+                    log.write("book", seconds=seconds, **result.to_dict())
+            if progress is not None:
+                progress(position, len(books))
+    if log is not None:
+        log.write(
+            "apply_finished",
+            seconds=round(time.perf_counter() - started, 4),
+            summary=report.summary(),
+        )
     return report
 
 
@@ -358,7 +387,11 @@ def default_report_path(plan_path: str | Path, *, now: datetime | None = None) -
 
 
 def apply_result(
-    report: ApplyReport, report_path: Path, *, include_books: bool = False
+    report: ApplyReport,
+    report_path: Path,
+    *,
+    include_books: bool = False,
+    run_log_path: Path | None = None,
 ) -> dict[str, Any]:
     """
     Build the compact command result: summary, report path and samples.
@@ -368,12 +401,13 @@ def apply_result(
 
     Example:
         >>> sorted(apply_result(ApplyReport(store={}, plan_path="p.json"), Path("r.json")))
-        ['books_sample', 'plan_path', 'problems_sample', 'report_path', 'store', 'summary']
+        ['books_sample', 'plan_path', 'problems_sample', 'report_path', 'run_log_path', 'store', 'summary']
 
 
     :param report: Completed report.
     :param report_path: Where the full report was written.
     :param include_books: Whether to add a ``books`` list with every book's result.
+    :param run_log_path: Where the run log was written, if there is one.
     :return: JSON-ready mapping.
     """
     problems = [
@@ -387,6 +421,7 @@ def apply_result(
         "plan_path": report.plan_path,
         "summary": report.summary(),
         "report_path": str(report_path),
+        "run_log_path": None if run_log_path is None else str(run_log_path),
         "books_sample": [book.to_dict() for book in created[:SAMPLE_SIZE]],
         "problems_sample": [book.to_dict() for book in problems[:SAMPLE_SIZE]],
     }

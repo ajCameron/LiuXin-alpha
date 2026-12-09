@@ -3,16 +3,17 @@ Run a metadata ingest dry run over one Store and write its plan as JSON.
 
 The caller supplies an open database, Library and Catalog; this module only
 reads from them. Tags the catalogue already knows are offered to the readers,
-so keyword splitting can recognise them. The plan file is the one thing written.
+so keyword splitting can recognise them. The plan file is the one thing written,
+apart from an optional run log of each file read, how long it took and what the
+readers logged while reading it.
 """
 
 from __future__ import annotations
 
 import json
-import logging
 import re
-from collections.abc import Callable, Collection, Iterator, Mapping
-from contextlib import contextmanager
+import time
+from collections.abc import Callable, Collection, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -21,7 +22,9 @@ from uuid import UUID
 from LiuXin_alpha.ingest.embedded_metadata.models import (
     ROLE_METADATA_SOURCE,
     FileFacts,
+    FileFailure,
     FileSkip,
+    IngestFile,
     MetadataIngestPlan,
 )
 from LiuXin_alpha.ingest.embedded_metadata.planning import plan_books
@@ -29,6 +32,11 @@ from LiuXin_alpha.ingest.embedded_metadata.reading import (
     DEFAULT_MAX_BYTES,
     read_file,
     select_files,
+)
+from LiuXin_alpha.ingest.embedded_metadata.run_log import (
+    RunLog,
+    captured_logger,
+    noting_stop,
 )
 from LiuXin_alpha.ingest.embedded_metadata.sidecars import (
     REASON_METADATA_SIDECAR,
@@ -44,7 +52,8 @@ _STORE_COLUMNS = (
     "store_root_uri",
 )
 # The file readers log each failure with a traceback; the plan already records
-# every failure, so a large run would otherwise bury its progress lines.
+# every failure, so a large run would otherwise bury its progress lines. The
+# run log keeps them instead, against the file being read.
 _READER_LOGGER = "LiuXin_alpha-default-log"
 _STREAM_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 SAMPLE_SIZE = 10
@@ -65,12 +74,15 @@ def plan_store_metadata(
     quiet_readers: bool = True,
     after_folder: str | None = None,
     first_index: int = 1,
+    log: RunLog | None = None,
 ) -> MetadataIngestPlan:
     """
     Read every unattached file in a Store and plan the books it would add.
 
     With ``after_folder`` and ``limit``, one call plans one batch of whole
     folders; the plan's ``last_folder`` is where the next batch starts after.
+    With ``log``, each file's outcome and read time is logged as it finishes,
+    with whatever the readers logged while reading it.
 
     Example:
         >>> plan = plan_store_metadata(database=db, library=lib, catalog=cat, store_id=1)  # doctest: +SKIP
@@ -87,9 +99,11 @@ def plan_store_metadata(
     :param limit: Optional number of files after which no new folder is started.
     :param max_bytes: Largest file to read.
     :param progress: Optional callback receiving files done and files chosen.
-    :param quiet_readers: Whether to drop the readers' own error logs while reading.
+    :param quiet_readers: Whether to keep the readers' own logs off the console
+        while reading; with ``log`` they are kept there instead.
     :param after_folder: Optional folder to start after; an empty string is the top folder.
     :param first_index: Index of the first planned book.
+    :param log: Optional run log for each file read.
     :return: The plan, including skipped counts and per-file failures.
     :raises ValueError: If the Store does not exist.
     """
@@ -120,11 +134,26 @@ def plan_store_metadata(
         last_folder=files[-1].folder if files else None,
     )
     facts: list[FileFacts] = []
+    current: dict[str, Any] = {}
+    started = time.perf_counter()
+    if log is not None:
+        log.write(
+            "plan_started",
+            store_id=store_row["store_id"],
+            files=len(files),
+            after_folder=after_folder,
+            skipped=dict(skipped),
+        )
     with (
+        noting_stop(log, "plan_stopped", lambda: {"after_file": current}),
         using_known_tags(lambda: _known_tags(catalog)),
-        _quiet_logger(_READER_LOGGER, quiet_readers),
+        captured_logger(
+            _READER_LOGGER, log, quiet=quiet_readers, context=lambda: current
+        ),
     ):
         for position, file in enumerate(files, start=1):
+            current = {"file_id": file.file_id, "key": file.storage_key}
+            began = time.perf_counter()
             outcome = read_file(
                 store.open_file,
                 file,
@@ -132,6 +161,10 @@ def plan_store_metadata(
                 max_bytes=max_bytes,
                 calibre_roots=calibre_roots,
             )
+            if log is not None:
+                log.write(
+                    "file_read", **_read_fields(outcome, time.perf_counter() - began)
+                )
             if isinstance(outcome, FileFacts):
                 facts.append(outcome)
             elif isinstance(outcome, FileSkip):
@@ -140,10 +173,69 @@ def plan_store_metadata(
                 plan.failures.append(outcome)
             if progress is not None:
                 progress(position, len(files))
-    facts = _without_orphan_sources(facts, plan.skipped)
-    plan.files_read = len(facts)
-    plan.books = plan_books(catalog, facts, start=first_index)
+        facts = _without_orphan_sources(facts, plan.skipped)
+        plan.files_read = len(facts)
+        reading_done = time.perf_counter()
+        plan.books = plan_books(catalog, facts, start=first_index)
+    if log is not None:
+        log.write(
+            "plan_finished",
+            read_seconds=_seconds(reading_done - started),
+            match_seconds=_seconds(time.perf_counter() - reading_done),
+            summary=plan.summary(),
+        )
     return plan
+
+
+def _read_fields(
+    outcome: FileFacts | FileSkip | FileFailure, seconds: float
+) -> dict[str, Any]:
+    """
+    Describe one file's read for the run log.
+
+    Example:
+        >>> _read_fields(FileSkip(IngestFile(4, "a/notes.opf", "opf", 10), "metadata_sidecar"), 0.00123)
+        {'file_id': 4, 'key': 'a/notes.opf', 'extension': 'opf', 'size_bytes': 10, 'seconds': 0.0012, 'outcome': 'skipped', 'reason': 'metadata_sidecar'}
+
+
+    :param outcome: What reading the file gave.
+    :param seconds: How long the read took.
+    :return: The file, the time, the outcome and its details.
+    """
+    file: IngestFile = outcome.file
+    fields: dict[str, Any] = {
+        "file_id": file.file_id,
+        "key": file.storage_key,
+        "extension": file.extension,
+        "size_bytes": file.size_bytes,
+        "seconds": _seconds(seconds),
+    }
+    if isinstance(outcome, FileSkip):
+        fields.update(outcome="skipped", reason=outcome.reason)
+    elif isinstance(outcome, FileFailure):
+        fields.update(outcome="failed", stage=outcome.stage, error=outcome.error)
+    else:
+        fields.update(outcome="read", title=outcome.title, notes=list(outcome.notes))
+        if outcome.damage is not None:
+            fields["damage"] = outcome.damage
+        if outcome.role is not None:
+            fields["role"] = outcome.role
+    return fields
+
+
+def _seconds(value: float) -> float:
+    """
+    Round a duration for the run log.
+
+    Example:
+        >>> _seconds(0.123456)
+        0.1235
+
+
+    :param value: Seconds.
+    :return: Seconds to a tenth of a millisecond.
+    """
+    return round(value, 4)
 
 
 def _without_orphan_sources(
@@ -245,20 +337,24 @@ def stream_batch_path(database_path: str, stream: str, batch: int) -> Path:
     return folder / f"batch-{batch:04d}.json"
 
 
-def plan_result(plan: MetadataIngestPlan, report_path: Path) -> dict[str, Any]:
+def plan_result(
+    plan: MetadataIngestPlan, report_path: Path, *, run_log_path: Path | None = None
+) -> dict[str, Any]:
     """
     Build the compact job result: summary, plan path, folders covered and a small sample.
 
     Example:
         >>> sorted(plan_result(MetadataIngestPlan(store={}), Path("p.json")))
-        ['books_sample', 'dry_run', 'failures_sample', 'last_folder', 'report_path', 'store', 'summary']
+        ['books_sample', 'dry_run', 'failures_sample', 'last_folder', 'report_path', 'run_log_path', 'store', 'summary']
 
 
     :param plan: Completed plan.
     :param report_path: Where the full plan was written.
+    :param run_log_path: Where the run log was written, if there is one.
     :return: JSON-ready mapping small enough for a job result.
     """
     return {
+        "run_log_path": None if run_log_path is None else str(run_log_path),
         "dry_run": True,
         "store": dict(plan.store),
         "last_folder": plan.last_folder,
@@ -292,46 +388,6 @@ def _book_line(book: Any) -> dict[str, Any]:
         "work_decision": book.work_check.decision,
         "flags": list(book.flags),
     }
-
-
-@contextmanager
-def _quiet_logger(name: str, enabled: bool) -> Iterator[None]:
-    """
-    Drop a logger's records below CRITICAL for the duration of the block.
-
-    Example:
-        >>> with _quiet_logger("example", True):
-        ...     logging.getLogger("example").error("hidden")
-
-
-    :param name: Logger name.
-    :param enabled: Whether to filter at all.
-    :return: Context manager; the filter is removed on exit.
-    """
-    if not enabled:
-        yield
-        return
-    logger = logging.getLogger(name)
-
-    def keep(record: logging.LogRecord) -> bool:
-        """
-        Keep only critical records.
-
-        Example:
-            >>> keep(logging.makeLogRecord({"levelno": logging.ERROR}))  # doctest: +SKIP
-            False
-
-
-        :param record: Log record.
-        :return: True for CRITICAL and above.
-        """
-        return record.levelno >= logging.CRITICAL
-
-    logger.addFilter(keep)
-    try:
-        yield
-    finally:
-        logger.removeFilter(keep)
 
 
 def _store_row(database: Any, store_id: int) -> dict[str, Any]:

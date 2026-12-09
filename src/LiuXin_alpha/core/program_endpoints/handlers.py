@@ -670,7 +670,7 @@ class ContentWorkflowsHandlers(Protocol):
 
         :param runtime: Runtime supplying the metadata API, Catalog and database.
         :param command: Command with plan_path and optional store_id, limit, report_path and books_in_result.
-        :return: Summary, report path, and samples of created and problem books, plus every book when asked.
+        :return: Summary, report and log paths, and samples of created and problem books, plus every book when asked.
         :raises CoreDispatchError: If the plan cannot be read, is for another Store, or limit is not a positive integer.
         """
         ...

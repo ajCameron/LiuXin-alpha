@@ -24,6 +24,7 @@ from LiuXin_alpha.core.library_services import LibraryServices
 from LiuXin_alpha.core.program_services.ingest import ingest_metadata_apply
 from LiuXin_alpha.ingest.embedded_metadata import (
     PlanError,
+    RunLog,
     apply_plan,
     applying,
     load_plan,
@@ -283,6 +284,71 @@ def test_apply_writes_the_plan_and_keeps_the_cache_current(tmp_path: Path) -> No
         "EPUB",
         "FB2",
     ]
+
+
+def test_apply_logs_each_book_as_its_transaction_finishes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    The run log has each book's result and write time; a run stopped part way keeps what it did.
+
+    Example:
+        python -m pytest -q tests/ingest/test_embedded_metadata_apply.py
+
+
+    :param tmp_path: Pytest temporary folder.
+    :param monkeypatch: Pytest fixture used to stop the run after its first book.
+    :return: None.
+    """
+    database = _catalogue(tmp_path)
+    plan = _plan(database, tmp_path / "plan.json")
+    path = tmp_path / "apply.log.jsonl"
+    real_apply = applying._BookWriter.apply
+    calls: list[int] = []
+
+    def stop_after_one(writer: Any, book: Any) -> Any:
+        """
+        Write the first book, then stop as Ctrl-C would.
+
+        Example:
+            >>> stop_after_one(writer, book)  # doctest: +SKIP
+
+
+        :param writer: The book writer.
+        :param book: Planned book.
+        :return: The first book's result.
+        :raises KeyboardInterrupt: On the second book.
+        """
+        calls.append(1)
+        if len(calls) > 1:
+            raise KeyboardInterrupt
+        return real_apply(writer, book)
+
+    monkeypatch.setattr(applying._BookWriter, "apply", stop_after_one)
+    with RunLog(path) as log, pytest.raises(KeyboardInterrupt):
+        _apply(database, plan, log=log)
+    monkeypatch.undo()
+
+    stopped = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    assert [line["event"] for line in stopped] == ["apply_started", "book", "apply_stopped"]
+    first = stopped[1]
+    assert first["outcome"] == "created"
+    assert first["seconds"] >= 0
+    assert _count(database, "SELECT COUNT(*) FROM works") == 2
+    assert first["work_id"] is not None
+
+    # Running the plan again finishes the job and logs the rest.
+    with RunLog(path) as log:
+        report = _apply(database, plan, log=log)
+    lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    rerun = lines[len(stopped) :]
+    books = [line for line in rerun if line["event"] == "book"]
+    assert [line["outcome"] for line in books] == [
+        book.outcome for book in report.books
+    ]
+    assert sorted(line["outcome"] for line in books) == ["created", "skipped"]
+    assert rerun[-1]["event"] == "apply_finished"
+    assert rerun[-1]["summary"] == report.summary()
 
 
 def test_apply_skips_books_marked_skip_or_whose_files_changed(tmp_path: Path) -> None:
@@ -602,6 +668,8 @@ def test_terminal_applies_a_plan_and_checks_its_options(tmp_path: Path) -> None:
     assert "Metadata ingest applied" in rendered
     assert "works_created" in rendered
     assert list(tmp_path.glob("plan.applied-*.json"))
+    assert list(tmp_path.glob("plan.applied-*.log.jsonl"))
+    assert "| log " in rendered
 
 
 def test_apply_loads_stores_when_core_was_opened_without_storage(

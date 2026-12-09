@@ -38,6 +38,7 @@ from LiuXin_alpha.ingest.embedded_metadata.reading import (
     read_file,
     select_files,
 )
+from LiuXin_alpha.ingest.embedded_metadata.run_log import RunLog, log_path_for
 from LiuXin_alpha.ingest.embedded_metadata.runner import (
     default_plan_path,
     plan_result,
@@ -57,12 +58,14 @@ __all__ = [
     "PlanError",
     "PlannedBook",
     "Resolution",
+    "RunLog",
     "WorkCheck",
     "apply_plan",
     "apply_result",
     "default_plan_path",
     "default_report_path",
     "load_plan",
+    "log_path_for",
     "normalise",
     "plan_books",
     "plan_result",
