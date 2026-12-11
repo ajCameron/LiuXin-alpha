@@ -18,6 +18,7 @@ from collections import Counter
 from collections.abc import Iterable
 
 from LiuXin_alpha.constants.file_extensions import (
+    BOOK_EXTENSIONS,
     BOOK_EXTENSIONS_DOTTED,
     RAR_BOOK_FILE_CONTENTS,
     RAR_BOOK_FILE_CONTENTS_DOTTED,
@@ -195,3 +196,160 @@ def is_rar_archive_book(file_path: str | os.PathLike[str]) -> bool:
     extensions = _count_file_types(files)
     allowed = {x.lower() for x in RAR_BOOK_FILE_CONTENTS_DOTTED}
     return all(ext in allowed for ext in extensions)
+
+
+ARCHIVE_BOOK = "book"
+ARCHIVE_CONTAINER = "container"
+
+# Generic archive suffixes: never a single book by name alone.
+GENERIC_ARCHIVE_EXTENSIONS = frozenset({"zip", "rar", "7z", "tar", "gz", "bz2", "xz"})
+# Pages of a zipped HTML book: together with their resources they are one book.
+_HTML_EXTENSIONS = frozenset({"html", "htm", "xhtml", "xhtm"})
+_IMAGE_EXTENSIONS = frozenset(
+    {"jpg", "jpeg", "png", "gif", "webp", "svg", "bmp", "tif", "tiff"}
+)
+_BOOK_RESOURCE_EXTENSIONS = frozenset(
+    {
+        *(item.lower() for item in RAR_BOOK_FILE_CONTENTS),
+        *_IMAGE_EXTENSIONS,
+        "css",
+        "opf",
+        "ncx",
+        "xml",
+        "js",
+        "ttf",
+        "otf",
+        "woff",
+        "woff2",
+        "mid",
+        "midi",
+    }
+)
+# A member of one of these formats (plain text and PML included) is a book in its own right.
+STANDALONE_BOOK_EXTENSIONS = frozenset(
+    item.lower()
+    for item in BOOK_EXTENSIONS
+    if item.lower()
+    not in GENERIC_ARCHIVE_EXTENSIONS | _HTML_EXTENSIONS | _IMAGE_EXTENSIONS
+)
+_IGNORED_NAMES = frozenset({"thumbs.db", "desktop.ini", ".ds_store"})
+
+
+def book_member_names(names: Iterable[object]) -> list[str]:
+    """
+    Return an archive's file names without folders, dot files and OS clutter.
+
+    Example:
+        >>> book_member_names(["a/", "__MACOSX/a.html", "a/.hidden", "a/Thumbs.db", "a/b.html"])
+        ['a/b.html']
+
+
+    :param names: Member names as the archive lists them.
+    :return: The members worth classifying, in order.
+    """
+    kept = []
+    for raw in names:
+        name = str(raw).replace("\\", "/")
+        base = name.rpartition("/")[2]
+        if (
+            not base
+            or name.startswith("__MACOSX/")
+            or base.startswith(".")
+            or base.lower() in _IGNORED_NAMES
+        ):
+            continue
+        kept.append(name)
+    return kept
+
+
+def classify_archive_members(names: Iterable[object]) -> str:
+    """
+    Say whether a generic archive (a ``.zip``) is one book or a container of files.
+
+    The archive is a **container** when it holds any book format that stands
+    on its own: EPUB, MOBI, PDF, DOCX, plain text, PML and the like. Expanding
+    it catalogues each of those as a book. It is one **book** when it holds
+    only the parts of a single book that can't stand alone: HTML or XHTML
+    pages with their stylesheets, images and package files, or only images,
+    which calibre reads as a comic. Anything else is a container, so its
+    members are each looked at on their own.
+
+    Example:
+        >>> classify_archive_members(["book/epub_one.epub", "cover.jpg"])
+        'container'
+        >>> classify_archive_members(["b/ch1.html", "b/ch2.html", "b/style.css", "b/cover.jpg"])
+        'book'
+        >>> classify_archive_members(["12345.txt"])
+        'container'
+        >>> classify_archive_members(["p/001.jpg", "p/002.jpg"])
+        'book'
+
+
+    :param names: Member names as the archive lists them.
+    :return: ``book`` or ``container``.
+    """
+    members = book_member_names(names)
+    extensions = [
+        name.rpartition(".")[2].lower() if "." in name.rpartition("/")[2] else ""
+        for name in members
+    ]
+    if not members:
+        return ARCHIVE_CONTAINER
+    if any(ext in STANDALONE_BOOK_EXTENSIONS for ext in extensions):
+        return ARCHIVE_CONTAINER
+    if not all(
+        ext in _BOOK_RESOURCE_EXTENSIONS | _HTML_EXTENSIONS for ext in extensions
+    ):
+        return ARCHIVE_CONTAINER
+    if any(ext in _HTML_EXTENSIONS for ext in extensions):
+        return ARCHIVE_BOOK
+    if all(ext in _IMAGE_EXTENSIONS for ext in extensions):
+        return ARCHIVE_BOOK
+    return ARCHIVE_CONTAINER
+
+
+def main_book_member(infos: Iterable[zipfile.ZipInfo]) -> tuple[str, str] | None:
+    """
+    Pick the member of a zipped book that best carries its metadata.
+
+    An OPF package comes first, then the largest HTML or XHTML page.
+
+    Example:
+        >>> info = zipfile.ZipInfo("book/ch1.html"); info.file_size = 10
+        >>> main_book_member([info])
+        ('book/ch1.html', 'html')
+
+
+    :param infos: The archive's member records.
+    :return: ``(member name, reader type)``, or None when there is no such member.
+    """
+    records = [
+        info
+        for info in infos
+        if info.filename in set(book_member_names([info.filename]))
+    ]
+
+    def kind(info: zipfile.ZipInfo) -> str:
+        """
+        Return a member's lower-case extension.
+
+        Example:
+            >>> kind(zipfile.ZipInfo("a/B.HTML"))  # doctest: +SKIP
+            'html'
+
+
+        :param info: Member record.
+        :return: Extension without the dot.
+        """
+        return info.filename.rpartition(".")[2].lower()
+
+    for wanted in (("opf",), tuple(_HTML_EXTENSIONS)):
+        candidates = [info for info in records if kind(info) in wanted]
+        if candidates:
+            best = max(candidates, key=lambda info: info.file_size)
+            reader_type = kind(best)
+            return (
+                best.filename,
+                "html" if reader_type in _HTML_EXTENSIONS else reader_type,
+            )
+    return None

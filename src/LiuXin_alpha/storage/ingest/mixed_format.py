@@ -32,6 +32,7 @@ from typing import TypedDict, Unpack, final
 from urllib.parse import unquote_to_bytes, urlparse
 from uuid import UUID, uuid4, uuid5
 
+from LiuXin_alpha.constants.file_extensions import BOOK_EXTENSIONS
 from LiuXin_alpha.storage.api import errors as storage_errors
 from LiuXin_alpha.storage.api import models as storage_models
 from LiuXin_alpha.storage.api import storage_manager_api as manager_api
@@ -71,6 +72,14 @@ _TERMINAL_EBOOK_SUFFIXES = frozenset(
         ".odt",
         ".htmlz",
     }
+)
+# Every single-book format is terminal, including ZIP-based ones (PMLZ, TXTZ,
+# KEPUB, OEBZIP, AZW4…) that would otherwise be opened by their ZIP signature.
+# Generic archives stay out: whether a .zip is a book is decided by its members.
+_TERMINAL_EBOOK_SUFFIXES = _TERMINAL_EBOOK_SUFFIXES | frozenset(
+    "." + extension.lower()
+    for extension in BOOK_EXTENSIONS
+    if extension.lower() not in {"zip", "rar"}
 )
 _EBOOK_CONTAINER_FORMATS = {".epub": "zip", ".cbz": "zip", ".cbr": "rar"}
 
@@ -1757,7 +1766,7 @@ class MixedFormatIngestCoordinator:
                 _ = source.seek(offset)
                 return source.read(length)
 
-        return self._identify(path.name, read_range)
+        return self._identify(path.name, read_range, size=path.stat().st_size)
 
     def _identify_store_entry(
         self, store: store_api.StoreAPI, entry: storage_models.StoreInventoryEntry
@@ -1793,16 +1802,21 @@ class MixedFormatIngestCoordinator:
             with store.open_read(entry.location, offset=offset, length=length) as source:
                 return source.read(length)
 
-        return self._identify(name, read_range)
+        return self._identify(name, read_range, size=entry.size)
 
-    def _identify(self, name: str, read_range: RangeReader) -> ContainerHandler | None:
+    def _identify(
+        self, name: str, read_range: RangeReader, *, size: int | None = None
+    ) -> ContainerHandler | None:
         """
         Apply ebook policy, suffix priority, then the first matching magic signature.
 
         With expansion disabled, terminal ebook suffixes return None before byte inspection. With
         expansion enabled, EPUB/CBZ/CBR select their named ZIP/RAR handler directly or None if
-        absent. Other suffix matches are ranked by each handler's longest configured suffix, not
-        solely the matched suffix; ties retain handler order.
+        absent. Unless ebook expansion is enabled, a ``.zip`` whose members make up one book (HTML
+        pages with their resources, or only images) is a book, not a container, and returns
+        None; one holding any standalone book format (EPUB, PDF, plain text...) is expanded.
+        Other suffix matches are ranked by each handler's longest configured suffix, not solely
+        the matched suffix; ties retain handler order.
 
         Only unnamed cases call read_range once for the largest signature endpoint. Empty global
         signature sets raise ValueError there; custom signature offsets have no additional
@@ -1814,10 +1828,17 @@ class MixedFormatIngestCoordinator:
 
         :param name: Filename text used for terminal and suffix rules.
         :param read_range: Callback accepting byte offset/length for the optional leading probe.
+        :param size: The file's size in bytes, needed to read a ``.zip``'s member list.
         :return: Selected declaration or None; reader/invalid-registry errors propagate.
         """
         suffix = PurePosixPath(name).suffix.lower()
         if suffix in _TERMINAL_EBOOK_SUFFIXES and not self.expand_ebook_containers:
+            return None
+        if (
+            suffix == ".zip"
+            and not self.expand_ebook_containers
+            and _zip_is_one_book(read_range, size)
+        ):
             return None
         if self.expand_ebook_containers and suffix in _EBOOK_CONTAINER_FORMATS:
             format_name = _EBOOK_CONTAINER_FORMATS[suffix]
@@ -3033,3 +3054,132 @@ __all__ = [
     "default_container_handlers",
     "ingest_mixed_local_tree",
 ]
+
+
+def _zip_is_one_book(read_range: RangeReader, size: int | None) -> bool:
+    """
+    Report whether a ``.zip``'s members make up a single book rather than a collection.
+
+    Only the archive's central directory is read, through ``read_range``. An
+    unknown size, an unreadable directory, or any error leaves the archive a
+    container, as before.
+
+    Example:
+        >>> import io, zipfile
+        >>> buffer = io.BytesIO()
+        >>> with zipfile.ZipFile(buffer, "w") as archive:
+        ...     archive.writestr("book/ch1.html", "<html/>")
+        >>> data = buffer.getvalue()
+        >>> _zip_is_one_book(lambda offset, length: data[offset : offset + length], len(data))
+        True
+
+
+    :param read_range: Callback reading ``length`` bytes at ``offset``.
+    :param size: The archive's size in bytes, or None.
+    :return: Whether the archive is one book.
+    """
+    if size is None or size <= 0:
+        return False
+    import zipfile
+
+    from LiuXin_alpha.file_formats.compression.compressed_ebooks import (
+        ARCHIVE_BOOK,
+        classify_archive_members,
+    )
+
+    try:
+        with zipfile.ZipFile(_RangeFile(read_range, size)) as archive:
+            return classify_archive_members(archive.namelist()) == ARCHIVE_BOOK
+    except Exception:  # Unreadable: keep treating it as a container.
+        return False
+
+
+class _RangeFile:
+    """
+    Present ranged reads as a read-only seekable file, for ``zipfile`` to list members.
+
+    Example:
+        >>> file = _RangeFile(lambda offset, length: b"abcdef"[offset : offset + length], 6)
+        >>> _ = file.seek(-2, 2); file.read()
+        b'ef'
+    """
+
+    def __init__(self, read_range: RangeReader, size: int) -> None:
+        """
+        Bind the range reader and the file's size.
+
+        Example:
+            >>> _RangeFile(lambda offset, length: b"", 0).tell()
+            0
+
+
+        :param read_range: Callback reading ``length`` bytes at ``offset``.
+        :param size: The file's size in bytes.
+        :return: None.
+        """
+        self._read_range = read_range
+        self._size = size
+        self._position = 0
+
+    def seekable(self) -> bool:
+        """
+        Report that seeking is supported.
+
+        Example:
+            >>> _RangeFile(lambda offset, length: b"", 0).seekable()
+            True
+
+
+        :return: True.
+        """
+        return True
+
+    def tell(self) -> int:
+        """
+        Return the current position.
+
+        Example:
+            >>> _RangeFile(lambda offset, length: b"", 0).tell()
+            0
+
+
+        :return: Byte offset.
+        """
+        return self._position
+
+    def seek(self, offset: int, whence: int = 0) -> int:
+        """
+        Move the position, relative to the start, the current position or the end.
+
+        Example:
+            >>> _RangeFile(lambda offset, length: b"", 10).seek(-4, 2)
+            6
+
+
+        :param offset: Byte offset.
+        :param whence: 0, 1 or 2, as for ``io``.
+        :return: The new position.
+        """
+        base = {0: 0, 1: self._position, 2: self._size}[whence]
+        self._position = max(0, base + offset)
+        return self._position
+
+    def read(self, length: int = -1) -> bytes:
+        """
+        Read up to ``length`` bytes from the current position, or to the end.
+
+        Example:
+            >>> _RangeFile(lambda offset, length: b"abc"[offset : offset + length], 3).read(2)
+            b'ab'
+
+
+        :param length: Bytes wanted; negative reads to the end.
+        :return: The bytes read.
+        """
+        remaining = max(0, self._size - self._position)
+        wanted = remaining if length is None or length < 0 else min(length, remaining)
+        if wanted == 0:
+            return b""
+        data = self._read_range(self._position, wanted)
+        self._position += len(data)
+        return data

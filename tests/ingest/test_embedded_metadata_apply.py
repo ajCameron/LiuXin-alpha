@@ -12,6 +12,7 @@ from __future__ import annotations
 import io
 import json
 import sqlite3
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -1028,3 +1029,51 @@ def test_a_malformed_identifier_does_not_stop_the_work_check(tmp_path: Path) -> 
     assert "match_error" not in book["flags"]
     assert "possible_duplicate_in_catalogue" in book["flags"]
     assert "identifiers_not_stored" in book["flags"]
+
+
+def test_a_zipped_book_is_planned_and_a_container_zip_is_skipped(tmp_path: Path) -> None:
+    """
+    Plan a zipped HTML book as a format, read through its main page; skip a ZIP of books.
+
+    The ZIP metadata reader only looks for packaged ebooks inside, so a zipped
+    HTML book used to fail. A ZIP holding an EPUB is expanded by mixed ingest
+    and planned from its own Store, so the archive itself is skipped.
+
+    Example:
+        python -m pytest -q tests/ingest/test_embedded_metadata_apply.py
+
+
+    :param tmp_path: Pytest temporary folder.
+    :return: None.
+    """
+    shelf = tmp_path / "books" / "shelf"
+    shelf.mkdir(parents=True)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr(
+            "Mathilda/body.html",
+            "<html><head><title>Mathilda</title></head><body><p>Text.</p></body></html>",
+        )
+        archive.writestr("Mathilda/style.css", "p {}")
+    (shelf / "mathilda.zip").write_bytes(buffer.getvalue())
+    holder = io.BytesIO()
+    with zipfile.ZipFile(holder, "w") as archive:
+        archive.writestr("valperga.epub", epub_bytes("Valperga", ["Mary Shelley"]))
+    (shelf / "holds-epub.zip").write_bytes(holder.getvalue())
+    database = str(tmp_path / "library.sqlite")
+    with _open(database, create=True) as lifecycle:
+        lifecycle.library.register_unmanaged_disk(
+            disk_path=str(tmp_path / "books"),
+            store_name="shelf",
+            follow_symlinks=False,
+            attach_store_links=True,
+            refresh_storage_manager=False,
+            ebook_extensions=("zip",),
+        )
+
+    plan = _plan(database, tmp_path / "plan.json")
+
+    assert plan["summary"]["files_skipped"].get("archive_container") == 1
+    assert [book["title"] for book in plan["books"]] == ["Mathilda"]
+    assert [f["file"]["extension"] for f in plan["books"][0]["formats"]] == ["zip"]
+    assert plan["failures"] == []

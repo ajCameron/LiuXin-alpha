@@ -21,6 +21,13 @@ from dataclasses import replace
 from datetime import date, datetime
 from typing import Any, BinaryIO
 
+from LiuXin_alpha.ingest.embedded_metadata.archives import (
+    ARCHIVE_BOOK,
+    ARCHIVE_CONTAINER,
+    REASON_ARCHIVE_CONTAINER,
+    archive_kind,
+    zipped_book_metadata,
+)
 from LiuXin_alpha.ingest.embedded_metadata.integrity import check_integrity
 from LiuXin_alpha.ingest.embedded_metadata.models import (
     FLAG_FILE_DAMAGED,
@@ -199,7 +206,10 @@ def read_file(
     metadata only describes a book rather than being a format of one. Calibre's
     ``metadata.opf`` (inside a calibre library, or carrying calibre's markers)
     is read with the role ``metadata_source``; any other is skipped as a
-    ``metadata_sidecar``.
+    ``metadata_sidecar``. A ``.zip`` that contains standalone books (EPUB,
+    PDF, plain text…) is skipped as an ``archive_container`` (mixed ingest expands it, and its
+    members are planned there); a ``.zip`` that is one book is read, through
+    its main member if the ZIP reader finds nothing it knows.
 
     Example:
         >>> import io
@@ -228,14 +238,12 @@ def read_file(
         return FileFailure(file, "open", _describe(exc))
     try:
         with source, _seekable(source, max_bytes) as stream:
-            role = None
-            if file.extension == "opf":
-                kind = classify_opf(stream)
-                if kind != OPF_BOOK:
-                    if not _calibre_sidecar(file, kind, calibre_roots):
-                        return FileSkip(file, REASON_METADATA_SIDECAR)
-                    role = ROLE_METADATA_SOURCE
-            metadata = reader(stream, force_type=file.extension)
+            skip, role, archive = _file_kind(stream, file, calibre_roots)
+            if skip is not None:
+                return skip
+            metadata = _read_metadata(
+                stream, file, reader, archive=archive, max_bytes=max_bytes
+            )
             damage = check_integrity(stream, file.extension)
     except _TooLargeError as exc:
         return FileFailure(file, "too_large", str(exc))
@@ -248,6 +256,78 @@ def read_file(
         return facts
     # Readers are forgiving, so a cut-off file can still yield metadata.
     return replace(facts, damage=damage, notes=(*facts.notes, FLAG_FILE_DAMAGED))
+
+
+def _file_kind(
+    stream: BinaryIO, file: IngestFile, calibre_roots: Collection[str]
+) -> tuple[FileSkip | None, str | None, str | None]:
+    """
+    Sort an OPF or ZIP before its metadata is read.
+
+    An OPF may be a book, calibre's ``metadata.opf`` (read with the role
+    ``metadata_source``) or another sidecar (skipped). A ZIP may be one book or
+    a container of books (skipped). Other files are always read as formats.
+
+    Example:
+        >>> import io
+        >>> _file_kind(io.BytesIO(b""), IngestFile(1, "a.epub", "epub"), ())
+        (None, None, None)
+
+
+    :param stream: The file's seekable stream.
+    :param file: The file being read.
+    :param calibre_roots: Calibre library roots in this Store.
+    :return: A skip (or None), the file's role (or None for a format), and
+        the ZIP's verdict (or None for any other file).
+    """
+    if file.extension == "opf":
+        kind = classify_opf(stream)
+        if kind == OPF_BOOK:
+            return None, None, None
+        if not _calibre_sidecar(file, kind, calibre_roots):
+            return FileSkip(file, REASON_METADATA_SIDECAR), None, None
+        return None, ROLE_METADATA_SOURCE, None
+    if file.extension == "zip":
+        archive = archive_kind(stream)
+        if archive == ARCHIVE_CONTAINER:
+            return FileSkip(file, REASON_ARCHIVE_CONTAINER), None, archive
+        return None, None, archive
+    return None, None, None
+
+
+def _read_metadata(
+    stream: BinaryIO,
+    file: IngestFile,
+    reader: MetadataReader,
+    *,
+    archive: str | None,
+    max_bytes: int,
+) -> Any:
+    """
+    Run the metadata reader, falling back to a zipped book's main member.
+
+    The ZIP reader only knows packaged ebooks, so a ZIP judged to be one book
+    is read through its own pages when that reader raises.
+
+    Example:
+        >>> import io
+        >>> _read_metadata(io.BytesIO(b""), IngestFile(1, "a.epub", "epub"), lambda stream, force_type: "m", archive=None, max_bytes=10)
+        'm'
+
+
+    :param stream: The file's seekable stream.
+    :param file: The file being read.
+    :param reader: Metadata reader called as ``reader(stream, force_type=extension)``.
+    :param archive: The ZIP's verdict from :func:`archive_kind`, or None.
+    :param max_bytes: Largest member to read.
+    :return: The reader's metadata, or None when it found nothing.
+    """
+    try:
+        return reader(stream, force_type=file.extension)
+    except Exception:
+        if archive != ARCHIVE_BOOK:
+            raise
+        return zipped_book_metadata(stream, reader, max_bytes=max_bytes)
 
 
 def _calibre_sidecar(

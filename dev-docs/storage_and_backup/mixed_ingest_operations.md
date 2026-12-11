@@ -32,9 +32,21 @@ format, depth, parent Asset, and full container chain plus the Store's native
 inventory hints. This is the supported seam for richer technical or future
 bibliographic observations without putting implementation in the API models.
 
-EPUB, CBZ, CBR, MOBI, AZW, PDF, FB2/FBZ, LIT, PDB, DOCX, ODT, and HTMLZ are
-terminal ebook Assets by default. `--expand-ebook-containers` deliberately
-opts ZIP/RAR-like ebook containers into recursive expansion.
+Every single-book format in the project's book-extension list is a terminal
+ebook Asset by default. That includes EPUB, CBZ, CBR, MOBI, AZW, PDF, FB2/FBZ,
+LIT, PDB, DOCX, ODT and HTMLZ, and the ZIP-based ones whose bytes would otherwise
+be opened by their signature: PMLZ, TXTZ, KEPUB, OEBZIP, AZW4 and so on.
+
+A plain `.zip` is decided by its members, read from its central directory
+(`classify_archive_members` in `file_formats/compression/compressed_ebooks.py`):
+- **One book, not expanded:** HTML or XHTML pages with their stylesheets,
+  images and package files, as calibre's ZIP output writes them, or only
+  images (a comic).
+- **Container, expanded:** any standalone book format (EPUB, PDF, plain text,
+  PML and the like), a nested archive, or anything unrecognised.
+
+`--expand-ebook-containers` deliberately opts ZIP/RAR-like ebook containers,
+zipped books included, into recursive expansion (added 2026-12-06).
 
 ## Command surface
 

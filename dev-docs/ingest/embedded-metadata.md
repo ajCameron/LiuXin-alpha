@@ -97,6 +97,13 @@ The stream's loop is in the terminal command,
    - An OPF whose spine names no manifest item holds metadata only: it
      describes the book beside it rather than being a format of it. An OPF with
      a spine (an unpacked OEB or EPUB) is still read as a book.
+   - A `.zip` that holds standalone books (EPUB, PDF, plain text…) is a
+     container: mixed ingest expands it, and its members are planned from its own
+     Store. So the archive itself is skipped and counted as `archive_container`.
+   - A `.zip` that is one book (HTML pages with their resources, or only images)
+     is read as a format. If the ZIP reader finds no packaged ebook inside, the
+     archive's main member is read instead: an OPF, else the largest HTML page
+     (added 2026-12-06).
    - Calibre's `metadata.opf` is used as its folder's **metadata source** (see
      [Calibre libraries](#calibre-libraries)). Any other metadata-only OPF is
      skipped and counted as `metadata_sidecar` (added 2026-12-06).
