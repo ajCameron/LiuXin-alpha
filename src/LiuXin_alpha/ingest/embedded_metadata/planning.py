@@ -32,6 +32,7 @@ from LiuXin_alpha.ingest.embedded_metadata.models import (
     FLAG_AMBIGUOUS_NAME,
     FLAG_DUPLICATE_IN_CATALOGUE,
     FLAG_DUPLICATE_IN_RUN,
+    FLAG_FILE_DAMAGED,
     FLAG_FORMATS_DISAGREE,
     FLAG_IDENTIFIERS_NOT_STORED,
     FLAG_MATCH_ERROR,
@@ -326,6 +327,8 @@ def _plan_book(
         flags.add(FLAG_FORMATS_DISAGREE)
     if any(sort_identifiers(facts.identifiers).not_stored for facts in group):
         flags.add(FLAG_IDENTIFIERS_NOT_STORED)
+    if any(facts.damage for facts in group):
+        flags.add(FLAG_FILE_DAMAGED)
     return PlannedBook(
         index=index,
         files=tuple(group),

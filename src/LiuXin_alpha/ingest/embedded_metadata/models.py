@@ -24,6 +24,7 @@ FLAG_UNKNOWN_LANGUAGE = "unknown_language"
 FLAG_FORMATS_DISAGREE = "formats_disagree"
 FLAG_MATCH_ERROR = "match_error"
 FLAG_IDENTIFIERS_NOT_STORED = "identifiers_not_stored"
+FLAG_FILE_DAMAGED = "file_damaged"
 
 DECISION_REUSE = "reuse"
 DECISION_NEW = "new"
@@ -133,6 +134,7 @@ class FileFacts:
     :ivar comments: The description, as the file holds it (often HTML), or None.
     :ivar cover: ``(image extension, byte count)`` of an embedded cover, or None.
     :ivar notes: Flags raised while normalising this file.
+    :ivar damage: Structural damage found in the file (see ``integrity``), or None.
     """
 
     file: IngestFile
@@ -150,6 +152,7 @@ class FileFacts:
     comments: str | None = None
     cover: tuple[str, int] | None = None
     notes: tuple[str, ...] = ()
+    damage: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """
@@ -182,6 +185,7 @@ class FileFacts:
                 else {"format": self.cover[0], "bytes": self.cover[1]}
             ),
             "notes": list(self.notes),
+            "damage": self.damage,
         }
 
 

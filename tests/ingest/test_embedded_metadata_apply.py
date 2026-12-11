@@ -717,3 +717,44 @@ def test_identifiers_without_a_place_are_reported_not_fatal(tmp_path: Path) -> N
     assert ("asin", "B00TEST123") in stored
     assert len(stored) == 2
     assert report.summary()["not_stored"]["identifier"] == 4
+
+
+def test_damaged_files_are_flagged_but_still_planned(tmp_path: Path) -> None:
+    """
+    A file whose container is cut off still yields metadata, so it is flagged for review.
+
+    Calibre's EPUB reader can find the OPF in an archive whose central
+    directory is missing. The dry run records the damage on the format and
+    flags the book ``file_damaged``; an intact file in the same run isn't flagged.
+
+    Example:
+        python -m pytest -q tests/ingest/test_embedded_metadata_apply.py
+
+
+    :param tmp_path: Pytest temporary folder.
+    :return: None.
+    """
+    shelf = tmp_path / "books" / "shelf"
+    shelf.mkdir(parents=True)
+    (shelf / "valperga.epub").write_bytes(epub_bytes("Valperga", ["Mary Shelley"]))
+    whole = epub_bytes("Mathilda", ["Mary Shelley"])
+    # Drop the end-of-central-directory record, as a download cut short would.
+    (shelf / "mathilda.epub").write_bytes(whole[: whole.rindex(b"PK\x05\x06")])
+    database = str(tmp_path / "library.sqlite")
+    with _open(database, create=True) as lifecycle:
+        lifecycle.library.register_unmanaged_disk(
+            disk_path=str(tmp_path / "books"),
+            store_name="shelf",
+            follow_symlinks=False,
+            attach_store_links=True,
+            refresh_storage_manager=False,
+        )
+
+    plan = _plan(database, tmp_path / "plan.json")
+
+    damaged = _book(plan, "Mathilda")
+    assert "file_damaged" in damaged["flags"]
+    assert damaged["formats"][0]["damage"].startswith("ZIP container is damaged")
+    intact = _book(plan, "Valperga")
+    assert "file_damaged" not in intact["flags"]
+    assert intact["formats"][0]["damage"] is None
