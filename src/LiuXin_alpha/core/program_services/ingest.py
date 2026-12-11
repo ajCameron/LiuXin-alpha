@@ -185,8 +185,9 @@ def ingest_metadata_apply(
     metadata batch that rolls back on failure and reconciles once. Every planned
     decision is re-checked first; books whose files or reused names changed are
     skipped and reported. The full report goes beside the plan unless report_path
-    is given. With books_in_result the result also lists every book, as a stream
-    shows them.
+    is given, and a ``.log.jsonl`` run log beside the report records each book
+    as its transaction finishes. With books_in_result the result also lists
+    every book, as a stream shows them.
 
     Example:
         >>> result = ingest_metadata_apply(runtime, command)  # doctest: +SKIP
@@ -194,17 +195,19 @@ def ingest_metadata_apply(
 
     :param runtime: Runtime supplying the metadata API, Catalog and database.
     :param command: Command with plan_path and optional store_id, limit, report_path and books_in_result.
-    :return: Summary, report path, and samples of created and problem books, plus every book when asked.
+    :return: Summary, report and log paths, and samples of created and problem books, plus every book when asked.
     :raises CoreDispatchError: If the plan cannot be read, is for another Store, or limit is not a positive integer.
     """
     from pathlib import Path
 
     from LiuXin_alpha.ingest.embedded_metadata import (
         PlanError,
+        RunLog,
         apply_plan,
         apply_result,
         default_report_path,
         load_plan,
+        log_path_for,
         write_report,
     )
 
@@ -223,20 +226,24 @@ def ingest_metadata_apply(
             f"The plan is for Store {planned_store}, not Store {store_id}."
         )
     services = runtime.services
-    report = apply_plan(
-        plan,
-        metadata=services.metadata,
-        catalog=services.catalog,
-        database=runtime.database,
-        storage=_ingest_storage(runtime),
-        plan_path=str(Path(plan_path).expanduser().resolve()),
-        limit=limit,
-    )
+    storage = _ingest_storage(runtime)
     target = Path(report_path) if report_path else default_report_path(plan_path)
+    with RunLog(log_path_for(target)) as log:
+        report = apply_plan(
+            plan,
+            metadata=services.metadata,
+            catalog=services.catalog,
+            database=runtime.database,
+            storage=storage,
+            plan_path=str(Path(plan_path).expanduser().resolve()),
+            limit=limit,
+            log=log,
+        )
     return apply_result(
         report,
         write_report(report, target),
         include_books=bool(payload.get("books_in_result", False)),
+        run_log_path=log.path,
     )
 
 

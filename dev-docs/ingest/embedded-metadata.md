@@ -77,6 +77,7 @@ The code lives in [`ingest.embedded_metadata`](../../src/LiuXin_alpha/ingest/emb
 | `planning` | Name resolution, the Work check, grouping formats, duplicates within the run |
 | `runner` | One Store or one batch of folders end to end, plan file, job result |
 | `applying` | Loading a plan, re-checking it, writing each book, the apply report |
+| `run_log` | The line-by-line run log beside each plan and apply report |
 
 The stream's loop is in the terminal command,
 [`ingest_metadata_stream`](../../src/LiuXin_alpha/surfaces/terminal/commands/ingest_metadata_stream.py).
@@ -301,6 +302,44 @@ The full report goes beside the plan, as `<plan>.applied-<UTC time>.json`, unles
 
 The terminal shows a summary and the skipped or failed books.
 
+### Run logs
+
+Each dry run and each apply also writes a run log beside its plan or report, with
+the same name and the extension `.log.jsonl`:
+`metadata-plan-store-1-<UTC time>.log.jsonl`, or
+`<plan>.applied-<UTC time>.log.jsonl`. The terminal shows its path as `log`.
+
+The plan and the report say what to write and what was written. The log says what
+happened, in order, as it happened. Each line is one JSON object with the UTC
+time (`at`) and an `event`, and it is flushed as soon as it is written, so a run
+that is killed or crashes still leaves everything up to that point.
+
+| Event | Written | Holds |
+| --- | --- | --- |
+| `plan_started` | When reading starts | Store, files chosen, the folder started after, files skipped before reading |
+| `reader_log` | Whenever a reader logs a message | The file being read, level, message, and a traceback (last 4,000 characters) if there is one |
+| `file_read` | After each file | The file, its size, `seconds`, and `read`, `skipped` or `failed` with the reason or error; a read file adds its title, notes, damage and role |
+| `plan_stopped` | If the dry run is interrupted or fails | The last file started, and the error |
+| `plan_finished` | After planning | `read_seconds`, `match_seconds` and the plan's summary |
+| `apply_started` | When applying starts | Plan, Store, books planned, `--limit` |
+| `book` | As each attempted book's transaction ends | The book's full result, as in the report, and `seconds` |
+| `apply_stopped` | If the apply is interrupted or fails | Books done so far, and the error |
+| `apply_finished` | At the end | `seconds` and the report's summary |
+
+The readers log a message, often with a traceback, for every file they can't
+read. Those messages stay off the console, as before, but are now kept in the
+log against the file being read, beside the `file_read` line that records the
+failure.
+
+To find slow files, sort the `file_read` lines by `seconds`. To see what an
+interrupted apply created, read its `book` lines: running the plan again skips
+those books, because their files are attached.
+
+A line reaches the operating system as soon as it is written, but isn't synced
+to disk. It survives the process being killed, not the machine losing power. A
+book whose transaction finished just as the process was killed may be in the
+catalogue without its `book` line.
+
 Measured on 300 books against 300 existing Works: about 0.2 s per book, flat from
 the first books to the last. Profiling shows about 60% of that is opening database
 connections: every write read its normalized-identity declarations through a new
@@ -342,7 +381,9 @@ added is shown first.
 Every batch's plan and apply report are kept, in
 `ingest-plans/metadata-stream-store-<id>-<UTC time>/` beside the catalogue, or in
 the folder `--report` names: `batch-0001.json`, then
-`batch-0001.applied-<UTC time>.json`, and so on. The terminal shows each book as
+`batch-0001.applied-<UTC time>.json`, and so on, each with its run log
+(`batch-0001.log.jsonl`, `batch-0001.applied-<UTC time>.log.jsonl`). An
+interrupted batch's apply report isn't written, but its run log is. The terminal shows each book as
 it lands, then totals for the stream: books added, outcomes, review flags,
 names created and values not stored.
 
