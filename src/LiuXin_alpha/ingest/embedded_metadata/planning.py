@@ -45,6 +45,7 @@ from LiuXin_alpha.ingest.embedded_metadata.models import (
     Resolution,
     WorkCheck,
 )
+from LiuXin_alpha.metadata.identifiers import normalise_identifier_pair
 
 # Preferred primary format when one book has several files: richest metadata first.
 _FORMAT_PREFERENCE = (
@@ -406,6 +407,9 @@ def check_work(catalog: Any, facts: FileFacts) -> WorkCheck:
 
     Title, authors and identifiers are all offered as evidence; author
     disagreement lowers confidence, and an identifier owned by one Work is decisive.
+    An identifier whose value is malformed (a bad ISBN checksum, say) is left
+    out: it would make the matcher raise, and the book would go unchecked.
+    It is still reported through ``identifiers_not_stored``.
 
     Example:
         >>> check_work(catalog, facts).decision  # doctest: +SKIP
@@ -419,9 +423,10 @@ def check_work(catalog: Any, facts: FileFacts) -> WorkCheck:
     hints: dict[str, Any] = {}
     if facts.authors:
         hints["agents"] = list(facts.authors)
-    if facts.identifiers:
+    identifiers = _matchable_identifiers(facts.identifiers)
+    if identifiers:
         hints["identifiers"] = [
-            {"scheme": scheme, "value": value} for scheme, value in facts.identifiers
+            {"scheme": scheme, "value": value} for scheme, value in identifiers
         ]
     try:
         result = catalog.works.match(
@@ -435,6 +440,33 @@ def check_work(catalog: Any, facts: FileFacts) -> WorkCheck:
         alternatives=tuple(int(item) for item in result.alternatives),
         reason=str(result.reason or ""),
     )
+
+
+def _matchable_identifiers(
+    pairs: Sequence[tuple[str, str]],
+) -> list[tuple[str, str]]:
+    """
+    Keep the identifiers whose values normalise, so the Work matcher can use them.
+
+    Unknown schemes pass, as the matcher accepts them; malformed values of
+    known schemes (ISBN, DOI, UUID and so on) are dropped.
+
+    Example:
+        >>> _matchable_identifiers([("isbn", "123"), ("isbn", "978-0-306-40615-7"), ("goodreads", "9")])
+        [('isbn', '978-0-306-40615-7'), ('goodreads', '9')]
+
+
+    :param pairs: ``(scheme, value)`` pairs as read.
+    :return: The pairs the matcher can take, in order.
+    """
+    kept = []
+    for scheme, value in pairs:
+        try:
+            normalise_identifier_pair(scheme, value)
+        except TypeError, ValueError, AttributeError:
+            continue
+        kept.append((scheme, value))
+    return kept
 
 
 def _resolution(value: str, lookup: Lookup) -> Resolution:
