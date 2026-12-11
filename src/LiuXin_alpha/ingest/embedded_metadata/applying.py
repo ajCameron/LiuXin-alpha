@@ -496,10 +496,12 @@ class _BookWriter:
         languages = [names.language(item) for item in _list(book, "languages")]
         language_ids = [item for item in languages if item is not None]
         primary = formats[0][0]
+        source = _metadata_source(book)
+        basis = source or primary
         stack = api.mutations.create_wemi_stack(
-            work=_work_payload(book, primary),
+            work=_work_payload(book, basis),
             expression=_expression_payload(language_ids),
-            manifestation=_manifestation_payload(primary),
+            manifestation=_manifestation_payload(_book_dated(primary, source)),
             items=[_item_payload(primary, self._store_name)],
             origin=ORIGIN,
         ).result
@@ -508,15 +510,17 @@ class _BookWriter:
         item_ids = [int(stack.item_ids[0])]
         for facts, _file_id in formats[1:]:
             manifestation_id, item_id = self._add_format(
-                api, int(stack.expression_id), facts
+                api, int(stack.expression_id), _book_dated(facts, source)
             )
             manifestation_ids.append(manifestation_id)
             item_ids.append(item_id)
-        self._attach_work_values(api, work_id, authors, tags, series, primary)
+        self._attach_work_values(api, work_id, authors, tags, series, basis)
         for manifestation_id, (facts, _file_id) in zip(
             manifestation_ids, formats, strict=True
         ):
-            self._attach_manifestation_values(api, manifestation_id, publisher, facts)
+            self._attach_manifestation_values(
+                api, manifestation_id, publisher, facts, source
+            )
         file_ids = [file_id for _facts, file_id in formats]
         for file_id, item_id in zip(file_ids, item_ids, strict=True):
             attach(self._storage, item_id, file_id)
@@ -529,10 +533,18 @@ class _BookWriter:
             file_ids=tuple(file_ids),
             created=names.created,
             not_stored=(
-                *_not_stored(book, primary, languages, names.unknown_languages),
+                *_not_stored(
+                    book,
+                    basis if basis.get("cover") else primary,
+                    languages,
+                    names.unknown_languages,
+                ),
                 *(
                     note
-                    for facts, _file_id in formats
+                    for facts in (
+                        *(f for f, _id in formats),
+                        *((source,) if source else ()),
+                    )
                     for note in _format_identifiers(facts).not_stored
                 ),
             ),
@@ -627,7 +639,7 @@ class _BookWriter:
         :param authors: Agent ids, first author first.
         :param tags: Tag ids.
         :param series: Series id, or None.
-        :param primary: The primary format's facts, for the description.
+        :param primary: The book-level facts (metadata source, else primary format), for the description.
         :return: None.
         """
         if authors:
@@ -653,9 +665,13 @@ class _BookWriter:
         manifestation_id: int,
         publisher: int | None,
         facts: Mapping[str, Any],
+        source: Mapping[str, Any] | None = None,
     ) -> None:
         """
-        Credit the publisher and attach the format's own identifiers to its Manifestation.
+        Credit the publisher and attach the format's identifiers to its Manifestation.
+
+        A metadata source's identifiers (calibre's record of the book) are added
+        to every format's own.
 
         Example:
             >>> writer._attach_manifestation_values(api, 5, None, facts)  # doctest: +SKIP
@@ -665,12 +681,13 @@ class _BookWriter:
         :param manifestation_id: The format's Manifestation.
         :param publisher: Publisher Agent id, or None.
         :param facts: The format's facts.
+        :param source: The book's metadata source facts, or None.
         :return: None.
         """
         data: dict[str, Any] = {}
         if publisher is not None:
             data["agents"] = [{"agent_id": publisher, "role": "pbl"}]
-        identifiers = _format_identifiers(facts).stored
+        identifiers = _format_identifiers(facts, source).stored
         if identifiers:
             data["identifiers"] = [
                 {"scheme": scheme, "value": value, "source": ORIGIN}
@@ -850,7 +867,7 @@ def _work_payload(
     book: Mapping[str, Any], primary: Mapping[str, Any]
 ) -> dict[str, Any]:
     """
-    Build the Work's fields from the book's title and the primary format's sort strings.
+    Build the Work's fields from the book's title and the book-level facts' sort strings.
 
     Example:
         >>> _work_payload({"title": "The End"}, {"title_sort": "End, The", "author_sort": "Bee, Ann"})
@@ -858,7 +875,7 @@ def _work_payload(
 
 
     :param book: Planned book.
-    :param primary: The primary format's facts.
+    :param primary: The book-level facts: the metadata source, else the primary format.
     :return: Work payload.
     """
     payload: dict[str, Any] = {
@@ -971,12 +988,15 @@ def _not_stored(
     return tuple(values)
 
 
-def _format_identifiers(facts: Mapping[str, Any]) -> SortedIdentifiers:
+def _format_identifiers(
+    facts: Mapping[str, Any], source: Mapping[str, Any] | None = None
+) -> SortedIdentifiers:
     """
     Sort a planned format's identifiers into those its Manifestation can hold and the rest.
 
     A plan holds identifiers as a mapping of scheme to value; older plans and
-    edited ones may hold ``[scheme, value]`` pairs instead.
+    edited ones may hold ``[scheme, value]`` pairs instead. A metadata source's
+    identifiers follow the format's own; repeats are dropped.
 
     Example:
         >>> _format_identifiers({"identifiers": {"goodreads": "1", "isbn": "9780306406157"}}).stored
@@ -984,18 +1004,78 @@ def _format_identifiers(facts: Mapping[str, Any]) -> SortedIdentifiers:
 
 
     :param facts: The format's facts from the plan.
+    :param source: The book's metadata source facts, or None.
     :return: The sorted identifiers.
+    """
+    return sort_identifiers(
+        [*_identifier_pairs(facts), *(_identifier_pairs(source) if source else ())]
+    )
+
+
+def _identifier_pairs(facts: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """
+    Read a plan entry's identifiers as ``(scheme, value)`` pairs.
+
+    Example:
+        >>> _identifier_pairs({"identifiers": {"isbn": "1", "asin": "B"}})
+        [('asin', 'B'), ('isbn', '1')]
+
+
+    :param facts: Facts from the plan.
+    :return: Pairs in scheme order for a mapping, or as listed.
     """
     raw = facts.get("identifiers") or {}
     if isinstance(raw, Mapping):
-        pairs = [(str(scheme), str(value)) for scheme, value in sorted(raw.items())]
-    else:
-        pairs = [
-            (str(item[0]), str(item[1]))
-            for item in raw
-            if isinstance(item, (list, tuple)) and len(item) == 2
-        ]
-    return sort_identifiers(pairs)
+        return [(str(scheme), str(value)) for scheme, value in sorted(raw.items())]
+    return [
+        (str(item[0]), str(item[1]))
+        for item in raw
+        if isinstance(item, (list, tuple)) and len(item) == 2
+    ]
+
+
+def _metadata_source(book: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """
+    Return a planned book's metadata source facts, if it has one.
+
+    Example:
+        >>> _metadata_source({"metadata_source": None}) is None
+        True
+
+
+    :param book: Planned book.
+    :return: The calibre ``metadata.opf`` facts, or None.
+    """
+    source = book.get("metadata_source")
+    return source if isinstance(source, Mapping) else None
+
+
+def _book_dated(
+    facts: Mapping[str, Any], source: Mapping[str, Any] | None
+) -> Mapping[str, Any]:
+    """
+    Give a format the metadata source's publication date, when the source has one.
+
+    Calibre's date is the book's, so it is used for every format; a format's
+    own date is kept in the plan for review.
+
+    Example:
+        >>> _book_dated({"pubdate": "2001-01-01", "notes": []}, {"pubdate": "1818-03-11", "notes": []})["pubdate"]
+        '1818-03-11'
+        >>> _book_dated({"pubdate": "2001-01-01"}, None)["pubdate"]
+        '2001-01-01'
+
+
+    :param facts: The format's facts.
+    :param source: The book's metadata source facts, or None.
+    :return: The facts to build the format's Manifestation from.
+    """
+    if source is None or not source.get("pubdate"):
+        return facts
+    notes = [note for note in facts.get("notes") or () if note != FLAG_PARTIAL_DATE]
+    if FLAG_PARTIAL_DATE in (source.get("notes") or ()):
+        notes.append(FLAG_PARTIAL_DATE)
+    return {**facts, "pubdate": source["pubdate"], "notes": notes}
 
 
 def _book_result(book: Mapping[str, Any], outcome: str, **values: Any) -> AppliedBook:

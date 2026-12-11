@@ -17,7 +17,7 @@ Matching only reads; nothing here writes to the catalogue.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -32,11 +32,14 @@ from LiuXin_alpha.ingest.embedded_metadata.models import (
     FLAG_AMBIGUOUS_NAME,
     FLAG_DUPLICATE_IN_CATALOGUE,
     FLAG_DUPLICATE_IN_RUN,
+    FLAG_EMBEDDED_DIFFERS,
     FLAG_FILE_DAMAGED,
     FLAG_FORMATS_DISAGREE,
     FLAG_IDENTIFIERS_NOT_STORED,
     FLAG_MATCH_ERROR,
+    FLAG_METADATA_FROM_SIDECAR,
     FLAG_UNKNOWN_LANGUAGE,
+    ROLE_METADATA_SOURCE,
     FileFacts,
     PlannedBook,
     Resolution,
@@ -229,25 +232,38 @@ def plan_books(
     :return: Planned books in the order their first file appeared.
     """
     resolver = NameResolver(catalog)
-    groups = group_formats(facts, language_key=resolver.language_key)
+    sources = {
+        item.file.folder: item for item in facts if item.role == ROLE_METADATA_SOURCE
+    }
+    groups = group_formats(
+        [item for item in facts if item.role != ROLE_METADATA_SOURCE],
+        language_key=resolver.language_key,
+        whole_folders=sources.keys(),
+    )
     identities: dict[int, BookIdentity] = {}
     seen: dict[BookIdentity, list[int]] = {}
     books = []
     for index, group in enumerate(groups, start=start):
-        books.append(_plan_book(index, group, resolver, catalog))
-        identity = book_identity(group[0], language_key=resolver.language_key)
+        source = sources.get(group[0].file.folder)
+        books.append(_plan_book(index, group, resolver, catalog, source=source))
+        identity = book_identity(source or group[0], language_key=resolver.language_key)
         identities[index] = identity
         seen.setdefault(identity, []).append(index)
     return [_with_run_duplicates(book, seen[identities[book.index]]) for book in books]
 
 
 def group_formats(
-    facts: Sequence[FileFacts], *, language_key: LanguageKey = str.casefold
+    facts: Sequence[FileFacts],
+    *,
+    language_key: LanguageKey = str.casefold,
+    whole_folders: Collection[str] = (),
 ) -> list[list[FileFacts]]:
     """
     Group files that are formats of one book: same folder, title, authors and languages.
 
-    Within a group the richest format comes first and supplies book-level values.
+    Within a group the richest format comes first. In a folder listed in
+    ``whole_folders`` (a calibre book folder, which holds one book) every file
+    is a format of the same book, whatever its embedded metadata says.
 
     Example:
         >>> from LiuXin_alpha.ingest.embedded_metadata.models import IngestFile
@@ -259,11 +275,17 @@ def group_formats(
 
     :param facts: Facts in folder order.
     :param language_key: Maps a language code to the value compared; defaults to the folded code.
+    :param whole_folders: Folders whose files all belong to one book.
     :return: Groups in the order their first file appeared.
     """
     groups: dict[tuple[str, BookIdentity], list[FileFacts]] = {}
     for item in facts:
-        key = (item.file.folder, book_identity(item, language_key=language_key))
+        identity = (
+            ("", (), ())
+            if item.file.folder in whole_folders
+            else book_identity(item, language_key=language_key)
+        )
+        key = (item.file.folder, identity)
         groups.setdefault(key, []).append(item)
     return [sorted(group, key=_format_rank) for group in groups.values()]
 
@@ -294,10 +316,18 @@ def book_identity(
 
 
 def _plan_book(
-    index: int, group: list[FileFacts], resolver: NameResolver, catalog: Any
+    index: int,
+    group: list[FileFacts],
+    resolver: NameResolver,
+    catalog: Any,
+    *,
+    source: FileFacts | None = None,
 ) -> PlannedBook:
     """
-    Plan one book from its formats.
+    Plan one book from its formats, and from its folder's metadata source if any.
+
+    Book-level values come from the metadata source when there is one, else
+    from the primary format. Each format keeps its own embedded values.
 
     Example:
         >>> book = _plan_book(1, group, NameResolver(catalog), catalog)  # doctest: +SKIP
@@ -307,16 +337,23 @@ def _plan_book(
     :param group: The book's formats, primary first.
     :param resolver: Shared name resolver.
     :param catalog: Catalog for the Work check.
+    :param source: The folder's calibre ``metadata.opf`` facts, or None.
     :return: The planned book, without in-run duplicate references.
     """
-    primary = group[0]
-    authors = tuple(resolver.agent(name) for name in primary.authors)
-    publisher = None if primary.publisher is None else resolver.agent(primary.publisher)
-    tags = tuple(resolver.tag(name) for name in primary.tags)
-    series = None if primary.series is None else resolver.series(primary.series)
-    languages = tuple(resolver.language(code) for code in primary.languages)
-    work_check = check_work(catalog, primary)
-    flags = set(primary.notes)
+    basis = source or group[0]
+    authors = tuple(resolver.agent(name) for name in basis.authors)
+    publisher = None if basis.publisher is None else resolver.agent(basis.publisher)
+    tags = tuple(resolver.tag(name) for name in basis.tags)
+    series = None if basis.series is None else resolver.series(basis.series)
+    languages = tuple(resolver.language(code) for code in basis.languages)
+    work_check = check_work(catalog, basis)
+    flags = set(basis.notes)
+    if source is not None:
+        flags.add(FLAG_METADATA_FROM_SIDECAR)
+        if any(
+            _title_and_authors(item) != _title_and_authors(source) for item in group
+        ):
+            flags.add(FLAG_EMBEDDED_DIFFERS)
     resolutions = (*authors, *tags, *languages, *(r for r in (publisher, series) if r))
     flags.update(_resolution_flags(resolutions))
     if work_check.flags_duplicate:
@@ -325,7 +362,10 @@ def _plan_book(
         flags.add(FLAG_MATCH_ERROR)
     if _formats_disagree(group):
         flags.add(FLAG_FORMATS_DISAGREE)
-    if any(sort_identifiers(facts.identifiers).not_stored for facts in group):
+    if any(
+        sort_identifiers(facts.identifiers).not_stored
+        for facts in (*group, *((source,) if source else ()))
+    ):
         flags.add(FLAG_IDENTIFIERS_NOT_STORED)
     if any(facts.damage for facts in group):
         flags.add(FLAG_FILE_DAMAGED)
@@ -339,7 +379,25 @@ def _plan_book(
         languages=languages,
         work_check=work_check,
         flags=tuple(sorted(flags)),
+        metadata_source=source,
     )
+
+
+def _title_and_authors(facts: FileFacts) -> tuple[str, tuple[str, ...]]:
+    """
+    Return a file's folded title and author set, for comparing a format with its sidecar.
+
+    Example:
+        >>> from LiuXin_alpha.ingest.embedded_metadata.models import IngestFile
+        >>> _title_and_authors(FileFacts(IngestFile(1, "a.epub", "epub"), title="The  End", authors=("B", "A")))
+        ('the end', ('a', 'b'))
+
+
+    :param facts: Facts for one file.
+    :return: Title and authors as compared.
+    """
+    title, authors, _languages = book_identity(facts)
+    return title, authors
 
 
 def check_work(catalog: Any, facts: FileFacts) -> WorkCheck:

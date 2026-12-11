@@ -376,7 +376,12 @@ def test_apply_rolls_back_a_book_that_fails_part_way(
     original = applying._BookWriter._attach_manifestation_values
 
     def broken(
-        self: Any, api: Any, manifestation_id: int, publisher: Any, facts: Any
+        self: Any,
+        api: Any,
+        manifestation_id: int,
+        publisher: Any,
+        facts: Any,
+        source: Any = None,
     ) -> None:
         """
         Fail for the FB2 format, after the book's Work and credits exist.
@@ -390,12 +395,13 @@ def test_apply_rolls_back_a_book_that_fails_part_way(
         :param manifestation_id: Manifestation being written.
         :param publisher: Publisher id or None.
         :param facts: Format facts.
+        :param source: The book's metadata source facts, or None.
         :return: None.
         :raises RuntimeError: For the FB2 format.
         """
         if facts["file"]["extension"] == "fb2":
             raise RuntimeError("disk on fire")
-        original(self, api, manifestation_id, publisher, facts)
+        original(self, api, manifestation_id, publisher, facts, source)
 
     monkeypatch.setattr(applying._BookWriter, "_attach_manifestation_values", broken)
     report = _apply(database, plan)
@@ -758,3 +764,212 @@ def test_damaged_files_are_flagged_but_still_planned(tmp_path: Path) -> None:
     intact = _book(plan, "Valperga")
     assert "file_damaged" not in intact["flags"]
     assert intact["formats"][0]["damage"] is None
+
+
+def test_plain_sidecar_opf_is_skipped_and_an_opf_with_a_spine_is_a_book(
+    tmp_path: Path,
+) -> None:
+    """
+    A metadata-only OPF outside a calibre library is skipped; an OPF with a spine is still a book.
+
+    Such an OPF used to be planned as an ``opf`` format of the book beside it,
+    or as a book of its own when its metadata differed. With no ``metadata.db``
+    above it and no calibre markers in it, it isn't used as a metadata source.
+
+    Example:
+        python -m pytest -q tests/ingest/test_embedded_metadata_apply.py
+
+
+    :param tmp_path: Pytest temporary folder.
+    :return: None.
+    """
+    library = tmp_path / "books" / "Mary Shelley" / "Valperga (1)"
+    library.mkdir(parents=True)
+    (library / "Valperga - Mary Shelley.epub").write_bytes(
+        epub_bytes("Valperga", ["Mary Shelley"])
+    )
+    (library / "cover.jpg").write_bytes(b"\xff\xd8\xff\xe0 not really a jpeg")
+    (library / "metadata.opf").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<package version="2.0" xmlns="http://www.idpf.org/2007/opf"'
+        ' xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        "<metadata><dc:title>Valperga: or, the Life of Castruccio</dc:title>"
+        "<dc:creator>Mary Wollstonecraft Shelley</dc:creator></metadata>"
+        '<guide><reference type="cover" href="cover.jpg"/></guide></package>',
+        encoding="utf-8",
+    )
+    unpacked = tmp_path / "books" / "unpacked"
+    unpacked.mkdir()
+    (unpacked / "chapter.xhtml").write_text(
+        "<html xmlns='http://www.w3.org/1999/xhtml'><body><p>Hi</p></body></html>"
+    )
+    (unpacked / "content.opf").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<package version="2.0" xmlns="http://www.idpf.org/2007/opf"'
+        ' xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        "<metadata><dc:title>Mathilda</dc:title><dc:creator>Mary Shelley</dc:creator>"
+        "</metadata><manifest>"
+        '<item id="c1" href="chapter.xhtml" media-type="application/xhtml+xml"/>'
+        '</manifest><spine><itemref idref="c1"/></spine></package>',
+        encoding="utf-8",
+    )
+    database = str(tmp_path / "library.sqlite")
+    with _open(database, create=True) as lifecycle:
+        lifecycle.library.register_unmanaged_disk(
+            disk_path=str(tmp_path / "books"),
+            store_name="shelf",
+            follow_symlinks=False,
+            attach_store_links=True,
+            refresh_storage_manager=False,
+            # Mixed ingest registers every file; sync store's defaults leave out OPFs.
+            ebook_extensions=("epub", "opf", "xhtml", "jpg"),
+        )
+
+    plan = _plan(database, tmp_path / "plan.json")
+
+    assert plan["summary"]["files_skipped"].get("metadata_sidecar") == 1
+    titles = sorted(book["title"] for book in plan["books"])
+    assert titles == ["Mathilda", "Valperga"]
+    valperga = _book(plan, "Valperga")
+    assert [f["file"]["extension"] for f in valperga["formats"]] == ["epub"]
+    mathilda = _book(plan, "Mathilda")
+    assert [f["file"]["extension"] for f in mathilda["formats"]] == ["opf"]
+
+
+def _calibre_opf(title: str, author: str, *, extra: str = "", markers: bool = False) -> str:
+    """
+    Write a calibre-style ``metadata.opf``: metadata, a cover reference and no spine.
+
+    Example:
+        >>> "<spine" in _calibre_opf("T", "A")
+        False
+
+
+    :param title: Title.
+    :param author: Author.
+    :param extra: More elements for the metadata block.
+    :param markers: Whether to add calibre's namespace and timestamp, as calibre does.
+    :return: The OPF text.
+    """
+    namespace = ' xmlns:calibre="http://calibre.kovidgoyal.net/2009/metadata"' if markers else ""
+    stamp = '<meta name="calibre:timestamp" content="2020-01-01T00:00:00+00:00"/>' if markers else ""
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<package version="2.0" xmlns="http://www.idpf.org/2007/opf"'
+        ' xmlns:dc="http://purl.org/dc/elements/1.1/"'
+        f' xmlns:opf="http://www.idpf.org/2007/opf"{namespace}>'
+        f"<metadata><dc:title>{title}</dc:title>"
+        f'<dc:creator opf:role="aut">{author}</dc:creator>{extra}{stamp}</metadata>'
+        '<guide><reference type="cover" href="cover.jpg"/></guide></package>'
+    )
+
+
+def test_calibre_library_books_take_their_metadata_from_metadata_opf(
+    tmp_path: Path,
+) -> None:
+    """
+    In a calibre library, a folder is one book and its ``metadata.opf`` supplies the book's values.
+
+    The library is recognised by calibre's ``metadata.db`` at its root; a
+    stray ``metadata.opf`` outside it counts when it carries calibre's markers.
+    The formats' own metadata stays in the plan for review, and the book is
+    flagged when it differs. A ``metadata.opf`` with no book beside it is skipped.
+
+    Example:
+        python -m pytest -q tests/ingest/test_embedded_metadata_apply.py
+
+
+    :param tmp_path: Pytest temporary folder.
+    :return: None.
+    """
+    library = tmp_path / "books" / "Calibre Library"
+    folder = library / "Mary Shelley" / "Valperga (7)"
+    folder.mkdir(parents=True)
+    (library / "metadata.db").write_bytes(b"SQLite format 3\x00 stand-in")
+    (folder / "Valperga - Mary Shelley.epub").write_bytes(
+        epub_bytes("Valperga", ["M. W. Shelley"])
+    )
+    (folder / "Castruccio - Mary Shelley.epub").write_bytes(
+        epub_bytes("Castruccio", ["Shelley"])
+    )
+    (folder / "metadata.opf").write_text(
+        _calibre_opf(
+            "Valperga; or, the Life and Adventures of Castruccio",
+            "Mary Shelley",
+            extra=(
+                "<dc:date>1823-02-19T00:00:00+00:00</dc:date>"
+                "<dc:publisher>G. and W. B. Whittaker</dc:publisher>"
+                "<dc:description>A historical romance.</dc:description>"
+                "<dc:subject>Historical fiction</dc:subject>"
+                '<dc:identifier opf:scheme="ISBN">978-0-306-40615-7</dc:identifier>'
+                '<dc:identifier opf:scheme="GOODREADS">12345</dc:identifier>'
+            ),
+        ),
+        encoding="utf-8",
+    )
+    orphan = library / "Mary Shelley" / "Lost (8)"
+    orphan.mkdir()
+    (orphan / "metadata.opf").write_text(
+        _calibre_opf("Lost", "Mary Shelley"), encoding="utf-8"
+    )
+    stray = tmp_path / "books" / "copied out" / "Mathilda (9)"
+    stray.mkdir(parents=True)
+    (stray / "Mathilda.epub").write_bytes(epub_bytes("mathilda draft", ["Anon"]))
+    (stray / "metadata.opf").write_text(
+        _calibre_opf("Mathilda", "Mary Shelley", markers=True), encoding="utf-8"
+    )
+    database = str(tmp_path / "library.sqlite")
+    with _open(database, create=True) as lifecycle:
+        lifecycle.library.register_unmanaged_disk(
+            disk_path=str(tmp_path / "books"),
+            store_name="shelf",
+            follow_symlinks=False,
+            attach_store_links=True,
+            refresh_storage_manager=False,
+            ebook_extensions=("epub", "opf", "db"),
+        )
+
+    plan = _plan(database, tmp_path / "plan.json")
+
+    assert plan["summary"]["files_skipped"].get("metadata_sidecar") == 1
+    assert sorted(book["title"] for book in plan["books"]) == [
+        "Mathilda",
+        "Valperga; or, the Life and Adventures of Castruccio",
+    ]
+    valperga = _book(plan, "Valperga; or, the Life and Adventures of Castruccio")
+    assert sorted(f["title"] for f in valperga["formats"]) == ["Castruccio", "Valperga"]
+    assert valperga["metadata_source"]["file"]["storage_key"].endswith(
+        "Valperga (7)/metadata.opf"
+    )
+    assert [item["value"] for item in valperga["authors"]] == ["Mary Shelley"]
+    assert {"metadata_from_sidecar", "embedded_metadata_differs"} <= set(
+        valperga["flags"]
+    )
+    mathilda = _book(plan, "Mathilda")
+    assert "metadata_from_sidecar" in mathilda["flags"]
+
+    report = _apply(database, plan)
+
+    books = {book.title: book for book in report.books}
+    created = books["Valperga; or, the Life and Adventures of Castruccio"]
+    assert created.outcome == "created"
+    assert len(created.manifestation_ids) == 2
+    assert "identifier: goodreads=12345 (no place on a Manifestation)" in created.not_stored
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT work_title FROM works WHERE work_id = ?", (created.work_id,)
+        ).fetchone() == ("Valperga; or, the Life and Adventures of Castruccio",)
+        years = connection.execute(
+            "SELECT manifestation_pub_year FROM manifestations WHERE manifestation_id IN (?, ?)",
+            created.manifestation_ids,
+        ).fetchall()
+        assert sorted(years) == [(1823,), (1823,)]
+        isbns = connection.execute(
+            "SELECT COUNT(*) FROM entity_identifiers WHERE entity_identifier_id > 0"
+            " AND entity_identifier_entity_type = 'manifestation'"
+            " AND entity_identifier_scheme LIKE 'isbn%'"
+        ).fetchone()
+        assert isbns == (2,)
+        assert connection.execute(
+            "SELECT COUNT(*) FROM comments WHERE comment = 'A historical romance.'"
+        ).fetchone() == (1,)

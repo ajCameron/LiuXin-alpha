@@ -25,6 +25,10 @@ FLAG_FORMATS_DISAGREE = "formats_disagree"
 FLAG_MATCH_ERROR = "match_error"
 FLAG_IDENTIFIERS_NOT_STORED = "identifiers_not_stored"
 FLAG_FILE_DAMAGED = "file_damaged"
+FLAG_METADATA_FROM_SIDECAR = "metadata_from_sidecar"
+FLAG_EMBEDDED_DIFFERS = "embedded_metadata_differs"
+# A file whose facts describe the book in its folder rather than being a format of it.
+ROLE_METADATA_SOURCE = "metadata_source"
 
 DECISION_REUSE = "reuse"
 DECISION_NEW = "new"
@@ -135,6 +139,8 @@ class FileFacts:
     :ivar cover: ``(image extension, byte count)`` of an embedded cover, or None.
     :ivar notes: Flags raised while normalising this file.
     :ivar damage: Structural damage found in the file (see ``integrity``), or None.
+    :ivar role: ``metadata_source`` for a calibre ``metadata.opf``, which supplies
+        its folder's book-level values; None for a book format.
     """
 
     file: IngestFile
@@ -153,6 +159,7 @@ class FileFacts:
     cover: tuple[str, int] | None = None
     notes: tuple[str, ...] = ()
     damage: str | None = None
+    role: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """
@@ -186,7 +193,26 @@ class FileFacts:
             ),
             "notes": list(self.notes),
             "damage": self.damage,
+            "role": self.role,
         }
+
+
+@dataclass(frozen=True, slots=True)
+class FileSkip:
+    """
+    Record a file that was opened but turned out not to be a book format.
+
+    Example:
+        >>> FileSkip(IngestFile(1, "metadata.opf", "opf"), "metadata_sidecar").reason
+        'metadata_sidecar'
+
+
+    :ivar file: The file that was skipped.
+    :ivar reason: Why, counted with the plan's other skip reasons.
+    """
+
+    file: IngestFile
+    reason: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -328,8 +354,9 @@ class PlannedBook:
     """
     Describe one book the write phase would create, with its formats.
 
-    The first file supplies the book-level values; every file becomes its own
-    Manifestation and Item under one Work and Expression. In the JSON plan each
+    The metadata source, when the folder has one (calibre's ``metadata.opf``),
+    supplies the book-level values; otherwise the first file does. Every file
+    becomes its own Manifestation and Item under one Work and Expression. In the JSON plan each
     book carries ``"action": "create"``; a reviewer can change it to ``"skip"``.
 
     Example:
@@ -348,6 +375,7 @@ class PlannedBook:
     :ivar work_check: What the Work matcher said.
     :ivar flags: Review flags, sorted.
     :ivar duplicate_of: Indexes of other planned books that look like this one.
+    :ivar metadata_source: Facts from the folder's calibre ``metadata.opf``, or None.
     """
 
     index: int
@@ -360,20 +388,35 @@ class PlannedBook:
     work_check: WorkCheck = field(default_factory=lambda: WorkCheck("not_checked"))
     flags: tuple[str, ...] = ()
     duplicate_of: tuple[int, ...] = ()
+    metadata_source: FileFacts | None = None
+
+    @property
+    def basis(self) -> FileFacts:
+        """
+        Return the facts that supply book-level values: the metadata source, else the primary file.
+
+        Example:
+            >>> PlannedBook(1, (FileFacts(IngestFile(1, "a.epub", "epub"), title="T"),)).basis.title
+            'T'
+
+
+        :return: The metadata source's facts, or the primary file's.
+        """
+        return self.metadata_source or self.files[0]
 
     @property
     def title(self) -> str:
         """
-        Return the book-level title, taken from the primary file.
+        Return the book-level title, from the metadata source or the primary file.
 
         Example:
             >>> PlannedBook(1, (FileFacts(IngestFile(1, "a.epub", "epub"), title="T"),)).title
             'T'
 
 
-        :return: The primary file's normalised title.
+        :return: The normalised book-level title.
         """
-        return self.files[0].title
+        return self.basis.title
 
     def to_dict(self) -> dict[str, Any]:
         """
@@ -386,13 +429,13 @@ class PlannedBook:
 
         :return: Book-level values, per-value resolutions, flags and every format's facts.
         """
-        primary = self.files[0]
+        basis = self.basis
         return {
             "index": self.index,
             "action": "create",
-            "title": primary.title,
-            "pubdate": primary.pubdate,
-            "series_index": primary.series_index,
+            "title": basis.title,
+            "pubdate": basis.pubdate,
+            "series_index": basis.series_index,
             "authors": [item.to_dict() for item in self.authors],
             "publisher": None if self.publisher is None else self.publisher.to_dict(),
             "tags": [item.to_dict() for item in self.tags],
@@ -402,6 +445,9 @@ class PlannedBook:
             "flags": list(self.flags),
             "duplicate_of": list(self.duplicate_of),
             "formats": [facts.to_dict() for facts in self.files],
+            "metadata_source": (
+                None if self.metadata_source is None else self.metadata_source.to_dict()
+            ),
         }
 
 
