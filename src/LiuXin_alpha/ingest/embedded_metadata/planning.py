@@ -22,6 +22,7 @@ from dataclasses import replace
 from typing import Any
 
 from LiuXin_alpha.catalog.api.common import MetadataCandidate
+from LiuXin_alpha.ingest.embedded_metadata.identifiers import sort_identifiers
 from LiuXin_alpha.ingest.embedded_metadata.models import (
     DECISION_AMBIGUOUS,
     DECISION_ERROR,
@@ -32,6 +33,7 @@ from LiuXin_alpha.ingest.embedded_metadata.models import (
     FLAG_DUPLICATE_IN_CATALOGUE,
     FLAG_DUPLICATE_IN_RUN,
     FLAG_FORMATS_DISAGREE,
+    FLAG_IDENTIFIERS_NOT_STORED,
     FLAG_MATCH_ERROR,
     FLAG_UNKNOWN_LANGUAGE,
     FileFacts,
@@ -322,6 +324,8 @@ def _plan_book(
         flags.add(FLAG_MATCH_ERROR)
     if _formats_disagree(group):
         flags.add(FLAG_FORMATS_DISAGREE)
+    if any(sort_identifiers(facts.identifiers).not_stored for facts in group):
+        flags.add(FLAG_IDENTIFIERS_NOT_STORED)
     return PlannedBook(
         index=index,
         files=tuple(group),

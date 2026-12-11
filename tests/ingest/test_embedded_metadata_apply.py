@@ -595,3 +595,125 @@ def test_terminal_applies_a_plan_and_checks_its_options(tmp_path: Path) -> None:
     assert "Metadata ingest applied" in rendered
     assert "works_created" in rendered
     assert list(tmp_path.glob("plan.applied-*.json"))
+
+
+def test_apply_loads_stores_when_core_was_opened_without_storage(
+    tmp_path: Path,
+) -> None:
+    """
+    A Core opened without a storage manager, as the terminal is by default, can still apply and stream.
+
+    Example:
+        python -m pytest -q tests/ingest/test_embedded_metadata_apply.py
+
+
+    :param tmp_path: Pytest temporary folder.
+    :return: None.
+    """
+    from LiuXin_alpha.core.factory import create_core
+    from LiuXin_alpha.surfaces.terminal.browser import TextDatabaseBrowser
+
+    database = _catalogue(tmp_path)
+    plan = tmp_path / "plan.json"
+    output = io.StringIO()
+    with create_core(
+        database_path=database,
+        db_type="SQLite",
+        enable_storage_manager=False,
+        storage_startup_on_add=False,
+        enable_maintenance=False,
+    ) as core:
+        shell = TextDatabaseBrowser(core, output=output)
+        shell.execute_line(
+            f'ingest metadata shelf --dry-run --no-progress --report "{plan}"'
+        )
+        shell.execute_line(f'ingest metadata shelf --apply "{plan}"')
+        # A second apply reuses the loaded Stores and skips what the first attached.
+        shell.execute_line(f'ingest metadata shelf --apply "{plan}"')
+
+    rendered = output.getvalue()
+    assert "Storage manager is not enabled" not in rendered
+    assert rendered.count("Metadata ingest applied") == 2
+    assert _count(database, "SELECT COUNT(*) FROM works") == 3
+    assert (
+        _count(
+            database,
+            "SELECT COUNT(*) FROM digital_asset_item_links"
+            " WHERE digital_asset_item_link_id > 0",
+        )
+        == 3
+    )
+
+
+def test_identifiers_without_a_place_are_reported_not_fatal(tmp_path: Path) -> None:
+    """
+    Identifiers a Manifestation can't hold are flagged and reported; the book is still written.
+
+    Amazon's schemes become ``asin`` when the value is shaped like one. A
+    calibre UUID written as the MOBI ASIN, a bad ISBN and schemes with no
+    place on a Manifestation are listed under ``not_stored``.
+
+    Example:
+        python -m pytest -q tests/ingest/test_embedded_metadata_apply.py
+
+
+    :param tmp_path: Pytest temporary folder.
+    :return: None.
+    """
+    shelf = tmp_path / "books" / "shelf"
+    shelf.mkdir(parents=True)
+    (shelf / "valperga.epub").write_bytes(
+        epub_bytes(
+            "Valperga",
+            ["Mary Shelley"],
+            identifiers=[
+                ("ISBN", "978-0-306-40615-7"),
+                ("AMAZON", "b00test123"),
+                ("GOODREADS", "12345"),
+                ("DOI", "10.1000/xyz"),
+            ],
+        )
+    )
+    (shelf / "mathilda.epub").write_bytes(
+        epub_bytes("Mathilda", ["Mary Shelley"], identifiers=[("ISBN", "123")])
+    )
+    database = str(tmp_path / "library.sqlite")
+    with _open(database, create=True) as lifecycle:
+        lifecycle.library.register_unmanaged_disk(
+            disk_path=str(tmp_path / "books"),
+            store_name="shelf",
+            follow_symlinks=False,
+            attach_store_links=True,
+            refresh_storage_manager=False,
+        )
+    plan = _plan(database, tmp_path / "plan.json")
+    for title in ("Valperga", "Mathilda"):
+        assert "identifiers_not_stored" in _book(plan, title)["flags"]
+    # MOBI and AZW3 readers report calibre's UUID-as-ASIN this way.
+    _book(plan, "Valperga")["formats"][0]["identifiers"]["mobi-asin"] = (
+        "0b9c1f2e-5d6a-4c3b-9e8f-7a6b5c4d3e2f"
+    )
+
+    report = _apply(database, plan)
+
+    books = {book.title: book for book in report.books}
+    assert {book.outcome for book in books.values()} == {"created"}
+    assert sorted(
+        note for note in books["Valperga"].not_stored if note.startswith("identifier:")
+    ) == [
+        "identifier: doi=10.1000/xyz (no place on a Manifestation)",
+        "identifier: goodreads=12345 (no place on a Manifestation)",
+        "identifier: mobi-asin=0b9c1f2e-5d6a-4c3b-9e8f-7a6b5c4d3e2f (not an ASIN)",
+    ]
+    assert "identifier: isbn=123 (invalid value)" in books["Mathilda"].not_stored
+    with sqlite3.connect(database) as connection:
+        stored = sorted(
+            connection.execute(
+                "SELECT entity_identifier_scheme, entity_identifier_value"
+                " FROM entity_identifiers WHERE entity_identifier_id > 0"
+                " AND entity_identifier_entity_type = 'manifestation'"
+            ).fetchall()
+        )
+    assert ("asin", "B00TEST123") in stored
+    assert len(stored) == 2
+    assert report.summary()["not_stored"]["identifier"] == 4

@@ -1,6 +1,12 @@
 # Ingest readiness review — 2026-12-05
 
-Status:
+Status (updated the same day; see the [follow-up](#follow-up-2026-12-05-fixes-for-ir01ir03)):
+
+- **IR01–IR03 resolved** on branch `ingest-trial-fixes-20261205`, stacked on this review. Validated locally; not merged.
+- **Once merged:** trials can grow past a few thousand files. Mixed ingest's cost per file no longer grows with the catalogue, and the IR01 and IR02 workarounds below are no longer needed.
+- **Still open:** IR04–IR06, and IR07, found while fixing IR01.
+
+As first written:
 
 - **Ready for small, supervised trials:** a few thousand files per catalogue, with the workarounds below.
 - **Not ready for archive-scale runs:** mixed ingest's cost grows with the square of the number of Assets (IR03).
@@ -56,12 +62,13 @@ No Python 3.14 interpreter could be reached. Everything ran under 3.13, on a cop
 
 | ID | Finding | Severity | Status |
 | --- | --- | --- | --- |
-| IR01 | Most identifier schemes make the whole book fail at apply | Blocks real collections | Open |
-| IR02 | Apply and stream need `--enable-storage-manager`, which nothing says | Blocks first use | Open |
-| IR03 | Mixed ingest scans every Asset for each file | Blocks archive scale | Open |
+| IR01 | Most identifier schemes make the whole book fail at apply | Blocks real collections | Resolved on branch, not merged |
+| IR02 | Apply and stream need `--enable-storage-manager`, which nothing says | Blocks first use | Resolved on branch, not merged |
+| IR03 | Mixed ingest scans every Asset for each file | Blocks archive scale | Resolved on branch, not merged |
 | IR04 | A calibre library's `metadata.opf` is planned as a book format | Wrong records | Open |
 | IR05 | Ebook files that are also ZIP containers are catalogued twice | Duplicate records | Open |
 | IR06 | Smaller trial irritants | Minor | Open |
+| IR07 | A bad ISBN makes the dry run's Work check raise | Minor | Open (added in the follow-up) |
 
 ### IR01. Identifier schemes fail whole books
 
@@ -151,6 +158,95 @@ In the trial, the ZIP's member was byte-identical to an EPUB already attached, s
 - **Schema warnings on stderr.** Every CLI and terminal invocation prints seven `Warning - … interlink …` lines from [`database_generator.py`](../../src/LiuXin_alpha/databases/database_driver_plugins/SQL/database_generator_frbr/database_generator.py) (lines 1027 and 1316). They bury the real output.
 - **Hidden subcommand.** `liuxin ingest` accepts a `formats` subcommand that its help doesn't describe.
 - **RAR needs an extractor.** Members of a compressed RAR are indexed but not adopted until `--rar-extractor-exe` is set.
+
+## Follow-up 2026-12-05: fixes for IR01–IR03
+
+Branch `ingest-trial-fixes-20261205`, stacked on this review's branch, which itself starts from `main` at `814a59c5`. All three fixes are validated locally and not merged.
+
+### IR02. Resolved
+
+`ingest.metadata.apply` now asks [`_ingest_storage`](../../src/LiuXin_alpha/core/program_services/ingest.py) for its StorageManager.
+- When the library was opened without one, it calls the existing `Database.bootstrap_storage_manager(startup_on_add=False, strict=True)`.
+- The database then owns the manager and closes it with itself, and later applies in the same Core reuse it. No Store is started.
+- A load failure becomes a `CoreDispatchError` that says why.
+
+The stream applies through the same command, so it is fixed too. The terminal keeps its fast start.
+
+**Test:** `test_apply_loads_stores_when_core_was_opened_without_storage` opens Core with `enable_storage_manager=False`, then runs a dry run and two applies. It fails without the fix.
+
+### IR01. Resolved
+
+A new pure module, [`embedded_metadata/identifiers.py`](../../src/LiuXin_alpha/ingest/embedded_metadata/identifiers.py), sorts each format's identifiers before anything is written.
+- Each one is checked as the catalogue would check it: the scheme must be in `MANIFESTATION_IDENTIFIER_SCHEMES` (or be generic `isbn`), and the value must pass `normalise_identifier_pair`. Repeats are dropped.
+- `mobi-asin`, `amazon` and `amazon_xx` are stored as `asin` when the value has ASIN shape (`[A-Z0-9]{10}`).
+- **Apply:** the rest are listed under `not_stored` as `identifier: scheme=value (reason)` and are never written.
+- **Dry run:** the book is flagged `identifiers_not_stored`.
+
+The original trial's MOBI and AZW3 `mobi-asin` values turned out to be calibre UUIDs. They are now reported as `not an ASIN`, not stored as ASINs.
+
+**Test:** `test_identifiers_without_a_place_are_reported_not_fatal` covers `goodreads`, `amazon`, `doi`, a UUID-valued `mobi-asin` and a bad ISBN. Without the fix both books fail; with it, both are created and the right notes are reported.
+
+### IR03. Resolved, plus a second scan
+
+The fix found two whole-catalogue scans per new file, not one.
+- `_find_asset_locked` called `sorted(self._assets)`, which loads every Asset, and then re-read each one.
+- The live-location check in both `adopt_location` and `_add_replica` loaded every Replica.
+
+A new module, [`database_lookups.py`](../../src/LiuXin_alpha/storage/storage_manager/database_lookups.py), adds `StorageRowLookups` and two mapping subclasses, `AssetRecordMapping` and `ReplicaRecordMapping`:
+- `asset_ids_with_digests` reads candidate IDs through the indexed `digital_asset_hash_sha256` column, and `digital_asset_hash_blake3`;
+- `replica_ids_at` reads through the unique `(asset_replica_store_id, asset_replica_storage_key)` index.
+
+The manager still applies its full matching rule to each candidate, so results are unchanged.
+- The candidate set is a superset of the matches: any match shares at least one (algorithm, value) pair.
+- When the evidence includes an algorithm with no mirror column, the lookup returns None and the old scan runs.
+- In-memory managers, whose plain dicts have no lookup, also keep the scan.
+
+**Test:** `test_asset_lookup_reads_only_digest_candidates` adds a 41-file tree to a catalogue already holding 40 Assets, one file a byte copy of an existing one.
+- It counts Asset record reads and whole-table Replica loads.
+- With the fix: 42 Asset reads, and at most 5 Replica loads.
+- Without the Asset lookup: 4,802 reads. Without the Replica lookup: 84 loads.
+
+**Measurements:** same container and same generated files as the original.
+
+| Run | Before | After |
+| --- | --- | --- |
+| 600 generated EPUBs, empty catalogue | 93.3 s | 27.0 s |
+| 120 new files, empty catalogue | 8.1 s | 6.1 s |
+| The same 120 files, 600-Asset catalogue | 35.3 s | 6.4 s |
+
+Cost per file is now flat in catalogue size at this scale. It still needs a run at 10k and 100k files before an archive-scale claim. The `database_mappings.py` and `database_repository.py` size ceilings in `test_storage_manager_composition.py` are unchanged. The new module has its own ceiling of 150 lines.
+
+### IR07. A bad ISBN makes the dry run's Work check raise
+
+Found while testing IR01.
+
+**Problem.** A format whose only identifier is an invalid ISBN, `123` in the test, makes the Work matcher raise `ValueError: invalid ISBN: '123'`.
+- The book is flagged `match_error`, with that reason in its Work check, and is still planned and written.
+- But its Work check doesn't run, so a real duplicate would go unflagged.
+
+**Suggested fix.** Offer the matcher only the identifiers that pass `normalise_identifier_pair`.
+
+### Validation
+
+Validation ran under Python 3.13, with the view described in [Method](#method). Failure sets were compared with `main` run the same way.
+
+| Check | Result |
+| --- | --- |
+| `tests/ingest`, `tests/storage/ingest`, `tests/storage/api`, `tests/storage/api2` | 432 passed, 14 skipped |
+| The rest of `tests/storage` | Failures identical to `main`: all squashfs-tools or backup-environment cases |
+| `tests/library`, the CLI ingest and init files, and `tests/core` program API and service contracts | 105 passed, 1 skipped |
+| Layer-direction and modern import-cycle checks | Pass |
+| Doc-link, docstring-ownership and repository-hygiene tests | Pass |
+| Docstring audit of the touched files | No new findings |
+| mypy, on the touched packages | The same 7 errors as `main` |
+| pyright, on the touched files | 0 errors |
+| ruff 0.16.5 format and lint | Formatted; the remaining lint findings are all on `main` |
+
+**End-to-end rerun.** The original trial was rerun on a fresh system root, without `--enable-storage-manager`.
+- The dry run flagged book 6 `identifiers_not_stored`.
+- Apply created all 24 books, with 2 identifiers reported under `not_stored`.
+- A second apply skipped all 24.
+- A stream over a ZIP Store added its 2 books.
 
 ## Notes for trials
 
