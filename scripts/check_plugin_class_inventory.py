@@ -283,7 +283,10 @@ def collect(host: Path, sdk: Path) -> dict[str, dict[str, Any]]:
             and classes[target]["repository"] == "sdk"
         ):
             classes[target]["host_aliases"].append(alias)
-    coverage = sdk / "src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+    coverage = sdk / "src/LiuXin_alpha_plugins/api/coverage.json"
+    if not coverage.is_file():
+        # Historical SDK pins still use the former staging namespace.
+        coverage = sdk / "src/LiuXin_alpha_plugins/api/drafts/coverage.json"
     for binding in json.loads(coverage.read_text())["bindings"]:
         path = Path(binding["source"])
         parts = list(path.with_suffix("").parts[1:])

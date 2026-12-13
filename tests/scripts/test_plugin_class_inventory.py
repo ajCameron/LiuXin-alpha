@@ -33,7 +33,7 @@ def source_trees(tmp_path: Path, monkeypatch):
     host, sdk = tmp_path / "host", tmp_path / "sdk"
     write(host / "src/LiuXin_alpha/__init__.py", "")
     write(sdk / "src/LiuXin_alpha_plugins/__init__.py", "")
-    write(sdk / "src/LiuXin_alpha_plugins/api/drafts/coverage.json", '{"bindings": []}')
+    write(sdk / "src/LiuXin_alpha_plugins/api/coverage.json", '{"bindings": []}')
     write(
         sdk / "src/LiuXin_alpha_plugins/base.py",
         "class Plugin:\n    def run(self): pass\n",
@@ -153,12 +153,32 @@ def test_alias_cycles_terminate_and_draft_bindings_seed_unusual_names(source_tre
     host, sdk = source_trees
     write(host / "src/LiuXin_alpha/odd.py", "loop = loop.more\nclass Unusual: pass\n")
     write(
-        sdk / "src/LiuXin_alpha_plugins/api/drafts/coverage.json",
+        sdk / "src/LiuXin_alpha_plugins/api/coverage.json",
         json.dumps(
             {"bindings": [{"source": "src/LiuXin_alpha/odd.py", "class": "Unusual"}]}
         ),
     )
     assert "LiuXin_alpha.odd.Unusual" in inventory.collect(host, sdk)
+
+
+def test_historical_sdk_inventory_path_remains_readable(source_trees):
+    """Allow audits of existing SDK pins that predate the domain API layout."""
+    host, sdk = source_trees
+    canonical = sdk / "src/LiuXin_alpha_plugins/api/coverage.json"
+    historical = canonical.parent / "drafts/coverage.json"
+    historical.parent.mkdir()
+    canonical.rename(historical)
+    assert "LiuXin_alpha.example.Custom" in inventory.collect(host, sdk)
+
+
+def test_canonical_sdk_inventory_wins_over_historical_leftovers(source_trees):
+    """Do not let a stale old inventory override the current canonical one."""
+    host, sdk = source_trees
+    write(
+        sdk / "src/LiuXin_alpha_plugins/api/drafts/coverage.json",
+        '{"bindings": [{"source": "src/missing.py", "class": "Missing"}]}',
+    )
+    assert "LiuXin_alpha.example.Custom" in inventory.collect(host, sdk)
 
 
 @pytest.mark.parametrize(
