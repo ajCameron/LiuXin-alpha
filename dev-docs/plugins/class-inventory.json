@@ -2,7 +2,7 @@
   "schema_version": 1,
   "reviewed_at": "2026-12-13",
   "host_revision": "bde19d7540036689cb5e283027a5c7582f662c24",
-  "sdk_revision": "0b7b330f99647513e13dee1ba7fb1df1c4ec58ce",
+  "sdk_revision": "78181da708820a8264160317a9e6648e664dc385",
   "scope": "Static module-scope SDK classes, host contract/name candidates and their resolved descendants; explicit support modules and draft bindings. Resource assets, function/class-local definitions and dynamically constructed classes are outside this scan.",
   "classes": [
     {
