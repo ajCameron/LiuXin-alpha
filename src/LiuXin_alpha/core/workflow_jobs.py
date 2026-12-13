@@ -540,10 +540,12 @@ def run_ingest_metadata_plan_job(
     Plan, without writing, the books a Store's unattached files would add.
 
     The worker opens its own read handle, reads each file through the Store,
-    matches against the catalogue and writes the full plan as JSON. The returned
-    result carries the summary, the plan's path, the last folder read and a
-    small sample. Progress lines go to stdout for the job log. A stream calls it
-    once per batch of whole folders.
+    matches against the catalogue and writes the full plan as JSON. Beside the
+    plan, a ``.log.jsonl`` run log records each file as it is read: its outcome,
+    how long it took and what the readers logged. The returned result carries
+    the summary, the plan's and log's paths, the last folder read and a small
+    sample. Progress lines go to stdout for the job log. A stream calls it once
+    per batch of whole folders.
 
     Example:
         >>> result = run_ingest_metadata_plan_job(  # doctest: +SKIP
@@ -565,11 +567,13 @@ def run_ingest_metadata_plan_job(
     :param first_index: Index of the first planned book.
     :param stream: Optional stream name; without report_path its batches go under ``ingest-plans/<stream>/``.
     :param batch: The stream's batch number, from 1.
-    :return: Summary, plan path, last folder, and samples of books and failures.
+    :return: Summary, plan and log paths, last folder, and samples of books and failures.
     """
     from LiuXin_alpha.ingest.embedded_metadata import (
         DEFAULT_MAX_BYTES,
+        RunLog,
         default_plan_path,
+        log_path_for,
         plan_result,
         plan_store_metadata,
         stream_batch_path,
@@ -593,12 +597,21 @@ def run_ingest_metadata_plan_job(
         if done == total or done % every == 0:
             print(f"metadata plan: read {done}/{total} files", flush=True)
 
-    with _open_library_services(
-        database_path=database_path,
-        db_type=db_type,
-        database_metadata=database_metadata,
-        create=False,
-    ) as lifecycle:
+    if report_path:
+        target = Path(report_path)
+    elif stream:
+        target = stream_batch_path(database_path, stream, int(batch or 1))
+    else:
+        target = default_plan_path(database_path, int(store_id))
+    with (
+        RunLog(log_path_for(target)) as log,
+        _open_library_services(
+            database_path=database_path,
+            db_type=db_type,
+            database_metadata=database_metadata,
+            create=False,
+        ) as lifecycle,
+    ):
         plan = plan_store_metadata(
             database=lifecycle.database,
             library=lifecycle.library,
@@ -610,14 +623,9 @@ def run_ingest_metadata_plan_job(
             progress=progress if progress_output else None,
             after_folder=after_folder,
             first_index=int(first_index),
+            log=log,
         )
-    if report_path:
-        target = Path(report_path)
-    elif stream:
-        target = stream_batch_path(database_path, stream, int(batch or 1))
-    else:
-        target = default_plan_path(database_path, int(store_id))
-    return plan_result(plan, write_plan(plan, target))
+    return plan_result(plan, write_plan(plan, target), run_log_path=log.path)
 
 
 def run_conversion_job(

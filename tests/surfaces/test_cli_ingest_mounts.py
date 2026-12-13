@@ -216,3 +216,91 @@ def test_mount_worker_preserves_stable_source_alias_for_resume(
     with worker._mount_context(args, 17):
         assert getattr(args, option) == str(alias)
     assert selected == [alias]
+
+
+@pytest.mark.parametrize(
+    ("returncode", "status", "expected"),
+    [
+        (0, 0, None),
+        (1, 1, "completed with issues"),
+        (2, 2, "No writable fallback was run"),
+        (130, 130, "was cancelled (exit 130)"),
+        (-15, 143, "was cancelled (exit 143)"),
+        (9, 9, "ended with status 9"),
+    ],
+)
+def test_launcher_explains_each_exit_status(
+    monkeypatch, capsys, returncode: int, status: int, expected: str | None
+) -> None:
+    """
+    The launcher's stderr line matches the worker's exit status instead of calling every non-zero exit a failure.
+
+    Example:
+        python -m pytest -q tests/surfaces/test_cli_ingest_mounts.py
+
+
+    :param monkeypatch: Pytest fixture used to keep signal handlers untouched.
+    :param capsys: Pytest fixture capturing stderr.
+    :param returncode: Worker process return code; negative means killed by that signal.
+    :param status: Status the launcher should return.
+    :param expected: Text the note must contain, or None for no note.
+    :return: None.
+    """
+    monkeypatch.setattr(signal, "getsignal", lambda number: signal.SIG_DFL)
+    monkeypatch.setattr(signal, "signal", lambda number, handler: None)
+
+    class Process:
+        """
+        A worker that has already exited with ``returncode``.
+
+        Example:
+            >>> Process().poll()  # doctest: +SKIP
+        """
+
+        def __init__(self) -> None:
+            """
+            Start without a return code, as Popen does.
+
+            Example:
+                >>> Process().returncode is None  # doctest: +SKIP
+                True
+
+
+            :return: None.
+            """
+            self.returncode: int | None = None
+
+        def poll(self) -> int | None:
+            """
+            Report the return code once the payload was sent.
+
+            Example:
+                >>> Process().poll()  # doctest: +SKIP
+
+
+            :return: The return code, or None while running.
+            """
+            return self.returncode
+
+        def communicate(self, payload: bytes) -> None:
+            """
+            Accept the payload and exit.
+
+            Example:
+                >>> Process().communicate(b"{}")  # doctest: +SKIP
+
+
+            :param payload: Request bytes.
+            :return: None.
+            """
+            self.returncode = returncode
+
+    assert ingest_mount._wait_worker(Process(), b"{}") == status  # type: ignore[arg-type]
+    stderr = capsys.readouterr().err
+    if expected is None:
+        assert stderr == ""
+    else:
+        assert expected in stderr
+        if status == 1:
+            assert "unsuccessfully" not in stderr
+            assert "fallback" not in stderr

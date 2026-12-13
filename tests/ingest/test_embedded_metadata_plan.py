@@ -785,6 +785,54 @@ def test_worker_writes_the_plan_and_returns_a_summary(tmp_path: Path) -> None:
     assert written["failures"][0]["file"]["storage_key"] == "shelf/broken.epub"
 
 
+def test_the_plan_job_logs_each_file_as_it_is_read(tmp_path: Path) -> None:
+    """
+    Beside the plan, a run log has every file's outcome and read time, in order.
+
+    Example:
+        python -m pytest -q tests/ingest/test_embedded_metadata_plan.py
+
+
+    :param tmp_path: Pytest temporary folder.
+    :return: None.
+    """
+    from LiuXin_alpha.core.workflow_jobs import run_ingest_metadata_plan_job
+
+    database, _books = _build_catalogue(tmp_path)
+    report = tmp_path / "plans" / "plan.json"
+    result = run_ingest_metadata_plan_job(
+        database_path=database,
+        db_type="SQLite",
+        store_id=1,
+        report_path=str(report),
+        progress_output=False,
+    )
+
+    log_path = tmp_path / "plans" / "plan.log.jsonl"
+    assert result["run_log_path"] == str(log_path.resolve())
+    lines = [
+        json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()
+    ]
+    events = [line["event"] for line in lines]
+    assert events[0] == "plan_started"
+    assert events[-1] == "plan_finished"
+    reads = [line for line in lines if line["event"] == "file_read"]
+    written = json.loads(report.read_text(encoding="utf-8"))
+    assert len(reads) == lines[0]["files"]
+    assert all(line["seconds"] >= 0 for line in reads)
+    broken = next(line for line in reads if line["key"] == "shelf/broken.epub")
+    assert (broken["outcome"], broken["stage"]) == ("failed", "read")
+    # The reader's own explanation is kept, against the file it was reading.
+    messages = [line for line in lines if line["event"] == "reader_log"]
+    assert messages
+    assert {line["key"] for line in messages} == {"shelf/broken.epub"}
+    assert (
+        sum(line["outcome"] == "read" for line in reads)
+        == written["summary"]["files_read"]
+    )
+    assert lines[-1]["summary"]["books"] == 4
+
+
 def test_terminal_command_requires_a_mode_and_shows_the_plan(tmp_path: Path) -> None:
     """
     Without ``--dry-run`` or ``--apply`` the command refuses; a dry run prints the summary and sample.

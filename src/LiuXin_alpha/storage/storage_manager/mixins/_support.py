@@ -229,6 +229,44 @@ class _StorageManagerSupportMixin(_StorageManagerState):
                 f"{composite_digital_asset_id} is not registered."
             ) from error
 
+    def _live_replica_at_locked(
+        self, location: storage_models.Location
+    ) -> manager_api.ReplicaRecord | None:
+        """
+        Return the first Replica at a location that isn't DELETED, while the caller holds the lock.
+
+        A mapping that offers ``ids_at_location`` names the Replica rows at that
+        Store and key, so only those are read; otherwise every Replica is checked.
+        Either way the result is the first live match in the mapping's order.
+
+        Example:
+            >>> record = manager._live_replica_at_locked(location)  # doctest: +SKIP
+
+
+        :param location: Store and key to check.
+        :return: The live Replica claiming the location, or None.
+        """
+
+        narrow = getattr(self._replicas, "ids_at_location", None)
+        candidates = None if narrow is None else narrow(location)
+        if candidates is None:
+            records = iter(self._replicas.values())
+        else:
+            records = (
+                record
+                for replica_id in candidates
+                if (record := self._replicas.get(replica_id)) is not None
+            )
+        return next(
+            (
+                record
+                for record in records
+                if record.location == location
+                and record.state is not manager_api.ReplicaState.DELETED
+            ),
+            None,
+        )
+
     def _find_asset_locked(
         self,
         digests: tuple[storage_models.Digest, ...],
@@ -238,7 +276,9 @@ class _StorageManagerSupportMixin(_StorageManagerState):
         Find the first Asset by sorted ID whose optional size and overlapping digests agree.
 
         At least one algorithm must overlap and every shared value must match; either side may
-        contain additional algorithms. Input and record digest maps keep the last value for a
+        contain additional algorithms. A mapping that offers ``ids_with_digests`` names the
+        candidates (the Assets sharing a supplied digest value), so only those are read;
+        otherwise every Asset is checked. Input and record digest maps keep the last value for a
         repeated algorithm. None size imposes no size comparison. The caller owns locking, and no
         bytes or policy references are inspected.
 
@@ -252,8 +292,22 @@ class _StorageManagerSupportMixin(_StorageManagerState):
         """
 
         supplied = {digest.algorithm: digest.value for digest in digests}
-        for digital_asset_id in sorted(self._assets):
-            record = self._assets[digital_asset_id]
+        narrow = getattr(self._assets, "ids_with_digests", None)
+        candidates = None if narrow is None else narrow(digests)
+        if candidates is None:
+            records = (
+                self._assets[digital_asset_id]
+                for digital_asset_id in sorted(self._assets)
+            )
+        else:
+            # A DB-backed mapping names the Assets sharing a digest value; reading
+            # only those keeps each lookup independent of the catalogue's size.
+            records = (
+                record
+                for digital_asset_id in candidates
+                if (record := self._assets.get(digital_asset_id)) is not None
+            )
+        for record in records:
             if size_bytes is not None and record.size_bytes != size_bytes:
                 continue
             registered = {digest.algorithm: digest.value for digest in record.digests}
@@ -972,15 +1026,7 @@ class _StorageManagerSupportMixin(_StorageManagerState):
         self.get_digital_asset_record(declaration.digital_asset_id)
         self.get_store_configuration(declaration.location.store_ref)
         with self._lock, self._metadata_transaction():
-            conflict = next(
-                (
-                    record
-                    for record in self._replicas.values()
-                    if record.location == declaration.location
-                    and record.state is not manager_api.ReplicaState.DELETED
-                ),
-                None,
-            )
+            conflict = self._live_replica_at_locked(declaration.location)
             if conflict is not None:
                 raise storage_errors.StoragePreconditionFailed(
                     "Location already has a live Replica claim."
