@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "reviewed_at": "2026-12-08",
+  "reviewed_at": "2026-12-13",
   "host_revision": "bde19d7540036689cb5e283027a5c7582f662c24",
-  "sdk_revision": "85119623a28076e985a3dbc0eeefe2cc2a1b7ae7",
+  "sdk_revision": "bf2dd1dc4b996aa7026716d498b0652cd0efca78",
   "scope": "Static module-scope SDK classes, host contract/name candidates and their resolved descendants; explicit support modules and draft bindings. Resource assets, function/class-local definitions and dynamically constructed classes are outside this scan.",
   "classes": [
     {
@@ -119,11 +119,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.caches.StorageCache"
+        "LiuXin_alpha_plugins.api.caches.StorageCache"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/caches/api/storage_cache_api/storage_cache_api.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -147,7 +147,7 @@
       "reason": "Host capability record has a separate SDK draft record; it is not a plugin base or identity-preserving extraction.",
       "next_action": "Preserve defaults and identity/translation rules when adapting the cache backend.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.caches.CacheCapabilities"
+        "LiuXin_alpha_plugins.api.caches.CacheCapabilities"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/caches/api/storage_cache_api/storage_cache_api.py"
@@ -187,11 +187,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.caches.CacheField"
+        "LiuXin_alpha_plugins.api.caches.CacheField"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/caches/api/storage_cache_api/storage_fields_api/base_field_api.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -728,11 +728,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.caches.CacheTable"
+        "LiuXin_alpha_plugins.api.caches.CacheTable"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/caches/api/storage_cache_api/storage_tables_api/base_table_api.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -854,11 +854,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.caches.LinkTable"
+        "LiuXin_alpha_plugins.api.caches.LinkTable"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/caches/api/storage_cache_api/storage_tables_api/link_tables_api/link_table_base_api.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -1321,11 +1321,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.caches.MainTable"
+        "LiuXin_alpha_plugins.api.caches.MainTable"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/caches/api/storage_cache_api/storage_tables_api/single_table_api.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -12250,7 +12250,7 @@
       "reason": "Legacy option/recommendation object has behavior distinct from immutable SDK draft option data.",
       "next_action": "Preserve comparison/copy/recommendation behavior in a bridge or extract the real supporting class.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.conversion.ConversionOption"
+        "LiuXin_alpha_plugins.api.conversion.ConversionOption"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/file_formats/conversion/plugin.py"
@@ -12275,7 +12275,7 @@
       "reason": "Legacy option/recommendation object has behavior distinct from immutable SDK draft option data.",
       "next_action": "Preserve comparison/copy/recommendation behavior in a bridge or extract the real supporting class.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.conversion.ConversionOption"
+        "LiuXin_alpha_plugins.api.conversion.ConversionOption"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/file_formats/conversion/plugin.py"
@@ -12319,12 +12319,12 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.conversion.InputConversion",
-        "LiuXin_alpha_plugins.api.drafts.conversion.ConversionConfiguration"
+        "LiuXin_alpha_plugins.api.conversion.InputConversion",
+        "LiuXin_alpha_plugins.api.conversion.ConversionConfiguration"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/file_formats/conversion/plugin.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -12352,7 +12352,7 @@
       "reason": "Legacy option/recommendation object has behavior distinct from immutable SDK draft option data.",
       "next_action": "Preserve comparison/copy/recommendation behavior in a bridge or extract the real supporting class.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.conversion.ConversionOption"
+        "LiuXin_alpha_plugins.api.conversion.ConversionOption"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/file_formats/conversion/plugin.py"
@@ -12391,11 +12391,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.conversion.OutputConversion"
+        "LiuXin_alpha_plugins.api.conversion.OutputConversion"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/file_formats/conversion/plugin.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -14108,8 +14108,8 @@
       "reason": "Profile data is drafted, but this nominal base derives width/font lookup state in its constructor.",
       "next_action": "Preserve constructor behavior and Plugin inheritance when adapting/extracting profiles.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.conversion.InputProfile",
-        "LiuXin_alpha_plugins.api.drafts.conversion.OutputProfile"
+        "LiuXin_alpha_plugins.api.conversion.InputProfile",
+        "LiuXin_alpha_plugins.api.conversion.OutputProfile"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/file_formats/conversion/profiles.py"
@@ -29377,11 +29377,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.metadata_sources.MetadataSource"
+        "LiuXin_alpha_plugins.api.metadata_sources.MetadataSource"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/metadata/web_sources/base.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -30779,13 +30779,13 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.application.ApplicationPlugin",
-        "LiuXin_alpha_plugins.api.drafts.application.PluginResources",
-        "LiuXin_alpha_plugins.api.drafts.application.PluginSettings"
+        "LiuXin_alpha_plugins.api.application.ApplicationPlugin",
+        "LiuXin_alpha_plugins.api.application.PluginResources",
+        "LiuXin_alpha_plugins.api.application.PluginSettings"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/base.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -30893,11 +30893,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.standardization.NameGenerator"
+        "LiuXin_alpha_plugins.api.standardization.NameGenerator"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/builtins/standardization.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -30918,11 +30918,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.standardization.CreatorStandardizer"
+        "LiuXin_alpha_plugins.api.standardization.CreatorStandardizer"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/builtins/standardization.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -30957,11 +30957,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.standardization.TitleFingerprint"
+        "LiuXin_alpha_plugins.api.standardization.TitleFingerprint"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/builtins/standardization.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -31005,11 +31005,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.archives.Archive"
+        "LiuXin_alpha_plugins.api.archives.Archive"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/contracts.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -31088,11 +31088,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.catalogues.CatalogueExporter"
+        "LiuXin_alpha_plugins.api.catalogues.CatalogueExporter"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/contracts.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -31116,7 +31116,7 @@
       "reason": "Retained marker with an SDK declaration proposal; no editor invocation host is defined.",
       "next_action": "Design document access, dispatch and undo/redo before promoting an executable editor API.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.application_ui.EditorToolDeclaration"
+        "LiuXin_alpha_plugins.api.application_ui.EditorToolDeclaration"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/contracts.py"
@@ -31149,11 +31149,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.application_ui.InterfaceAction"
+        "LiuXin_alpha_plugins.api.application_ui.InterfaceAction"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/contracts.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -31183,11 +31183,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.file_hooks.LXMetadataReader"
+        "LiuXin_alpha_plugins.api.file_hooks.LXMetadataReader"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/contracts.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -31213,11 +31213,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.application_ui.LibraryClosed"
+        "LiuXin_alpha_plugins.api.application_ui.LibraryClosed"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/contracts.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -31240,7 +31240,7 @@
       "reason": "Marker superclass retains the native Plugin identity; there is no SDK replacement superclass.",
       "next_action": "Include this compatibility marker in the native Plugin extraction/adaptation decision.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.application.ApplicationPlugin"
+        "LiuXin_alpha_plugins.api.application.ApplicationPlugin"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/contracts.py"
@@ -31269,11 +31269,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.file_hooks.MetadataTransform"
+        "LiuXin_alpha_plugins.api.file_hooks.MetadataTransform"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/contracts.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -31309,11 +31309,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.application_ui.PreferencesPage"
+        "LiuXin_alpha_plugins.api.application_ui.PreferencesPage"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/contracts.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -31351,11 +31351,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.application_ui.EbookStore"
+        "LiuXin_alpha_plugins.api.application_ui.EbookStore"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/contracts.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -31384,11 +31384,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.application_ui.ViewerPlugin"
+        "LiuXin_alpha_plugins.api.application_ui.ViewerPlugin"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/contracts.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -31456,7 +31456,7 @@
       "reason": "The host explicitly retires this family; SDK coverage is only a migration/historical draft.",
       "next_action": "Keep retired unless a new host is explicitly designed; do not count the draft as working support.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.retired.DatabaseTrigger"
+        "LiuXin_alpha_plugins.api.legacy.DatabaseTrigger"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/database_trigger.py",
@@ -31491,11 +31491,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.file_hooks.FileTypePlugin"
+        "LiuXin_alpha_plugins.api.file_hooks.FileTypePlugin"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/file_types.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -31519,7 +31519,7 @@
       "reason": "Concrete authoring base combines native Plugin and the metadata reader mixin; SDK covers hooks structurally.",
       "next_action": "Preserve inheritance, class declarations and resource behavior through a tested host bridge.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.file_hooks.MetadataReader"
+        "LiuXin_alpha_plugins.api.file_hooks.MetadataReader"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/file_types.py"
@@ -31554,11 +31554,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.file_hooks.MetadataWriter"
+        "LiuXin_alpha_plugins.api.file_hooks.MetadataWriter"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/file_types.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -31588,11 +31588,11 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.file_hooks.MetadataReader"
+        "LiuXin_alpha_plugins.api.file_hooks.MetadataReader"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/file_types.py",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/coverage.json"
+        "sdk:src/LiuXin_alpha_plugins/api/coverage.json"
       ]
     },
     {
@@ -31657,7 +31657,7 @@
       "reason": "The host explicitly retires this family; SDK coverage is only a migration/historical draft.",
       "next_action": "Keep retired unless a new host is explicitly designed; do not count the draft as working support.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.retired.FolderStoreBridge"
+        "LiuXin_alpha_plugins.api.legacy.FolderStoreBridge"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/plugins/folder_store_driver.py",
@@ -42754,7 +42754,7 @@
       "reason": "This is the allowlisted module resolver runtime, not a superclass for native utilities.",
       "next_action": "Keep loading, fallback selection and machine cache in the host; expose utility author requirements separately.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.drafts.utilities.UtilityResolver"
+        "LiuXin_alpha_plugins.api.utilities.UtilityResolver"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/utils/plugins/__init__.py"
@@ -42813,6 +42813,1153 @@
       "sdk_targets": [],
       "evidence": [
         "host:src/LiuXin_alpha/utils/plugins/resolver.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/application.py",
+      "name": "ApplicationPlugin",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "cli_main",
+        "customization_help",
+        "initialize",
+        "shutdown"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.application.ApplicationPlugin",
+      "family": "Native application plugins",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/application.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/application.py",
+      "name": "ApplicationPluginDeclaration",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "author",
+        "can_be_disabled",
+        "description",
+        "name",
+        "priority",
+        "supported_platforms",
+        "version"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.application.ApplicationPluginDeclaration",
+      "family": "Native application plugins",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/application.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/application.py",
+      "name": "PluginResources",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "load_resources",
+        "operation"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.application.PluginResources",
+      "family": "Native application plugins",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/application.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/application.py",
+      "name": "PluginSettings",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "config_widget",
+        "save_settings"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.application.PluginSettings",
+      "family": "Native application plugins",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/application.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/application_ui.py",
+      "name": "ActionContext",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "invocation",
+        "register",
+        "selection"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.application_ui.ActionContext",
+      "family": "Legacy GUI hooks",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/application_ui.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/application_ui.py",
+      "name": "ActionDeclaration",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "id",
+        "label",
+        "shortcut"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.application_ui.ActionDeclaration",
+      "family": "Legacy GUI hooks",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/application_ui.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/application_ui.py",
+      "name": "ActionRegistration",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "close"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.application_ui.ActionRegistration",
+      "family": "Legacy GUI hooks",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/application_ui.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/application_ui.py",
+      "name": "EbookStore",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "config_widget",
+        "customization_help",
+        "load_actual_plugin",
+        "save_settings"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.application_ui.EbookStore",
+      "family": "Legacy GUI hooks",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/application_ui.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/application_ui.py",
+      "name": "EditorToolDeclaration",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "description",
+        "name"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.application_ui.EditorToolDeclaration",
+      "family": "Legacy GUI hooks",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/application_ui.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/application_ui.py",
+      "name": "ExecutableAction",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "dispose",
+        "enabled",
+        "invoke"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.application_ui.ExecutableAction",
+      "family": "Legacy GUI hooks",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/application_ui.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/application_ui.py",
+      "name": "InterfaceAction",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "load_actual_plugin"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.application_ui.InterfaceAction",
+      "family": "Legacy GUI hooks",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/application_ui.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/application_ui.py",
+      "name": "LibraryClosed",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "run"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.application_ui.LibraryClosed",
+      "family": "Legacy GUI hooks",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/application_ui.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/application_ui.py",
+      "name": "PreferencesPage",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "create_widget"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.application_ui.PreferencesPage",
+      "family": "Legacy GUI hooks",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/application_ui.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/application_ui.py",
+      "name": "PreferencesSession",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "apply",
+        "cancel",
+        "validate"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.application_ui.PreferencesSession",
+      "family": "Legacy GUI hooks",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/application_ui.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/application_ui.py",
+      "name": "ViewerPlugin",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "customize_context_menu",
+        "customize_ui",
+        "load_fonts",
+        "load_javascript",
+        "run_javascript"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.application_ui.ViewerPlugin",
+      "family": "Legacy GUI hooks",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/application_ui.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/archives.py",
+      "name": "Archive",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "__enter__",
+        "__exit__",
+        "close",
+        "extract",
+        "extractall",
+        "files",
+        "folders",
+        "get_file",
+        "getinfo",
+        "infolist",
+        "is_valid",
+        "namelist",
+        "printdir",
+        "testarc",
+        "write",
+        "writestr"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.archives.Archive",
+      "family": "Archive plugins",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/archives.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/archives.py",
+      "name": "ArchiveDeclaration",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "default_write_type",
+        "read_formats",
+        "write_formats"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.archives.ArchiveDeclaration",
+      "family": "Archive plugins",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/archives.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/archives.py",
+      "name": "ArchiveFactory",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "__call__"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.archives.ArchiveFactory",
+      "family": "Archive plugins",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/archives.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/archives.py",
+      "name": "ArchiveMember",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "CRC",
+        "compress_size",
+        "file_size",
+        "filename",
+        "is_dir"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.archives.ArchiveMember",
+      "family": "Archive plugins",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/archives.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/caches.py",
+      "name": "CacheCapabilities",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "live_child_objects",
+        "live_reads",
+        "requires_reload_for_external_changes",
+        "vectorized_helpers"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.caches.CacheCapabilities",
+      "family": "Cache backends",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/caches.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/caches.py",
+      "name": "CacheCapabilitiesView",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "live_child_objects",
+        "live_reads",
+        "requires_reload_for_external_changes",
+        "vectorized_helpers"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.caches.CacheCapabilitiesView",
+      "family": "Cache backends",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/caches.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/caches.py",
+      "name": "CacheFactory",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "__call__"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.caches.CacheFactory",
+      "family": "Cache backends",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/caches.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/caches.py",
+      "name": "CacheField",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "field_key",
+        "get_main_table",
+        "read",
+        "refresh_ids",
+        "remove_ids"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.caches.CacheField",
+      "family": "Cache backends",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/caches.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/caches.py",
+      "name": "CacheRegistration",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "aliases",
+        "cache_attr",
+        "cache_module",
+        "canonical_name",
+        "package_dir"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.caches.CacheRegistration",
+      "family": "Cache backends",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/caches.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/caches.py",
+      "name": "CacheTable",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "catalog",
+        "catalog.setter",
+        "column_headings",
+        "column_types",
+        "read",
+        "reload"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.caches.CacheTable",
+      "family": "Cache backends",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/caches.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/caches.py",
+      "name": "LinkTable",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "designated_secondary_col",
+        "get_primary_id_secondary_value_id_map",
+        "get_secondary_id_primary_id_map",
+        "primary_table",
+        "priority",
+        "secondary_table",
+        "table_type",
+        "typed"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.caches.LinkTable",
+      "family": "Cache backends",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/caches.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/caches.py",
+      "name": "MainTable",
+      "variants": 1,
+      "bases": [
+        "CacheTable[DatabaseT]",
+        "Protocol"
+      ],
+      "methods": [
+        "get_col_value_from_id",
+        "get_ids_for_value",
+        "get_row_snapshot",
+        "get_unique_values",
+        "get_values_for",
+        "has_id",
+        "id_column",
+        "linked_to",
+        "row_ids"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.caches.MainTable",
+      "family": "Cache backends",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/caches.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/caches.py",
+      "name": "StorageCache",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "assert_ready",
+        "cache_type",
+        "capabilities",
+        "catalog",
+        "catalog.setter",
+        "clear",
+        "close",
+        "detach_db",
+        "fields",
+        "get_cached_row_values",
+        "get_cached_value",
+        "get_field",
+        "get_fields_for_table",
+        "get_link_rows_for_source",
+        "get_link_table",
+        "get_main_table",
+        "get_many_many_link_table",
+        "get_many_one_link_table",
+        "get_one_many_link_table",
+        "get_one_one_link_table",
+        "get_table",
+        "has_field",
+        "has_link_table",
+        "has_main_table",
+        "initialize_fields",
+        "initialize_tables",
+        "invalidate_field",
+        "invalidate_ids",
+        "invalidate_link_table",
+        "invalidate_table",
+        "is_initialized",
+        "is_loaded",
+        "iter_fields",
+        "iter_link_tables",
+        "iter_main_tables",
+        "iter_tables",
+        "link_tables",
+        "main_tables",
+        "query_view",
+        "read",
+        "read_fields",
+        "read_tables",
+        "reload",
+        "reload_field",
+        "reload_ids",
+        "reload_link_rows",
+        "reload_link_table",
+        "reload_main_table"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.caches.StorageCache",
+      "family": "Cache backends",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/caches.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/catalogues.py",
+      "name": "CatalogueExporter",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "run"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.catalogues.CatalogueExporter",
+      "family": "Catalogue export",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/catalogues.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/catalogues.py",
+      "name": "ExportNotification",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "__call__"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.catalogues.ExportNotification",
+      "family": "Catalogue export",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/catalogues.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/conversion.py",
+      "name": "ConversionConfiguration",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "gui_configuration_widget"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.conversion.ConversionConfiguration",
+      "family": "Legacy conversion and profiles",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/conversion.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/conversion.py",
+      "name": "ConversionExecutionContext",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "input_profile",
+        "invocation",
+        "options",
+        "output_profile",
+        "report"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.conversion.ConversionExecutionContext",
+      "family": "Legacy conversion and profiles",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/conversion.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/conversion.py",
+      "name": "ConversionOption",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "help",
+        "level",
+        "name",
+        "recommended_value"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.conversion.ConversionOption",
+      "family": "Legacy conversion and profiles",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/conversion.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/conversion.py",
+      "name": "ConversionResolver",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "input_profile",
+        "output_profile",
+        "resolve_options"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.conversion.ConversionResolver",
+      "family": "Legacy conversion and profiles",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/conversion.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/conversion.py",
+      "name": "InputConversion",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "convert",
+        "get_images",
+        "postprocess_book",
+        "specialize"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.conversion.InputConversion",
+      "family": "Legacy conversion and profiles",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/conversion.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/conversion.py",
+      "name": "InputConversionDeclaration",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "core_usage",
+        "file_types",
+        "for_viewer",
+        "is_image_collection",
+        "options",
+        "output_encoding"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.conversion.InputConversionDeclaration",
+      "family": "Legacy conversion and profiles",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/conversion.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/conversion.py",
+      "name": "InputProfile",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "dpi",
+        "fbase",
+        "fsizes",
+        "screen_size",
+        "short_name"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.conversion.InputProfile",
+      "family": "Legacy conversion and profiles",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/conversion.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/conversion.py",
+      "name": "OutputConversion",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "convert",
+        "is_periodical",
+        "specialize_css_for_output"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.conversion.OutputConversion",
+      "family": "Legacy conversion and profiles",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/conversion.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/conversion.py",
+      "name": "OutputConversionDeclaration",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "file_type",
+        "options"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.conversion.OutputConversionDeclaration",
+      "family": "Legacy conversion and profiles",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/conversion.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/conversion.py",
+      "name": "OutputProfile",
+      "variants": 1,
+      "bases": [
+        "InputProfile",
+        "Protocol"
+      ],
+      "methods": [
+        "comic_screen_size",
+        "empty_ratings_char",
+        "epub_periodical_format",
+        "extra_css_modules",
+        "mobi_ems_per_blockquote",
+        "periodical_date_in_title",
+        "ratings_char",
+        "supports_mobi_indexing",
+        "touchscreen",
+        "touchscreen_news_css",
+        "unsupported_unicode_chars"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.conversion.OutputProfile",
+      "family": "Legacy conversion and profiles",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/conversion.py"
       ]
     },
     {
@@ -44091,32 +45238,6 @@
     },
     {
       "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/database/errors.py",
-      "name": "LiuXinException",
-      "variants": 1,
-      "bases": [
-        "Exception"
-      ],
-      "methods": [],
-      "attributes": [],
-      "host_aliases": [
-        "LiuXin_alpha.errors.LiuXinException",
-        "LiuXin_alpha.storage.errors.LiuXinException"
-      ],
-      "id": "LiuXin_alpha_plugins.api.database.errors.LiuXinException",
-      "family": "Database drivers and support",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/api/database/errors.py"
-      ]
-    },
-    {
-      "repository": "sdk",
       "source": "src/LiuXin_alpha_plugins/api/database/identities.py",
       "name": "NormalizedIdentitySpec",
       "variants": 1,
@@ -44760,6 +45881,161 @@
       "evidence": [
         "sdk:docs/api.md",
         "sdk:src/LiuXin_alpha_plugins/api/database/normalization.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/output.py",
+      "name": "DBOutputFormat",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "id",
+        "media_type",
+        "source_backends",
+        "suffix"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.database.output.DBOutputFormat",
+      "family": "Database output",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/database/output.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/output.py",
+      "name": "DBOutputOptions",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "format_id"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.database.output.DBOutputOptions",
+      "family": "Database output",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/database/output.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/output.py",
+      "name": "DBOutputPlugin",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "export",
+        "format"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.database.output.DBOutputPlugin",
+      "family": "Database output",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/database/output.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/output.py",
+      "name": "DBOutputResult",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "bytes_written",
+        "format_id",
+        "source_backend",
+        "source_view"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.database.output.DBOutputResult",
+      "family": "Database output",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/database/output.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/output.py",
+      "name": "DumpSource",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "backend",
+        "sql_statements",
+        "view"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.database.output.DumpSource",
+      "family": "Database output",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/database/output.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/output.py",
+      "name": "SQLStatementIterator",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "__iter__",
+        "__next__",
+        "close"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.database.output.SQLStatementIterator",
+      "family": "Database output",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/database/output.py"
       ]
     },
     {
@@ -45731,6 +47007,333 @@
     },
     {
       "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/devices.py",
+      "name": "DeviceBookReference",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "book_id",
+        "device"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.devices.DeviceBookReference",
+      "family": "Device proposal",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/devices.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/devices.py",
+      "name": "DeviceCapabilities",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "enumerate_books",
+        "read_books",
+        "write_books"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.devices.DeviceCapabilities",
+      "family": "Device proposal",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/devices.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/devices.py",
+      "name": "DeviceChangeResult",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "changed",
+        "diagnostics",
+        "status"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.devices.DeviceChangeResult",
+      "family": "Device proposal",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/devices.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/devices.py",
+      "name": "DeviceDeletion",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "delete"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.devices.DeviceDeletion",
+      "family": "Device proposal",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/devices.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/devices.py",
+      "name": "DeviceDisconnected",
+      "variants": 1,
+      "bases": [
+        "ConnectionError"
+      ],
+      "methods": [],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.devices.DeviceDisconnected",
+      "family": "Device proposal",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/devices.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/devices.py",
+      "name": "DeviceDriver",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "detect",
+        "open"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.devices.DeviceDriver",
+      "family": "Device proposal",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/devices.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/devices.py",
+      "name": "DeviceIdentity",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "device_id",
+        "driver",
+        "label"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.devices.DeviceIdentity",
+      "family": "Device proposal",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/devices.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/devices.py",
+      "name": "DeviceReader",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "open_book"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.devices.DeviceReader",
+      "family": "Device proposal",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/devices.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/devices.py",
+      "name": "DeviceSession",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "books",
+        "capabilities",
+        "close",
+        "identity"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.devices.DeviceSession",
+      "family": "Device proposal",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/devices.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/devices.py",
+      "name": "DeviceSynchronisation",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "update"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.devices.DeviceSynchronisation",
+      "family": "Device proposal",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/devices.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/devices.py",
+      "name": "DeviceWriter",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "upload"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.devices.DeviceWriter",
+      "family": "Device proposal",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/devices.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/devices.py",
+      "name": "TransferRequest",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "expected_bytes",
+        "format",
+        "name"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.devices.TransferRequest",
+      "family": "Device proposal",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/devices.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/devices.py",
+      "name": "TransferResult",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "book",
+        "bytes_transferred",
+        "diagnostics",
+        "status"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.devices.TransferResult",
+      "family": "Device proposal",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/devices.py"
+      ]
+    },
+    {
+      "repository": "sdk",
       "source": "src/LiuXin_alpha_plugins/api/discovery.py",
       "name": "DiscoverySourceAPI",
       "variants": 1,
@@ -45766,1071 +47369,169 @@
     },
     {
       "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/application.py",
-      "name": "ApplicationPlugin",
+      "source": "src/LiuXin_alpha_plugins/api/editor.py",
+      "name": "DocumentEdits",
       "variants": 1,
       "bases": [
         "Protocol"
       ],
       "methods": [
-        "cli_main",
-        "customization_help",
-        "initialize",
-        "shutdown"
+        "abort",
+        "commit",
+        "delete",
+        "write"
       ],
       "attributes": [],
       "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.application.ApplicationPlugin",
-      "family": "Native application plugins",
-      "role": "extension-base",
+      "id": "LiuXin_alpha_plugins.api.editor.DocumentEdits",
+      "family": "Editor tools",
+      "role": "support-contract",
       "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
       "sdk_targets": [],
       "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/application.py"
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/editor.py"
       ]
     },
     {
       "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/application.py",
-      "name": "ApplicationPluginDeclaration",
-      "variants": 1,
-      "bases": [],
-      "methods": [],
-      "attributes": [
-        "author",
-        "can_be_disabled",
-        "description",
-        "name",
-        "priority",
-        "supported_platforms",
-        "version"
-      ],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.application.ApplicationPluginDeclaration",
-      "family": "Native application plugins",
-      "role": "support-value",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/application.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/application.py",
-      "name": "PluginResources",
+      "source": "src/LiuXin_alpha_plugins/api/editor.py",
+      "name": "DocumentSession",
       "variants": 1,
       "bases": [
         "Protocol"
       ],
       "methods": [
-        "load_resources",
-        "operation"
+        "edit",
+        "read",
+        "redo",
+        "request_save",
+        "resources",
+        "undo"
       ],
       "attributes": [],
       "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.application.PluginResources",
-      "family": "Native application plugins",
-      "role": "extension-base",
+      "id": "LiuXin_alpha_plugins.api.editor.DocumentSession",
+      "family": "Editor tools",
+      "role": "support-contract",
       "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
       "sdk_targets": [],
       "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/application.py"
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/editor.py"
       ]
     },
     {
       "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/application.py",
-      "name": "PluginSettings",
+      "source": "src/LiuXin_alpha_plugins/api/editor.py",
+      "name": "EditorContext",
       "variants": 1,
       "bases": [
         "Protocol"
       ],
       "methods": [
-        "config_widget",
-        "save_settings"
+        "document",
+        "invocation"
       ],
       "attributes": [],
       "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.application.PluginSettings",
-      "family": "Native application plugins",
-      "role": "extension-base",
+      "id": "LiuXin_alpha_plugins.api.editor.EditorContext",
+      "family": "Editor tools",
+      "role": "support-contract",
       "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
       "sdk_targets": [],
       "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/application.py"
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/editor.py"
       ]
     },
     {
       "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/application_ui.py",
-      "name": "EbookStore",
+      "source": "src/LiuXin_alpha_plugins/api/editor.py",
+      "name": "EditorTool",
       "variants": 1,
       "bases": [
         "Protocol"
       ],
       "methods": [
-        "config_widget",
-        "customization_help",
-        "load_actual_plugin",
-        "save_settings"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.application_ui.EbookStore",
-      "family": "Legacy GUI hooks",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/application_ui.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/application_ui.py",
-      "name": "EditorToolDeclaration",
-      "variants": 1,
-      "bases": [],
-      "methods": [],
-      "attributes": [
-        "description",
-        "name"
-      ],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.application_ui.EditorToolDeclaration",
-      "family": "Legacy GUI hooks",
-      "role": "support-value",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/application_ui.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/application_ui.py",
-      "name": "InterfaceAction",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "load_actual_plugin"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.application_ui.InterfaceAction",
-      "family": "Legacy GUI hooks",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/application_ui.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/application_ui.py",
-      "name": "LibraryClosed",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
+        "enabled",
         "run"
       ],
       "attributes": [],
       "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.application_ui.LibraryClosed",
-      "family": "Legacy GUI hooks",
+      "id": "LiuXin_alpha_plugins.api.editor.EditorTool",
+      "family": "Editor tools",
       "role": "extension-base",
       "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
       "sdk_targets": [],
       "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/application_ui.py"
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/editor.py"
       ]
     },
     {
       "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/application_ui.py",
-      "name": "PreferencesPage",
+      "source": "src/LiuXin_alpha_plugins/api/execution.py",
+      "name": "InvocationContext",
       "variants": 1,
       "bases": [
         "Protocol"
       ],
       "methods": [
-        "create_widget"
+        "check_cancelled",
+        "logger",
+        "preferences",
+        "report",
+        "workspace"
       ],
       "attributes": [],
       "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.application_ui.PreferencesPage",
-      "family": "Legacy GUI hooks",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/application_ui.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/application_ui.py",
-      "name": "ViewerPlugin",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "customize_context_menu",
-        "customize_ui",
-        "load_fonts",
-        "load_javascript",
-        "run_javascript"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.application_ui.ViewerPlugin",
-      "family": "Legacy GUI hooks",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/application_ui.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/archives.py",
-      "name": "Archive",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "__enter__",
-        "__exit__",
-        "close",
-        "extract",
-        "extractall",
-        "files",
-        "folders",
-        "get_file",
-        "getinfo",
-        "infolist",
-        "is_valid",
-        "namelist",
-        "printdir",
-        "testarc",
-        "write",
-        "writestr"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.archives.Archive",
-      "family": "Archive plugins",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/archives.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/archives.py",
-      "name": "ArchiveDeclaration",
-      "variants": 1,
-      "bases": [],
-      "methods": [],
-      "attributes": [
-        "default_write_type",
-        "read_formats",
-        "write_formats"
-      ],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.archives.ArchiveDeclaration",
-      "family": "Archive plugins",
-      "role": "support-value",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/archives.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/archives.py",
-      "name": "ArchiveFactory",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "__call__"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.archives.ArchiveFactory",
-      "family": "Archive plugins",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/archives.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/archives.py",
-      "name": "ArchiveMember",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "CRC",
-        "compress_size",
-        "file_size",
-        "filename",
-        "is_dir"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.archives.ArchiveMember",
-      "family": "Archive plugins",
+      "id": "LiuXin_alpha_plugins.api.execution.InvocationContext",
+      "family": "Invocation services",
       "role": "support-contract",
       "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
       "sdk_targets": [],
       "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/archives.py"
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/execution.py"
       ]
     },
     {
       "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/caches.py",
-      "name": "CacheCapabilities",
+      "source": "src/LiuXin_alpha_plugins/api/execution.py",
+      "name": "OperationCancelled",
       "variants": 1,
-      "bases": [],
-      "methods": [],
-      "attributes": [
-        "live_child_objects",
-        "live_reads",
-        "requires_reload_for_external_changes",
-        "vectorized_helpers"
+      "bases": [
+        "RuntimeError"
       ],
+      "methods": [],
+      "attributes": [],
       "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.caches.CacheCapabilities",
-      "family": "Cache backends",
+      "id": "LiuXin_alpha_plugins.api.execution.OperationCancelled",
+      "family": "Invocation services",
       "role": "support-value",
       "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
       "sdk_targets": [],
       "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/caches.py"
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/execution.py"
       ]
     },
     {
       "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/caches.py",
-      "name": "CacheCapabilitiesView",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "live_child_objects",
-        "live_reads",
-        "requires_reload_for_external_changes",
-        "vectorized_helpers"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.caches.CacheCapabilitiesView",
-      "family": "Cache backends",
-      "role": "support-contract",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/caches.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/caches.py",
-      "name": "CacheFactory",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "__call__"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.caches.CacheFactory",
-      "family": "Cache backends",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/caches.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/caches.py",
-      "name": "CacheField",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "field_key",
-        "get_main_table",
-        "read",
-        "refresh_ids",
-        "remove_ids"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.caches.CacheField",
-      "family": "Cache backends",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/caches.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/caches.py",
-      "name": "CacheRegistration",
-      "variants": 1,
-      "bases": [],
-      "methods": [],
-      "attributes": [
-        "aliases",
-        "cache_attr",
-        "cache_module",
-        "canonical_name",
-        "package_dir"
-      ],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.caches.CacheRegistration",
-      "family": "Cache backends",
-      "role": "support-value",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/caches.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/caches.py",
-      "name": "CacheTable",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "catalog",
-        "catalog.setter",
-        "column_headings",
-        "column_types",
-        "read",
-        "reload"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.caches.CacheTable",
-      "family": "Cache backends",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/caches.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/caches.py",
-      "name": "LinkTable",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "designated_secondary_col",
-        "get_primary_id_secondary_value_id_map",
-        "get_secondary_id_primary_id_map",
-        "primary_table",
-        "priority",
-        "secondary_table",
-        "table_type",
-        "typed"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.caches.LinkTable",
-      "family": "Cache backends",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/caches.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/caches.py",
-      "name": "MainTable",
-      "variants": 1,
-      "bases": [
-        "CacheTable[DatabaseT]",
-        "Protocol"
-      ],
-      "methods": [
-        "get_col_value_from_id",
-        "get_ids_for_value",
-        "get_row_snapshot",
-        "get_unique_values",
-        "get_values_for",
-        "has_id",
-        "id_column",
-        "linked_to",
-        "row_ids"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.caches.MainTable",
-      "family": "Cache backends",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/caches.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/caches.py",
-      "name": "StorageCache",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "assert_ready",
-        "cache_type",
-        "capabilities",
-        "catalog",
-        "catalog.setter",
-        "clear",
-        "close",
-        "detach_db",
-        "fields",
-        "get_cached_row_values",
-        "get_cached_value",
-        "get_field",
-        "get_fields_for_table",
-        "get_link_rows_for_source",
-        "get_link_table",
-        "get_main_table",
-        "get_many_many_link_table",
-        "get_many_one_link_table",
-        "get_one_many_link_table",
-        "get_one_one_link_table",
-        "get_table",
-        "has_field",
-        "has_link_table",
-        "has_main_table",
-        "initialize_fields",
-        "initialize_tables",
-        "invalidate_field",
-        "invalidate_ids",
-        "invalidate_link_table",
-        "invalidate_table",
-        "is_initialized",
-        "is_loaded",
-        "iter_fields",
-        "iter_link_tables",
-        "iter_main_tables",
-        "iter_tables",
-        "link_tables",
-        "main_tables",
-        "query_view",
-        "read",
-        "read_fields",
-        "read_tables",
-        "reload",
-        "reload_field",
-        "reload_ids",
-        "reload_link_rows",
-        "reload_link_table",
-        "reload_main_table"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.caches.StorageCache",
-      "family": "Cache backends",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/caches.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/catalogues.py",
-      "name": "CatalogueExporter",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "run"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.catalogues.CatalogueExporter",
-      "family": "Catalogue export",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/catalogues.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/catalogues.py",
-      "name": "ExportNotification",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "__call__"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.catalogues.ExportNotification",
-      "family": "Catalogue export",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/catalogues.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/conversion.py",
-      "name": "ConversionConfiguration",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "gui_configuration_widget"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.conversion.ConversionConfiguration",
-      "family": "Legacy conversion and profiles",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/conversion.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/conversion.py",
-      "name": "ConversionOption",
-      "variants": 1,
-      "bases": [],
-      "methods": [],
-      "attributes": [
-        "help",
-        "level",
-        "name",
-        "recommended_value"
-      ],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.conversion.ConversionOption",
-      "family": "Legacy conversion and profiles",
-      "role": "support-value",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/conversion.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/conversion.py",
-      "name": "InputConversion",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "convert",
-        "get_images",
-        "postprocess_book",
-        "specialize"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.conversion.InputConversion",
-      "family": "Legacy conversion and profiles",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/conversion.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/conversion.py",
-      "name": "InputConversionDeclaration",
-      "variants": 1,
-      "bases": [],
-      "methods": [],
-      "attributes": [
-        "core_usage",
-        "file_types",
-        "for_viewer",
-        "is_image_collection",
-        "options",
-        "output_encoding"
-      ],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.conversion.InputConversionDeclaration",
-      "family": "Legacy conversion and profiles",
-      "role": "support-value",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/conversion.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/conversion.py",
-      "name": "InputProfile",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "dpi",
-        "fbase",
-        "fsizes",
-        "screen_size",
-        "short_name"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.conversion.InputProfile",
-      "family": "Legacy conversion and profiles",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/conversion.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/conversion.py",
-      "name": "OutputConversion",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "convert",
-        "is_periodical",
-        "specialize_css_for_output"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.conversion.OutputConversion",
-      "family": "Legacy conversion and profiles",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/conversion.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/conversion.py",
-      "name": "OutputConversionDeclaration",
-      "variants": 1,
-      "bases": [],
-      "methods": [],
-      "attributes": [
-        "file_type",
-        "options"
-      ],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.conversion.OutputConversionDeclaration",
-      "family": "Legacy conversion and profiles",
-      "role": "support-value",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/conversion.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/conversion.py",
-      "name": "OutputProfile",
-      "variants": 1,
-      "bases": [
-        "InputProfile",
-        "Protocol"
-      ],
-      "methods": [
-        "comic_screen_size",
-        "empty_ratings_char",
-        "epub_periodical_format",
-        "extra_css_modules",
-        "mobi_ems_per_blockquote",
-        "periodical_date_in_title",
-        "ratings_char",
-        "supports_mobi_indexing",
-        "touchscreen",
-        "touchscreen_news_css",
-        "unsupported_unicode_chars"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.conversion.OutputProfile",
-      "family": "Legacy conversion and profiles",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/conversion.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/devices.py",
-      "name": "DeviceCapabilities",
-      "variants": 1,
-      "bases": [],
-      "methods": [],
-      "attributes": [
-        "enumerate_books",
-        "read_books",
-        "write_books"
-      ],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.devices.DeviceCapabilities",
-      "family": "Device proposal",
-      "role": "support-value",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/devices.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/devices.py",
-      "name": "DeviceDriver",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "detect",
-        "open"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.devices.DeviceDriver",
-      "family": "Device proposal",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/devices.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/devices.py",
-      "name": "DeviceIdentity",
-      "variants": 1,
-      "bases": [],
-      "methods": [],
-      "attributes": [
-        "device_id",
-        "driver",
-        "label"
-      ],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.devices.DeviceIdentity",
-      "family": "Device proposal",
-      "role": "support-value",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/devices.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/devices.py",
-      "name": "DeviceSession",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "books",
-        "capabilities",
-        "close",
-        "identity"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.devices.DeviceSession",
-      "family": "Device proposal",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/devices.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/file_hooks.py",
+      "source": "src/LiuXin_alpha_plugins/api/file_hooks.py",
       "name": "FileHookDeclaration",
       "variants": 1,
       "bases": [],
@@ -46843,7 +47544,7 @@
         "on_preprocess"
       ],
       "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.file_hooks.FileHookDeclaration",
+      "id": "LiuXin_alpha_plugins.api.file_hooks.FileHookDeclaration",
       "family": "Legacy file and metadata hooks",
       "role": "support-value",
       "status": "draft-only",
@@ -46851,13 +47552,62 @@
       "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
       "sdk_targets": [],
       "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/file_hooks.py"
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/file_hooks.py"
       ]
     },
     {
       "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/file_hooks.py",
+      "source": "src/LiuXin_alpha_plugins/api/file_hooks.py",
+      "name": "FileProcessResult",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "path",
+        "replaced"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.file_hooks.FileProcessResult",
+      "family": "Legacy file and metadata hooks",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/file_hooks.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/file_hooks.py",
+      "name": "FileProcessor",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "process"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.file_hooks.FileProcessor",
+      "family": "Legacy file and metadata hooks",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/file_hooks.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/file_hooks.py",
       "name": "FileTypePlugin",
       "variants": 1,
       "bases": [
@@ -46869,7 +47619,7 @@
       ],
       "attributes": [],
       "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.file_hooks.FileTypePlugin",
+      "id": "LiuXin_alpha_plugins.api.file_hooks.FileTypePlugin",
       "family": "Legacy file and metadata hooks",
       "role": "extension-base",
       "status": "draft-only",
@@ -46877,13 +47627,13 @@
       "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
       "sdk_targets": [],
       "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/file_hooks.py"
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/file_hooks.py"
       ]
     },
     {
       "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/file_hooks.py",
+      "source": "src/LiuXin_alpha_plugins/api/file_hooks.py",
       "name": "LXMetadataReader",
       "variants": 1,
       "bases": [
@@ -46895,7 +47645,7 @@
       ],
       "attributes": [],
       "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.file_hooks.LXMetadataReader",
+      "id": "LiuXin_alpha_plugins.api.file_hooks.LXMetadataReader",
       "family": "Legacy file and metadata hooks",
       "role": "extension-base",
       "status": "draft-only",
@@ -46903,13 +47653,13 @@
       "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
       "sdk_targets": [],
       "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/file_hooks.py"
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/file_hooks.py"
       ]
     },
     {
       "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/file_hooks.py",
+      "source": "src/LiuXin_alpha_plugins/api/file_hooks.py",
       "name": "MetadataReader",
       "variants": 1,
       "bases": [
@@ -46921,7 +47671,7 @@
       ],
       "attributes": [],
       "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.file_hooks.MetadataReader",
+      "id": "LiuXin_alpha_plugins.api.file_hooks.MetadataReader",
       "family": "Legacy file and metadata hooks",
       "role": "extension-base",
       "status": "draft-only",
@@ -46929,13 +47679,13 @@
       "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
       "sdk_targets": [],
       "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/file_hooks.py"
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/file_hooks.py"
       ]
     },
     {
       "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/file_hooks.py",
+      "source": "src/LiuXin_alpha_plugins/api/file_hooks.py",
       "name": "MetadataTransform",
       "variants": 1,
       "bases": [
@@ -46946,7 +47696,7 @@
       ],
       "attributes": [],
       "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.file_hooks.MetadataTransform",
+      "id": "LiuXin_alpha_plugins.api.file_hooks.MetadataTransform",
       "family": "Legacy file and metadata hooks",
       "role": "extension-base",
       "status": "draft-only",
@@ -46954,13 +47704,13 @@
       "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
       "sdk_targets": [],
       "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/file_hooks.py"
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/file_hooks.py"
       ]
     },
     {
       "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/file_hooks.py",
+      "source": "src/LiuXin_alpha_plugins/api/file_hooks.py",
       "name": "MetadataWriter",
       "variants": 1,
       "bases": [
@@ -46972,7 +47722,7 @@
       ],
       "attributes": [],
       "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.file_hooks.MetadataWriter",
+      "id": "LiuXin_alpha_plugins.api.file_hooks.MetadataWriter",
       "family": "Legacy file and metadata hooks",
       "role": "extension-base",
       "status": "draft-only",
@@ -46980,396 +47730,8 @@
       "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
       "sdk_targets": [],
       "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/file_hooks.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/metadata_sources.py",
-      "name": "Cancellation",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "is_set"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.metadata_sources.Cancellation",
-      "family": "Web metadata sources",
-      "role": "support-contract",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/metadata_sources.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/metadata_sources.py",
-      "name": "MetadataSource",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "capabilities",
-        "download_cover",
-        "get_book_url",
-        "get_book_url_name",
-        "get_book_urls",
-        "get_cached_cover_url",
-        "id_from_url",
-        "identify",
-        "identify_results_keygen",
-        "touched_fields"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.metadata_sources.MetadataSource",
-      "family": "Web metadata sources",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/metadata_sources.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/metadata_sources.py",
-      "name": "ResultQueue",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "put"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.metadata_sources.ResultQueue",
-      "family": "Web metadata sources",
-      "role": "support-contract",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/metadata_sources.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/metadata_sources.py",
-      "name": "SourceLog",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "debug",
-        "error",
-        "exception",
-        "info",
-        "warning"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.metadata_sources.SourceLog",
-      "family": "Web metadata sources",
-      "role": "support-contract",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/metadata_sources.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/metadata_sources.py",
-      "name": "SourceOption",
-      "variants": 1,
-      "bases": [],
-      "methods": [],
-      "attributes": [
-        "choices",
-        "default",
-        "desc",
-        "label",
-        "name",
-        "type"
-      ],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.metadata_sources.SourceOption",
-      "family": "Web metadata sources",
-      "role": "support-value",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/metadata_sources.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/retired.py",
-      "name": "DatabaseTrigger",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "process_trigger_conditions",
-        "pull",
-        "trigger_conditions"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.retired.DatabaseTrigger",
-      "family": "Retired legacy interfaces",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/retired.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/retired.py",
-      "name": "FolderStoreBridge",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "direct_check_store",
-        "direct_exists",
-        "direct_get_file_stream",
-        "direct_get_location_from_rows",
-        "direct_get_parent_location",
-        "direct_get_scratch_file_copy",
-        "direct_make_sub_object_location",
-        "reload_fs_row"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.retired.FolderStoreBridge",
-      "family": "Retired legacy interfaces",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/retired.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/retired.py",
-      "name": "RetiredPluginMigration",
-      "variants": 1,
-      "bases": [],
-      "methods": [],
-      "attributes": [
-        "family",
-        "reason",
-        "replacement"
-      ],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.retired.RetiredPluginMigration",
-      "family": "Retired legacy interfaces",
-      "role": "support-value",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/retired.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/standardization.py",
-      "name": "CreatorStandardizer",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "standardize_creator"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.standardization.CreatorStandardizer",
-      "family": "Naming and standardization",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/standardization.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/standardization.py",
-      "name": "NameGenerator",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "check_against_restrictions",
-        "make_book_cover_name",
-        "make_book_cover_name_meta",
-        "make_book_folder_name",
-        "make_book_folder_name_from_row",
-        "make_creator_image_name",
-        "make_creators_folder_name",
-        "make_file_name",
-        "make_file_name_meta",
-        "make_generic_image_name",
-        "make_series_folder_name",
-        "make_series_image_name",
-        "update_file_name_folder"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.standardization.NameGenerator",
-      "family": "Naming and standardization",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/standardization.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/standardization.py",
-      "name": "TitleFingerprint",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "make_cand_phashes",
-        "make_phash"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.standardization.TitleFingerprint",
-      "family": "Naming and standardization",
-      "role": "extension-base",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/standardization.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/utilities.py",
-      "name": "UtilityDeclaration",
-      "variants": 1,
-      "bases": [],
-      "methods": [],
-      "attributes": [
-        "exports",
-        "layers",
-        "name"
-      ],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.utilities.UtilityDeclaration",
-      "family": "Native utility resolver",
-      "role": "support-value",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/utilities.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/utilities.py",
-      "name": "UtilityProbe",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "__liuxin_plugin_probe__"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.utilities.UtilityProbe",
-      "family": "Native utility resolver",
-      "role": "support-contract",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/utilities.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/drafts/utilities.py",
-      "name": "UtilityResolver",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "__getitem__"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha_plugins.api.drafts.utilities.UtilityResolver",
-      "family": "Native utility resolver",
-      "role": "support-contract",
-      "status": "draft-only",
-      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
-      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/drafts.md",
-        "sdk:src/LiuXin_alpha_plugins/api/drafts/utilities.py"
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/file_hooks.py"
       ]
     },
     {
@@ -48865,6 +49227,276 @@
     },
     {
       "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/legacy.py",
+      "name": "DatabaseTrigger",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "process_trigger_conditions",
+        "pull",
+        "trigger_conditions"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.legacy.DatabaseTrigger",
+      "family": "Retired legacy interfaces",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/legacy.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/legacy.py",
+      "name": "FolderStoreBridge",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "direct_check_store",
+        "direct_exists",
+        "direct_get_file_stream",
+        "direct_get_location_from_rows",
+        "direct_get_parent_location",
+        "direct_get_scratch_file_copy",
+        "direct_make_sub_object_location",
+        "reload_fs_row"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.legacy.FolderStoreBridge",
+      "family": "Retired legacy interfaces",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/legacy.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/legacy.py",
+      "name": "RetiredPluginMigration",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "family",
+        "reason",
+        "replacement"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.legacy.RetiredPluginMigration",
+      "family": "Retired legacy interfaces",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/legacy.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/library.py",
+      "name": "JobSubmission",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "cancel",
+        "result",
+        "status",
+        "submit"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.library.JobSubmission",
+      "family": "Library operations",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/library.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/library.py",
+      "name": "LibraryMutations",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "apply"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.library.LibraryMutations",
+      "family": "Library operations",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/library.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/library.py",
+      "name": "LibraryOperation",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "run"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.library.LibraryOperation",
+      "family": "Library operations",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/library.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/library.py",
+      "name": "LibraryOperationContext",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "invocation",
+        "jobs",
+        "library",
+        "mutations"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.library.LibraryOperationContext",
+      "family": "Library operations",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/library.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/library.py",
+      "name": "LibraryRead",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "custom_fields",
+        "formats",
+        "metadata",
+        "open_cover",
+        "open_format",
+        "query"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.library.LibraryRead",
+      "family": "Library operations",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/library.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/library.py",
+      "name": "MutationReceipt",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "diagnostics",
+        "result",
+        "status"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.library.MutationReceipt",
+      "family": "Library operations",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/library.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/library.py",
+      "name": "RecordReference",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "kind",
+        "library_id",
+        "record_id"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.library.RecordReference",
+      "family": "Library operations",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/library.py"
+      ]
+    },
+    {
+      "repository": "sdk",
       "source": "src/LiuXin_alpha_plugins/api/maintenance/contracts.py",
       "name": "MaintenanceCallbackSinkAPI",
       "variants": 1,
@@ -49533,6 +50165,520 @@
       "evidence": [
         "sdk:docs/api.md",
         "sdk:src/LiuXin_alpha_plugins/api/maintenance/plugins.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/metadata_sources.py",
+      "name": "Cancellation",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "is_set"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.metadata_sources.Cancellation",
+      "family": "Web metadata sources",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/metadata_sources.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/metadata_sources.py",
+      "name": "ContextMetadataSource",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "cover",
+        "identify"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.metadata_sources.ContextMetadataSource",
+      "family": "Web metadata sources",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/metadata_sources.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/metadata_sources.py",
+      "name": "MetadataSource",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "capabilities",
+        "download_cover",
+        "get_book_url",
+        "get_book_url_name",
+        "get_book_urls",
+        "get_cached_cover_url",
+        "id_from_url",
+        "identify",
+        "identify_results_keygen",
+        "touched_fields"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.metadata_sources.MetadataSource",
+      "family": "Web metadata sources",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/metadata_sources.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/metadata_sources.py",
+      "name": "ResultQueue",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "put"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.metadata_sources.ResultQueue",
+      "family": "Web metadata sources",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/metadata_sources.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/metadata_sources.py",
+      "name": "SourceCache",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "get",
+        "put"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.metadata_sources.SourceCache",
+      "family": "Web metadata sources",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/metadata_sources.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/metadata_sources.py",
+      "name": "SourceContext",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "cache",
+        "invocation",
+        "transport"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.metadata_sources.SourceContext",
+      "family": "Web metadata sources",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/metadata_sources.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/metadata_sources.py",
+      "name": "SourceLog",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "debug",
+        "error",
+        "exception",
+        "info",
+        "warning"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.metadata_sources.SourceLog",
+      "family": "Web metadata sources",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/metadata_sources.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/metadata_sources.py",
+      "name": "SourceMatch",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "metadata",
+        "rank",
+        "source_id"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.metadata_sources.SourceMatch",
+      "family": "Web metadata sources",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/metadata_sources.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/metadata_sources.py",
+      "name": "SourceOption",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "choices",
+        "default",
+        "desc",
+        "label",
+        "name",
+        "type"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.metadata_sources.SourceOption",
+      "family": "Web metadata sources",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/metadata_sources.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/metadata_sources.py",
+      "name": "SourceQuery",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "authors",
+        "identifiers",
+        "title"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.metadata_sources.SourceQuery",
+      "family": "Web metadata sources",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/metadata_sources.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/metadata_sources.py",
+      "name": "SourceResponse",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "body",
+        "headers",
+        "status"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.metadata_sources.SourceResponse",
+      "family": "Web metadata sources",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/metadata_sources.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/metadata_sources.py",
+      "name": "SourceTransport",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "open"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.metadata_sources.SourceTransport",
+      "family": "Web metadata sources",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/metadata_sources.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/shops.py",
+      "name": "EbookShop",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "open",
+        "search"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.shops.EbookShop",
+      "family": "Ebook shops",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/shops.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/shops.py",
+      "name": "ShopContext",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "open_url",
+        "source"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.shops.ShopContext",
+      "family": "Ebook shops",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/shops.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/shops.py",
+      "name": "ShopOffer",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "formats",
+        "offer_id",
+        "price_text",
+        "shop_id",
+        "title",
+        "url"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.shops.ShopOffer",
+      "family": "Ebook shops",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/shops.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/shops.py",
+      "name": "ShopQuery",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "limit",
+        "text"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.shops.ShopQuery",
+      "family": "Ebook shops",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "Experimental SDK tier contract (revision 3) with no host class; the SDK marks its module experimental. It does not replace a host class or activate a host.",
+      "next_action": "Promote only with a host adapter, admission and lifetime tests, and a validated installed port.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/plugin-tiers.md",
+        "sdk:src/LiuXin_alpha_plugins/api/shops.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/standardization.py",
+      "name": "CreatorStandardizer",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "standardize_creator"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.standardization.CreatorStandardizer",
+      "family": "Naming and standardization",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/standardization.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/standardization.py",
+      "name": "NameGenerator",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "check_against_restrictions",
+        "make_book_cover_name",
+        "make_book_cover_name_meta",
+        "make_book_folder_name",
+        "make_book_folder_name_from_row",
+        "make_creator_image_name",
+        "make_creators_folder_name",
+        "make_file_name",
+        "make_file_name_meta",
+        "make_generic_image_name",
+        "make_series_folder_name",
+        "make_series_image_name",
+        "update_file_name_folder"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.standardization.NameGenerator",
+      "family": "Naming and standardization",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/standardization.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/standardization.py",
+      "name": "TitleFingerprint",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "make_cand_phashes",
+        "make_phash"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.standardization.TitleFingerprint",
+      "family": "Naming and standardization",
+      "role": "extension-base",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/standardization.py"
       ]
     },
     {
@@ -53407,6 +54553,81 @@
     },
     {
       "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/utilities.py",
+      "name": "UtilityDeclaration",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "exports",
+        "layers",
+        "name"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.utilities.UtilityDeclaration",
+      "family": "Native utility resolver",
+      "role": "support-value",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/utilities.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/utilities.py",
+      "name": "UtilityProbe",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "__liuxin_plugin_probe__"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.utilities.UtilityProbe",
+      "family": "Native utility resolver",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/utilities.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/utilities.py",
+      "name": "UtilityResolver",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "__getitem__"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.utilities.UtilityResolver",
+      "family": "Native utility resolver",
+      "role": "support-contract",
+      "status": "draft-only",
+      "reason": "SDK proposal; it does not replace the corresponding host class or activate a host.",
+      "next_action": "Promote only with an explicit adapter/extraction decision and consuming host tests.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/contracts.md",
+        "sdk:src/LiuXin_alpha_plugins/api/utilities.py"
+      ]
+    },
+    {
+      "repository": "sdk",
       "source": "src/LiuXin_alpha_plugins/availability.py",
       "name": "PluginObservation",
       "variants": 1,
@@ -53496,6 +54717,32 @@
       "evidence": [
         "sdk:docs/api.md",
         "sdk:src/LiuXin_alpha_plugins/cli.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/errors.py",
+      "name": "LiuXinException",
+      "variants": 1,
+      "bases": [
+        "Exception"
+      ],
+      "methods": [],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.errors.LiuXinException",
+        "LiuXin_alpha.storage.errors.LiuXinException"
+      ],
+      "id": "LiuXin_alpha_plugins.errors.LiuXinException",
+      "family": "SDK supporting values and helpers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK root exception, moved from api.database.errors, which re-exports the same class. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/stability.md",
+        "sdk:src/LiuXin_alpha_plugins/errors.py"
       ]
     },
     {
@@ -55307,6 +56554,33 @@
       "evidence": [
         "sdk:docs/api.md",
         "sdk:src/LiuXin_alpha_plugins/registry/resources.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/stability.py",
+      "name": "Stability",
+      "variants": 1,
+      "bases": [
+        "StrEnum"
+      ],
+      "methods": [],
+      "attributes": [
+        "EXPERIMENTAL",
+        "RETIRED",
+        "STABLE"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.stability.Stability",
+      "family": "SDK supporting values and helpers",
+      "role": "support-value",
+      "status": "sdk-native",
+      "reason": "Defined in the SDK; no explicit application class alias was found by this scan. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/stability.md",
+        "sdk:src/LiuXin_alpha_plugins/stability.py"
       ]
     }
   ]
