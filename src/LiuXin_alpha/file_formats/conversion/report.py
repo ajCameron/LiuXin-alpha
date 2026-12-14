@@ -18,6 +18,6 @@ from LiuXin_alpha_plugins.api.formats.report import (
     ConversionLossSample as ConversionLossSample,
 )
 from LiuXin_alpha_plugins.api.formats.report import ConversionReport as ConversionReport
-from LiuXin_alpha_plugins.api.formats.report import (
+from LiuXin_alpha_plugins.formats.report import (
     ensure_conversion_report as ensure_conversion_report,
 )

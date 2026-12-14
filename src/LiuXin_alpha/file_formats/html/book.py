@@ -19,8 +19,10 @@ from LiuXin_alpha_plugins.api.formats.html import _absolute_folder as _absolute_
 from LiuXin_alpha_plugins.api.formats.html import _text as _text
 from LiuXin_alpha_plugins.api.formats.html import _tuple_of as _tuple_of
 from typing import cast as cast
-from LiuXin_alpha_plugins.api.formats.html import checked_member_path as checked_member_path
+from LiuXin_alpha_plugins.formats.html import checked_member_path as checked_member_path
 import codecs as codecs
 from dataclasses import dataclass as dataclass
-from LiuXin_alpha_plugins.api.formats.html import has_visible_character as has_visible_character
-from LiuXin_alpha_plugins.api.formats.html import member_path as member_path
+from LiuXin_alpha_plugins.formats.html import (
+    has_visible_character as has_visible_character,
+)
+from LiuXin_alpha_plugins.formats.html import member_path as member_path

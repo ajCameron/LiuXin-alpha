@@ -23,11 +23,14 @@ if TYPE_CHECKING:
     # The narrow registry casts below are necessary for the latter checker.
     from LiuXin_alpha.file_formats.oeb.base import OEBBook
 
-from LiuXin_alpha_plugins.api.formats.edges import ConversionEdge, normalize_format_name
-from LiuXin_alpha_plugins.api.formats.base import Provider, ProviderDefinitionError, validate_provider_class
+from LiuXin_alpha_plugins.api.formats.edges import ConversionEdge
+from LiuXin_alpha_plugins.formats.base import normalize_format_name
+from LiuXin_alpha_plugins.api.formats.base import Provider, ProviderDefinitionError
+from LiuXin_alpha_plugins.formats.base import validate_provider_class
 from LiuXin_alpha_plugins.api.formats.conversion import Converter, HTMLExporter, HTMLImporter, HTMLTransform, OEBExporter, OEBImporter, OEBTransform
 from LiuXin_alpha_plugins.api.formats.metadata import CalibreMetadataReader, CalibreMetadataWriter, CoverExtractor, MetadataReader, WEMIMetadataReader, WEMIMetadataWriter
-from LiuXin_alpha_plugins.api.formats.stages import HTMLStage, OEBStage, stage_position
+from LiuXin_alpha_plugins.api.formats.stages import HTMLStage, OEBStage
+from LiuXin_alpha_plugins.formats.stages import stage_position
 
 CAPABILITIES: tuple[type[Provider], ...] = (
     OEBImporter,
@@ -77,7 +80,8 @@ class ProviderRegistry:
     them in order.
 
     Example:
-        >>> class TextImporter(OEBImporter):
+        >>> from LiuXin_alpha_plugins.formats.conversion import OEBImporterBase
+        >>> class TextImporter(OEBImporterBase):
         ...     provider_id = "txt.oeb-importer.example"
         ...     version = "1"
         ...     licence = "GPL-3.0-only"
@@ -113,7 +117,8 @@ class ProviderRegistry:
         registered twice without harm.
 
         Example:
-            >>> class Unfinished(OEBImporter):
+            >>> from LiuXin_alpha_plugins.formats.conversion import OEBImporterBase
+            >>> class Unfinished(OEBImporterBase):
             ...     provider_id = "unfinished.example"
             ...     version = "1"
             ...     licence = "GPL-3.0-only"
@@ -159,7 +164,8 @@ class ProviderRegistry:
         Example:
             >>> import types
             >>> module = types.ModuleType("example_providers")
-            >>> class Tidy(OEBTransform):
+            >>> from LiuXin_alpha_plugins.formats.conversion import OEBTransformBase
+            >>> class Tidy(OEBTransformBase):
             ...     provider_id = "oeb.tidy.example"
             ...     version = "1"
             ...     licence = "GPL-3.0-only"

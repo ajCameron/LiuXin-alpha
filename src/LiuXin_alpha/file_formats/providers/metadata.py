@@ -33,10 +33,10 @@ from LiuXin_alpha_plugins.api.formats.metadata import _object_document as _objec
 from abc import abstractmethod as abstractmethod
 from typing import cast as cast
 from dataclasses import dataclass as dataclass
-from LiuXin_alpha_plugins.api.formats.base import declared_formats as declared_formats
-from LiuXin_alpha_plugins.api.formats.metadata import frozen_fields as frozen_fields
-from LiuXin_alpha_plugins.api.formats.metadata import frozen_json as frozen_json
-from LiuXin_alpha_plugins.api.formats.base import is_format_name as is_format_name
+from LiuXin_alpha_plugins.formats.base import declared_formats as declared_formats
+from LiuXin_alpha_plugins.formats.metadata import frozen_fields as frozen_fields
+from LiuXin_alpha_plugins.formats.metadata import frozen_json as frozen_json
+from LiuXin_alpha_plugins.formats.base import is_format_name as is_format_name
 import json as json
 import math as math
-from LiuXin_alpha_plugins.api.formats.metadata import thawed_json as thawed_json
+from LiuXin_alpha_plugins.formats.metadata import thawed_json as thawed_json

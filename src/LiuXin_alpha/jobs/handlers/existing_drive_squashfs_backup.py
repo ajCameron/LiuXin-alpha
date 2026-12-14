@@ -18,9 +18,10 @@ import pathlib
 
 from typing import Any, Iterable
 
-from LiuXin_alpha_plugins.api.jobs.contracts import JobHandlerAPI, JobRunContext
+from LiuXin_alpha_plugins.api.jobs.contracts import JobRunContext
 from LiuXin_alpha_plugins.api.jobs.models import JobProgressUpdate
 from LiuXin_alpha.storage.backup.prototype_pipeline import ConsoleReporter, ExistingDriveSquashfsPrototype
+from LiuXin_alpha_plugins.jobs import JobHandlerBase
 
 
 @dataclasses.dataclass(slots=True, frozen=True)
@@ -199,7 +200,7 @@ class _JobReporter(ConsoleReporter):
         self.run_context.heartbeat(f"{label}: {status}")
 
 
-class ExistingDriveSquashfsBackupJobHandler(JobHandlerAPI):
+class ExistingDriveSquashfsBackupJobHandler(JobHandlerBase):
     """
     Run the prototype drive-to-SquashFS pipeline through the jobs engine.
 

@@ -37,10 +37,11 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol, Self, cast
 
-from LiuXin_alpha_plugins.api.formats.edges import normalize_format_name
-from LiuXin_alpha_plugins.api.formats.base import ProviderContext, ProviderDefinitionError, declared, provider_id_from_name
-from LiuXin_alpha_plugins.api.formats.conversion import OEBExporter, OEBImporter
+from LiuXin_alpha_plugins.formats.base import normalize_format_name
+from LiuXin_alpha_plugins.api.formats.base import ProviderContext, ProviderDefinitionError
+from LiuXin_alpha_plugins.formats.base import declared, provider_id_from_name
 from LiuXin_alpha.utils.logging import CompatLogger
+from LiuXin_alpha_plugins.formats.conversion import OEBExporterBase, OEBImporterBase
 
 if TYPE_CHECKING:
     from LiuXin_alpha_plugins.api.formats.report import ConversionReport
@@ -397,7 +398,7 @@ def _resolve_profile(values: Any, attribute: str, profiles: Iterable[Any]) -> No
             return
 
 
-class LegacyInputAdapter(OEBImporter["OEBBook"]):
+class LegacyInputAdapter(OEBImporterBase["OEBBook"]):
     """
     Import a format into an OEB book by running an ``InputFormatPlugin``.
 
@@ -478,7 +479,7 @@ class LegacyInputAdapter(OEBImporter["OEBBook"]):
         return cast("OEBBook", result)
 
 
-class LegacyOutputAdapter(OEBExporter["OEBBook"]):
+class LegacyOutputAdapter(OEBExporterBase["OEBBook"]):
     """
     Export an OEB book to a format by running an ``OutputFormatPlugin``.
 

@@ -10,7 +10,8 @@ from __future__ import annotations
 import json
 
 from LiuXin_alpha_plugins.api.maintenance.modes import MaintenanceMode
-from LiuXin_alpha_plugins.api.maintenance.plugins import MaintenancePluginBase, MaintenancePluginResult
+from LiuXin_alpha_plugins.api.maintenance.plugins import MaintenancePluginResult
+from LiuXin_alpha_plugins.maintenance import MaintenancePluginBase
 from LiuXin_alpha.databases.maintenance.projection_sql import (
     count_work_expressions,
     projection_revision,

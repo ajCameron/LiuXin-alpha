@@ -43,7 +43,6 @@ from LiuXin_alpha.storage.api import (
     StorageAlreadyExists,
     StorageAuthenticationFailed,
     StorageCharacteristics,
-    StorageDriverAPI,
     StorageError,
     StorageIntegrityError,
     StorageInvalidAddress,
@@ -68,6 +67,7 @@ from LiuXin_alpha.storage.drivers._validation import (
     reject_malformed_percent_escapes,
     reject_malformed_unicode,
 )
+from LiuXin_alpha_plugins.storage.driver_bases import StorageDriverBase
 
 
 MINIMUM_MULTIPART_PART_SIZE = 5 * 1024 * 1024
@@ -642,7 +642,7 @@ class _S3WriteSession:
             self.abort()
 
 
-class S3StorageDriver(StorageDriverAPI[S3ObjectAddress]):
+class S3StorageDriver(StorageDriverBase[S3ObjectAddress]):
     """
     Read and publish objects under one bucket prefix using an injected S3-compatible client.
 

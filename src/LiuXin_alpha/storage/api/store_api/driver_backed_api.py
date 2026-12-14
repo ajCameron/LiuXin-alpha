@@ -30,8 +30,8 @@ from LiuXin_alpha_plugins.api.storage.models import Digest, EnumerationCompleten
 from LiuXin_alpha_plugins.api.storage.placement_hints_api import StoragePlacementHints
 from LiuXin_alpha_plugins.api.storage.stores.ingest_source_api import IngestInventoryResume, IngestMetadataAvailability, IngestObjectDelivery, IngestObjectResume, IngestReadConsistency, IngestSourceCapabilities, PreparedIngestObject
 from LiuXin_alpha_plugins.api.storage.drivers import DeletableStorageDriverAPI, DriverObjectHints, DriverObjectInfo, DriverObjectAddressT, DriverInventoryEntry, DriverStatus, DriverWriteSessionAPI, EnumerableStorageDriverAPI, HierarchicalStorageDriverAPI, NativeCopyStorageDriverAPI, NativeDigestStorageDriverAPI, NativeMoveStorageDriverAPI, ObjectAddressAllocatorStorageDriverAPI, PagedEnumerableStorageDriverAPI, StorageDriverAPI, StorageDriverCharacteristicsAPI, WritableStorageDriverAPI
-from LiuXin_alpha_plugins.api.storage.stores.facade_api import StoreAPI
 from LiuXin_alpha_plugins.api.storage.stores.file_api import WriteSessionAPI
+from LiuXin_alpha_plugins.storage.store_bases import StoreBase
 
 
 class _DriverWriteSessionAdapter(Generic[DriverObjectAddressT]):
@@ -184,7 +184,7 @@ class _DriverWriteSessionAdapter(Generic[DriverObjectAddressT]):
         self._session.__exit__(exc_type, exc, traceback)
 
 
-class DriverBackedStoreBase(StoreAPI, Generic[DriverObjectAddressT], abc.ABC):
+class DriverBackedStoreBase(StoreBase, Generic[DriverObjectAddressT], abc.ABC):
     """
     Configured ``StoreAPI`` privately backed by a reusable raw driver.
 

@@ -14,18 +14,16 @@ from LiuXin_alpha_plugins.api.formats.edges import ConversionEdge as ConversionE
 from LiuXin_alpha_plugins.api.formats.edges import (
     ConversionEdgeKind as ConversionEdgeKind,
 )
-from LiuXin_alpha_plugins.api.formats.edges import (
+from LiuXin_alpha_plugins.formats.edges import (
     ConversionEdgeRegistry as ConversionEdgeRegistry,
 )
-from LiuXin_alpha_plugins.api.formats.edges import (
+from LiuXin_alpha_plugins.formats.edges import (
     build_legacy_oeb_edges as build_legacy_oeb_edges,
 )
-from LiuXin_alpha_plugins.api.formats.edges import direct_edge as direct_edge
-from LiuXin_alpha_plugins.api.formats.edges import (
-    external_tool_edge as external_tool_edge,
-)
-from LiuXin_alpha_plugins.api.formats.edges import legacy_oeb_edge as legacy_oeb_edge
-from LiuXin_alpha_plugins.api.formats.edges import (
+from LiuXin_alpha_plugins.formats.edges import direct_edge as direct_edge
+from LiuXin_alpha_plugins.formats.edges import external_tool_edge as external_tool_edge
+from LiuXin_alpha_plugins.formats.edges import legacy_oeb_edge as legacy_oeb_edge
+from LiuXin_alpha_plugins.formats.base import (
     normalize_format_name as normalize_format_name,
 )
-from LiuXin_alpha_plugins.api.formats.edges import plugin_name as plugin_name
+from LiuXin_alpha_plugins.formats.edges import plugin_name as plugin_name

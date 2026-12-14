@@ -29,7 +29,7 @@ except ModuleNotFoundError:
 
 from LiuXin_alpha.file_formats.conversion.plugin import OptionRecommendation, DummyReporter
 
-from LiuXin_alpha_plugins.api.formats.edges import legacy_oeb_edge
+from LiuXin_alpha_plugins.formats.edges import legacy_oeb_edge
 from LiuXin_alpha.file_formats.conversion.preprocess import HTMLPreProcessor
 
 # Todo: This is probably a function for the decompression utils

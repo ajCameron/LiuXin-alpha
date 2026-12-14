@@ -32,7 +32,6 @@ from LiuXin_alpha.storage.api import (
     ScopedDriverObjectAddressChecker,
     StorageAlreadyExists,
     StorageCharacteristics,
-    StorageDriverAPI,
     StorageError,
     StorageIntegrityError,
     StorageInvalidAddress,
@@ -46,6 +45,7 @@ from LiuXin_alpha.storage.api import (
     StorageWriteUsage,
     WriteMode,
 )
+from LiuXin_alpha_plugins.storage.driver_bases import StorageDriverBase
 
 
 @dataclasses.dataclass(slots=True, frozen=True)
@@ -158,7 +158,7 @@ class _MemoryWriteSession:
             self.abort()
 
 
-class MemoryStorageDriver(StorageDriverAPI[MemoryObjectAddress]):
+class MemoryStorageDriver(StorageDriverBase[MemoryObjectAddress]):
     """Store complete objects in process memory behind scoped opaque addresses.
 
     Reads return byte snapshots. Publication, deletion, allocation, inventory,

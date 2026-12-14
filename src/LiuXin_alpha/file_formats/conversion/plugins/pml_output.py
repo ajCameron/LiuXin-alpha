@@ -19,7 +19,7 @@ import io
 
 from LiuXin_alpha.file_formats.conversion.plugin import OutputFormatPlugin, OptionRecommendation
 
-from LiuXin_alpha_plugins.api.formats.report import ensure_conversion_report
+from LiuXin_alpha_plugins.formats.report import ensure_conversion_report
 from LiuXin_alpha.utils.localization import trans as _
 from LiuXin_alpha.utils.ptempfiles import TemporaryDirectory
 

@@ -15,7 +15,9 @@ from LiuXin_alpha_plugins.api.database.schema import StorageIndexSpec as Storage
 from LiuXin_alpha_plugins.api.database.schema import StorageLinkSpec as StorageLinkSpec
 from LiuXin_alpha_plugins.api.database.schema import StorageSchemaSpec as StorageSchemaSpec
 from LiuXin_alpha_plugins.api.database.schema import StorageTableSpec as StorageTableSpec
-from LiuXin_alpha_plugins.api.database.schema import build_row_dataclass_for_table as build_row_dataclass_for_table
+from LiuXin_alpha_plugins.databases.schema import (
+    build_row_dataclass_for_table as build_row_dataclass_for_table,
+)
 from dataclasses import dataclass as dataclass
 from dataclasses import field as field
 from dataclasses import make_dataclass as make_dataclass
