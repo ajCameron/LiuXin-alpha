@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "reviewed_at": "2026-12-13",
+  "reviewed_at": "2026-12-14",
   "host_revision": "bde19d7540036689cb5e283027a5c7582f662c24",
-  "sdk_revision": "78181da708820a8264160317a9e6648e664dc385",
+  "sdk_revision": "2bf9c6a0e299b3260a369019d8850f0c79f48ec4",
   "scope": "Static module-scope SDK classes, host contract/name candidates and their resolved descendants; explicit support modules and draft bindings. Resource assets, function/class-local definitions and dynamically constructed classes are outside this scan.",
   "classes": [
     {
@@ -6784,7 +6784,7 @@
       "name": "MaintenanceJobHandler",
       "variants": 1,
       "bases": [
-        "JobHandlerAPI"
+        "JobHandlerBase"
       ],
       "methods": [
         "__init__",
@@ -7818,7 +7818,7 @@
       "name": "StorageAuditHandler",
       "variants": 1,
       "bases": [
-        "JobHandlerAPI"
+        "JobHandlerBase"
       ],
       "methods": [
         "__init__",
@@ -12319,8 +12319,8 @@
       "reason": "Original host base remains; the SDK describes selected hooks/data as structural draft ports.",
       "next_action": "Extract or bridge the actual base with defaults, inheritance, declaration fields and host admission tests.",
       "sdk_targets": [
-        "LiuXin_alpha_plugins.api.conversion.InputConversion",
-        "LiuXin_alpha_plugins.api.conversion.ConversionConfiguration"
+        "LiuXin_alpha_plugins.api.conversion.ConversionConfiguration",
+        "LiuXin_alpha_plugins.api.conversion.InputConversion"
       ],
       "evidence": [
         "host:src/LiuXin_alpha/file_formats/conversion/plugin.py",
@@ -16676,8 +16676,8 @@
       "name": "ForkCalibreReader",
       "variants": 1,
       "bases": [
-        "CalibreMetadataReader",
-        "CoverExtractor"
+        "CalibreMetadataReaderBase",
+        "CoverExtractorBase"
       ],
       "methods": [
         "_read",
@@ -16707,8 +16707,8 @@
       "name": "LiuXinReader",
       "variants": 1,
       "bases": [
-        "WEMIMetadataReader",
-        "CoverExtractor"
+        "WEMIMetadataReaderBase",
+        "CoverExtractorBase"
       ],
       "methods": [
         "_read",
@@ -16736,7 +16736,7 @@
       "name": "LegacyInputAdapter",
       "variants": 1,
       "bases": [
-        "OEBImporter['OEBBook']"
+        "OEBImporterBase['OEBBook']"
       ],
       "methods": [
         "import_oeb",
@@ -16792,7 +16792,7 @@
       "name": "LegacyOutputAdapter",
       "variants": 1,
       "bases": [
-        "OEBExporter['OEBBook']"
+        "OEBExporterBase['OEBBook']"
       ],
       "methods": [
         "export_oeb",
@@ -16899,8 +16899,8 @@
       "name": "PortedCalibreReader",
       "variants": 1,
       "bases": [
-        "CalibreMetadataReader",
-        "CoverExtractor"
+        "CalibreMetadataReaderBase",
+        "CoverExtractorBase"
       ],
       "methods": [
         "_read",
@@ -16980,7 +16980,7 @@
       "name": "PortedPdfReaderWithoutPoppler",
       "variants": 1,
       "bases": [
-        "CalibreMetadataReader"
+        "CalibreMetadataReaderBase"
       ],
       "methods": [
         "read_calibre_metadata"
@@ -17036,8 +17036,8 @@
       "name": "UpstreamCalibreReader",
       "variants": 1,
       "bases": [
-        "CalibreMetadataReader",
-        "CoverExtractor"
+        "CalibreMetadataReaderBase",
+        "CoverExtractorBase"
       ],
       "methods": [
         "_reading",
@@ -17509,7 +17509,7 @@
       "name": "NativeHtmlDiscoverySource",
       "variants": 1,
       "bases": [
-        "DiscoverySourceAPI"
+        "DiscoverySourceBase"
       ],
       "methods": [
         "__init__",
@@ -17546,7 +17546,7 @@
       "name": "WgetHtmlDiscoverySource",
       "variants": 1,
       "bases": [
-        "DiscoverySourceAPI"
+        "DiscoverySourceBase"
       ],
       "methods": [
         "__init__",
@@ -17577,7 +17577,7 @@
       "name": "ExistingDriveSquashfsBackupJobHandler",
       "variants": 1,
       "bases": [
-        "JobHandlerAPI"
+        "JobHandlerBase"
       ],
       "methods": [
         "run",
@@ -32881,7 +32881,7 @@
       "name": "DriverBackedStoreBase",
       "variants": 1,
       "bases": [
-        "StoreAPI",
+        "StoreBase",
         "Generic[DriverObjectAddressT]",
         "abc.ABC"
       ],
@@ -33400,7 +33400,7 @@
       "name": "FilesystemStorageDriver",
       "variants": 1,
       "bases": [
-        "StorageDriverAPI[FilesystemObjectAddress]"
+        "StorageDriverBase[FilesystemObjectAddress]"
       ],
       "methods": [
         "__init__",
@@ -33500,7 +33500,7 @@
       "name": "FtpStorageDriver",
       "variants": 1,
       "bases": [
-        "StorageDriverAPI[FtpObjectAddress]"
+        "StorageDriverBase[FtpObjectAddress]"
       ],
       "methods": [
         "__init__",
@@ -33596,7 +33596,7 @@
       "name": "HttpStorageDriver",
       "variants": 1,
       "bases": [
-        "StorageDriverAPI[HttpObjectAddress]"
+        "StorageDriverBase[HttpObjectAddress]"
       ],
       "methods": [
         "__init__",
@@ -33688,7 +33688,7 @@
       "name": "IsoStorageDriver",
       "variants": 1,
       "bases": [
-        "StorageDriverAPI[IsoObjectAddress]"
+        "StorageDriverBase[IsoObjectAddress]"
       ],
       "methods": [
         "__init__",
@@ -33870,7 +33870,7 @@
       "name": "MemoryStorageDriver",
       "variants": 1,
       "bases": [
-        "StorageDriverAPI[MemoryObjectAddress]"
+        "StorageDriverBase[MemoryObjectAddress]"
       ],
       "methods": [
         "__init__",
@@ -33942,7 +33942,7 @@
       "name": "RarStorageDriver",
       "variants": 1,
       "bases": [
-        "StorageDriverAPI[RarObjectAddress]"
+        "StorageDriverBase[RarObjectAddress]"
       ],
       "methods": [
         "__init__",
@@ -34016,7 +34016,7 @@
       "name": "RcloneStorageDriver",
       "variants": 1,
       "bases": [
-        "StorageDriverAPI[RcloneObjectAddress]"
+        "StorageDriverBase[RcloneObjectAddress]"
       ],
       "methods": [
         "__init__",
@@ -34208,7 +34208,7 @@
       "name": "S3StorageDriver",
       "variants": 1,
       "bases": [
-        "StorageDriverAPI[S3ObjectAddress]"
+        "StorageDriverBase[S3ObjectAddress]"
       ],
       "methods": [
         "__init__",
@@ -34309,7 +34309,7 @@
       "name": "SevenZipStorageDriver",
       "variants": 1,
       "bases": [
-        "StorageDriverAPI[SevenZipObjectAddress]"
+        "StorageDriverBase[SevenZipObjectAddress]"
       ],
       "methods": [
         "__init__",
@@ -34380,7 +34380,7 @@
       "name": "SQLiteStorageDriver",
       "variants": 1,
       "bases": [
-        "StorageDriverAPI[SQLiteObjectAddress]"
+        "StorageDriverBase[SQLiteObjectAddress]"
       ],
       "methods": [
         "__init__",
@@ -34448,7 +34448,7 @@
       "name": "SquashfsStorageDriver",
       "variants": 1,
       "bases": [
-        "StorageDriverAPI[SquashfsObjectAddress]"
+        "StorageDriverBase[SquashfsObjectAddress]"
       ],
       "methods": [
         "__init__",
@@ -34545,7 +34545,7 @@
       "name": "TarStorageDriver",
       "variants": 1,
       "bases": [
-        "StorageDriverAPI[TarObjectAddress]"
+        "StorageDriverBase[TarObjectAddress]"
       ],
       "methods": [
         "__init__",
@@ -34687,7 +34687,7 @@
       "name": "ZipStorageDriver",
       "variants": 1,
       "bases": [
-        "StorageDriverAPI[ZipObjectAddress]"
+        "StorageDriverBase[ZipObjectAddress]"
       ],
       "methods": [
         "__init__",
@@ -36728,7 +36728,7 @@
       "name": "EncryptedStore",
       "variants": 1,
       "bases": [
-        "StoreAPI"
+        "StoreBase"
       ],
       "methods": [
         "__init__",
@@ -43687,6 +43687,70 @@
     },
     {
       "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/cli.py",
+      "name": "CliCommandContext",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "api_version",
+        "cache_dir",
+        "contribution_id",
+        "data_dir",
+        "distribution",
+        "distribution_version",
+        "logger",
+        "open_core",
+        "preferences"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.plugins.cli.CliCommandContext"
+      ],
+      "id": "LiuXin_alpha_plugins.api.cli.CliCommandContext",
+      "family": "CLI contexts",
+      "role": "support-contract",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/cli.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/cli.py",
+      "name": "CommandCoreClient",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "command",
+        "query"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.plugins.cli.CommandCoreClient",
+        "LiuXin_alpha.surfaces.cli.context.CommandCoreClient"
+      ],
+      "id": "LiuXin_alpha_plugins.api.cli.CommandCoreClient",
+      "family": "CLI contexts",
+      "role": "support-contract",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/cli.py"
+      ]
+    },
+    {
+      "repository": "sdk",
       "source": "src/LiuXin_alpha_plugins/api/conversion.py",
       "name": "ConversionConfiguration",
       "variants": 1,
@@ -47343,19 +47407,14 @@
         "abc.ABC"
       ],
       "methods": [
-        "__init__",
         "discover_urls",
         "startup",
         "url"
       ],
-      "attributes": [
-        "_url"
-      ],
+      "attributes": [],
       "host_aliases": [
         "LiuXin_alpha.ingest.sources.DiscoverySourceAPI",
-        "LiuXin_alpha.ingest.sources.api.DiscoverySourceAPI",
-        "LiuXin_alpha.ingest.sources.native_html.DiscoverySourceAPI",
-        "LiuXin_alpha.ingest.sources.wget_html.DiscoverySourceAPI"
+        "LiuXin_alpha.ingest.sources.api.DiscoverySourceAPI"
       ],
       "id": "LiuXin_alpha_plugins.api.discovery.DiscoverySourceAPI",
       "family": "Discovery sources",
@@ -47529,6 +47588,34 @@
       "evidence": [
         "sdk:docs/plugin-tiers.md",
         "sdk:src/LiuXin_alpha_plugins/api/execution.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/extensions.py",
+      "name": "ExtensionPoint",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "contract",
+        "id"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.manual.catalog.ExtensionPoint",
+        "LiuXin_alpha.plugins.registry.extensions.ExtensionPoint",
+        "LiuXin_alpha.surfaces.cli.extensions.ExtensionPoint"
+      ],
+      "id": "LiuXin_alpha_plugins.api.extensions.ExtensionPoint",
+      "family": "Passive registration",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/extensions.py"
       ]
     },
     {
@@ -47877,8 +47964,7 @@
       ],
       "methods": [
         "convert",
-        "edges",
-        "validate_declaration"
+        "edges"
       ],
       "attributes": [
         "conversions",
@@ -47935,8 +48021,7 @@
         "Exporter"
       ],
       "methods": [
-        "export_html",
-        "validate_declaration"
+        "export_html"
       ],
       "attributes": [
         "html_target_formats",
@@ -47967,8 +48052,7 @@
         "Importer"
       ],
       "methods": [
-        "import_html",
-        "validate_declaration"
+        "import_html"
       ],
       "attributes": [
         "html_source_formats"
@@ -47999,8 +48083,7 @@
       ],
       "methods": [
         "applies_to_html",
-        "transform_html",
-        "validate_declaration"
+        "transform_html"
       ],
       "attributes": [
         "html_stage"
@@ -48055,8 +48138,7 @@
         "Exporter"
       ],
       "methods": [
-        "export_oeb",
-        "validate_declaration"
+        "export_oeb"
       ],
       "attributes": [
         "oeb_target_formats",
@@ -48064,7 +48146,6 @@
       ],
       "host_aliases": [
         "LiuXin_alpha.file_formats.providers.conversion.OEBExporter",
-        "LiuXin_alpha.file_formats.providers.legacy_conversion.OEBExporter",
         "LiuXin_alpha.file_formats.providers.registry.OEBExporter"
       ],
       "id": "LiuXin_alpha_plugins.api.formats.conversion.OEBExporter",
@@ -48088,15 +48169,13 @@
         "Importer"
       ],
       "methods": [
-        "import_oeb",
-        "validate_declaration"
+        "import_oeb"
       ],
       "attributes": [
         "oeb_source_formats"
       ],
       "host_aliases": [
         "LiuXin_alpha.file_formats.providers.conversion.OEBImporter",
-        "LiuXin_alpha.file_formats.providers.legacy_conversion.OEBImporter",
         "LiuXin_alpha.file_formats.providers.registry.OEBImporter"
       ],
       "id": "LiuXin_alpha_plugins.api.formats.conversion.OEBImporter",
@@ -48121,8 +48200,7 @@
       ],
       "methods": [
         "applies_to_oeb",
-        "transform_oeb",
-        "validate_declaration"
+        "transform_oeb"
       ],
       "attributes": [
         "oeb_stage"
@@ -48227,37 +48305,6 @@
         "LiuXin_alpha.file_formats.conversion.edges.ConversionEdgeKind"
       ],
       "id": "LiuXin_alpha_plugins.api.formats.edges.ConversionEdgeKind",
-      "family": "Native format providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/api/formats/edges.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/formats/edges.py",
-      "name": "ConversionEdgeRegistry",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "edges_for",
-        "extend",
-        "preferred_edge",
-        "register",
-        "to_mapping"
-      ],
-      "attributes": [
-        "edges"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.file_formats.conversion.edges.ConversionEdgeRegistry"
-      ],
-      "id": "LiuXin_alpha_plugins.api.formats.edges.ConversionEdgeRegistry",
       "family": "Native format providers",
       "role": "support-value",
       "status": "extracted",
@@ -48486,18 +48533,14 @@
         "MetadataReader"
       ],
       "methods": [
-        "read_calibre_metadata",
-        "validate_declaration"
+        "read_calibre_metadata"
       ],
       "attributes": [
         "calibre_read_formats"
       ],
       "host_aliases": [
-        "LiuXin_alpha.file_formats.providers.fork_metadata.CalibreMetadataReader",
         "LiuXin_alpha.file_formats.providers.metadata.CalibreMetadataReader",
-        "LiuXin_alpha.file_formats.providers.ported_calibre.CalibreMetadataReader",
-        "LiuXin_alpha.file_formats.providers.registry.CalibreMetadataReader",
-        "LiuXin_alpha.file_formats.providers.upstream_calibre.CalibreMetadataReader"
+        "LiuXin_alpha.file_formats.providers.registry.CalibreMetadataReader"
       ],
       "id": "LiuXin_alpha_plugins.api.formats.metadata.CalibreMetadataReader",
       "family": "Native format providers",
@@ -48520,7 +48563,6 @@
         "MetadataWriter"
       ],
       "methods": [
-        "validate_declaration",
         "write_calibre_metadata"
       ],
       "attributes": [
@@ -48551,18 +48593,14 @@
         "Provider"
       ],
       "methods": [
-        "extract_cover",
-        "validate_declaration"
+        "extract_cover"
       ],
       "attributes": [
         "cover_source_formats"
       ],
       "host_aliases": [
-        "LiuXin_alpha.file_formats.providers.fork_metadata.CoverExtractor",
         "LiuXin_alpha.file_formats.providers.metadata.CoverExtractor",
-        "LiuXin_alpha.file_formats.providers.ported_calibre.CoverExtractor",
-        "LiuXin_alpha.file_formats.providers.registry.CoverExtractor",
-        "LiuXin_alpha.file_formats.providers.upstream_calibre.CoverExtractor"
+        "LiuXin_alpha.file_formats.providers.registry.CoverExtractor"
       ],
       "id": "LiuXin_alpha_plugins.api.formats.metadata.CoverExtractor",
       "family": "Native format providers",
@@ -48724,14 +48762,12 @@
         "MetadataReader"
       ],
       "methods": [
-        "read_wemi_metadata",
-        "validate_declaration"
+        "read_wemi_metadata"
       ],
       "attributes": [
         "wemi_read_formats"
       ],
       "host_aliases": [
-        "LiuXin_alpha.file_formats.providers.fork_metadata.WEMIMetadataReader",
         "LiuXin_alpha.file_formats.providers.metadata.WEMIMetadataReader",
         "LiuXin_alpha.file_formats.providers.registry.WEMIMetadataReader"
       ],
@@ -48756,7 +48792,6 @@
         "MetadataWriter"
       ],
       "methods": [
-        "validate_declaration",
         "write_wemi_metadata"
       ],
       "attributes": [
@@ -49019,12 +49054,9 @@
         "job_kind"
       ],
       "host_aliases": [
-        "LiuXin_alpha.core.maintenance_jobs.JobHandlerAPI",
-        "LiuXin_alpha.core.storage_audit_jobs.JobHandlerAPI",
         "LiuXin_alpha.core.workflow_delivery.JobHandlerAPI",
         "LiuXin_alpha.jobs.api.JobHandlerAPI",
-        "LiuXin_alpha.jobs.handler_api.JobHandlerAPI",
-        "LiuXin_alpha.jobs.handlers.existing_drive_squashfs_backup.JobHandlerAPI"
+        "LiuXin_alpha.jobs.handler_api.JobHandlerAPI"
       ],
       "id": "LiuXin_alpha_plugins.api.jobs.contracts.JobHandlerAPI",
       "family": "Durable job handlers",
@@ -50029,51 +50061,6 @@
     {
       "repository": "sdk",
       "source": "src/LiuXin_alpha_plugins/api/maintenance/plugins.py",
-      "name": "MaintenancePluginBase",
-      "variants": 1,
-      "bases": [
-        "abc.ABC"
-      ],
-      "methods": [
-        "coalesce_key",
-        "handle_events",
-        "shutdown",
-        "startup",
-        "wants_event"
-      ],
-      "attributes": [
-        "dependencies",
-        "enabled_by_default",
-        "mode",
-        "name",
-        "priority",
-        "retry_backoff_s",
-        "retry_limit",
-        "tables",
-        "upgrades",
-        "version"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.catalog.maintenance.MaintenancePluginBase",
-        "LiuXin_alpha.databases.maintenance.MaintenancePluginBase",
-        "LiuXin_alpha.databases.maintenance.builtin_plugins.MaintenancePluginBase",
-        "LiuXin_alpha.databases.maintenance.plugins.MaintenancePluginBase"
-      ],
-      "id": "LiuXin_alpha_plugins.api.maintenance.plugins.MaintenancePluginBase",
-      "family": "Maintenance plugins",
-      "role": "extension-base",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/api/maintenance/plugins.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/maintenance/plugins.py",
       "name": "MaintenancePluginContext",
       "variants": 1,
       "bases": [],
@@ -50489,6 +50476,1135 @@
       "evidence": [
         "sdk:docs/plugin-tiers.md",
         "sdk:src/LiuXin_alpha_plugins/api/metadata_sources.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/preferences/clients.py",
+      "name": "CapturedPluginPreferencesAPI",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "application",
+        "get",
+        "refresh",
+        "reset",
+        "scope",
+        "set",
+        "snapshot",
+        "update"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "_summary": "Read-only preferences captured for one operation.",
+      "_line": 31,
+      "_abstract": false,
+      "_parents": [
+        "typing.Protocol"
+      ],
+      "id": "LiuXin_alpha_plugins.api.preferences.clients.CapturedPluginPreferencesAPI",
+      "family": "Plugin preferences",
+      "role": "support-contract",
+      "status": "sdk-native",
+      "reason": "Structural protocol for the preferences client, published from the pure api package so plugins can type against it without the concrete client.",
+      "next_action": "Keep in the api package; the concrete client in the preferences domain module satisfies it.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/preferences/clients.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/preferences/clients.py",
+      "name": "PluginPreferencesClientAPI",
+      "variants": 1,
+      "bases": [
+        "CapturedPluginPreferencesAPI",
+        "Protocol"
+      ],
+      "methods": [
+        "create_profile",
+        "delete_profile",
+        "for_operation",
+        "profiles",
+        "refresh",
+        "reset",
+        "select_profile",
+        "update",
+        "with_profile"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "_summary": "A plugin's live preferences client, backed by the host's transport.",
+      "_line": 67,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.preferences.clients.CapturedPluginPreferencesAPI",
+        "typing.Protocol"
+      ],
+      "id": "LiuXin_alpha_plugins.api.preferences.clients.PluginPreferencesClientAPI",
+      "family": "Plugin preferences",
+      "role": "support-contract",
+      "status": "sdk-native",
+      "reason": "Structural protocol for the preferences client, published from the pure api package so plugins can type against it without the concrete client.",
+      "next_action": "Keep in the api package; the concrete client in the preferences domain module satisfies it.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/preferences/clients.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/preferences/clients.py",
+      "name": "PreferenceTransport",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "command",
+        "query"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.plugins.preferences.PreferenceTransport",
+        "LiuXin_alpha.plugins.preferences.client.PreferenceTransport"
+      ],
+      "id": "LiuXin_alpha_plugins.api.preferences.clients.PreferenceTransport",
+      "family": "Plugin preferences",
+      "role": "support-contract",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/preferences/clients.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/preferences/models.py",
+      "name": "PreferenceError",
+      "variants": 1,
+      "bases": [
+        "ValueError"
+      ],
+      "methods": [
+        "__init__"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.core.plugin_preferences.PreferenceError",
+        "LiuXin_alpha.core.program_services.plugin_preferences.PreferenceError",
+        "LiuXin_alpha.plugins.management.preference_profiles.PreferenceError",
+        "LiuXin_alpha.plugins.preferences.PreferenceError",
+        "LiuXin_alpha.plugins.preferences.application.PreferenceError",
+        "LiuXin_alpha.plugins.preferences.host.PreferenceError",
+        "LiuXin_alpha.plugins.preferences.models.PreferenceError",
+        "LiuXin_alpha.plugins.preferences.store.PreferenceError"
+      ],
+      "id": "LiuXin_alpha_plugins.api.preferences.models.PreferenceError",
+      "family": "Plugin preferences",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/preferences/models.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/preferences/models.py",
+      "name": "PreferenceScope",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__post_init__",
+        "payload"
+      ],
+      "attributes": [
+        "contribution",
+        "instance",
+        "profile"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.core.plugin_preferences.PreferenceScope",
+        "LiuXin_alpha.plugins.management.preference_profiles.PreferenceScope",
+        "LiuXin_alpha.plugins.preferences.PreferenceScope",
+        "LiuXin_alpha.plugins.preferences.models.PreferenceScope",
+        "LiuXin_alpha.plugins.preferences.store.PreferenceScope",
+        "LiuXin_alpha.surfaces.cli.context.PreferenceScope"
+      ],
+      "id": "LiuXin_alpha_plugins.api.preferences.models.PreferenceScope",
+      "family": "Plugin preferences",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/preferences/models.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/preferences/models.py",
+      "name": "PreferenceSnapshot",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__init__",
+        "application",
+        "document",
+        "fingerprint",
+        "revision",
+        "scope",
+        "selection_revision",
+        "values"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.plugins.preferences.PreferenceSnapshot",
+        "LiuXin_alpha.plugins.preferences.models.PreferenceSnapshot"
+      ],
+      "id": "LiuXin_alpha_plugins.api.preferences.models.PreferenceSnapshot",
+      "family": "Plugin preferences",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/preferences/models.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/preferences/schema.py",
+      "name": "PreferenceDeclaration",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__init__",
+        "_validate_value",
+        "document",
+        "validate"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.core.factory.PreferenceDeclaration",
+        "LiuXin_alpha.core.plugin_preferences.PreferenceDeclaration",
+        "LiuXin_alpha.core.runtime.PreferenceDeclaration",
+        "LiuXin_alpha.plugins.preferences.PreferenceDeclaration",
+        "LiuXin_alpha.plugins.preferences.application.PreferenceDeclaration",
+        "LiuXin_alpha.plugins.preferences.schema.PreferenceDeclaration"
+      ],
+      "id": "LiuXin_alpha_plugins.api.preferences.schema.PreferenceDeclaration",
+      "family": "Plugin preferences",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/preferences/schema.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/errors.py",
+      "name": "ProviderAssetNotFound",
+      "variants": 1,
+      "bases": [
+        "ProviderError"
+      ],
+      "methods": [
+        "__init__"
+      ],
+      "attributes": [
+        "code"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.providers.api.ProviderAssetNotFound",
+        "LiuXin_alpha.providers.api.errors.ProviderAssetNotFound",
+        "LiuXin_alpha.providers.opds.ProviderAssetNotFound"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.errors.ProviderAssetNotFound",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/errors.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/errors.py",
+      "name": "ProviderContractError",
+      "variants": 1,
+      "bases": [
+        "ProviderError"
+      ],
+      "methods": [],
+      "attributes": [
+        "code"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.providers.api.ProviderContractError",
+        "LiuXin_alpha.providers.api.errors.ProviderContractError"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.errors.ProviderContractError",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/errors.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/errors.py",
+      "name": "ProviderCursorError",
+      "variants": 1,
+      "bases": [
+        "ProviderError"
+      ],
+      "methods": [],
+      "attributes": [
+        "code"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.providers.api.ProviderCursorError",
+        "LiuXin_alpha.providers.api.errors.ProviderCursorError",
+        "LiuXin_alpha.providers.opds.ProviderCursorError"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.errors.ProviderCursorError",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/errors.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/errors.py",
+      "name": "ProviderError",
+      "variants": 1,
+      "bases": [
+        "RuntimeError"
+      ],
+      "methods": [],
+      "attributes": [
+        "code"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.core.program_services.providers.ProviderError",
+        "LiuXin_alpha.plugins.management.service.ProviderError",
+        "LiuXin_alpha.providers.api.ProviderError",
+        "LiuXin_alpha.providers.api.errors.ProviderError"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.errors.ProviderError",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/errors.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/errors.py",
+      "name": "ProviderNotFound",
+      "variants": 1,
+      "bases": [
+        "ProviderError"
+      ],
+      "methods": [],
+      "attributes": [
+        "code"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.providers.api.ProviderNotFound",
+        "LiuXin_alpha.providers.api.errors.ProviderNotFound"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.errors.ProviderNotFound",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/errors.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/errors.py",
+      "name": "ProviderRecordNotFound",
+      "variants": 1,
+      "bases": [
+        "ProviderError"
+      ],
+      "methods": [
+        "__init__"
+      ],
+      "attributes": [
+        "code"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.providers.api.ProviderRecordNotFound",
+        "LiuXin_alpha.providers.api.errors.ProviderRecordNotFound",
+        "LiuXin_alpha.providers.opds.ProviderRecordNotFound"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.errors.ProviderRecordNotFound",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/errors.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/errors.py",
+      "name": "ProviderUnavailable",
+      "variants": 1,
+      "bases": [
+        "ProviderError"
+      ],
+      "methods": [],
+      "attributes": [
+        "code"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.core.provider_workflows.ProviderUnavailable",
+        "LiuXin_alpha.metadata.providers.files.ProviderUnavailable",
+        "LiuXin_alpha.plugins.provider_host.ProviderUnavailable",
+        "LiuXin_alpha.plugins.provider_sources.ProviderUnavailable",
+        "LiuXin_alpha.providers.api.ProviderUnavailable",
+        "LiuXin_alpha.providers.api.errors.ProviderUnavailable",
+        "LiuXin_alpha.providers.opds.ProviderUnavailable"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.errors.ProviderUnavailable",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/errors.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/errors.py",
+      "name": "ProviderUnsupported",
+      "variants": 1,
+      "bases": [
+        "ProviderError"
+      ],
+      "methods": [],
+      "attributes": [
+        "code"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.plugins.provider_sources.ProviderUnsupported",
+        "LiuXin_alpha.providers.api.ProviderUnsupported",
+        "LiuXin_alpha.providers.api.errors.ProviderUnsupported",
+        "LiuXin_alpha.providers.opds.ProviderUnsupported"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.errors.ProviderUnsupported",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/errors.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/models.py",
+      "name": "ExternalAssetDescriptor",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__post_init__"
+      ],
+      "attributes": [
+        "digests",
+        "locations",
+        "media_type",
+        "record_ref",
+        "ref",
+        "revision",
+        "roles",
+        "size_bytes",
+        "suggested_filename"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.metadata.providers.files.ExternalAssetDescriptor",
+        "LiuXin_alpha.providers.api.ExternalAssetDescriptor",
+        "LiuXin_alpha.providers.api.models.ExternalAssetDescriptor",
+        "LiuXin_alpha.providers.opds.ExternalAssetDescriptor"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.models.ExternalAssetDescriptor",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/models.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/models.py",
+      "name": "ExternalDigest",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__post_init__"
+      ],
+      "attributes": [
+        "algorithm",
+        "encoding",
+        "value"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.metadata.providers.files.ExternalDigest",
+        "LiuXin_alpha.providers.api.ExternalDigest",
+        "LiuXin_alpha.providers.api.models.ExternalDigest"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.models.ExternalDigest",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/models.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/models.py",
+      "name": "ExternalIdentifier",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__post_init__"
+      ],
+      "attributes": [
+        "namespace",
+        "value"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.core.program_services.providers.ExternalIdentifier",
+        "LiuXin_alpha.metadata.providers.files.ExternalIdentifier",
+        "LiuXin_alpha.providers.api.ExternalIdentifier",
+        "LiuXin_alpha.providers.api.models.ExternalIdentifier",
+        "LiuXin_alpha.providers.opds.ExternalIdentifier"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.models.ExternalIdentifier",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/models.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/models.py",
+      "name": "ExternalLocation",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__post_init__"
+      ],
+      "attributes": [
+        "locator",
+        "scheme"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.metadata.providers.files.ExternalLocation",
+        "LiuXin_alpha.providers.api.ExternalLocation",
+        "LiuXin_alpha.providers.api.models.ExternalLocation"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.models.ExternalLocation",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/models.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/models.py",
+      "name": "MetadataClaim",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__post_init__"
+      ],
+      "attributes": [
+        "confidence",
+        "field",
+        "language",
+        "source_uri",
+        "value"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.metadata.providers.files.MetadataClaim",
+        "LiuXin_alpha.providers.api.MetadataClaim",
+        "LiuXin_alpha.providers.api.models.MetadataClaim",
+        "LiuXin_alpha.providers.opds.MetadataClaim"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.models.MetadataClaim",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/models.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/models.py",
+      "name": "PartialDate",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__post_init__"
+      ],
+      "attributes": [
+        "day",
+        "month",
+        "year"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.providers.api.PartialDate",
+        "LiuXin_alpha.providers.api.models.PartialDate"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.models.PartialDate",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/models.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/models.py",
+      "name": "ProviderAssetRef",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__post_init__"
+      ],
+      "attributes": [
+        "external_id",
+        "provider_id"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.core.provider_workflows.ProviderAssetRef",
+        "LiuXin_alpha.metadata.providers.files.ProviderAssetRef",
+        "LiuXin_alpha.providers.api.ProviderAssetRef",
+        "LiuXin_alpha.providers.api.models.ProviderAssetRef",
+        "LiuXin_alpha.providers.opds.ProviderAssetRef"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.models.ProviderAssetRef",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/models.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/models.py",
+      "name": "ProviderCapabilities",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__post_init__"
+      ],
+      "attributes": [
+        "assets",
+        "browse",
+        "enumerate_records",
+        "lookup",
+        "open_asset",
+        "remote",
+        "search"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.providers.api.ProviderCapabilities",
+        "LiuXin_alpha.providers.api.models.ProviderCapabilities",
+        "LiuXin_alpha.providers.opds.ProviderCapabilities"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.models.ProviderCapabilities",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/models.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/models.py",
+      "name": "ProviderCursor",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__post_init__"
+      ],
+      "attributes": [
+        "operation",
+        "provider_id",
+        "scope",
+        "snapshot_id",
+        "token"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.core.program_services.providers.ProviderCursor",
+        "LiuXin_alpha.providers.api.ProviderCursor",
+        "LiuXin_alpha.providers.api.models.ProviderCursor",
+        "LiuXin_alpha.providers.opds.ProviderCursor"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.models.ProviderCursor",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/models.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/models.py",
+      "name": "ProviderDescription",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__post_init__"
+      ],
+      "attributes": [
+        "api_version",
+        "capabilities",
+        "kind",
+        "label",
+        "provider_id",
+        "snapshot_id"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.plugins.management.service.ProviderDescription",
+        "LiuXin_alpha.providers.api.ProviderDescription",
+        "LiuXin_alpha.providers.api.models.ProviderDescription",
+        "LiuXin_alpha.providers.opds.ProviderDescription"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.models.ProviderDescription",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/models.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/models.py",
+      "name": "ProviderPage",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__post_init__"
+      ],
+      "attributes": [
+        "items",
+        "next_cursor",
+        "provider_id",
+        "snapshot_id",
+        "status",
+        "total_hint"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.providers.api.ProviderPage",
+        "LiuXin_alpha.providers.api.models.ProviderPage",
+        "LiuXin_alpha.providers.opds.ProviderPage"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.models.ProviderPage",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/models.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/models.py",
+      "name": "ProviderRecordRef",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__post_init__"
+      ],
+      "attributes": [
+        "external_id",
+        "kind",
+        "provider_id"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.core.program_services.providers.ProviderRecordRef",
+        "LiuXin_alpha.metadata.providers.files.ProviderRecordRef",
+        "LiuXin_alpha.providers.api.ProviderRecordRef",
+        "LiuXin_alpha.providers.api.models.ProviderRecordRef",
+        "LiuXin_alpha.providers.opds.ProviderRecordRef"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.models.ProviderRecordRef",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/models.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/models.py",
+      "name": "RecordRelation",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__post_init__"
+      ],
+      "attributes": [
+        "predicate",
+        "target"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.providers.api.RecordRelation",
+        "LiuXin_alpha.providers.api.models.RecordRelation"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.models.RecordRelation",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/models.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/models.py",
+      "name": "SourceRecord",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__post_init__"
+      ],
+      "attributes": [
+        "claims",
+        "identifiers",
+        "ref",
+        "relations",
+        "revision",
+        "source_uri"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.metadata.providers.files.SourceRecord",
+        "LiuXin_alpha.providers.api.SourceRecord",
+        "LiuXin_alpha.providers.api.models.SourceRecord",
+        "LiuXin_alpha.providers.opds.SourceRecord"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.models.SourceRecord",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/models.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/plugin.py",
+      "name": "ProviderPlugin",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__post_init__"
+      ],
+      "attributes": [
+        "api_version",
+        "context_factory",
+        "context_refresh",
+        "factory",
+        "name",
+        "refresh"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.plugins.provider_builtins.ProviderPlugin",
+        "LiuXin_alpha.plugins.provider_host.ProviderPlugin"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.plugin.ProviderPlugin",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/plugin.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/provider_api.py",
+      "name": "ProviderAPI",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "assets",
+        "description",
+        "enumerate_records",
+        "get_record",
+        "lookup",
+        "search"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.core.factory.ProviderAPI",
+        "LiuXin_alpha.core.runtime.ProviderAPI",
+        "LiuXin_alpha.plugins.provider_builtins.ProviderAPI",
+        "LiuXin_alpha.plugins.provider_host.ProviderAPI",
+        "LiuXin_alpha.plugins.provider_sources.ProviderAPI",
+        "LiuXin_alpha.providers.api.ProviderAPI",
+        "LiuXin_alpha.providers.api.provider_api.ProviderAPI"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.provider_api.ProviderAPI",
+      "family": "Record and asset providers",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/provider_api.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/provider_api.py",
+      "name": "ProviderBrowseAPI",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "browse"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.providers.api.ProviderBrowseAPI",
+        "LiuXin_alpha.providers.api.provider_api.ProviderBrowseAPI"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.provider_api.ProviderBrowseAPI",
+      "family": "Record and asset providers",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/provider_api.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/streams.py",
+      "name": "AssetProviderAPI",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "open_asset"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.providers.api.AssetProviderAPI",
+        "LiuXin_alpha.providers.api.streams.AssetProviderAPI"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.streams.AssetProviderAPI",
+      "family": "Record and asset providers",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/streams.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/streams.py",
+      "name": "ProviderAssetStream",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "asset",
+        "reader"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.metadata.providers.files.ProviderAssetStream",
+        "LiuXin_alpha.providers.api.ProviderAssetStream",
+        "LiuXin_alpha.providers.api.streams.ProviderAssetStream",
+        "LiuXin_alpha.providers.opds.ProviderAssetStream"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.streams.ProviderAssetStream",
+      "family": "Record and asset providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/streams.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/providers/streams.py",
+      "name": "ProviderByteReader",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "read"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.providers.api.ProviderByteReader",
+        "LiuXin_alpha.providers.api.streams.ProviderByteReader"
+      ],
+      "id": "LiuXin_alpha_plugins.api.providers.streams.ProviderByteReader",
+      "family": "Record and asset providers",
+      "role": "support-contract",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/api/providers/streams.py"
       ]
     },
     {
@@ -51163,7 +52279,7 @@
       "variants": 1,
       "bases": [
         "StorageDriverConvenienceAPI[DriverObjectAddressT]",
-        "StorageDriverObjectAddressBase[DriverObjectAddressT]",
+        "StorageDriverObjectAddressAPI[DriverObjectAddressT]",
         "StorageDriverLifecycleAPI",
         "ReadableStorageDriverAPI[DriverObjectAddressT]",
         "Generic[DriverObjectAddressT]",
@@ -51177,20 +52293,7 @@
       "host_aliases": [
         "LiuXin_alpha.storage.api.StorageDriverAPI",
         "LiuXin_alpha.storage.api.store_api.driver_backed_api.StorageDriverAPI",
-        "LiuXin_alpha.storage.api.store_driver_api.StorageDriverAPI",
-        "LiuXin_alpha.storage.drivers.filesystem.StorageDriverAPI",
-        "LiuXin_alpha.storage.drivers.ftp.StorageDriverAPI",
-        "LiuXin_alpha.storage.drivers.http.StorageDriverAPI",
-        "LiuXin_alpha.storage.drivers.iso.StorageDriverAPI",
-        "LiuXin_alpha.storage.drivers.memory.StorageDriverAPI",
-        "LiuXin_alpha.storage.drivers.rar.StorageDriverAPI",
-        "LiuXin_alpha.storage.drivers.rclone.StorageDriverAPI",
-        "LiuXin_alpha.storage.drivers.s3.StorageDriverAPI",
-        "LiuXin_alpha.storage.drivers.sevenzip.StorageDriverAPI",
-        "LiuXin_alpha.storage.drivers.sqlite.StorageDriverAPI",
-        "LiuXin_alpha.storage.drivers.squashfs.StorageDriverAPI",
-        "LiuXin_alpha.storage.drivers.tar.StorageDriverAPI",
-        "LiuXin_alpha.storage.drivers.zip.StorageDriverAPI"
+        "LiuXin_alpha.storage.api.store_driver_api.StorageDriverAPI"
       ],
       "id": "LiuXin_alpha_plugins.api.storage.drivers.StorageDriverAPI",
       "family": "Storage drivers",
@@ -51303,35 +52406,8 @@
       "name": "StorageDriverConvenienceAPI",
       "variants": 1,
       "bases": [
-        "StorageDriverConvenienceBase[DriverObjectAddressT]",
-        "Generic[DriverObjectAddressT]"
-      ],
-      "methods": [],
-      "attributes": [],
-      "host_aliases": [
-        "LiuXin_alpha.storage.api.StorageDriverConvenienceAPI",
-        "LiuXin_alpha.storage.api.store_driver_api.StorageDriverConvenienceAPI",
-        "LiuXin_alpha.storage.api.store_driver_api.convenience_api.StorageDriverConvenienceAPI"
-      ],
-      "id": "LiuXin_alpha_plugins.api.storage.drivers.convenience_api.StorageDriverConvenienceAPI",
-      "family": "Storage drivers",
-      "role": "extension-base",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/api/storage/drivers/convenience_api.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/storage/drivers/convenience_api.py",
-      "name": "StorageDriverConvenienceBase",
-      "variants": 1,
-      "bases": [
-        "Generic[DriverObjectAddressT]"
+        "Generic[DriverObjectAddressT]",
+        "abc.ABC"
       ],
       "methods": [
         "delete_file",
@@ -51347,10 +52423,11 @@
       ],
       "attributes": [],
       "host_aliases": [
-        "LiuXin_alpha.storage.api.store_driver_api.StorageDriverConvenienceBase",
-        "LiuXin_alpha.storage.api.store_driver_api.convenience_api.StorageDriverConvenienceBase"
+        "LiuXin_alpha.storage.api.StorageDriverConvenienceAPI",
+        "LiuXin_alpha.storage.api.store_driver_api.StorageDriverConvenienceAPI",
+        "LiuXin_alpha.storage.api.store_driver_api.convenience_api.StorageDriverConvenienceAPI"
       ],
-      "id": "LiuXin_alpha_plugins.api.storage.drivers.convenience_api.StorageDriverConvenienceBase",
+      "id": "LiuXin_alpha_plugins.api.storage.drivers.convenience_api.StorageDriverConvenienceAPI",
       "family": "Storage drivers",
       "role": "extension-base",
       "status": "extracted",
@@ -51880,72 +52957,6 @@
       "name": "StorageDriverObjectAddressAPI",
       "variants": 1,
       "bases": [
-        "StorageDriverObjectAddressContract[DriverObjectAddressT]",
-        "Generic[DriverObjectAddressT]",
-        "abc.ABC"
-      ],
-      "methods": [
-        "check_object_address",
-        "driver_kind",
-        "object_address_from_uri",
-        "object_uri",
-        "require_canonical_object_address",
-        "suggest_endpoint_name"
-      ],
-      "attributes": [],
-      "host_aliases": [
-        "LiuXin_alpha.storage.api.StorageDriverObjectAddressAPI",
-        "LiuXin_alpha.storage.api.store_driver_api.StorageDriverObjectAddressAPI",
-        "LiuXin_alpha.storage.api.store_driver_api.convenience_api.StorageDriverObjectAddressAPI",
-        "LiuXin_alpha.storage.api.store_driver_api.object_address_api.StorageDriverObjectAddressAPI"
-      ],
-      "id": "LiuXin_alpha_plugins.api.storage.drivers.object_address_api.StorageDriverObjectAddressAPI",
-      "family": "Storage drivers",
-      "role": "extension-base",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/api/storage/drivers/object_address_api.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/storage/drivers/object_address_api.py",
-      "name": "StorageDriverObjectAddressBase",
-      "variants": 1,
-      "bases": [
-        "StorageDriverObjectAddressAPI[DriverObjectAddressT]",
-        "Generic[DriverObjectAddressT]",
-        "abc.ABC"
-      ],
-      "methods": [],
-      "attributes": [],
-      "host_aliases": [
-        "LiuXin_alpha.storage.api.StorageDriverObjectAddressBase",
-        "LiuXin_alpha.storage.api.store_driver_api.StorageDriverObjectAddressBase",
-        "LiuXin_alpha.storage.api.store_driver_api.object_address_api.StorageDriverObjectAddressBase"
-      ],
-      "id": "LiuXin_alpha_plugins.api.storage.drivers.object_address_api.StorageDriverObjectAddressBase",
-      "family": "Storage drivers",
-      "role": "extension-base",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/api/storage/drivers/object_address_api.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/storage/drivers/object_address_api.py",
-      "name": "StorageDriverObjectAddressContract",
-      "variants": 1,
-      "bases": [
         "Generic[DriverObjectAddressT]",
         "abc.ABC"
       ],
@@ -51962,11 +52973,15 @@
       ],
       "attributes": [],
       "host_aliases": [
+        "LiuXin_alpha.storage.api.StorageDriverObjectAddressAPI",
         "LiuXin_alpha.storage.api.StorageDriverObjectAddressContract",
+        "LiuXin_alpha.storage.api.store_driver_api.StorageDriverObjectAddressAPI",
         "LiuXin_alpha.storage.api.store_driver_api.StorageDriverObjectAddressContract",
+        "LiuXin_alpha.storage.api.store_driver_api.convenience_api.StorageDriverObjectAddressAPI",
+        "LiuXin_alpha.storage.api.store_driver_api.object_address_api.StorageDriverObjectAddressAPI",
         "LiuXin_alpha.storage.api.store_driver_api.object_address_api.StorageDriverObjectAddressContract"
       ],
-      "id": "LiuXin_alpha_plugins.api.storage.drivers.object_address_api.StorageDriverObjectAddressContract",
+      "id": "LiuXin_alpha_plugins.api.storage.drivers.object_address_api.StorageDriverObjectAddressAPI",
       "family": "Storage drivers",
       "role": "extension-base",
       "status": "extracted",
@@ -52635,7 +53650,6 @@
         "LiuXin_alpha.storage.drivers.iso_writer.StoragePreconditionFailed",
         "LiuXin_alpha.storage.drivers.memory.StoragePreconditionFailed",
         "LiuXin_alpha.storage.drivers.rar.StoragePreconditionFailed",
-        "LiuXin_alpha.storage.drivers.rclone.StoragePreconditionFailed",
         "LiuXin_alpha.storage.drivers.s3.StoragePreconditionFailed",
         "LiuXin_alpha.storage.drivers.sevenzip.StoragePreconditionFailed",
         "LiuXin_alpha.storage.drivers.sqlite.StoragePreconditionFailed",
@@ -53681,34 +54695,8 @@
       "name": "StoreConvenienceAPI",
       "variants": 1,
       "bases": [
-        "StoreConvenienceBase"
+        "abc.ABC"
       ],
-      "methods": [],
-      "attributes": [],
-      "host_aliases": [
-        "LiuXin_alpha.storage.api.StoreConvenienceAPI",
-        "LiuXin_alpha.storage.api.store_api.StoreConvenienceAPI",
-        "LiuXin_alpha.storage.api.store_api.convenience_api.StoreConvenienceAPI",
-        "LiuXin_alpha.storage.api.store_api.facade_api.StoreConvenienceAPI"
-      ],
-      "id": "LiuXin_alpha_plugins.api.storage.stores.convenience_api.StoreConvenienceAPI",
-      "family": "Storage Stores",
-      "role": "extension-base",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/api/storage/stores/convenience_api.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/storage/stores/convenience_api.py",
-      "name": "StoreConvenienceBase",
-      "variants": 1,
-      "bases": [],
       "methods": [
         "delete_file",
         "file_exists",
@@ -53723,10 +54711,12 @@
       ],
       "attributes": [],
       "host_aliases": [
-        "LiuXin_alpha.storage.api.store_api.StoreConvenienceBase",
-        "LiuXin_alpha.storage.api.store_api.convenience_api.StoreConvenienceBase"
+        "LiuXin_alpha.storage.api.StoreConvenienceAPI",
+        "LiuXin_alpha.storage.api.store_api.StoreConvenienceAPI",
+        "LiuXin_alpha.storage.api.store_api.convenience_api.StoreConvenienceAPI",
+        "LiuXin_alpha.storage.api.store_api.facade_api.StoreConvenienceAPI"
       ],
-      "id": "LiuXin_alpha_plugins.api.storage.stores.convenience_api.StoreConvenienceBase",
+      "id": "LiuXin_alpha_plugins.api.storage.stores.convenience_api.StoreConvenienceAPI",
       "family": "Storage Stores",
       "role": "extension-base",
       "status": "extracted",
@@ -53771,7 +54761,6 @@
         "LiuXin_alpha.storage.api.storage_manager_api.policy_convenience.StoreAPI",
         "LiuXin_alpha.storage.api.storage_manager_api.stores_api.StoreAPI",
         "LiuXin_alpha.storage.api.store_api.StoreAPI",
-        "LiuXin_alpha.storage.api.store_api.driver_backed_api.StoreAPI",
         "LiuXin_alpha.storage.api.store_api.facade_api.StoreAPI",
         "LiuXin_alpha.storage.store_container.StoreAPI",
         "LiuXin_alpha.storage.stores.encrypted.StoreAPI"
@@ -53955,36 +54944,6 @@
       "name": "StoreFileAPI",
       "variants": 1,
       "bases": [
-        "StoreFileBase",
-        "abc.ABC"
-      ],
-      "methods": [],
-      "attributes": [],
-      "host_aliases": [
-        "LiuXin_alpha.storage.api.StoreFileAPI",
-        "LiuXin_alpha.storage.api.store_api.StoreFileAPI",
-        "LiuXin_alpha.storage.api.store_api.convenience_api.StoreFileAPI",
-        "LiuXin_alpha.storage.api.store_api.facade_api.StoreFileAPI",
-        "LiuXin_alpha.storage.api.store_api.file_api.StoreFileAPI"
-      ],
-      "id": "LiuXin_alpha_plugins.api.storage.stores.file_api.StoreFileAPI",
-      "family": "Storage Stores",
-      "role": "extension-base",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/api/storage/stores/file_api.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/api/storage/stores/file_api.py",
-      "name": "StoreFileBase",
-      "variants": 1,
-      "bases": [
         "StoreCoreAPI",
         "abc.ABC"
       ],
@@ -54009,10 +54968,13 @@
       ],
       "attributes": [],
       "host_aliases": [
-        "LiuXin_alpha.storage.api.store_api.StoreFileBase",
-        "LiuXin_alpha.storage.api.store_api.file_api.StoreFileBase"
+        "LiuXin_alpha.storage.api.StoreFileAPI",
+        "LiuXin_alpha.storage.api.store_api.StoreFileAPI",
+        "LiuXin_alpha.storage.api.store_api.convenience_api.StoreFileAPI",
+        "LiuXin_alpha.storage.api.store_api.facade_api.StoreFileAPI",
+        "LiuXin_alpha.storage.api.store_api.file_api.StoreFileAPI"
       ],
-      "id": "LiuXin_alpha_plugins.api.storage.stores.file_api.StoreFileBase",
+      "id": "LiuXin_alpha_plugins.api.storage.stores.file_api.StoreFileAPI",
       "family": "Storage Stores",
       "role": "extension-base",
       "status": "extracted",
@@ -54659,66 +55621,106 @@
     },
     {
       "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/cli.py",
-      "name": "CliCommandContext",
+      "source": "src/LiuXin_alpha_plugins/databases/driver.py",
+      "name": "DatabaseDriverBase",
       "variants": 1,
       "bases": [
-        "Protocol"
+        "DriverDatabasePropertiesMixinBase",
+        "DatabaseDriverAPI[DatabaseContextT]"
       ],
-      "methods": [
-        "api_version",
-        "cache_dir",
-        "contribution_id",
-        "data_dir",
-        "distribution",
-        "distribution_version",
-        "logger",
-        "open_core",
-        "preferences"
-      ],
+      "methods": [],
       "attributes": [],
-      "host_aliases": [
-        "LiuXin_alpha.plugins.cli.CliCommandContext"
+      "host_aliases": [],
+      "_summary": "Compose the database driver API with the default implementations it offers.",
+      "_line": 85,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.databases.driver.DriverDatabasePropertiesMixinBase",
+        "LiuXin_alpha_plugins.api.database.driver.driver_api.DatabaseDriverAPI"
       ],
-      "id": "LiuXin_alpha_plugins.cli.CliCommandContext",
-      "family": "CLI contexts",
-      "role": "support-contract",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "id": "LiuXin_alpha_plugins.databases.driver.DatabaseDriverBase",
+      "family": "Database drivers and support",
+      "role": "extension-base",
+      "status": "sdk-native",
+      "reason": "Shared implementation split from the pure DatabaseDriverAPI contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
       "sdk_targets": [],
       "evidence": [
         "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/cli.py"
+        "sdk:src/LiuXin_alpha_plugins/databases/driver.py"
       ]
     },
     {
       "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/cli.py",
-      "name": "CommandCoreClient",
+      "source": "src/LiuXin_alpha_plugins/databases/driver.py",
+      "name": "DriverDatabasePropertiesMixinBase",
       "variants": 1,
       "bases": [
-        "Protocol"
+        "DriverDatabasePropertiesMixinAPI",
+        "abc.ABC"
       ],
       "methods": [
-        "command",
-        "query"
+        "direct_is_column_case_sensitive",
+        "direct_set_column_case_sensitive"
       ],
       "attributes": [],
-      "host_aliases": [
-        "LiuXin_alpha.plugins.cli.CommandCoreClient",
-        "LiuXin_alpha.surfaces.cli.context.CommandCoreClient"
+      "host_aliases": [],
+      "_summary": "Implement the per-column case-sensitivity aliases over the table-level primitives.",
+      "_line": 17,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.database.driver.mixins.properties_mixin_api.DriverDatabasePropertiesMixinAPI",
+        "LiuXin_alpha_plugins.databases.driver.abc.ABC"
       ],
-      "id": "LiuXin_alpha_plugins.cli.CommandCoreClient",
-      "family": "CLI contexts",
-      "role": "support-contract",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "id": "LiuXin_alpha_plugins.databases.driver.DriverDatabasePropertiesMixinBase",
+      "family": "Database drivers and support",
+      "role": "extension-base",
+      "status": "sdk-native",
+      "reason": "Shared implementation split from the pure DriverDatabasePropertiesMixinAPI contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
       "sdk_targets": [],
       "evidence": [
         "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/cli.py"
+        "sdk:src/LiuXin_alpha_plugins/databases/driver.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/discovery.py",
+      "name": "DiscoverySourceBase",
+      "variants": 1,
+      "bases": [
+        "DiscoverySourceAPI",
+        "abc.ABC"
+      ],
+      "methods": [
+        "__init__",
+        "url"
+      ],
+      "attributes": [
+        "_url"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.ingest.sources.native_html.DiscoverySourceBase",
+        "LiuXin_alpha.ingest.sources.wget_html.DiscoverySourceBase"
+      ],
+      "_summary": "Hold a discovery source's base URL; subclasses implement discovery.",
+      "_line": 14,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.discovery.DiscoverySourceAPI",
+        "LiuXin_alpha_plugins.discovery.abc.ABC"
+      ],
+      "id": "LiuXin_alpha_plugins.discovery.DiscoverySourceBase",
+      "family": "Discovery sources",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Shared implementation split from the pure DiscoverySourceAPI contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/discovery.py"
       ]
     },
     {
@@ -54745,6 +55747,567 @@
       "evidence": [
         "sdk:docs/stability.md",
         "sdk:src/LiuXin_alpha_plugins/errors.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/formats/base.py",
+      "name": "ProviderBase",
+      "variants": 1,
+      "bases": [
+        "Provider"
+      ],
+      "methods": [
+        "availability",
+        "validate_declaration"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "_summary": "Implement provider declaration checks and report the provider as ready.",
+      "_line": 178,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.formats.base.Provider"
+      ],
+      "id": "LiuXin_alpha_plugins.formats.base.ProviderBase",
+      "family": "Native format providers",
+      "role": "extension-base",
+      "status": "sdk-native",
+      "reason": "Shared implementation split from the pure Provider contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/formats/base.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/formats/conversion.py",
+      "name": "ConverterBase",
+      "variants": 1,
+      "bases": [
+        "Converter",
+        "ProviderBase"
+      ],
+      "methods": [
+        "edges",
+        "validate_declaration"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "_summary": "Implement ``Converter``'s declaration checks; subclasses implement the conversion.",
+      "_line": 364,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.formats.conversion.Converter",
+        "LiuXin_alpha_plugins.formats.base.ProviderBase"
+      ],
+      "id": "LiuXin_alpha_plugins.formats.conversion.ConverterBase",
+      "family": "Native format providers",
+      "role": "extension-base",
+      "status": "sdk-native",
+      "reason": "Shared implementation split from the pure Converter contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/formats/conversion.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/formats/conversion.py",
+      "name": "HTMLExporterBase",
+      "variants": 1,
+      "bases": [
+        "HTMLExporter",
+        "ProviderBase"
+      ],
+      "methods": [
+        "validate_declaration"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "_summary": "Implement ``HTMLExporter``'s declaration checks; subclasses implement the conversion.",
+      "_line": 222,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.formats.conversion.HTMLExporter",
+        "LiuXin_alpha_plugins.formats.base.ProviderBase"
+      ],
+      "id": "LiuXin_alpha_plugins.formats.conversion.HTMLExporterBase",
+      "family": "Native format providers",
+      "role": "extension-base",
+      "status": "sdk-native",
+      "reason": "Shared implementation split from the pure HTMLExporter contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/formats/conversion.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/formats/conversion.py",
+      "name": "HTMLImporterBase",
+      "variants": 1,
+      "bases": [
+        "HTMLImporter",
+        "ProviderBase"
+      ],
+      "methods": [
+        "validate_declaration"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "_summary": "Implement ``HTMLImporter``'s declaration checks; subclasses implement the conversion.",
+      "_line": 161,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.formats.conversion.HTMLImporter",
+        "LiuXin_alpha_plugins.formats.base.ProviderBase"
+      ],
+      "id": "LiuXin_alpha_plugins.formats.conversion.HTMLImporterBase",
+      "family": "Native format providers",
+      "role": "extension-base",
+      "status": "sdk-native",
+      "reason": "Shared implementation split from the pure HTMLImporter contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/formats/conversion.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/formats/conversion.py",
+      "name": "HTMLTransformBase",
+      "variants": 1,
+      "bases": [
+        "HTMLTransform",
+        "ProviderBase"
+      ],
+      "methods": [
+        "applies_to_html",
+        "validate_declaration"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "_summary": "Implement ``HTMLTransform``'s declaration checks; subclasses implement the conversion.",
+      "_line": 308,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.formats.conversion.HTMLTransform",
+        "LiuXin_alpha_plugins.formats.base.ProviderBase"
+      ],
+      "id": "LiuXin_alpha_plugins.formats.conversion.HTMLTransformBase",
+      "family": "Native format providers",
+      "role": "extension-base",
+      "status": "sdk-native",
+      "reason": "Shared implementation split from the pure HTMLTransform contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/formats/conversion.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/formats/conversion.py",
+      "name": "OEBExporterBase",
+      "variants": 1,
+      "bases": [
+        "OEBExporter[OEBBookT]",
+        "ProviderBase"
+      ],
+      "methods": [
+        "validate_declaration"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.file_formats.providers.legacy_conversion.OEBExporterBase"
+      ],
+      "_summary": "Implement ``OEBExporter``'s declaration checks; subclasses implement the conversion.",
+      "_line": 190,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.formats.conversion.OEBExporter",
+        "LiuXin_alpha_plugins.formats.base.ProviderBase"
+      ],
+      "id": "LiuXin_alpha_plugins.formats.conversion.OEBExporterBase",
+      "family": "Native format providers",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Shared implementation split from the pure OEBExporter contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/formats/conversion.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/formats/conversion.py",
+      "name": "OEBImporterBase",
+      "variants": 1,
+      "bases": [
+        "OEBImporter[OEBBookT]",
+        "ProviderBase"
+      ],
+      "methods": [
+        "validate_declaration"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.file_formats.providers.legacy_conversion.OEBImporterBase"
+      ],
+      "_summary": "Implement ``OEBImporter``'s declaration checks; subclasses implement the conversion.",
+      "_line": 131,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.formats.conversion.OEBImporter",
+        "LiuXin_alpha_plugins.formats.base.ProviderBase"
+      ],
+      "id": "LiuXin_alpha_plugins.formats.conversion.OEBImporterBase",
+      "family": "Native format providers",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Shared implementation split from the pure OEBImporter contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/formats/conversion.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/formats/conversion.py",
+      "name": "OEBTransformBase",
+      "variants": 1,
+      "bases": [
+        "OEBTransform[OEBBookT]",
+        "ProviderBase"
+      ],
+      "methods": [
+        "applies_to_oeb",
+        "validate_declaration"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "_summary": "Implement ``OEBTransform``'s declaration checks; subclasses implement the conversion.",
+      "_line": 253,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.formats.conversion.OEBTransform",
+        "LiuXin_alpha_plugins.formats.base.ProviderBase"
+      ],
+      "id": "LiuXin_alpha_plugins.formats.conversion.OEBTransformBase",
+      "family": "Native format providers",
+      "role": "extension-base",
+      "status": "sdk-native",
+      "reason": "Shared implementation split from the pure OEBTransform contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/formats/conversion.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/formats/edges.py",
+      "name": "ConversionEdgeRegistry",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "edges_for",
+        "extend",
+        "preferred_edge",
+        "register",
+        "to_mapping"
+      ],
+      "attributes": [
+        "edges"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.file_formats.conversion.edges.ConversionEdgeRegistry"
+      ],
+      "id": "LiuXin_alpha_plugins.formats.edges.ConversionEdgeRegistry",
+      "family": "Native format providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/formats/edges.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/formats/metadata.py",
+      "name": "CalibreMetadataReaderBase",
+      "variants": 1,
+      "bases": [
+        "CalibreMetadataReader",
+        "ProviderBase"
+      ],
+      "methods": [
+        "validate_declaration"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.file_formats.providers.fork_metadata.CalibreMetadataReaderBase",
+        "LiuXin_alpha.file_formats.providers.ported_calibre.CalibreMetadataReaderBase",
+        "LiuXin_alpha.file_formats.providers.upstream_calibre.CalibreMetadataReaderBase"
+      ],
+      "_summary": "Implement ``CalibreMetadataReader``'s declaration checks; subclasses implement the conversion.",
+      "_line": 30,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.formats.metadata.CalibreMetadataReader",
+        "LiuXin_alpha_plugins.formats.base.ProviderBase"
+      ],
+      "id": "LiuXin_alpha_plugins.formats.metadata.CalibreMetadataReaderBase",
+      "family": "Native format providers",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Shared implementation split from the pure CalibreMetadataReader contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/formats/metadata.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/formats/metadata.py",
+      "name": "CalibreMetadataWriterBase",
+      "variants": 1,
+      "bases": [
+        "CalibreMetadataWriter",
+        "ProviderBase"
+      ],
+      "methods": [
+        "validate_declaration"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "_summary": "Implement ``CalibreMetadataWriter``'s declaration checks; subclasses implement the conversion.",
+      "_line": 95,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.formats.metadata.CalibreMetadataWriter",
+        "LiuXin_alpha_plugins.formats.base.ProviderBase"
+      ],
+      "id": "LiuXin_alpha_plugins.formats.metadata.CalibreMetadataWriterBase",
+      "family": "Native format providers",
+      "role": "extension-base",
+      "status": "sdk-native",
+      "reason": "Shared implementation split from the pure CalibreMetadataWriter contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/formats/metadata.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/formats/metadata.py",
+      "name": "CoverExtractorBase",
+      "variants": 1,
+      "bases": [
+        "CoverExtractor",
+        "ProviderBase"
+      ],
+      "methods": [
+        "validate_declaration"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.file_formats.providers.fork_metadata.CoverExtractorBase",
+        "LiuXin_alpha.file_formats.providers.ported_calibre.CoverExtractorBase",
+        "LiuXin_alpha.file_formats.providers.upstream_calibre.CoverExtractorBase"
+      ],
+      "_summary": "Implement ``CoverExtractor``'s declaration checks; subclasses implement the conversion.",
+      "_line": 160,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.formats.metadata.CoverExtractor",
+        "LiuXin_alpha_plugins.formats.base.ProviderBase"
+      ],
+      "id": "LiuXin_alpha_plugins.formats.metadata.CoverExtractorBase",
+      "family": "Native format providers",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Shared implementation split from the pure CoverExtractor contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/formats/metadata.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/formats/metadata.py",
+      "name": "WEMIMetadataReaderBase",
+      "variants": 1,
+      "bases": [
+        "WEMIMetadataReader",
+        "ProviderBase"
+      ],
+      "methods": [
+        "validate_declaration"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.file_formats.providers.fork_metadata.WEMIMetadataReaderBase"
+      ],
+      "_summary": "Implement ``WEMIMetadataReader``'s declaration checks; subclasses implement the conversion.",
+      "_line": 62,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.formats.metadata.WEMIMetadataReader",
+        "LiuXin_alpha_plugins.formats.base.ProviderBase"
+      ],
+      "id": "LiuXin_alpha_plugins.formats.metadata.WEMIMetadataReaderBase",
+      "family": "Native format providers",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Shared implementation split from the pure WEMIMetadataReader contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/formats/metadata.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/formats/metadata.py",
+      "name": "WEMIMetadataWriterBase",
+      "variants": 1,
+      "bases": [
+        "WEMIMetadataWriter",
+        "ProviderBase"
+      ],
+      "methods": [
+        "validate_declaration"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "_summary": "Implement ``WEMIMetadataWriter``'s declaration checks; subclasses implement the conversion.",
+      "_line": 128,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.formats.metadata.WEMIMetadataWriter",
+        "LiuXin_alpha_plugins.formats.base.ProviderBase"
+      ],
+      "id": "LiuXin_alpha_plugins.formats.metadata.WEMIMetadataWriterBase",
+      "family": "Native format providers",
+      "role": "extension-base",
+      "status": "sdk-native",
+      "reason": "Shared implementation split from the pure WEMIMetadataWriter contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/formats/metadata.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/jobs.py",
+      "name": "JobHandlerBase",
+      "variants": 1,
+      "bases": [
+        "JobHandlerAPI",
+        "abc.ABC"
+      ],
+      "methods": [
+        "admission_reason",
+        "can_resume",
+        "execution_key"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.core.maintenance_jobs.JobHandlerBase",
+        "LiuXin_alpha.core.storage_audit_jobs.JobHandlerBase",
+        "LiuXin_alpha.jobs.handlers.existing_drive_squashfs_backup.JobHandlerBase"
+      ],
+      "_summary": "Implement the optional job handler hooks with conservative defaults.",
+      "_line": 17,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.jobs.contracts.JobHandlerAPI",
+        "LiuXin_alpha_plugins.jobs.abc.ABC"
+      ],
+      "id": "LiuXin_alpha_plugins.jobs.JobHandlerBase",
+      "family": "Durable job handlers",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Shared implementation split from the pure JobHandlerAPI contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/jobs.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/maintenance.py",
+      "name": "MaintenancePluginBase",
+      "variants": 1,
+      "bases": [
+        "MaintenancePluginAPI",
+        "abc.ABC"
+      ],
+      "methods": [
+        "coalesce_key",
+        "handle_events",
+        "shutdown",
+        "startup",
+        "wants_event"
+      ],
+      "attributes": [
+        "dependencies",
+        "enabled_by_default",
+        "mode",
+        "name",
+        "priority",
+        "retry_backoff_s",
+        "retry_limit",
+        "tables",
+        "upgrades",
+        "version"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.catalog.maintenance.MaintenancePluginBase",
+        "LiuXin_alpha.databases.maintenance.MaintenancePluginBase",
+        "LiuXin_alpha.databases.maintenance.builtin_plugins.MaintenancePluginBase",
+        "LiuXin_alpha.databases.maintenance.plugins.MaintenancePluginBase"
+      ],
+      "id": "LiuXin_alpha_plugins.maintenance.MaintenancePluginBase",
+      "family": "Maintenance plugins",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/maintenance.py"
       ]
     },
     {
@@ -54830,873 +56393,7 @@
     },
     {
       "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/preferences/client.py",
-      "name": "PreferenceTransport",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "command",
-        "query"
-      ],
-      "attributes": [],
-      "host_aliases": [
-        "LiuXin_alpha.plugins.preferences.PreferenceTransport",
-        "LiuXin_alpha.plugins.preferences.client.PreferenceTransport"
-      ],
-      "id": "LiuXin_alpha_plugins.preferences.client.PreferenceTransport",
-      "family": "Plugin preferences",
-      "role": "support-contract",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/preferences/client.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/preferences/models.py",
-      "name": "PreferenceError",
-      "variants": 1,
-      "bases": [
-        "ValueError"
-      ],
-      "methods": [
-        "__init__"
-      ],
-      "attributes": [],
-      "host_aliases": [
-        "LiuXin_alpha.core.plugin_preferences.PreferenceError",
-        "LiuXin_alpha.core.program_services.plugin_preferences.PreferenceError",
-        "LiuXin_alpha.plugins.management.preference_profiles.PreferenceError",
-        "LiuXin_alpha.plugins.preferences.PreferenceError",
-        "LiuXin_alpha.plugins.preferences.application.PreferenceError",
-        "LiuXin_alpha.plugins.preferences.host.PreferenceError",
-        "LiuXin_alpha.plugins.preferences.models.PreferenceError",
-        "LiuXin_alpha.plugins.preferences.store.PreferenceError"
-      ],
-      "id": "LiuXin_alpha_plugins.preferences.models.PreferenceError",
-      "family": "Plugin preferences",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/preferences/models.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/preferences/models.py",
-      "name": "PreferenceScope",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__post_init__",
-        "payload"
-      ],
-      "attributes": [
-        "contribution",
-        "instance",
-        "profile"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.core.plugin_preferences.PreferenceScope",
-        "LiuXin_alpha.plugins.management.preference_profiles.PreferenceScope",
-        "LiuXin_alpha.plugins.preferences.PreferenceScope",
-        "LiuXin_alpha.plugins.preferences.models.PreferenceScope",
-        "LiuXin_alpha.plugins.preferences.store.PreferenceScope",
-        "LiuXin_alpha.surfaces.cli.context.PreferenceScope"
-      ],
-      "id": "LiuXin_alpha_plugins.preferences.models.PreferenceScope",
-      "family": "Plugin preferences",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/preferences/models.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/preferences/models.py",
-      "name": "PreferenceSnapshot",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__init__",
-        "application",
-        "document",
-        "fingerprint",
-        "revision",
-        "scope",
-        "selection_revision",
-        "values"
-      ],
-      "attributes": [],
-      "host_aliases": [
-        "LiuXin_alpha.plugins.preferences.PreferenceSnapshot",
-        "LiuXin_alpha.plugins.preferences.models.PreferenceSnapshot"
-      ],
-      "id": "LiuXin_alpha_plugins.preferences.models.PreferenceSnapshot",
-      "family": "Plugin preferences",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/preferences/models.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/preferences/schema.py",
-      "name": "PreferenceDeclaration",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__init__",
-        "_validate_value",
-        "document",
-        "validate"
-      ],
-      "attributes": [],
-      "host_aliases": [
-        "LiuXin_alpha.core.factory.PreferenceDeclaration",
-        "LiuXin_alpha.core.plugin_preferences.PreferenceDeclaration",
-        "LiuXin_alpha.core.runtime.PreferenceDeclaration",
-        "LiuXin_alpha.plugins.preferences.PreferenceDeclaration",
-        "LiuXin_alpha.plugins.preferences.application.PreferenceDeclaration",
-        "LiuXin_alpha.plugins.preferences.schema.PreferenceDeclaration"
-      ],
-      "id": "LiuXin_alpha_plugins.preferences.schema.PreferenceDeclaration",
-      "family": "Plugin preferences",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/preferences/schema.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/errors.py",
-      "name": "ProviderAssetNotFound",
-      "variants": 1,
-      "bases": [
-        "ProviderError"
-      ],
-      "methods": [
-        "__init__"
-      ],
-      "attributes": [
-        "code"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.providers.api.ProviderAssetNotFound",
-        "LiuXin_alpha.providers.api.errors.ProviderAssetNotFound",
-        "LiuXin_alpha.providers.opds.ProviderAssetNotFound"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.errors.ProviderAssetNotFound",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/errors.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/errors.py",
-      "name": "ProviderContractError",
-      "variants": 1,
-      "bases": [
-        "ProviderError"
-      ],
-      "methods": [],
-      "attributes": [
-        "code"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.providers.api.ProviderContractError",
-        "LiuXin_alpha.providers.api.errors.ProviderContractError"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.errors.ProviderContractError",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/errors.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/errors.py",
-      "name": "ProviderCursorError",
-      "variants": 1,
-      "bases": [
-        "ProviderError"
-      ],
-      "methods": [],
-      "attributes": [
-        "code"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.providers.api.ProviderCursorError",
-        "LiuXin_alpha.providers.api.errors.ProviderCursorError",
-        "LiuXin_alpha.providers.opds.ProviderCursorError"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.errors.ProviderCursorError",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/errors.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/errors.py",
-      "name": "ProviderError",
-      "variants": 1,
-      "bases": [
-        "RuntimeError"
-      ],
-      "methods": [],
-      "attributes": [
-        "code"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.core.program_services.providers.ProviderError",
-        "LiuXin_alpha.plugins.management.service.ProviderError",
-        "LiuXin_alpha.providers.api.ProviderError",
-        "LiuXin_alpha.providers.api.errors.ProviderError"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.errors.ProviderError",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/errors.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/errors.py",
-      "name": "ProviderNotFound",
-      "variants": 1,
-      "bases": [
-        "ProviderError"
-      ],
-      "methods": [],
-      "attributes": [
-        "code"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.providers.api.ProviderNotFound",
-        "LiuXin_alpha.providers.api.errors.ProviderNotFound"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.errors.ProviderNotFound",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/errors.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/errors.py",
-      "name": "ProviderRecordNotFound",
-      "variants": 1,
-      "bases": [
-        "ProviderError"
-      ],
-      "methods": [
-        "__init__"
-      ],
-      "attributes": [
-        "code"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.providers.api.ProviderRecordNotFound",
-        "LiuXin_alpha.providers.api.errors.ProviderRecordNotFound",
-        "LiuXin_alpha.providers.opds.ProviderRecordNotFound"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.errors.ProviderRecordNotFound",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/errors.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/errors.py",
-      "name": "ProviderUnavailable",
-      "variants": 1,
-      "bases": [
-        "ProviderError"
-      ],
-      "methods": [],
-      "attributes": [
-        "code"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.core.provider_workflows.ProviderUnavailable",
-        "LiuXin_alpha.metadata.providers.files.ProviderUnavailable",
-        "LiuXin_alpha.plugins.provider_host.ProviderUnavailable",
-        "LiuXin_alpha.plugins.provider_sources.ProviderUnavailable",
-        "LiuXin_alpha.providers.api.ProviderUnavailable",
-        "LiuXin_alpha.providers.api.errors.ProviderUnavailable",
-        "LiuXin_alpha.providers.opds.ProviderUnavailable"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.errors.ProviderUnavailable",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/errors.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/errors.py",
-      "name": "ProviderUnsupported",
-      "variants": 1,
-      "bases": [
-        "ProviderError"
-      ],
-      "methods": [],
-      "attributes": [
-        "code"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.plugins.provider_sources.ProviderUnsupported",
-        "LiuXin_alpha.providers.api.ProviderUnsupported",
-        "LiuXin_alpha.providers.api.errors.ProviderUnsupported",
-        "LiuXin_alpha.providers.opds.ProviderUnsupported"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.errors.ProviderUnsupported",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/errors.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/models.py",
-      "name": "ExternalAssetDescriptor",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__post_init__"
-      ],
-      "attributes": [
-        "digests",
-        "locations",
-        "media_type",
-        "record_ref",
-        "ref",
-        "revision",
-        "roles",
-        "size_bytes",
-        "suggested_filename"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.metadata.providers.files.ExternalAssetDescriptor",
-        "LiuXin_alpha.providers.api.ExternalAssetDescriptor",
-        "LiuXin_alpha.providers.api.models.ExternalAssetDescriptor",
-        "LiuXin_alpha.providers.opds.ExternalAssetDescriptor"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.models.ExternalAssetDescriptor",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/models.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/models.py",
-      "name": "ExternalDigest",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__post_init__"
-      ],
-      "attributes": [
-        "algorithm",
-        "encoding",
-        "value"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.metadata.providers.files.ExternalDigest",
-        "LiuXin_alpha.providers.api.ExternalDigest",
-        "LiuXin_alpha.providers.api.models.ExternalDigest"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.models.ExternalDigest",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/models.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/models.py",
-      "name": "ExternalIdentifier",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__post_init__"
-      ],
-      "attributes": [
-        "namespace",
-        "value"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.core.program_services.providers.ExternalIdentifier",
-        "LiuXin_alpha.metadata.providers.files.ExternalIdentifier",
-        "LiuXin_alpha.providers.api.ExternalIdentifier",
-        "LiuXin_alpha.providers.api.models.ExternalIdentifier",
-        "LiuXin_alpha.providers.opds.ExternalIdentifier"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.models.ExternalIdentifier",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/models.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/models.py",
-      "name": "ExternalLocation",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__post_init__"
-      ],
-      "attributes": [
-        "locator",
-        "scheme"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.metadata.providers.files.ExternalLocation",
-        "LiuXin_alpha.providers.api.ExternalLocation",
-        "LiuXin_alpha.providers.api.models.ExternalLocation"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.models.ExternalLocation",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/models.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/models.py",
-      "name": "MetadataClaim",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__post_init__"
-      ],
-      "attributes": [
-        "confidence",
-        "field",
-        "language",
-        "source_uri",
-        "value"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.metadata.providers.files.MetadataClaim",
-        "LiuXin_alpha.providers.api.MetadataClaim",
-        "LiuXin_alpha.providers.api.models.MetadataClaim",
-        "LiuXin_alpha.providers.opds.MetadataClaim"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.models.MetadataClaim",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/models.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/models.py",
-      "name": "PartialDate",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__post_init__"
-      ],
-      "attributes": [
-        "day",
-        "month",
-        "year"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.providers.api.PartialDate",
-        "LiuXin_alpha.providers.api.models.PartialDate"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.models.PartialDate",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/models.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/models.py",
-      "name": "ProviderAssetRef",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__post_init__"
-      ],
-      "attributes": [
-        "external_id",
-        "provider_id"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.core.provider_workflows.ProviderAssetRef",
-        "LiuXin_alpha.metadata.providers.files.ProviderAssetRef",
-        "LiuXin_alpha.providers.api.ProviderAssetRef",
-        "LiuXin_alpha.providers.api.models.ProviderAssetRef",
-        "LiuXin_alpha.providers.opds.ProviderAssetRef"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.models.ProviderAssetRef",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/models.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/models.py",
-      "name": "ProviderCapabilities",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__post_init__"
-      ],
-      "attributes": [
-        "assets",
-        "browse",
-        "enumerate_records",
-        "lookup",
-        "open_asset",
-        "remote",
-        "search"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.providers.api.ProviderCapabilities",
-        "LiuXin_alpha.providers.api.models.ProviderCapabilities",
-        "LiuXin_alpha.providers.opds.ProviderCapabilities"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.models.ProviderCapabilities",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/models.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/models.py",
-      "name": "ProviderCursor",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__post_init__"
-      ],
-      "attributes": [
-        "operation",
-        "provider_id",
-        "scope",
-        "snapshot_id",
-        "token"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.core.program_services.providers.ProviderCursor",
-        "LiuXin_alpha.providers.api.ProviderCursor",
-        "LiuXin_alpha.providers.api.models.ProviderCursor",
-        "LiuXin_alpha.providers.opds.ProviderCursor"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.models.ProviderCursor",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/models.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/models.py",
-      "name": "ProviderDescription",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__post_init__"
-      ],
-      "attributes": [
-        "api_version",
-        "capabilities",
-        "kind",
-        "label",
-        "provider_id",
-        "snapshot_id"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.plugins.management.service.ProviderDescription",
-        "LiuXin_alpha.providers.api.ProviderDescription",
-        "LiuXin_alpha.providers.api.models.ProviderDescription",
-        "LiuXin_alpha.providers.opds.ProviderDescription"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.models.ProviderDescription",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/models.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/models.py",
-      "name": "ProviderPage",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__post_init__"
-      ],
-      "attributes": [
-        "items",
-        "next_cursor",
-        "provider_id",
-        "snapshot_id",
-        "status",
-        "total_hint"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.providers.api.ProviderPage",
-        "LiuXin_alpha.providers.api.models.ProviderPage",
-        "LiuXin_alpha.providers.opds.ProviderPage"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.models.ProviderPage",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/models.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/models.py",
-      "name": "ProviderRecordRef",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__post_init__"
-      ],
-      "attributes": [
-        "external_id",
-        "kind",
-        "provider_id"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.core.program_services.providers.ProviderRecordRef",
-        "LiuXin_alpha.metadata.providers.files.ProviderRecordRef",
-        "LiuXin_alpha.providers.api.ProviderRecordRef",
-        "LiuXin_alpha.providers.api.models.ProviderRecordRef",
-        "LiuXin_alpha.providers.opds.ProviderRecordRef"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.models.ProviderRecordRef",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/models.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/models.py",
-      "name": "RecordRelation",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__post_init__"
-      ],
-      "attributes": [
-        "predicate",
-        "target"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.providers.api.RecordRelation",
-        "LiuXin_alpha.providers.api.models.RecordRelation"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.models.RecordRelation",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/models.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/models.py",
-      "name": "SourceRecord",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__post_init__"
-      ],
-      "attributes": [
-        "claims",
-        "identifiers",
-        "ref",
-        "relations",
-        "revision",
-        "source_uri"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.metadata.providers.files.SourceRecord",
-        "LiuXin_alpha.providers.api.SourceRecord",
-        "LiuXin_alpha.providers.api.models.SourceRecord",
-        "LiuXin_alpha.providers.opds.SourceRecord"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.models.SourceRecord",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/models.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/provider_api.py",
+      "source": "src/LiuXin_alpha_plugins/providers/base.py",
       "name": "BaseProvider",
       "variants": 1,
       "bases": [],
@@ -55714,7 +56411,7 @@
         "LiuXin_alpha.providers.api.provider_api.BaseProvider",
         "LiuXin_alpha.providers.opds.BaseProvider"
       ],
-      "id": "LiuXin_alpha_plugins.providers.api.provider_api.BaseProvider",
+      "id": "LiuXin_alpha_plugins.providers.base.BaseProvider",
       "family": "Record and asset providers",
       "role": "extension-base",
       "status": "extracted",
@@ -55723,158 +56420,7 @@
       "sdk_targets": [],
       "evidence": [
         "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/provider_api.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/provider_api.py",
-      "name": "ProviderAPI",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "assets",
-        "description",
-        "enumerate_records",
-        "get_record",
-        "lookup",
-        "search"
-      ],
-      "attributes": [],
-      "host_aliases": [
-        "LiuXin_alpha.core.factory.ProviderAPI",
-        "LiuXin_alpha.core.runtime.ProviderAPI",
-        "LiuXin_alpha.plugins.provider_builtins.ProviderAPI",
-        "LiuXin_alpha.plugins.provider_host.ProviderAPI",
-        "LiuXin_alpha.plugins.provider_sources.ProviderAPI",
-        "LiuXin_alpha.providers.api.ProviderAPI",
-        "LiuXin_alpha.providers.api.provider_api.ProviderAPI"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.provider_api.ProviderAPI",
-      "family": "Record and asset providers",
-      "role": "extension-base",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/provider_api.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/provider_api.py",
-      "name": "ProviderBrowseAPI",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "browse"
-      ],
-      "attributes": [],
-      "host_aliases": [
-        "LiuXin_alpha.providers.api.ProviderBrowseAPI",
-        "LiuXin_alpha.providers.api.provider_api.ProviderBrowseAPI"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.provider_api.ProviderBrowseAPI",
-      "family": "Record and asset providers",
-      "role": "extension-base",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/provider_api.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/streams.py",
-      "name": "AssetProviderAPI",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "open_asset"
-      ],
-      "attributes": [],
-      "host_aliases": [
-        "LiuXin_alpha.providers.api.AssetProviderAPI",
-        "LiuXin_alpha.providers.api.streams.AssetProviderAPI"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.streams.AssetProviderAPI",
-      "family": "Record and asset providers",
-      "role": "extension-base",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/streams.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/streams.py",
-      "name": "ProviderAssetStream",
-      "variants": 1,
-      "bases": [],
-      "methods": [],
-      "attributes": [
-        "asset",
-        "reader"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.metadata.providers.files.ProviderAssetStream",
-        "LiuXin_alpha.providers.api.ProviderAssetStream",
-        "LiuXin_alpha.providers.api.streams.ProviderAssetStream",
-        "LiuXin_alpha.providers.opds.ProviderAssetStream"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.streams.ProviderAssetStream",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/streams.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/api/streams.py",
-      "name": "ProviderByteReader",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [
-        "read"
-      ],
-      "attributes": [],
-      "host_aliases": [
-        "LiuXin_alpha.providers.api.ProviderByteReader",
-        "LiuXin_alpha.providers.api.streams.ProviderByteReader"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.api.streams.ProviderByteReader",
-      "family": "Record and asset providers",
-      "role": "support-contract",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/api/streams.py"
+        "sdk:src/LiuXin_alpha_plugins/providers/base.py"
       ]
     },
     {
@@ -56062,39 +56608,6 @@
     },
     {
       "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/providers/plugin.py",
-      "name": "ProviderPlugin",
-      "variants": 1,
-      "bases": [],
-      "methods": [
-        "__post_init__"
-      ],
-      "attributes": [
-        "api_version",
-        "context_factory",
-        "context_refresh",
-        "factory",
-        "name",
-        "refresh"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.plugins.provider_builtins.ProviderPlugin",
-        "LiuXin_alpha.plugins.provider_host.ProviderPlugin"
-      ],
-      "id": "LiuXin_alpha_plugins.providers.plugin.ProviderPlugin",
-      "family": "Record and asset providers",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/providers/plugin.py"
-      ]
-    },
-    {
-      "repository": "sdk",
       "source": "src/LiuXin_alpha_plugins/providers/registry.py",
       "name": "ProviderRegistry",
       "variants": 1,
@@ -56245,34 +56758,6 @@
         "LiuXin_alpha.plugins.registry.extensions.ExtensionBinding"
       ],
       "id": "LiuXin_alpha_plugins.registry.extensions.ExtensionBinding",
-      "family": "Passive registration",
-      "role": "support-value",
-      "status": "extracted",
-      "reason": "Canonical SDK definition with explicit application imports/re-exports. This is supporting data, an error or a helper, not another plugin base.",
-      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
-      "sdk_targets": [],
-      "evidence": [
-        "sdk:docs/api.md",
-        "sdk:src/LiuXin_alpha_plugins/registry/extensions.py"
-      ]
-    },
-    {
-      "repository": "sdk",
-      "source": "src/LiuXin_alpha_plugins/registry/extensions.py",
-      "name": "ExtensionPoint",
-      "variants": 1,
-      "bases": [],
-      "methods": [],
-      "attributes": [
-        "contract",
-        "id"
-      ],
-      "host_aliases": [
-        "LiuXin_alpha.manual.catalog.ExtensionPoint",
-        "LiuXin_alpha.plugins.registry.extensions.ExtensionPoint",
-        "LiuXin_alpha.surfaces.cli.extensions.ExtensionPoint"
-      ],
-      "id": "LiuXin_alpha_plugins.registry.extensions.ExtensionPoint",
       "family": "Passive registration",
       "role": "support-value",
       "status": "extracted",
@@ -56583,6 +57068,454 @@
       "evidence": [
         "sdk:docs/stability.md",
         "sdk:src/LiuXin_alpha_plugins/stability.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/storage/driver_bases.py",
+      "name": "ReadableStorageDriverBase",
+      "variants": 1,
+      "bases": [
+        "ReadableStorageDriverAPI[DriverObjectAddressT]",
+        "Generic[DriverObjectAddressT]",
+        "abc.ABC"
+      ],
+      "methods": [
+        "compute_digest",
+        "exists",
+        "file_size",
+        "get",
+        "read_bytes",
+        "require_object_info",
+        "try_compute_digest",
+        "try_file_size",
+        "try_get",
+        "try_read_bytes",
+        "try_stat"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "_summary": "Implement the derived read operations over a driver's primitive object reads.",
+      "_line": 217,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.storage.drivers.readable_api.ReadableStorageDriverAPI",
+        "typing.Generic",
+        "LiuXin_alpha_plugins.storage.driver_bases.abc.ABC"
+      ],
+      "id": "LiuXin_alpha_plugins.storage.driver_bases.ReadableStorageDriverBase",
+      "family": "Storage drivers",
+      "role": "extension-base",
+      "status": "sdk-native",
+      "reason": "Shared implementation split from the pure ReadableStorageDriverAPI contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/storage/driver_bases.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/storage/driver_bases.py",
+      "name": "StorageDriverBase",
+      "variants": 1,
+      "bases": [
+        "StorageDriverConvenienceBase[DriverObjectAddressT]",
+        "StorageDriverObjectAddressBase[DriverObjectAddressT]",
+        "StorageDriverLifecycleBase",
+        "ReadableStorageDriverBase[DriverObjectAddressT]",
+        "StorageDriverAPI[DriverObjectAddressT]",
+        "Generic[DriverObjectAddressT]",
+        "abc.ABC"
+      ],
+      "methods": [
+        "__enter__",
+        "__exit__"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.storage.drivers.filesystem.StorageDriverBase",
+        "LiuXin_alpha.storage.drivers.ftp.StorageDriverBase",
+        "LiuXin_alpha.storage.drivers.http.StorageDriverBase",
+        "LiuXin_alpha.storage.drivers.iso.StorageDriverBase",
+        "LiuXin_alpha.storage.drivers.memory.StorageDriverBase",
+        "LiuXin_alpha.storage.drivers.rar.StorageDriverBase",
+        "LiuXin_alpha.storage.drivers.rclone.StorageDriverBase",
+        "LiuXin_alpha.storage.drivers.s3.StorageDriverBase",
+        "LiuXin_alpha.storage.drivers.sevenzip.StorageDriverBase",
+        "LiuXin_alpha.storage.drivers.sqlite.StorageDriverBase",
+        "LiuXin_alpha.storage.drivers.squashfs.StorageDriverBase",
+        "LiuXin_alpha.storage.drivers.tar.StorageDriverBase",
+        "LiuXin_alpha.storage.drivers.zip.StorageDriverBase"
+      ],
+      "_summary": "Compose the storage driver API with every default implementation.",
+      "_line": 1203,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.storage.driver_bases.StorageDriverConvenienceBase",
+        "LiuXin_alpha_plugins.storage.driver_bases.StorageDriverObjectAddressBase",
+        "LiuXin_alpha_plugins.storage.driver_bases.StorageDriverLifecycleBase",
+        "LiuXin_alpha_plugins.storage.driver_bases.ReadableStorageDriverBase",
+        "LiuXin_alpha_plugins.api.storage.drivers.StorageDriverAPI",
+        "typing.Generic",
+        "LiuXin_alpha_plugins.storage.driver_bases.abc.ABC"
+      ],
+      "id": "LiuXin_alpha_plugins.storage.driver_bases.StorageDriverBase",
+      "family": "Storage drivers",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Shared implementation split from the pure StorageDriverAPI contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/storage/driver_bases.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/storage/driver_bases.py",
+      "name": "StorageDriverConvenienceBase",
+      "variants": 1,
+      "bases": [
+        "StorageDriverConvenienceAPI[DriverObjectAddressT]",
+        "Generic[DriverObjectAddressT]",
+        "abc.ABC"
+      ],
+      "methods": [
+        "delete_file",
+        "file_exists",
+        "get_file",
+        "open_file",
+        "read_file",
+        "stat_file",
+        "store",
+        "store_bytes",
+        "store_file",
+        "store_stream"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.storage.api.store_driver_api.StorageDriverConvenienceBase",
+        "LiuXin_alpha.storage.api.store_driver_api.convenience_api.StorageDriverConvenienceBase"
+      ],
+      "id": "LiuXin_alpha_plugins.storage.driver_bases.StorageDriverConvenienceBase",
+      "family": "Storage drivers",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/storage/driver_bases.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/storage/driver_bases.py",
+      "name": "StorageDriverLifecycleBase",
+      "variants": 1,
+      "bases": [
+        "StorageDriverLifecycleAPI",
+        "abc.ABC"
+      ],
+      "methods": [
+        "available",
+        "close",
+        "writable"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "_summary": "Derive availability and writability from status, and make close a no-op.",
+      "_line": 549,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.storage.drivers.lifecycle_api.StorageDriverLifecycleAPI",
+        "LiuXin_alpha_plugins.storage.driver_bases.abc.ABC"
+      ],
+      "id": "LiuXin_alpha_plugins.storage.driver_bases.StorageDriverLifecycleBase",
+      "family": "Storage drivers",
+      "role": "extension-base",
+      "status": "sdk-native",
+      "reason": "Shared implementation split from the pure StorageDriverLifecycleAPI contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/storage/driver_bases.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/storage/driver_bases.py",
+      "name": "StorageDriverObjectAddressBase",
+      "variants": 1,
+      "bases": [
+        "StorageDriverObjectAddressAPI[DriverObjectAddressT]",
+        "Generic[DriverObjectAddressT]",
+        "abc.ABC"
+      ],
+      "methods": [
+        "check_object_address",
+        "driver_kind",
+        "object_address_from_uri",
+        "object_uri",
+        "require_canonical_object_address",
+        "suggest_endpoint_name"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.storage.api.StorageDriverObjectAddressBase",
+        "LiuXin_alpha.storage.api.store_driver_api.StorageDriverObjectAddressBase",
+        "LiuXin_alpha.storage.api.store_driver_api.object_address_api.StorageDriverObjectAddressBase"
+      ],
+      "id": "LiuXin_alpha_plugins.storage.driver_bases.StorageDriverObjectAddressBase",
+      "family": "Storage drivers",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/storage/driver_bases.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/storage/store_bases.py",
+      "name": "StoreBase",
+      "variants": 1,
+      "bases": [
+        "StoreConvenienceBase",
+        "StoreIdentityBase",
+        "StoreLifecycleBase",
+        "StoreFileBase",
+        "StoreAPI",
+        "abc.ABC"
+      ],
+      "methods": [
+        "__enter__",
+        "__exit__"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.storage.api.store_api.driver_backed_api.StoreBase",
+        "LiuXin_alpha.storage.stores.encrypted.StoreBase"
+      ],
+      "_summary": "Compose the Store API with every default implementation.",
+      "_line": 1374,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.storage.store_bases.StoreConvenienceBase",
+        "LiuXin_alpha_plugins.storage.store_bases.StoreIdentityBase",
+        "LiuXin_alpha_plugins.storage.store_bases.StoreLifecycleBase",
+        "LiuXin_alpha_plugins.storage.store_bases.StoreFileBase",
+        "LiuXin_alpha_plugins.api.storage.stores.facade_api.StoreAPI",
+        "LiuXin_alpha_plugins.storage.store_bases.abc.ABC"
+      ],
+      "id": "LiuXin_alpha_plugins.storage.store_bases.StoreBase",
+      "family": "Storage Stores",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Shared implementation split from the pure StoreAPI contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/storage/store_bases.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/storage/store_bases.py",
+      "name": "StoreConvenienceBase",
+      "variants": 1,
+      "bases": [
+        "StoreConvenienceAPI",
+        "abc.ABC"
+      ],
+      "methods": [
+        "delete_file",
+        "file_exists",
+        "get_file",
+        "open_file",
+        "read_file",
+        "stat_file",
+        "store",
+        "store_bytes",
+        "store_file",
+        "store_stream"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.storage.api.store_api.StoreConvenienceBase",
+        "LiuXin_alpha.storage.api.store_api.convenience_api.StoreConvenienceBase"
+      ],
+      "id": "LiuXin_alpha_plugins.storage.store_bases.StoreConvenienceBase",
+      "family": "Storage Stores",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/storage/store_bases.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/storage/store_bases.py",
+      "name": "StoreFileBase",
+      "variants": 1,
+      "bases": [
+        "StoreFileAPI",
+        "abc.ABC"
+      ],
+      "methods": [
+        "compute_digest",
+        "copy",
+        "exists",
+        "file_size",
+        "get",
+        "inventory_page",
+        "iter_file_infos",
+        "iter_inventory_entries",
+        "move",
+        "put",
+        "read_bytes",
+        "try_compute_digest",
+        "try_file_size",
+        "try_get",
+        "try_read_bytes",
+        "try_stat",
+        "write_bytes"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.storage.api.store_api.StoreFileBase",
+        "LiuXin_alpha.storage.api.store_api.file_api.StoreFileBase"
+      ],
+      "id": "LiuXin_alpha_plugins.storage.store_bases.StoreFileBase",
+      "family": "Storage Stores",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Canonical SDK definition with explicit application imports/re-exports.",
+      "next_action": "Keep the canonical SDK owner; retain existing compatibility and boundary checks.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/storage/store_bases.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/storage/store_bases.py",
+      "name": "StoreIdentityBase",
+      "variants": 1,
+      "bases": [
+        "StoreIdentityAPI",
+        "abc.ABC"
+      ],
+      "methods": [
+        "allocate_location",
+        "locate",
+        "location_from_uri",
+        "location_uri",
+        "owns_location",
+        "require_location",
+        "store_ref"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "_summary": "Implement Store identity and location helpers over the configuration and owner checks.",
+      "_line": 1177,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.storage.stores.identity_api.StoreIdentityAPI",
+        "LiuXin_alpha_plugins.storage.store_bases.abc.ABC"
+      ],
+      "id": "LiuXin_alpha_plugins.storage.store_bases.StoreIdentityBase",
+      "family": "Storage Stores",
+      "role": "extension-base",
+      "status": "sdk-native",
+      "reason": "Shared implementation split from the pure StoreIdentityAPI contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/storage/store_bases.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/storage/store_bases.py",
+      "name": "StoreLifecycleBase",
+      "variants": 1,
+      "bases": [
+        "StoreLifecycleAPI",
+        "abc.ABC"
+      ],
+      "methods": [
+        "available",
+        "writable"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "_summary": "Derive availability and writability from the Store's status.",
+      "_line": 1337,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.storage.stores.lifecycle_api.StoreLifecycleAPI",
+        "LiuXin_alpha_plugins.storage.store_bases.abc.ABC"
+      ],
+      "id": "LiuXin_alpha_plugins.storage.store_bases.StoreLifecycleBase",
+      "family": "Storage Stores",
+      "role": "extension-base",
+      "status": "sdk-native",
+      "reason": "Shared implementation split from the pure StoreLifecycleAPI contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/storage/store_bases.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/terminal.py",
+      "name": "TerminalLifecyclePluginBase",
+      "variants": 1,
+      "bases": [
+        "TerminalLifecyclePluginAPI[BrowserT]",
+        "abc.ABC"
+      ],
+      "methods": [
+        "on_shutdown",
+        "on_startup"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "_summary": "Implement both terminal lifecycle hooks as no-ops; override the ones you need.",
+      "_line": 14,
+      "_abstract": false,
+      "_parents": [
+        "LiuXin_alpha_plugins.api.terminal.lifecycle.TerminalLifecyclePluginAPI",
+        "LiuXin_alpha_plugins.terminal.abc.ABC"
+      ],
+      "id": "LiuXin_alpha_plugins.terminal.TerminalLifecyclePluginBase",
+      "family": "Terminal extensions",
+      "role": "extension-base",
+      "status": "sdk-native",
+      "reason": "Shared implementation split from the pure TerminalLifecyclePluginAPI contract into the SDK domain layer; authors subclass it instead of the API class.",
+      "next_action": "Keep in the SDK domain module; host implementations subclass it and the api package stays behaviour-free.",
+      "sdk_targets": [],
+      "evidence": [
+        "sdk:docs/api.md",
+        "sdk:src/LiuXin_alpha_plugins/terminal.py"
       ]
     }
   ]
