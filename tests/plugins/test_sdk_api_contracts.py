@@ -17,7 +17,12 @@ CONTRACTS = [
     (
         "LiuXin_alpha.storage.api.store_driver_api.convenience_api",
         "LiuXin_alpha_plugins.api.storage.drivers.convenience_api",
-        ["StorageDriverConvenienceAPI", "StorageDriverConvenienceBase"],
+        ["StorageDriverConvenienceAPI"],
+    ),
+    (
+        "LiuXin_alpha.storage.api.store_driver_api.convenience_api",
+        "LiuXin_alpha_plugins.storage.driver_bases",
+        ["StorageDriverConvenienceBase"],
     ),
     (
         "LiuXin_alpha.storage.api.store_driver_api.lifecycle_api",
@@ -43,11 +48,12 @@ CONTRACTS = [
     (
         "LiuXin_alpha.storage.api.store_driver_api.object_address_api",
         "LiuXin_alpha_plugins.api.storage.drivers.object_address_api",
-        [
-            "StorageDriverObjectAddressAPI",
-            "StorageDriverObjectAddressBase",
-            "StorageDriverObjectAddressContract",
-        ],
+        ["StorageDriverObjectAddressAPI"],
+    ),
+    (
+        "LiuXin_alpha.storage.api.store_driver_api.object_address_api",
+        "LiuXin_alpha_plugins.storage.driver_bases",
+        ["StorageDriverObjectAddressBase"],
     ),
     (
         "LiuXin_alpha.storage.api.store_driver_api.optional_api",
@@ -76,7 +82,12 @@ CONTRACTS = [
     (
         "LiuXin_alpha.storage.api.store_api.convenience_api",
         "LiuXin_alpha_plugins.api.storage.stores.convenience_api",
-        ["StoreConvenienceAPI", "StoreConvenienceBase"],
+        ["StoreConvenienceAPI"],
+    ),
+    (
+        "LiuXin_alpha.storage.api.store_api.convenience_api",
+        "LiuXin_alpha_plugins.storage.store_bases",
+        ["StoreConvenienceBase"],
     ),
     (
         "LiuXin_alpha.storage.api.store_api.facade_api",
@@ -93,9 +104,13 @@ CONTRACTS = [
             "NativeMoveStoreAPI",
             "StoreCoreAPI",
             "StoreFileAPI",
-            "StoreFileBase",
             "WriteSessionAPI",
         ],
+    ),
+    (
+        "LiuXin_alpha.storage.api.store_api.file_api",
+        "LiuXin_alpha_plugins.storage.store_bases",
+        ["StoreFileBase"],
     ),
     (
         "LiuXin_alpha.storage.api.store_api.identity_api",
@@ -179,8 +194,12 @@ CONTRACTS = [
             "StorageHintMetadataSource",
             "StorageHintProvider",
             "WorkStorageHints",
-            "derive_storage_hints",
         ],
+    ),
+    (
+        "LiuXin_alpha.storage.api.placement_hints_api",
+        "LiuXin_alpha_plugins.storage.placement_hints",
+        ["derive_storage_hints"],
     ),
     (
         "LiuXin_alpha.storage.utils.streams",
@@ -356,7 +375,12 @@ CONTRACTS = [
     (
         "LiuXin_alpha.databases.db_types.repair_types",
         "LiuXin_alpha_plugins.api.database.repair_types",
-        ["PhysicalReference", "repair_json_scalar"],
+        ["PhysicalReference"],
+    ),
+    (
+        "LiuXin_alpha.databases.db_types.repair_types",
+        "LiuXin_alpha_plugins.databases.repair",
+        ["repair_json_scalar"],
     ),
     (
         "LiuXin_alpha.databases.db_types.column_types",
@@ -378,8 +402,12 @@ CONTRACTS = [
             "StorageLinkSpec",
             "StorageSchemaSpec",
             "StorageTableSpec",
-            "build_row_dataclass_for_table",
         ],
+    ),
+    (
+        "LiuXin_alpha.databases.schema_specs",
+        "LiuXin_alpha_plugins.databases.schema",
+        ["build_row_dataclass_for_table"],
     ),
     (
         "LiuXin_alpha.file_formats.providers.base",
@@ -390,6 +418,12 @@ CONTRACTS = [
             "ProviderAvailability",
             "ProviderContext",
             "ProviderDefinitionError",
+        ],
+    ),
+    (
+        "LiuXin_alpha.file_formats.providers.base",
+        "LiuXin_alpha_plugins.formats.base",
+        [
             "_UNSET",
             "declared",
             "declared_formats",
@@ -417,10 +451,12 @@ CONTRACTS = [
             "WEMIMetadataReader",
             "WEMIMetadataWriter",
             "WEMI_LEVELS",
-            "frozen_fields",
-            "frozen_json",
-            "thawed_json",
         ],
+    ),
+    (
+        "LiuXin_alpha.file_formats.providers.metadata",
+        "LiuXin_alpha_plugins.formats.metadata",
+        ["frozen_fields", "frozen_json", "thawed_json"],
     ),
     (
         "LiuXin_alpha.file_formats.providers.conversion",
@@ -436,39 +472,54 @@ CONTRACTS = [
             "OEBImporter",
             "OEBTransform",
             "Transform",
-            "declared_conversions",
-            "declared_provider_ids",
         ],
+    ),
+    (
+        "LiuXin_alpha.file_formats.providers.conversion",
+        "LiuXin_alpha_plugins.formats.conversion",
+        ["declared_conversions", "declared_provider_ids"],
     ),
     (
         "LiuXin_alpha.file_formats.providers.stages",
         "LiuXin_alpha_plugins.api.formats.stages",
-        ["HTMLStage", "OEBStage", "stage_position"],
+        ["HTMLStage", "OEBStage"],
+    ),
+    (
+        "LiuXin_alpha.file_formats.providers.stages",
+        "LiuXin_alpha_plugins.formats.stages",
+        ["stage_position"],
     ),
     (
         "LiuXin_alpha.file_formats.conversion.edges",
         "LiuXin_alpha_plugins.api.formats.edges",
+        ["ConversionEdge", "ConversionEdgeKind"],
+    ),
+    (
+        "LiuXin_alpha.file_formats.conversion.edges",
+        "LiuXin_alpha_plugins.formats.edges",
         [
-            "ConversionEdge",
-            "ConversionEdgeKind",
             "ConversionEdgeRegistry",
             "build_legacy_oeb_edges",
             "direct_edge",
             "external_tool_edge",
             "legacy_oeb_edge",
-            "normalize_format_name",
             "plugin_name",
         ],
     ),
     (
+        "LiuXin_alpha.file_formats.conversion.edges",
+        "LiuXin_alpha_plugins.formats.base",
+        ["normalize_format_name"],
+    ),
+    (
         "LiuXin_alpha.file_formats.conversion.report",
         "LiuXin_alpha_plugins.api.formats.report",
-        [
-            "ConversionLossEvent",
-            "ConversionLossSample",
-            "ConversionReport",
-            "ensure_conversion_report",
-        ],
+        ["ConversionLossEvent", "ConversionLossSample", "ConversionReport"],
+    ),
+    (
+        "LiuXin_alpha.file_formats.conversion.report",
+        "LiuXin_alpha_plugins.formats.report",
+        ["ensure_conversion_report"],
     ),
     (
         "LiuXin_alpha.file_formats.html.book",
@@ -480,10 +531,12 @@ CONTRACTS = [
             "HTMLBookStructureError",
             "HTMLPage",
             "HTMLTocEntry",
-            "checked_member_path",
-            "has_visible_character",
-            "member_path",
         ],
+    ),
+    (
+        "LiuXin_alpha.file_formats.html.book",
+        "LiuXin_alpha_plugins.formats.html",
+        ["checked_member_path", "has_visible_character", "member_path"],
     ),
     (
         "LiuXin_alpha.databases.maintenance.events",
@@ -502,11 +555,15 @@ CONTRACTS = [
         "LiuXin_alpha.databases.maintenance.plugins",
         "LiuXin_alpha_plugins.api.maintenance.plugins",
         [
-            "MaintenancePluginBase",
             "MaintenancePluginContext",
             "MaintenancePluginResult",
             "MaintenancePluginUpgrade",
         ],
+    ),
+    (
+        "LiuXin_alpha.databases.maintenance.plugins",
+        "LiuXin_alpha_plugins.maintenance",
+        ["MaintenancePluginBase"],
     ),
     (
         "LiuXin_alpha.databases.db_types.maintenance_types",
@@ -578,7 +635,12 @@ CONTRACTS = [
     (
         "LiuXin_alpha.databases.column_metadata",
         "LiuXin_alpha_plugins.api.database.columns",
-        ["ColumnMetadata", "freeze_column_options"],
+        ["ColumnMetadata"],
+    ),
+    (
+        "LiuXin_alpha.databases.column_metadata",
+        "LiuXin_alpha_plugins.databases.columns",
+        ["freeze_column_options"],
     ),
     (
         "LiuXin_alpha.errors",
@@ -625,3 +687,31 @@ def test_extracted_api_objects_have_one_owner(old_path, new_path, names):
     new = importlib.import_module(new_path)
     for name in names:
         assert getattr(old, name) is getattr(new, name), (old_path, name)
+
+
+@pytest.mark.parametrize(
+    "host_path",
+    [
+        "LiuXin_alpha.storage.api",
+        "LiuXin_alpha.storage.api.store_driver_api",
+        "LiuXin_alpha.storage.api.store_driver_api.object_address_api",
+    ],
+)
+def test_object_address_contract_alias_names_the_sdk_api(host_path):
+    """
+    Keep the host's legacy contract name bound to the SDK's pure object-address API.
+
+    Example:
+        Run the alias regression::
+
+            python -m pytest -q tests/plugins/test_sdk_api_contracts.py
+
+
+    :param host_path: Host module that re-exports the legacy name.
+    """
+    from LiuXin_alpha_plugins.api.storage.drivers.object_address_api import (
+        StorageDriverObjectAddressAPI,
+    )
+
+    module = importlib.import_module(host_path)
+    assert module.StorageDriverObjectAddressContract is StorageDriverObjectAddressAPI

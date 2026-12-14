@@ -16,10 +16,11 @@ import json
 
 from typing import Any
 
-from LiuXin_alpha.jobs.api import JobDefinition, JobHandlerAPI, JobHandlerRegistry, JobProgressUpdate, JobRepository, JobWorker
+from LiuXin_alpha.jobs.api import JobDefinition, JobHandlerRegistry, JobProgressUpdate, JobRepository, JobWorker
+from LiuXin_alpha_plugins.jobs import JobHandlerBase
 
 
-class _FakeHandler(JobHandlerAPI):
+class _FakeHandler(JobHandlerBase):
     """
     Provide the fakehandler contract for validated ebook processing.
 
@@ -69,7 +70,7 @@ class _FakeHandler(JobHandlerAPI):
         return {"echo": loaded["value"]}
 
 
-class _CancellableHandler(JobHandlerAPI):
+class _CancellableHandler(JobHandlerBase):
     """
     Provide the cancellablehandler contract for validated ebook processing.
 
