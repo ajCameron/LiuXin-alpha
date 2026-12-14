@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-
 import io
 import json
 import os
@@ -12,8 +11,8 @@ import sys
 import textwrap
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
-from threading import Event
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 
 import pytest
@@ -26,6 +25,7 @@ from LiuXin_alpha.plugins.file_types import (
     MetadataReaderPlugin,
     MetadataWriterPlugin,
 )
+from tests.support.plugin_runtime import isolated_plugin_runtime
 
 
 @pytest.fixture
@@ -39,13 +39,8 @@ def isolated_runtime(monkeypatch: pytest.MonkeyPatch):
     }
     for module in (configuration, plugin_runtime, plugin_defaults):
         monkeypatch.setattr(module, "config", settings)
-    previous = plugin_runtime._initialized_plugins
-    plugin_runtime.reset_plugins()
-    yield settings
-    if previous is None:
-        plugin_runtime.reset_plugins()
-    else:
-        plugin_runtime.bind_plugins(previous)
+    with isolated_plugin_runtime():
+        yield settings
 
 
 def test_standalone_html_conversion_avoids_application_composition(
@@ -229,7 +224,12 @@ def test_metadata_flag_tasks_restore_after_cancellation():
 
 
 def test_shared_writer_serializes_and_restores_operation_flags(isolated_runtime):
-    entered, release, second_attempted, second_entered = Event(), Event(), Event(), Event()
+    entered, release, second_attempted, second_entered = (
+        Event(),
+        Event(),
+        Event(),
+        Event(),
+    )
     writes = []
 
     class Writer(MetadataWriterPlugin):
@@ -249,11 +249,15 @@ def test_shared_writer_serializes_and_restores_operation_flags(isolated_runtime)
 
     def first():
         with plugin_runtime.apply_null_metadata, plugin_runtime.force_identifiers:
-            plugin_runtime.set_file_type_metadata(io.BytesIO(), SimpleNamespace(title="first"), "example")
+            plugin_runtime.set_file_type_metadata(
+                io.BytesIO(), SimpleNamespace(title="first"), "example"
+            )
 
     def second():
         second_attempted.set()
-        plugin_runtime.set_file_type_metadata(io.BytesIO(), SimpleNamespace(title="second"), "example")
+        plugin_runtime.set_file_type_metadata(
+            io.BytesIO(), SimpleNamespace(title="second"), "example"
+        )
 
     with ThreadPoolExecutor(max_workers=2) as executor:
         one = executor.submit(first)
@@ -282,7 +286,9 @@ def test_writer_interrupt_propagates_and_restores_state(isolated_runtime):
     writer = Interrupted(None)
     plugin_runtime.bind_plugins([writer])
     with pytest.raises(KeyboardInterrupt), plugin_runtime.apply_null_metadata:
-        plugin_runtime.set_file_type_metadata(io.BytesIO(), SimpleNamespace(title="test"), "example")
+        plugin_runtime.set_file_type_metadata(
+            io.BytesIO(), SimpleNamespace(title="test"), "example"
+        )
     assert writer.apply_null is False
 
 

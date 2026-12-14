@@ -10,6 +10,7 @@ from LiuXin_alpha.core.factory import create_core
 from LiuXin_alpha.file_formats import plugin_defaults, plugin_runtime
 from LiuXin_alpha.plugins import application, configuration
 from LiuXin_alpha.plugins.management.service import PluginManager
+from tests.support.plugin_runtime import isolated_plugin_runtime
 
 
 @pytest.fixture
@@ -32,17 +33,15 @@ def host(tmp_path, monkeypatch):
         monkeypatch.setattr(application, name, value)
     monkeypatch.setattr(configuration, "configuration_directory", lambda: str(tmp_path))
     monkeypatch.setattr(application, "plugin_dir", str(tmp_path / "plugins"))
-    previous = plugin_runtime._initialized_plugins
-    plugin_runtime.reset_plugins()
-    with create_core(
-        library=SimpleNamespace(database=object()),
-        preferences={},
-        plugin_manager=PluginManager(tmp_path),
-    ) as core:
+    with (
+        isolated_plugin_runtime(),
+        create_core(
+            library=SimpleNamespace(database=object()),
+            preferences={},
+            plugin_manager=PluginManager(tmp_path),
+        ) as core,
+    ):
         yield core
-    plugin_runtime.reset_plugins()
-    if previous is not None:
-        plugin_runtime.bind_plugins(previous)
 
 
 def test_real_source_adopts_legacy_settings_and_updates_through_core(

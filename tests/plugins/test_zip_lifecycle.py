@@ -9,6 +9,7 @@ import pytest
 from LiuXin_alpha.file_formats import plugin_defaults, plugin_runtime
 from LiuXin_alpha.plugins import application, configuration, installation
 from LiuXin_alpha.plugins.zipplugin import loader
+from tests.support.plugin_runtime import isolated_plugin_runtime
 
 
 def make_zip(path: Path, version: int, *, broken: bool = False) -> None:
@@ -45,20 +46,20 @@ def zip_host(monkeypatch, tmp_path):
     monkeypatch.setattr(application, "_initializing", False)
     monkeypatch.setattr(application, "_stopped", False)
     monkeypatch.setattr(application, "_preferences_factory", None)
-    previous = plugin_runtime._initialized_plugins
-    plugin_runtime.reset_plugins()
-    for field in ("loaded_plugins", "_archive_signatures", "_classes", "_generations"):
-        monkeypatch.setattr(loader, field, {})
-    yield settings
-    for name in tuple(sys.modules):
-        if name == "calibre_plugins.liuxin_upgrade_test" or name.startswith(
-            "calibre_plugins.liuxin_upgrade_test."
+    with isolated_plugin_runtime():
+        for field in (
+            "loaded_plugins",
+            "_archive_signatures",
+            "_classes",
+            "_generations",
         ):
-            del sys.modules[name]
-    if previous is None:
-        plugin_runtime.reset_plugins()
-    else:
-        plugin_runtime.bind_plugins(previous)
+            monkeypatch.setattr(loader, field, {})
+        yield settings
+        for name in tuple(sys.modules):
+            if name == "calibre_plugins.liuxin_upgrade_test" or name.startswith(
+                "calibre_plugins.liuxin_upgrade_test."
+            ):
+                del sys.modules[name]
 
 
 def test_reload_replaces_helpers_and_rejects_old_generation(zip_host, tmp_path):

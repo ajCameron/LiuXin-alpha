@@ -16,6 +16,7 @@ from LiuXin_alpha.file_formats import plugin_defaults, plugin_runtime
 from LiuXin_alpha.file_formats.conversion.plugin import InputFormatPlugin
 from LiuXin_alpha.plugins import application, configuration
 from LiuXin_alpha.plugins.zipplugin import loader
+from tests.support.plugin_runtime import isolated_plugin_runtime
 
 
 @pytest.fixture
@@ -34,13 +35,8 @@ def registry(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     monkeypatch.setattr(application, "_initialized_plugins", None)
     monkeypatch.setattr(application, "_initializing", False)
     monkeypatch.setattr(application, "_stopped", False)
-    previous = plugin_runtime._initialized_plugins
-    plugin_runtime.reset_plugins()
-    yield settings
-    if previous is None:
-        plugin_runtime.reset_plugins()
-    else:
-        plugin_runtime.bind_plugins(previous)
+    with isolated_plugin_runtime():
+        yield settings
 
 
 @pytest.mark.parametrize("module", ("application", "contracts", "builtins"))

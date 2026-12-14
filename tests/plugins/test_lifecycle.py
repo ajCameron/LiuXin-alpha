@@ -9,6 +9,7 @@ from zipfile import ZipFile
 import pytest
 
 from LiuXin_alpha.plugins.base import Plugin
+from tests.support.plugin_runtime import isolated_plugin_runtime
 
 
 def test_operation_restores_nested_and_failed_call_state():
@@ -126,8 +127,7 @@ def test_borrowed_dispatch_does_not_own_instance_cleanup():
             shutdowns.append(self)
 
     plugin = Borrowed(None)
-    previous = plugin_runtime._initialized_plugins
-    try:
+    with isolated_plugin_runtime():
         plugin_runtime.bind_plugins([plugin])
         plugin_runtime.reset_plugins()
         assert shutdowns == []
@@ -135,6 +135,3 @@ def test_borrowed_dispatch_does_not_own_instance_cleanup():
             pass
         plugin.retire()
         assert shutdowns == [plugin]
-    finally:
-        if previous is not None:
-            plugin_runtime.bind_plugins(previous)
