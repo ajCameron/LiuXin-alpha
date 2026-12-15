@@ -1,0 +1,210 @@
+name: Release LiuXin-alpha
+
+# TestPyPI is the default target. Production PyPI runs only when a maintainer
+# dispatches with target=pypi, and then only after the same files have passed
+# on TestPyPI and the pypi environment has been approved. The host is never
+# published to an index that lacks the plugin SDK release it depends on.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Furthest index to publish to
+        type: choice
+        options:
+          - testpypi
+          - pypi
+        default: testpypi
+
+permissions:
+  contents: read
+
+concurrency:
+  group: host-release
+  cancel-in-progress: false
+
+jobs:
+  identity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m pip install 'packaging>=24,<27'
+      - name: Check the tag, version and target
+        run: python scripts/release_checks.py guard --target "$RELEASE_TARGET"
+        env:
+          RELEASE_TARGET: ${{ inputs.target }}
+      - name: Require the plugin SDK on the target index first
+        run: python scripts/release_checks.py dependencies --index "$RELEASE_TARGET" --output sdk-wheels
+        env:
+          RELEASE_TARGET: ${{ inputs.target }}
+
+  validate:
+    needs: identity
+    uses: ./.github/workflows/tests-on-push.yml
+
+  build:
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m pip install 'build>=1.2,<2' 'twine>=6,<7' 'packaging>=24,<27'
+      - name: Build the sdist, and the wheel from it
+        run: python -m build --outdir release/dist
+      - run: python -m twine check --strict release/dist/*
+      - name: Check the distributions and record their hashes
+        run: python scripts/release_checks.py artifacts --dist release/dist --evidence release
+      - name: Fetch the published plugin SDK from the target index
+        run: python scripts/release_checks.py dependencies --index "$RELEASE_TARGET" --output sdk-wheels
+        env:
+          RELEASE_TARGET: ${{ inputs.target }}
+      - name: Install and exercise the wheel against the published SDK
+        run: python scripts/verify_wheel_install.py release/dist/liuxin_alpha-*.whl
+        env:
+          PIP_FIND_LINKS: ${{ github.workspace }}/sdk-wheels
+      - uses: actions/upload-artifact@v4
+        with:
+          name: host-distributions
+          path: |
+            release/dist
+            release/release.json
+            release/SHA256SUMS
+          if-no-files-found: error
+
+  testpypi:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/liuxin-alpha
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v4
+        with:
+          name: host-distributions
+          path: release
+      - run: sha256sum --check ../SHA256SUMS
+        working-directory: release/dist
+      - name: Refuse conflicting files before retrying an upload
+        run: python scripts/release_checks.py index --index testpypi --record release/release.json --output existing-testpypi --allow-missing
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          packages-dir: release/dist/
+          skip-existing: true
+
+  verify-testpypi:
+    needs: testpypi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v4
+        with:
+          name: host-distributions
+          path: release
+      - run: python -m pip install 'packaging>=24,<27'
+      - run: python scripts/release_checks.py index --index testpypi --record release/release.json --output downloaded
+      - run: python scripts/release_checks.py dependencies --index testpypi --output sdk-wheels
+      - name: Install and exercise the downloaded wheel
+        run: python scripts/verify_wheel_install.py downloaded/liuxin_alpha-*.whl
+        env:
+          PIP_FIND_LINKS: ${{ github.workspace }}/sdk-wheels
+
+  pypi:
+    needs: verify-testpypi
+    if: inputs.target == 'pypi'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/liuxin-alpha
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v4
+        with:
+          name: host-distributions
+          path: release
+      - run: sha256sum --check ../SHA256SUMS
+        working-directory: release/dist
+      - name: Refuse conflicting files before retrying an upload
+        run: python scripts/release_checks.py index --index pypi --record release/release.json --output existing-pypi --allow-missing
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: release/dist/
+          skip-existing: true
+
+  verify-pypi:
+    needs: pypi
+    if: inputs.target == 'pypi'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v4
+        with:
+          name: host-distributions
+          path: release
+      - run: python -m pip install 'packaging>=24,<27'
+      - run: python scripts/release_checks.py index --index pypi --record release/release.json --output downloaded
+      - run: python scripts/release_checks.py dependencies --index pypi --output sdk-wheels
+      - name: Install and exercise the downloaded wheel
+        run: python scripts/verify_wheel_install.py downloaded/liuxin_alpha-*.whl
+        env:
+          PIP_FIND_LINKS: ${{ github.workspace }}/sdk-wheels
+
+  github-release:
+    needs: verify-pypi
+    if: inputs.target == 'pypi'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: host-distributions
+          path: release
+      - name: Record the alpha release and verified artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease \
+              --title "$GITHUB_REF_NAME — ALPHA" --generate-notes
+          fi
+          gh release upload "$GITHUB_REF_NAME" release/dist/* release/SHA256SUMS release/release.json
