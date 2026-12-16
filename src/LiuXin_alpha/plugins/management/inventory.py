@@ -136,6 +136,7 @@ def diagnostics() -> list[PluginDescription]:
     from LiuXin_alpha.databases.database_driver_plugins.registry import (
         get_registered_database_driver_names,
     )
+    from LiuXin_alpha.databases.providers import get_registered_database_provider_names
     from LiuXin_alpha.storage.utils.backend_registry import DEFAULT_BACKEND_REGISTRY
     from LiuXin_alpha.utils.plugins import UNIVERSAL_PLUGINS
     from LiuXin_alpha.utils.plugins import plugins as utility_plugins
@@ -144,6 +145,12 @@ def diagnostics() -> list[PluginDescription]:
         PluginDescription(plugin_id("database", name), name, "database")
         for name in get_registered_database_driver_names()
     ]
+    result.extend(
+        PluginDescription(
+            plugin_id("database-provider", name), name, "database-provider"
+        )
+        for name in get_registered_database_provider_names()
+    )
     result.extend(
         PluginDescription(
             plugin_id("storage", item.kind),

@@ -4,6 +4,9 @@ The pre-alpha [plugin SDK](sdk-extraction.md) provides the public authoring
 contracts under `LiuXin_alpha_plugins.api`. Its domain APIs share the host's
 existing registration mechanisms and compatibility objects.
 
+[Database providers](database-providers.md) replace the complete database facade
+while retaining independent backend driver selection.
+
 The [class-by-class extraction inventory](class-inventory.md) distinguishes moved
 bases from drafts, missing interfaces and deliberate exclusions. Extraction is
 incomplete. The [database-output plan](database-output-plan.md) keeps

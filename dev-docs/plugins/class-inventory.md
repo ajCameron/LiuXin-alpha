@@ -1,7 +1,7 @@
 # Plugin base-class extraction inventory
 
-Reviewed **2026-12-16** against the host extraction based on `83cc0231` and
-committed SDK `05cebfdd96d496ac6fb1a7964c758894e3fcc96d`, recorded in
+Reviewed **2026-12-16** against the whole-database provider change based on `471e7a99` and
+committed SDK `3a03105e197e14e8d6b8f5d7a03eb3f44d8702af`, recorded in
 `scripts/plugin-sdk-revision.txt`. The ledger links to that exact SDK revision.
 
 The remaining reusable authoring contracts and default implementations have moved
@@ -27,6 +27,7 @@ defining paths, bases, declared members, aliases, SDK targets and evidence.
 | Archives/catalogue/UI hooks | Reusable native family bases and values | Format implementations, database access and GUI construction |
 | Standardization | Reusable creator, name and fingerprint algorithms | ICU/filename/creator-sort policies and fixed builtin selection |
 | Cache backends/children | Full pure interfaces, default bases, cardinalities and mutable update payloads | Three concrete backends, schema reads, writes and borrowed database/row type bindings |
+| Database providers | Complete generic facade/mixins, factory declarations and optional maintenance hooks | Python facade, driver selection, library composition and worker ownership |
 | Callable jobs | `JobBackend`, `JobRequest`, `JobExecution` | Workers, processes, admission and execution management |
 | Encryption keys | Injected active/historical key-provider protocol | Encryption execution and key storage |
 | Palm formats | Specialized reader/writer authoring interfaces | Fixed dispatch and concrete codecs |

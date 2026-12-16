@@ -1,5 +1,11 @@
 # Working Memory Index
 
+Whole-database provider hook, **2026-12-16**: see
+[`database-provider-hook-2026-12-16.md`](database-provider-hook-2026-12-16.md).
+The SDK owns the complete facade contract; Python remains the default, drivers
+remain independently selectable, and worker reopening retains the provider.
+The Rust prototype was inspected read-only and is not automatically activated.
+
 Complete SDK extraction, **2026-12-15–16**, implemented and validated: see
 [`plugin-sdk-complete-extraction-2026-12-15.md`](plugin-sdk-complete-extraction-2026-12-15.md).
 Native plugin and cache authoring bases, supporting values and the remaining

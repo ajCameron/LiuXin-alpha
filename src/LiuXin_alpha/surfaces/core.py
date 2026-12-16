@@ -192,6 +192,7 @@ class SurfaceCoreSession:
         endpoint: str | None = None,
         db_type: str = "SQLite",
         database_metadata: Mapping[str, Any] | None = None,
+        database_provider: str = "python",
         configuration_paths: ConfigurationPaths | None = None,
         durable_job_path: str | Path | None = None,
         create: bool = False,
@@ -228,6 +229,7 @@ class SurfaceCoreSession:
         :param endpoint: HTTP(S) Core base URL; selects a non-owned remote client.
         :param db_type: Driver selector for local construction, forwarded as text.
         :param database_metadata: Optional local database connection metadata passed to the factory.
+        :param database_provider: Whole-database factory selector, independent of db_type.
         :param configuration_paths: Core-resolved local settings paths; remote preferences remain server-owned.
         :param create: Whether local database opening requests creation, converted to bool.
         :param backup: Whether local database opening requests driver backup behavior, converted to bool.
@@ -271,6 +273,7 @@ class SurfaceCoreSession:
             ),
             db_type=str(db_type),
             database_metadata=database_metadata,
+            database_provider=database_provider,
             configuration_paths=configuration_paths,
             durable_job_path=durable_job_path,
             create=bool(create),
@@ -2312,6 +2315,7 @@ def open_surface_core_from_args(
         endpoint=getattr(args, "core_endpoint", None),
         db_type=str(getattr(args, "db_type", "SQLite")),
         database_metadata=getattr(args, "database_metadata", None),
+        database_provider=getattr(args, "database_provider", "python"),
         configuration_paths=getattr(args, "configuration_paths", None),
         durable_job_path=getattr(args, "job_ledger", None),
         create=create,

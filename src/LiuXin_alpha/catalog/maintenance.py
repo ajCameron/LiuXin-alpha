@@ -96,6 +96,10 @@ class WorkSummaryPlugin(MaintenancePluginBase):
 
 def catalog_maintenance(database) -> MaintenanceRuntime:
     """Attach domain implementations without migrating, starting threads or writing."""
+    resolve = getattr(database, "get_maintenance_runtime", None)
+    if callable(resolve):
+        return resolve((WorkRevisionPlugin(), WorkSummaryPlugin()))
+    # Legacy callers can supply a manually composed driver/runtime graph.
     existing = vars(database.driver).get("_maintenance_runtime")
     if existing is not None:
         return existing

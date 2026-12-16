@@ -18,6 +18,7 @@
     "whole_runtime_component": 214
   },
   "unresolved_dynamic": [
+    {"expression": "registration.factory_module", "kind": "deferred", "line": 126, "source": "LiuXin_alpha.databases.providers"},
     {"expression": "registration.cache_module", "kind": "deferred", "line": 227, "source": "LiuXin_alpha.caches.cache_plugins.registry"},
     {"expression": "registration.cache_module.rsplit('.', 1)[0]", "kind": "deferred", "line": 327, "source": "LiuXin_alpha.caches.cache_plugins.registry"},
     {"expression": "mod", "kind": "deferred", "line": 227, "source": "LiuXin_alpha.plugins.contracts"},

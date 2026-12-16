@@ -260,12 +260,13 @@ def _compatibility_custom_fields(
     runtime: CoreRuntime, *, num: int | None = None, table: str = "books"
 ) -> Any:
     """Resolve the explicit Calibre facade for the older Core command signatures."""
-    from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
+    from LiuXin_alpha_plugins.api.database.facade import DatabaseAPI as DatabaseContract
+
     from LiuXin_alpha.databases.custom_columns.native_service import CustomFieldService
     from LiuXin_alpha.utils.calibre_compat.custom_columns.facade import CustomColumns
 
     database = runtime.database
-    if not isinstance(database, DatabaseAPI):
+    if not isinstance(database, DatabaseContract):
         return (
             database  # An explicitly injected implementation of the command contract.
         )

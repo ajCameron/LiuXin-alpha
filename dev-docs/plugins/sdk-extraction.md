@@ -36,7 +36,7 @@ callable-job backend records, encryption-key providers and Palm handler contract
 Host adapters retain runtime services and policy. See the sibling SDK
 [ownership guide](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/docs/native-extraction.md) and
 [reviewed class inventory](class-inventory.md). The coordinated SDK extraction is
-committed at `05cebfdd96d496ac6fb1a7964c758894e3fcc96d`, as recorded in
+committed at `3a03105e197e14e8d6b8f5d7a03eb3f44d8702af`, as recorded in
 `scripts/plugin-sdk-revision.txt`. Rebuild the local SDK wheel before running this
 checkout; CI builds that exact committed revision.
 

@@ -107,6 +107,7 @@ def test_registration_uses_one_owned_graph(
             "database_path": path,
             "db_type": backend,
             "database_metadata": metadata,
+            "database_provider": "python",
             "create": False,
             "backup": False,
             "enable_maintenance": False,

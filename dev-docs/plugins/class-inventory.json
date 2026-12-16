@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "reviewed_at": "2026-12-16",
-  "host_revision": "83cc0231d74b04fabed59253c733a78152de1ce9",
-  "sdk_revision": "05cebfdd96d496ac6fb1a7964c758894e3fcc96d",
+  "host_revision": "471e7a99814e457f42b0bb0ae0aedde89f71b4b6",
+  "sdk_revision": "3a03105e197e14e8d6b8f5d7a03eb3f44d8702af",
   "scope": "Static module-scope SDK classes, host contract/name candidates and their resolved descendants; explicit support modules and draft bindings. Resource assets, function/class-local definitions and dynamically constructed classes are outside this scan.",
   "classes": [
     {
@@ -6653,79 +6653,6 @@
     },
     {
       "repository": "host",
-      "source": "src/LiuXin_alpha/databases/api/database_api/database_api.py",
-      "name": "DatabaseAPI",
-      "variants": 1,
-      "bases": [
-        "DatabaseRatingMixinAPI",
-        "DatabaseNullRowsMixinAPI",
-        "DatabaseMetadataMixinAPI",
-        "DatabaseDirtiedRecordsMixinAPI",
-        "DatabaseSearchMixinAPI",
-        "DatabaseInterlinkRowsMixinAPI",
-        "DatabaseIntralinkRowsMixinAPI",
-        "DatabaseTreeMixinAPI",
-        "DatabaseLinkedRowsMixinAPI",
-        "DatabaseTriggerHelpersAPI",
-        "abc.ABC"
-      ],
-      "methods": [
-        "__enter__",
-        "__exit__",
-        "backup",
-        "break_cycles",
-        "categorize_table",
-        "check_exists",
-        "close",
-        "create_new_database",
-        "delete",
-        "driver",
-        "driver_wrapper",
-        "dupe_row",
-        "get_blank_row",
-        "get_column_headings",
-        "get_max",
-        "get_min",
-        "get_record_count",
-        "get_table_from_column",
-        "get_tables",
-        "get_tables_and_columns",
-        "get_view_column_headings",
-        "interlink_tables",
-        "macros",
-        "main_tables",
-        "metadata_sql",
-        "refresh_db_metadata",
-        "row_counts",
-        "set_driver",
-        "update_columns"
-      ],
-      "attributes": [
-        "all_tables",
-        "allowed_type_tables",
-        "custom_tables",
-        "dirtiable_tables",
-        "get",
-        "helper_tables",
-        "intralink_tables",
-        "lock",
-        "metadata",
-        "type"
-      ],
-      "host_aliases": [],
-      "id": "LiuXin_alpha.databases.api.database_api.database_api.DatabaseAPI",
-      "family": "Database host internals",
-      "role": "internal",
-      "status": "host-owned",
-      "reason": "Database facade, schema, connection implementation or wrapper owned by the application; the low-level driver base is separate.",
-      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
-      "sdk_targets": [],
-      "evidence": [
-        "host:src/LiuXin_alpha/databases/api/database_api/database_api.py"
-      ]
-    },
-    {
-      "repository": "host",
       "source": "src/LiuXin_alpha/databases/api/database_api/database_generator_api.py",
       "name": "DatabaseGeneratorAPI",
       "variants": 1,
@@ -6786,335 +6713,6 @@
       "sdk_targets": [],
       "evidence": [
         "host:src/LiuXin_alpha/databases/api/database_api/database_generator_api.py"
-      ]
-    },
-    {
-      "repository": "host",
-      "source": "src/LiuXin_alpha/databases/api/database_api/mixins/__init__.py",
-      "name": "DatabaseNullRowsMixinAPI",
-      "variants": 1,
-      "bases": [
-        "abc.ABC"
-      ],
-      "methods": [
-        "ensure_null_rows"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha.databases.api.database_api.mixins.DatabaseNullRowsMixinAPI",
-      "family": "Database host internals",
-      "role": "internal",
-      "status": "host-owned",
-      "reason": "Database facade, schema, connection implementation or wrapper owned by the application; the low-level driver base is separate.",
-      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
-      "sdk_targets": [],
-      "evidence": [
-        "host:src/LiuXin_alpha/databases/api/database_api/mixins/__init__.py"
-      ]
-    },
-    {
-      "repository": "host",
-      "source": "src/LiuXin_alpha/databases/api/database_api/mixins/__init__.py",
-      "name": "DatabaseRatingMixinAPI",
-      "variants": 1,
-      "bases": [
-        "abc.ABC"
-      ],
-      "methods": [
-        "check_rating_table"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha.databases.api.database_api.mixins.DatabaseRatingMixinAPI",
-      "family": "Database host internals",
-      "role": "internal",
-      "status": "host-owned",
-      "reason": "Database facade, schema, connection implementation or wrapper owned by the application; the low-level driver base is separate.",
-      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
-      "sdk_targets": [],
-      "evidence": [
-        "host:src/LiuXin_alpha/databases/api/database_api/mixins/__init__.py"
-      ]
-    },
-    {
-      "repository": "host",
-      "source": "src/LiuXin_alpha/databases/api/database_api/mixins/dirty_records_mixin_api.py",
-      "name": "DatabaseDirtiedRecordsMixinAPI",
-      "variants": 1,
-      "bases": [
-        "abc.ABC"
-      ],
-      "methods": [
-        "dirty_record",
-        "get_dirtied_count",
-        "get_persisted_dirtied_count",
-        "get_write_telemetry_snapshot",
-        "metadata_dirtied_table",
-        "persist_dirtied_records"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha.databases.api.database_api.mixins.dirty_records_mixin_api.DatabaseDirtiedRecordsMixinAPI",
-      "family": "Database host internals",
-      "role": "internal",
-      "status": "host-owned",
-      "reason": "Database facade, schema, connection implementation or wrapper owned by the application; the low-level driver base is separate.",
-      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
-      "sdk_targets": [],
-      "evidence": [
-        "host:src/LiuXin_alpha/databases/api/database_api/mixins/dirty_records_mixin_api.py"
-      ]
-    },
-    {
-      "repository": "host",
-      "source": "src/LiuXin_alpha/databases/api/database_api/mixins/interlink_mixin_api.py",
-      "name": "DatabaseInterlinkRowsMixinAPI",
-      "variants": 1,
-      "bases": [
-        "abc.ABC"
-      ],
-      "methods": [
-        "dupe_interlinks",
-        "get_interlink_row",
-        "get_interlink_rows",
-        "get_interlink_values",
-        "get_interlinked_rows",
-        "interlink_rows",
-        "swap_priorities",
-        "unlink_all",
-        "unlink_interlink",
-        "update_interlink",
-        "update_interlink_priority"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha.databases.api.database_api.mixins.interlink_mixin_api.DatabaseInterlinkRowsMixinAPI",
-      "family": "Database host internals",
-      "role": "internal",
-      "status": "host-owned",
-      "reason": "Database facade, schema, connection implementation or wrapper owned by the application; the low-level driver base is separate.",
-      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
-      "sdk_targets": [],
-      "evidence": [
-        "host:src/LiuXin_alpha/databases/api/database_api/mixins/interlink_mixin_api.py"
-      ]
-    },
-    {
-      "repository": "host",
-      "source": "src/LiuXin_alpha/databases/api/database_api/mixins/intralink_mixin_api.py",
-      "name": "DatabaseIntralinkRowsMixinAPI",
-      "variants": 1,
-      "bases": [
-        "abc.ABC"
-      ],
-      "methods": [
-        "get_intralink_row",
-        "get_intralink_rows",
-        "get_intralinked_rows",
-        "intralink_rows",
-        "unlinked_intralink"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha.databases.api.database_api.mixins.intralink_mixin_api.DatabaseIntralinkRowsMixinAPI",
-      "family": "Database host internals",
-      "role": "internal",
-      "status": "host-owned",
-      "reason": "Database facade, schema, connection implementation or wrapper owned by the application; the low-level driver base is separate.",
-      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
-      "sdk_targets": [],
-      "evidence": [
-        "host:src/LiuXin_alpha/databases/api/database_api/mixins/intralink_mixin_api.py"
-      ]
-    },
-    {
-      "repository": "host",
-      "source": "src/LiuXin_alpha/databases/api/database_api/mixins/linked_rows_mixin_api.py",
-      "name": "DatabaseLinkedRowsMixinAPI",
-      "variants": 1,
-      "bases": [
-        "abc.ABC"
-      ],
-      "methods": [
-        "get_first_linked_row",
-        "get_linked_fingerprint",
-        "get_linked_ids_set",
-        "get_linked_rows"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha.databases.api.database_api.mixins.linked_rows_mixin_api.DatabaseLinkedRowsMixinAPI",
-      "family": "Database host internals",
-      "role": "internal",
-      "status": "host-owned",
-      "reason": "Database facade, schema, connection implementation or wrapper owned by the application; the low-level driver base is separate.",
-      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
-      "sdk_targets": [],
-      "evidence": [
-        "host:src/LiuXin_alpha/databases/api/database_api/mixins/linked_rows_mixin_api.py"
-      ]
-    },
-    {
-      "repository": "host",
-      "source": "src/LiuXin_alpha/databases/api/database_api/mixins/metadata_mixin_api.py",
-      "name": "DatabaseMetadataMixinAPI",
-      "variants": 1,
-      "bases": [
-        "abc.ABC"
-      ],
-      "methods": [
-        "audit_normalized_identities",
-        "audit_query_indexes",
-        "database_version",
-        "database_version.setter",
-        "derive_identity_value",
-        "get_canonical_identity",
-        "get_canonical_identity_by_key",
-        "get_canonical_value",
-        "get_canonical_value_by_identity",
-        "get_case_sensitivity",
-        "get_column_headings",
-        "get_column_metadata",
-        "get_comparison_column",
-        "get_declared_column_datatype",
-        "get_display_options",
-        "get_empty_value_policy",
-        "get_formatting_options",
-        "get_link_capabilities",
-        "get_max",
-        "get_merge_policy",
-        "get_min",
-        "get_normalization_profile",
-        "get_normalized_identity_spec",
-        "get_record_count",
-        "get_semantic_role",
-        "get_tables",
-        "get_tables_and_columns",
-        "get_validation_profile",
-        "get_view_column_headings",
-        "is_column_case_sensitive",
-        "is_link_priority",
-        "is_link_typed",
-        "iter_normalized_identity_specs",
-        "library_id",
-        "library_id.setter",
-        "migrate_normalized_identities",
-        "migrate_query_indexes",
-        "row_counts",
-        "set_case_sensitivity",
-        "set_column_case_sensitive",
-        "set_column_metadata",
-        "set_comparison_column",
-        "set_display_options",
-        "set_empty_value_policy",
-        "set_formatting_options",
-        "set_merge_policy",
-        "set_normalization_profile",
-        "set_semantic_role",
-        "set_validation_profile",
-        "uuid",
-        "uuid.setter"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha.databases.api.database_api.mixins.metadata_mixin_api.DatabaseMetadataMixinAPI",
-      "family": "Database host internals",
-      "role": "internal",
-      "status": "host-owned",
-      "reason": "Database facade, schema, connection implementation or wrapper owned by the application; the low-level driver base is separate.",
-      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
-      "sdk_targets": [],
-      "evidence": [
-        "host:src/LiuXin_alpha/databases/api/database_api/mixins/metadata_mixin_api.py"
-      ]
-    },
-    {
-      "repository": "host",
-      "source": "src/LiuXin_alpha/databases/api/database_api/mixins/search_mixin_api.py",
-      "name": "DatabaseSearchMixinAPI",
-      "variants": 1,
-      "bases": [
-        "abc.ABC"
-      ],
-      "methods": [
-        "chunk_iterator",
-        "get_all_rows",
-        "get_random_row",
-        "get_row_from_id",
-        "get_unique",
-        "get_values_set",
-        "multi_column_search",
-        "search"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha.databases.api.database_api.mixins.search_mixin_api.DatabaseSearchMixinAPI",
-      "family": "Database host internals",
-      "role": "internal",
-      "status": "host-owned",
-      "reason": "Database facade, schema, connection implementation or wrapper owned by the application; the low-level driver base is separate.",
-      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
-      "sdk_targets": [],
-      "evidence": [
-        "host:src/LiuXin_alpha/databases/api/database_api/mixins/search_mixin_api.py"
-      ]
-    },
-    {
-      "repository": "host",
-      "source": "src/LiuXin_alpha/databases/api/database_api/mixins/tree_mixin_api.py",
-      "name": "DatabaseTreeMixinAPI",
-      "variants": 1,
-      "bases": [
-        "abc.ABC"
-      ],
-      "methods": [
-        "delete_tree",
-        "get_all_tree_rows",
-        "get_children",
-        "get_linear_row_list",
-        "get_root_row",
-        "get_root_series",
-        "nest_rows",
-        "search_tree",
-        "walk"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha.databases.api.database_api.mixins.tree_mixin_api.DatabaseTreeMixinAPI",
-      "family": "Database host internals",
-      "role": "internal",
-      "status": "host-owned",
-      "reason": "Database facade, schema, connection implementation or wrapper owned by the application; the low-level driver base is separate.",
-      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
-      "sdk_targets": [],
-      "evidence": [
-        "host:src/LiuXin_alpha/databases/api/database_api/mixins/tree_mixin_api.py"
-      ]
-    },
-    {
-      "repository": "host",
-      "source": "src/LiuXin_alpha/databases/api/database_api/mixins/triggers_mixin_api.py",
-      "name": "DatabaseTriggerHelpersAPI",
-      "variants": 1,
-      "bases": [
-        "abc.ABC"
-      ],
-      "methods": [
-        "drop_all_triggers",
-        "drop_triggers",
-        "get_triggers"
-      ],
-      "attributes": [],
-      "host_aliases": [],
-      "id": "LiuXin_alpha.databases.api.database_api.mixins.triggers_mixin_api.DatabaseTriggerHelpersAPI",
-      "family": "Database host internals",
-      "role": "internal",
-      "status": "host-owned",
-      "reason": "Database facade, schema, connection implementation or wrapper owned by the application; the low-level driver base is separate.",
-      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
-      "sdk_targets": [],
-      "evidence": [
-        "host:src/LiuXin_alpha/databases/api/database_api/mixins/triggers_mixin_api.py"
       ]
     },
     {
@@ -7771,6 +7369,7 @@
         "categorize_table",
         "check_exists",
         "close",
+        "configure_maintenance",
         "create_new_database",
         "delete",
         "driver",
@@ -7781,6 +7380,7 @@
         "existing_driver_init",
         "full_rep",
         "get_blank_row",
+        "get_maintenance_runtime",
         "get_table_from_column",
         "get_triggers",
         "interlink_tables",
@@ -44618,7 +44218,6 @@
       ],
       "host_aliases": [
         "LiuXin_alpha.catalog.mutations.container_writer.ColumnMetadata",
-        "LiuXin_alpha.databases.api.database_api.mixins.metadata_mixin_api.ColumnMetadata",
         "LiuXin_alpha.databases.api.driver_wrapper_api.mixins.schema_introspection_api.ColumnMetadata",
         "LiuXin_alpha.databases.column_metadata.ColumnMetadata",
         "LiuXin_alpha.databases.database.metadata_mixin.ColumnMetadata",
@@ -44716,7 +44315,6 @@
       "host_aliases": [
         "LiuXin_alpha.databases.api.DatabaseDriverAPI",
         "LiuXin_alpha.databases.api.database_api.DatabaseDriverAPI",
-        "LiuXin_alpha.databases.api.database_api.database_api.DatabaseDriverAPI",
         "LiuXin_alpha.databases.api.driver_api.DatabaseDriverAPI",
         "LiuXin_alpha.databases.api.driver_api.driver_api.DatabaseDriverAPI",
         "LiuXin_alpha.databases.api.driver_wrapper_api.driver_wrapper_api.DatabaseDriverAPI",
@@ -44727,7 +44325,8 @@
         "LiuXin_alpha.databases.database_driver_plugins.SQL.macros.portable_macros_mixin.DatabaseDriverAPI",
         "LiuXin_alpha.databases.database_driver_plugins.registry.DatabaseDriverAPI",
         "LiuXin_alpha.databases.driver_wrapper.DatabaseDriverAPI",
-        "LiuXin_alpha.databases.driver_wrapper._base.DatabaseDriverAPI"
+        "LiuXin_alpha.databases.driver_wrapper._base.DatabaseDriverAPI",
+        "LiuXin_alpha.databases.providers.DatabaseDriverAPI"
       ],
       "id": "LiuXin_alpha_plugins.api.database.driver.driver_api.DatabaseDriverAPI",
       "family": "Database drivers and support",
@@ -45608,7 +45207,6 @@
       ],
       "attributes": [],
       "host_aliases": [
-        "LiuXin_alpha.databases.api.database_api.database_api.SQLGetOperation",
         "LiuXin_alpha.databases.api.portable_macros_api.SQLGetOperation",
         "LiuXin_alpha.databases.database.SQLGetOperation",
         "LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.databasedriver.SQLGetOperation",
@@ -45798,6 +45396,622 @@
     },
     {
       "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/facade/database_api.py",
+      "name": "DatabaseAPI",
+      "variants": 1,
+      "bases": [
+        "DatabaseRatingMixinAPI",
+        "DatabaseNullRowsMixinAPI",
+        "DatabaseMetadataMixinAPI",
+        "DatabaseDirtiedRecordsMixinAPI",
+        "DatabaseSearchMixinAPI[RowT]",
+        "DatabaseInterlinkRowsMixinAPI[RowT]",
+        "DatabaseIntralinkRowsMixinAPI[RowT]",
+        "DatabaseTreeMixinAPI[RowT]",
+        "DatabaseLinkedRowsMixinAPI[RowT]",
+        "DatabaseTriggerHelpersAPI",
+        "abc.ABC"
+      ],
+      "methods": [
+        "__enter__",
+        "__exit__",
+        "backup",
+        "break_cycles",
+        "categorize_table",
+        "check_exists",
+        "close",
+        "create_new_database",
+        "delete",
+        "driver",
+        "driver_wrapper",
+        "dupe_row",
+        "get_blank_row",
+        "get_column_headings",
+        "get_max",
+        "get_min",
+        "get_record_count",
+        "get_table_from_column",
+        "get_tables",
+        "get_tables_and_columns",
+        "get_view_column_headings",
+        "interlink_tables",
+        "macros",
+        "main_tables",
+        "metadata_sql",
+        "refresh_db_metadata",
+        "row_counts",
+        "set_driver",
+        "update_columns"
+      ],
+      "attributes": [
+        "all_tables",
+        "allowed_type_tables",
+        "custom_tables",
+        "dirtiable_tables",
+        "get",
+        "helper_tables",
+        "intralink_tables",
+        "lock",
+        "maintenance",
+        "metadata",
+        "preferences",
+        "storage",
+        "storage_bootstrap_report",
+        "type"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.caches.api.cache_api.DatabaseAPI",
+        "LiuXin_alpha.caches.api.storage_cache_api.contracts.DatabaseAPI",
+        "LiuXin_alpha.caches.api.storage_cache_api.storage_cache_api.DatabaseAPI",
+        "LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.base_field_api.DatabaseAPI",
+        "LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.many_many_field_api.DatabaseAPI",
+        "LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.many_one_field_api.DatabaseAPI",
+        "LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.one_many_field_api.DatabaseAPI",
+        "LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.one_one_field_api.DatabaseAPI",
+        "LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.base_table_api.DatabaseAPI",
+        "LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.getter_mixins.DatabaseAPI",
+        "LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.link_table_base_api.DatabaseAPI",
+        "LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_many_tables_api.DatabaseAPI",
+        "LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_one_tables_api.DatabaseAPI",
+        "LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_many_tables_api.DatabaseAPI",
+        "LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_one_tables_api.DatabaseAPI",
+        "LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.single_table_api.DatabaseAPI",
+        "LiuXin_alpha.caches.cache.DatabaseAPI",
+        "LiuXin_alpha.caches.cache_plugins.database_backed.query_view.DatabaseAPI",
+        "LiuXin_alpha.caches.cache_plugins.database_backed.storage_cache.DatabaseAPI",
+        "LiuXin_alpha.caches.cache_plugins.numpy_vectorized.link_table.DatabaseAPI",
+        "LiuXin_alpha.caches.cache_plugins.numpy_vectorized.storage_cache.DatabaseAPI",
+        "LiuXin_alpha.caches.cache_plugins.registry.DatabaseAPI",
+        "LiuXin_alpha.caches.cache_plugins.schema_backed.common.DatabaseAPI",
+        "LiuXin_alpha.caches.cache_plugins.schema_backed.storage_cache.DatabaseAPI",
+        "LiuXin_alpha.caches.cache_plugins.schema_backed.storage_fields.many_many_field.DatabaseAPI",
+        "LiuXin_alpha.caches.cache_plugins.schema_backed.storage_fields.many_one_field.DatabaseAPI",
+        "LiuXin_alpha.caches.cache_plugins.schema_backed.storage_fields.one_many_field.DatabaseAPI",
+        "LiuXin_alpha.caches.cache_plugins.schema_backed.storage_fields.one_one_field.DatabaseAPI",
+        "LiuXin_alpha.caches.cache_plugins.schema_backed.storage_fields.relation_base.DatabaseAPI",
+        "LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.link_tables.link_table.DatabaseAPI",
+        "LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.single_table.DatabaseAPI",
+        "LiuXin_alpha.caches.metadata.search.DatabaseAPI",
+        "LiuXin_alpha.caches.read_cache.DatabaseAPI",
+        "LiuXin_alpha.catalog.api.catalog.DatabaseAPI",
+        "LiuXin_alpha.catalog.api.metadata_tools_api.facades.DatabaseAPI",
+        "LiuXin_alpha.catalog.api.metadata_tools_api.fingerprints_api.DatabaseAPI",
+        "LiuXin_alpha.catalog.api.metadata_tools_api.get_api.DatabaseAPI",
+        "LiuXin_alpha.catalog.api.metadata_tools_api.intralinker_api.DatabaseAPI",
+        "LiuXin_alpha.catalog.api.retrieval.hydration.DatabaseAPI",
+        "LiuXin_alpha.catalog.api.retrieval.hydration.metadata_hydrator_api.DatabaseAPI",
+        "LiuXin_alpha.catalog.api.retrieval.hydration.wemi_sources.agents_sources.DatabaseAPI",
+        "LiuXin_alpha.catalog.api.retrieval.hydration.wemi_sources.expression_sources.DatabaseAPI",
+        "LiuXin_alpha.catalog.api.retrieval.hydration.wemi_sources.items_sources.DatabaseAPI",
+        "LiuXin_alpha.catalog.api.retrieval.hydration.wemi_sources.manifestation_sources.DatabaseAPI",
+        "LiuXin_alpha.catalog.api.retrieval.hydration.wemi_sources.work_sources.DatabaseAPI",
+        "LiuXin_alpha.catalog.hashes.DatabaseAPI",
+        "LiuXin_alpha.catalog.metadata_tools.apply.DatabaseAPI",
+        "LiuXin_alpha.catalog.metadata_tools.apply.label_apply_mixin.DatabaseAPI",
+        "LiuXin_alpha.catalog.metadata_tools.ensure.DatabaseAPI",
+        "LiuXin_alpha.catalog.write.column_update.DatabaseAPI",
+        "LiuXin_alpha.catalog.write.host_api.DatabaseAPI",
+        "LiuXin_alpha.core.factory.DatabaseAPI",
+        "LiuXin_alpha.core.library_services.DatabaseAPI",
+        "LiuXin_alpha.core.services.DatabaseAPI",
+        "LiuXin_alpha.databases.api.DatabaseAPI",
+        "LiuXin_alpha.databases.api.database_api.DatabaseAPI",
+        "LiuXin_alpha.databases.api.database_api.database_api.DatabaseAPI",
+        "LiuXin_alpha.databases.api.database_api.database_api._DatabaseAPI",
+        "LiuXin_alpha.databases.api.driver_wrapper_api.driver_wrapper_api.DatabaseAPI",
+        "LiuXin_alpha.databases.api.maintenance_api.DatabaseAPI",
+        "LiuXin_alpha.databases.api.metadata_sql_api.DatabaseAPI",
+        "LiuXin_alpha.databases.api.row_api.DatabaseAPI",
+        "LiuXin_alpha.databases.custom_columns.native_api.DatabaseAPI",
+        "LiuXin_alpha.databases.custom_columns.native_repository.DatabaseAPI",
+        "LiuXin_alpha.databases.custom_columns.native_service.DatabaseAPI",
+        "LiuXin_alpha.databases.database.DatabaseAPI",
+        "LiuXin_alpha.databases.database._driver_binding.DatabaseAPI",
+        "LiuXin_alpha.databases.database._state.DatabaseAPI",
+        "LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.catalog_upgrade.DatabaseAPI",
+        "LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.databasedriver.DatabaseAPI",
+        "LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver.DatabaseAPI",
+        "LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver._state.DatabaseAPI",
+        "LiuXin_alpha.databases.database_driver_plugins.SQL.macros.DatabaseAPI",
+        "LiuXin_alpha.databases.database_driver_plugins.SQL.macros.portable_macros_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.database_driver_plugins.SQLite.databasedriver.DatabaseAPI",
+        "LiuXin_alpha.databases.database_driver_plugins.SQLite_apsw.databasedriver.DatabaseAPI",
+        "LiuXin_alpha.databases.database_driver_plugins._macro_state.DatabaseAPI",
+        "LiuXin_alpha.databases.database_driver_plugins.macros_base.DatabaseAPI",
+        "LiuXin_alpha.databases.database_driver_plugins.registry.DatabaseAPI",
+        "LiuXin_alpha.databases.dbprefs.DatabaseAPI",
+        "LiuXin_alpha.databases.driver_wrapper.DatabaseAPI",
+        "LiuXin_alpha.databases.driver_wrapper._base.DatabaseAPI",
+        "LiuXin_alpha.databases.maintenance.engine.DatabaseAPI",
+        "LiuXin_alpha.databases.maintenance.runtime.DatabaseAPI",
+        "LiuXin_alpha.databases.maintenance.service.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql._relationships.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.agents_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.annotations_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.asset_replicas_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.backup_policies_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.backup_workflow_outputs_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.backup_workflow_sources_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.backup_workflow_state_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.backup_workflows_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.comments_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.composite_digital_assets_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.devices_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.digital_assets_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.entity_identifiers_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.expressions_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.feeds_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.file_derivations_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.files_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.folders_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.genres_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.human_agents_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.images_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.item_identifiers_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.items_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.labels_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.languages_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.manifestations_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.normalization_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.notes_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.org_agent_relations_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.org_agents_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.ratings_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.replication_policies_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.series_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.stores_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.subjects_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.synopses_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.tags_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.metadata_sql.works_mixin.DatabaseAPI",
+        "LiuXin_alpha.databases.preferences.DatabaseAPI",
+        "LiuXin_alpha.databases.providers.DatabaseAPI",
+        "LiuXin_alpha.databases.row.DatabaseAPI",
+        "LiuXin_alpha.library.library.DatabaseAPI",
+        "LiuXin_alpha.storage.store_container.DatabaseAPI",
+        "LiuXin_alpha.utils.calibre_compat.caches.search.DatabaseAPI",
+        "LiuXin_alpha.utils.calibre_compat.caches.write.author_sort_writer.DatabaseAPI",
+        "LiuXin_alpha.utils.calibre_compat.caches.write.base_writer.DatabaseAPI",
+        "LiuXin_alpha.utils.calibre_compat.caches.write.base_writer.DatabaseContract",
+        "LiuXin_alpha.utils.calibre_compat.custom_columns.adapter.DatabaseAPI",
+        "LiuXin_alpha.utils.calibre_compat.custom_columns.api.DatabaseAPI",
+        "LiuXin_alpha.utils.calibre_compat.custom_columns.database.DatabaseAPI",
+        "LiuXin_alpha.utils.calibre_compat.custom_columns.facade.DatabaseAPI",
+        "LiuXin_alpha.utils.calibre_compat.custom_columns.macros.DatabaseAPI",
+        "LiuXin_alpha.utils.calibre_compat.custom_columns.manager.DatabaseAPI",
+        "LiuXin_alpha.utils.calibre_compat.custom_columns.schema.DatabaseAPI"
+      ],
+      "id": "LiuXin_alpha_plugins.api.database.facade.database_api.DatabaseAPI",
+      "family": "Database providers",
+      "role": "extension-base",
+      "status": "extracted",
+      "reason": "Whole-database replacement contract owned by the SDK; row/helper types are implementation parameters and drivers remain independently selectable.",
+      "next_action": "Validate native provider semantics and its installed worker factory before activation.",
+      "sdk_targets": [
+        "LiuXin_alpha_plugins.api.database.facade.database_api.DatabaseAPI"
+      ],
+      "evidence": [
+        "sdk:src/LiuXin_alpha_plugins/api/database/facade/database_api.py",
+        "host:src/LiuXin_alpha/databases/providers.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/facade/mixins/common.py",
+      "name": "DatabaseNullRowsMixinAPI",
+      "variants": 1,
+      "bases": [
+        "abc.ABC"
+      ],
+      "methods": [
+        "ensure_null_rows"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.databases.api.DatabaseNullRowsMixinAPI",
+        "LiuXin_alpha.databases.api.database_api.mixins.DatabaseNullRowsMixinAPI"
+      ],
+      "id": "LiuXin_alpha_plugins.api.database.facade.mixins.common.DatabaseNullRowsMixinAPI",
+      "family": "Database providers",
+      "role": "support-contract",
+      "status": "extracted",
+      "reason": "Whole-database replacement contract owned by the SDK; row/helper types are implementation parameters and drivers remain independently selectable.",
+      "next_action": "Validate native provider semantics and its installed worker factory before activation.",
+      "sdk_targets": [
+        "LiuXin_alpha_plugins.api.database.facade.mixins.common.DatabaseNullRowsMixinAPI"
+      ],
+      "evidence": [
+        "sdk:src/LiuXin_alpha_plugins/api/database/facade/mixins/common.py",
+        "host:src/LiuXin_alpha/databases/providers.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/facade/mixins/common.py",
+      "name": "DatabaseRatingMixinAPI",
+      "variants": 1,
+      "bases": [
+        "abc.ABC"
+      ],
+      "methods": [
+        "check_rating_table"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.databases.api.DatabaseRatingMixinAPI",
+        "LiuXin_alpha.databases.api.database_api.mixins.DatabaseRatingMixinAPI"
+      ],
+      "id": "LiuXin_alpha_plugins.api.database.facade.mixins.common.DatabaseRatingMixinAPI",
+      "family": "Database providers",
+      "role": "support-contract",
+      "status": "extracted",
+      "reason": "Whole-database replacement contract owned by the SDK; row/helper types are implementation parameters and drivers remain independently selectable.",
+      "next_action": "Validate native provider semantics and its installed worker factory before activation.",
+      "sdk_targets": [
+        "LiuXin_alpha_plugins.api.database.facade.mixins.common.DatabaseRatingMixinAPI"
+      ],
+      "evidence": [
+        "sdk:src/LiuXin_alpha_plugins/api/database/facade/mixins/common.py",
+        "host:src/LiuXin_alpha/databases/providers.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/facade/mixins/dirty_records_mixin_api.py",
+      "name": "DatabaseDirtiedRecordsMixinAPI",
+      "variants": 1,
+      "bases": [
+        "abc.ABC"
+      ],
+      "methods": [
+        "dirty_record",
+        "get_dirtied_count",
+        "get_persisted_dirtied_count",
+        "get_write_telemetry_snapshot",
+        "metadata_dirtied_table",
+        "persist_dirtied_records"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.databases.api.DatabaseDirtiedRecordsMixinAPI",
+        "LiuXin_alpha.databases.api.database_api.mixins.dirty_records_mixin_api.DatabaseDirtiedRecordsMixinAPI"
+      ],
+      "id": "LiuXin_alpha_plugins.api.database.facade.mixins.dirty_records_mixin_api.DatabaseDirtiedRecordsMixinAPI",
+      "family": "Database providers",
+      "role": "support-contract",
+      "status": "extracted",
+      "reason": "Whole-database replacement contract owned by the SDK; row/helper types are implementation parameters and drivers remain independently selectable.",
+      "next_action": "Validate native provider semantics and its installed worker factory before activation.",
+      "sdk_targets": [
+        "LiuXin_alpha_plugins.api.database.facade.mixins.dirty_records_mixin_api.DatabaseDirtiedRecordsMixinAPI"
+      ],
+      "evidence": [
+        "sdk:src/LiuXin_alpha_plugins/api/database/facade/mixins/dirty_records_mixin_api.py",
+        "host:src/LiuXin_alpha/databases/providers.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/facade/mixins/interlink_mixin_api.py",
+      "name": "DatabaseInterlinkRowsMixinAPI",
+      "variants": 1,
+      "bases": [
+        "abc.ABC"
+      ],
+      "methods": [
+        "dupe_interlinks",
+        "get_interlink_row",
+        "get_interlink_rows",
+        "get_interlink_values",
+        "get_interlinked_rows",
+        "interlink_rows",
+        "swap_priorities",
+        "unlink_all",
+        "unlink_interlink",
+        "update_interlink",
+        "update_interlink_priority"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.databases.api.DatabaseInterlinkRowsMixinAPI",
+        "LiuXin_alpha.databases.api.database_api.mixins.interlink_mixin_api.DatabaseInterlinkRowsMixinAPI",
+        "LiuXin_alpha.databases.api.database_api.mixins.interlink_mixin_api._DatabaseInterlinkRowsMixinAPI"
+      ],
+      "id": "LiuXin_alpha_plugins.api.database.facade.mixins.interlink_mixin_api.DatabaseInterlinkRowsMixinAPI",
+      "family": "Database providers",
+      "role": "support-contract",
+      "status": "extracted",
+      "reason": "Whole-database replacement contract owned by the SDK; row/helper types are implementation parameters and drivers remain independently selectable.",
+      "next_action": "Validate native provider semantics and its installed worker factory before activation.",
+      "sdk_targets": [
+        "LiuXin_alpha_plugins.api.database.facade.mixins.interlink_mixin_api.DatabaseInterlinkRowsMixinAPI"
+      ],
+      "evidence": [
+        "sdk:src/LiuXin_alpha_plugins/api/database/facade/mixins/interlink_mixin_api.py",
+        "host:src/LiuXin_alpha/databases/providers.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/facade/mixins/intralink_mixin_api.py",
+      "name": "DatabaseIntralinkRowsMixinAPI",
+      "variants": 1,
+      "bases": [
+        "abc.ABC"
+      ],
+      "methods": [
+        "get_intralink_row",
+        "get_intralink_rows",
+        "get_intralinked_rows",
+        "intralink_rows",
+        "unlinked_intralink"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.databases.api.DatabaseIntralinkRowsMixinAPI",
+        "LiuXin_alpha.databases.api.database_api.mixins.intralink_mixin_api.DatabaseIntralinkRowsMixinAPI",
+        "LiuXin_alpha.databases.api.database_api.mixins.intralink_mixin_api._DatabaseIntralinkRowsMixinAPI"
+      ],
+      "id": "LiuXin_alpha_plugins.api.database.facade.mixins.intralink_mixin_api.DatabaseIntralinkRowsMixinAPI",
+      "family": "Database providers",
+      "role": "support-contract",
+      "status": "extracted",
+      "reason": "Whole-database replacement contract owned by the SDK; row/helper types are implementation parameters and drivers remain independently selectable.",
+      "next_action": "Validate native provider semantics and its installed worker factory before activation.",
+      "sdk_targets": [
+        "LiuXin_alpha_plugins.api.database.facade.mixins.intralink_mixin_api.DatabaseIntralinkRowsMixinAPI"
+      ],
+      "evidence": [
+        "sdk:src/LiuXin_alpha_plugins/api/database/facade/mixins/intralink_mixin_api.py",
+        "host:src/LiuXin_alpha/databases/providers.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/facade/mixins/linked_rows_mixin_api.py",
+      "name": "DatabaseLinkedRowsMixinAPI",
+      "variants": 1,
+      "bases": [
+        "abc.ABC"
+      ],
+      "methods": [
+        "get_first_linked_row",
+        "get_linked_fingerprint",
+        "get_linked_ids_set",
+        "get_linked_rows"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.databases.api.DatabaseLinkedRowsMixinAPI",
+        "LiuXin_alpha.databases.api.database_api.mixins.linked_rows_mixin_api.DatabaseLinkedRowsMixinAPI",
+        "LiuXin_alpha.databases.api.database_api.mixins.linked_rows_mixin_api._DatabaseLinkedRowsMixinAPI"
+      ],
+      "id": "LiuXin_alpha_plugins.api.database.facade.mixins.linked_rows_mixin_api.DatabaseLinkedRowsMixinAPI",
+      "family": "Database providers",
+      "role": "support-contract",
+      "status": "extracted",
+      "reason": "Whole-database replacement contract owned by the SDK; row/helper types are implementation parameters and drivers remain independently selectable.",
+      "next_action": "Validate native provider semantics and its installed worker factory before activation.",
+      "sdk_targets": [
+        "LiuXin_alpha_plugins.api.database.facade.mixins.linked_rows_mixin_api.DatabaseLinkedRowsMixinAPI"
+      ],
+      "evidence": [
+        "sdk:src/LiuXin_alpha_plugins/api/database/facade/mixins/linked_rows_mixin_api.py",
+        "host:src/LiuXin_alpha/databases/providers.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/facade/mixins/metadata_mixin_api.py",
+      "name": "DatabaseMetadataMixinAPI",
+      "variants": 1,
+      "bases": [
+        "abc.ABC"
+      ],
+      "methods": [
+        "audit_normalized_identities",
+        "audit_query_indexes",
+        "database_version",
+        "database_version.setter",
+        "derive_identity_value",
+        "get_canonical_identity",
+        "get_canonical_identity_by_key",
+        "get_canonical_value",
+        "get_canonical_value_by_identity",
+        "get_case_sensitivity",
+        "get_column_headings",
+        "get_column_metadata",
+        "get_comparison_column",
+        "get_declared_column_datatype",
+        "get_display_options",
+        "get_empty_value_policy",
+        "get_formatting_options",
+        "get_link_capabilities",
+        "get_max",
+        "get_merge_policy",
+        "get_min",
+        "get_normalization_profile",
+        "get_normalized_identity_spec",
+        "get_record_count",
+        "get_semantic_role",
+        "get_tables",
+        "get_tables_and_columns",
+        "get_validation_profile",
+        "get_view_column_headings",
+        "is_column_case_sensitive",
+        "is_link_priority",
+        "is_link_typed",
+        "iter_normalized_identity_specs",
+        "library_id",
+        "library_id.setter",
+        "migrate_normalized_identities",
+        "migrate_query_indexes",
+        "row_counts",
+        "set_case_sensitivity",
+        "set_column_case_sensitive",
+        "set_column_metadata",
+        "set_comparison_column",
+        "set_display_options",
+        "set_empty_value_policy",
+        "set_formatting_options",
+        "set_merge_policy",
+        "set_normalization_profile",
+        "set_semantic_role",
+        "set_validation_profile",
+        "uuid",
+        "uuid.setter"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.databases.api.DatabaseMetadataMixinAPI",
+        "LiuXin_alpha.databases.api.database_api.mixins.metadata_mixin_api.DatabaseMetadataMixinAPI"
+      ],
+      "id": "LiuXin_alpha_plugins.api.database.facade.mixins.metadata_mixin_api.DatabaseMetadataMixinAPI",
+      "family": "Database providers",
+      "role": "support-contract",
+      "status": "extracted",
+      "reason": "Whole-database replacement contract owned by the SDK; row/helper types are implementation parameters and drivers remain independently selectable.",
+      "next_action": "Validate native provider semantics and its installed worker factory before activation.",
+      "sdk_targets": [
+        "LiuXin_alpha_plugins.api.database.facade.mixins.metadata_mixin_api.DatabaseMetadataMixinAPI"
+      ],
+      "evidence": [
+        "sdk:src/LiuXin_alpha_plugins/api/database/facade/mixins/metadata_mixin_api.py",
+        "host:src/LiuXin_alpha/databases/providers.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/facade/mixins/search_mixin_api.py",
+      "name": "DatabaseSearchMixinAPI",
+      "variants": 1,
+      "bases": [
+        "abc.ABC"
+      ],
+      "methods": [
+        "chunk_iterator",
+        "get_all_rows",
+        "get_random_row",
+        "get_row_from_id",
+        "get_unique",
+        "get_values_set",
+        "multi_column_search",
+        "search"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.databases.api.DatabaseSearchMixinAPI",
+        "LiuXin_alpha.databases.api.database_api.mixins.search_mixin_api.DatabaseSearchMixinAPI",
+        "LiuXin_alpha.databases.api.database_api.mixins.search_mixin_api._DatabaseSearchMixinAPI"
+      ],
+      "id": "LiuXin_alpha_plugins.api.database.facade.mixins.search_mixin_api.DatabaseSearchMixinAPI",
+      "family": "Database providers",
+      "role": "support-contract",
+      "status": "extracted",
+      "reason": "Whole-database replacement contract owned by the SDK; row/helper types are implementation parameters and drivers remain independently selectable.",
+      "next_action": "Validate native provider semantics and its installed worker factory before activation.",
+      "sdk_targets": [
+        "LiuXin_alpha_plugins.api.database.facade.mixins.search_mixin_api.DatabaseSearchMixinAPI"
+      ],
+      "evidence": [
+        "sdk:src/LiuXin_alpha_plugins/api/database/facade/mixins/search_mixin_api.py",
+        "host:src/LiuXin_alpha/databases/providers.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/facade/mixins/tree_mixin_api.py",
+      "name": "DatabaseTreeMixinAPI",
+      "variants": 1,
+      "bases": [
+        "abc.ABC"
+      ],
+      "methods": [
+        "delete_tree",
+        "get_all_tree_rows",
+        "get_children",
+        "get_linear_row_list",
+        "get_root_row",
+        "get_root_series",
+        "nest_rows",
+        "search_tree",
+        "walk"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.databases.api.DatabaseTreeMixinAPI",
+        "LiuXin_alpha.databases.api.database_api.mixins.tree_mixin_api.DatabaseTreeMixinAPI",
+        "LiuXin_alpha.databases.api.database_api.mixins.tree_mixin_api._DatabaseTreeMixinAPI"
+      ],
+      "id": "LiuXin_alpha_plugins.api.database.facade.mixins.tree_mixin_api.DatabaseTreeMixinAPI",
+      "family": "Database providers",
+      "role": "support-contract",
+      "status": "extracted",
+      "reason": "Whole-database replacement contract owned by the SDK; row/helper types are implementation parameters and drivers remain independently selectable.",
+      "next_action": "Validate native provider semantics and its installed worker factory before activation.",
+      "sdk_targets": [
+        "LiuXin_alpha_plugins.api.database.facade.mixins.tree_mixin_api.DatabaseTreeMixinAPI"
+      ],
+      "evidence": [
+        "sdk:src/LiuXin_alpha_plugins/api/database/facade/mixins/tree_mixin_api.py",
+        "host:src/LiuXin_alpha/databases/providers.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/facade/mixins/triggers_mixin_api.py",
+      "name": "DatabaseTriggerHelpersAPI",
+      "variants": 1,
+      "bases": [
+        "abc.ABC"
+      ],
+      "methods": [
+        "drop_all_triggers",
+        "drop_triggers",
+        "get_triggers"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.databases.api.DatabaseTriggerHelpersAPI",
+        "LiuXin_alpha.databases.api.database_api.mixins.triggers_mixin_api.DatabaseTriggerHelpersAPI"
+      ],
+      "id": "LiuXin_alpha_plugins.api.database.facade.mixins.triggers_mixin_api.DatabaseTriggerHelpersAPI",
+      "family": "Database providers",
+      "role": "support-contract",
+      "status": "extracted",
+      "reason": "Whole-database replacement contract owned by the SDK; row/helper types are implementation parameters and drivers remain independently selectable.",
+      "next_action": "Validate native provider semantics and its installed worker factory before activation.",
+      "sdk_targets": [
+        "LiuXin_alpha_plugins.api.database.facade.mixins.triggers_mixin_api.DatabaseTriggerHelpersAPI"
+      ],
+      "evidence": [
+        "sdk:src/LiuXin_alpha_plugins/api/database/facade/mixins/triggers_mixin_api.py",
+        "host:src/LiuXin_alpha/databases/providers.py"
+      ]
+    },
+    {
+      "repository": "sdk",
       "source": "src/LiuXin_alpha_plugins/api/database/identities.py",
       "name": "NormalizedIdentitySpec",
       "variants": 1,
@@ -45814,7 +46028,6 @@
         "value_column"
       ],
       "host_aliases": [
-        "LiuXin_alpha.databases.api.database_api.mixins.metadata_mixin_api.NormalizedIdentitySpec",
         "LiuXin_alpha.databases.api.driver_wrapper_api.mixins.schema_introspection_api.NormalizedIdentitySpec",
         "LiuXin_alpha.databases.database.metadata_mixin.NormalizedIdentitySpec",
         "LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver.value_casting_mixin.NormalizedIdentitySpec",
@@ -45850,7 +46063,6 @@
         "present"
       ],
       "host_aliases": [
-        "LiuXin_alpha.databases.api.database_api.mixins.metadata_mixin_api.QueryIndexReport",
         "LiuXin_alpha.databases.database.metadata_mixin.QueryIndexReport",
         "LiuXin_alpha.databases.database_driver_plugins.SQL.macros.portable_macros_mixin.QueryIndexReport",
         "LiuXin_alpha.databases.query_indexes.QueryIndexReport"
@@ -45884,7 +46096,6 @@
         "value_column"
       ],
       "host_aliases": [
-        "LiuXin_alpha.databases.api.database_api.mixins.metadata_mixin_api.CanonicalIdentity",
         "LiuXin_alpha.databases.api.portable_macros_api.CanonicalIdentity",
         "LiuXin_alpha.databases.database.metadata_mixin.CanonicalIdentity",
         "LiuXin_alpha.databases.database_driver_plugins.SQL.macros.portable_macros_mixin.CanonicalIdentity",
@@ -46089,7 +46300,6 @@
         "rows_updated"
       ],
       "host_aliases": [
-        "LiuXin_alpha.databases.api.database_api.mixins.metadata_mixin_api.NormalizedIdentityMigrationReport",
         "LiuXin_alpha.databases.api.metadata_sql_api.NormalizedIdentityMigrationReport",
         "LiuXin_alpha.databases.api.portable_macros_api.NormalizedIdentityMigrationReport",
         "LiuXin_alpha.databases.database.metadata_mixin.NormalizedIdentityMigrationReport",
@@ -46239,7 +46449,6 @@
         "PRESERVE"
       ],
       "host_aliases": [
-        "LiuXin_alpha.databases.api.database_api.mixins.metadata_mixin_api.ColumnEmptyValuePolicy",
         "LiuXin_alpha.databases.api.driver_wrapper_api.mixins.schema_introspection_api.ColumnEmptyValuePolicy",
         "LiuXin_alpha.databases.column_metadata.ColumnEmptyValuePolicy",
         "LiuXin_alpha.databases.database.metadata_mixin.ColumnEmptyValuePolicy",
@@ -46277,7 +46486,6 @@
         "SET_UNION"
       ],
       "host_aliases": [
-        "LiuXin_alpha.databases.api.database_api.mixins.metadata_mixin_api.ColumnMergePolicy",
         "LiuXin_alpha.databases.api.driver_wrapper_api.mixins.schema_introspection_api.ColumnMergePolicy",
         "LiuXin_alpha.databases.column_metadata.ColumnMergePolicy",
         "LiuXin_alpha.databases.database.metadata_mixin.ColumnMergePolicy",
@@ -46318,7 +46526,6 @@
       "host_aliases": [
         "LiuXin_alpha.catalog.duplicates.ColumnNormalizationProfile",
         "LiuXin_alpha.catalog.mutations.container_writer.ColumnNormalizationProfile",
-        "LiuXin_alpha.databases.api.database_api.mixins.metadata_mixin_api.ColumnNormalizationProfile",
         "LiuXin_alpha.databases.api.driver_wrapper_api.mixins.schema_introspection_api.ColumnNormalizationProfile",
         "LiuXin_alpha.databases.column_metadata.ColumnNormalizationProfile",
         "LiuXin_alpha.databases.database.metadata_mixin.ColumnNormalizationProfile",
@@ -46374,7 +46581,6 @@
         "VERBATIM_TEXT"
       ],
       "host_aliases": [
-        "LiuXin_alpha.databases.api.database_api.mixins.metadata_mixin_api.ColumnSemanticRole",
         "LiuXin_alpha.databases.api.driver_wrapper_api.mixins.schema_introspection_api.ColumnSemanticRole",
         "LiuXin_alpha.databases.column_metadata.ColumnSemanticRole",
         "LiuXin_alpha.databases.database.metadata_mixin.ColumnSemanticRole",
@@ -46422,7 +46628,6 @@
         "VERBATIM_TEXT"
       ],
       "host_aliases": [
-        "LiuXin_alpha.databases.api.database_api.mixins.metadata_mixin_api.ColumnValidationProfile",
         "LiuXin_alpha.databases.api.driver_wrapper_api.mixins.schema_introspection_api.ColumnValidationProfile",
         "LiuXin_alpha.databases.column_metadata.ColumnValidationProfile",
         "LiuXin_alpha.databases.database.metadata_mixin.ColumnValidationProfile",
@@ -46620,7 +46825,6 @@
       ],
       "host_aliases": [
         "LiuXin_alpha.databases.api.DatabaseMacrosAPI",
-        "LiuXin_alpha.databases.api.database_api.database_api.DatabaseMacrosAPI",
         "LiuXin_alpha.databases.api.driver_api.driver_api.DatabaseMacrosAPI",
         "LiuXin_alpha.databases.api.driver_wrapper_api.driver_wrapper_api.DatabaseMacrosAPI",
         "LiuXin_alpha.databases.api.macros_api.DatabaseMacrosAPI",
@@ -46732,6 +46936,119 @@
       "evidence": [
         "sdk:src/LiuXin_alpha_plugins/api/database/portable_macros_api.py",
         "sdk:docs/api.md"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/providers.py",
+      "name": "DatabaseFactoryAPI",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "__call__"
+      ],
+      "attributes": [],
+      "host_aliases": [
+        "LiuXin_alpha.databases.providers.DatabaseFactoryAPI"
+      ],
+      "id": "LiuXin_alpha_plugins.api.database.providers.DatabaseFactoryAPI",
+      "family": "Database providers",
+      "role": "support-contract",
+      "status": "extracted",
+      "reason": "Whole-database replacement contract owned by the SDK; row/helper types are implementation parameters and drivers remain independently selectable.",
+      "next_action": "Validate native provider semantics and its installed worker factory before activation.",
+      "sdk_targets": [
+        "LiuXin_alpha_plugins.api.database.providers.DatabaseFactoryAPI"
+      ],
+      "evidence": [
+        "sdk:src/LiuXin_alpha_plugins/api/database/providers.py",
+        "host:src/LiuXin_alpha/databases/providers.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/providers.py",
+      "name": "DatabaseMaintenanceRuntimeAPI",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "get_maintenance_runtime"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.database.providers.DatabaseMaintenanceRuntimeAPI",
+      "family": "Database providers",
+      "role": "support-contract",
+      "status": "sdk-native",
+      "reason": "Whole-database replacement contract owned by the SDK; row/helper types are implementation parameters and drivers remain independently selectable.",
+      "next_action": "Validate native provider semantics and its installed worker factory before activation.",
+      "sdk_targets": [
+        "LiuXin_alpha_plugins.api.database.providers.DatabaseMaintenanceRuntimeAPI"
+      ],
+      "evidence": [
+        "sdk:src/LiuXin_alpha_plugins/api/database/providers.py",
+        "host:src/LiuXin_alpha/databases/providers.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/providers.py",
+      "name": "DatabaseProviderRegistration",
+      "variants": 1,
+      "bases": [],
+      "methods": [],
+      "attributes": [
+        "aliases",
+        "canonical_name",
+        "factory_attr",
+        "factory_module"
+      ],
+      "host_aliases": [
+        "LiuXin_alpha.databases.providers.DatabaseProviderRegistration"
+      ],
+      "id": "LiuXin_alpha_plugins.api.database.providers.DatabaseProviderRegistration",
+      "family": "Database providers",
+      "role": "support-value",
+      "status": "extracted",
+      "reason": "Whole-database replacement contract owned by the SDK; row/helper types are implementation parameters and drivers remain independently selectable.",
+      "next_action": "Validate native provider semantics and its installed worker factory before activation.",
+      "sdk_targets": [
+        "LiuXin_alpha_plugins.api.database.providers.DatabaseProviderRegistration"
+      ],
+      "evidence": [
+        "sdk:src/LiuXin_alpha_plugins/api/database/providers.py",
+        "host:src/LiuXin_alpha/databases/providers.py"
+      ]
+    },
+    {
+      "repository": "sdk",
+      "source": "src/LiuXin_alpha_plugins/api/database/providers.py",
+      "name": "DatabaseRuntimeAPI",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "configure_maintenance"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha_plugins.api.database.providers.DatabaseRuntimeAPI",
+      "family": "Database providers",
+      "role": "support-contract",
+      "status": "sdk-native",
+      "reason": "Whole-database replacement contract owned by the SDK; row/helper types are implementation parameters and drivers remain independently selectable.",
+      "next_action": "Validate native provider semantics and its installed worker factory before activation.",
+      "sdk_targets": [
+        "LiuXin_alpha_plugins.api.database.providers.DatabaseRuntimeAPI"
+      ],
+      "evidence": [
+        "sdk:src/LiuXin_alpha_plugins/api/database/providers.py",
+        "host:src/LiuXin_alpha/databases/providers.py"
       ]
     },
     {
@@ -47130,7 +47447,6 @@
         "type_column"
       ],
       "host_aliases": [
-        "LiuXin_alpha.databases.api.database_api.mixins.metadata_mixin_api.LinkCapabilities",
         "LiuXin_alpha.databases.api.driver_api.mixins.properties_mixin_api.LinkCapabilities",
         "LiuXin_alpha.databases.api.driver_wrapper_api.mixins.schema_introspection_api.LinkCapabilities",
         "LiuXin_alpha.databases.database.metadata_mixin.LinkCapabilities",
@@ -50259,6 +50575,7 @@
       "host_aliases": [
         "LiuXin_alpha.databases.api.MaintenancePluginAPI",
         "LiuXin_alpha.databases.api.maintenance_api.MaintenancePluginAPI",
+        "LiuXin_alpha.databases.database.MaintenancePluginAPI",
         "LiuXin_alpha.databases.maintenance.engine.MaintenancePluginAPI",
         "LiuXin_alpha.databases.maintenance.runtime.MaintenancePluginAPI",
         "LiuXin_alpha.databases.maintenance.service.MaintenancePluginAPI"
