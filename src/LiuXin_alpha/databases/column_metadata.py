@@ -33,7 +33,7 @@ from LiuXin_alpha_plugins.api.database.columns import ColumnMetadata as ColumnMe
 from LiuXin_alpha_plugins.api.database.columns import (
     _freeze_column_option_value as _freeze_column_option_value,
 )
-from LiuXin_alpha_plugins.api.database.columns import (
+from LiuXin_alpha_plugins.databases.columns import (
     freeze_column_options as freeze_column_options,
 )
 from LiuXin_alpha_plugins.api.database.normalization import (

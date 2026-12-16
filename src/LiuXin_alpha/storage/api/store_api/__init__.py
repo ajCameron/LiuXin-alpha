@@ -21,10 +21,10 @@ from LiuXin_alpha_plugins.api.storage.stores.facade_api import StoreAPI as Store
 from LiuXin_alpha_plugins.api.storage.characteristics_api import StoreCharacteristicsAPI as StoreCharacteristicsAPI
 from LiuXin_alpha_plugins.api.storage.stores.identity_api import StoreConfigurationAPI as StoreConfigurationAPI
 from LiuXin_alpha_plugins.api.storage.stores.convenience_api import StoreConvenienceAPI as StoreConvenienceAPI
-from LiuXin_alpha_plugins.api.storage.stores.convenience_api import StoreConvenienceBase as StoreConvenienceBase
+from LiuXin_alpha_plugins.storage import StoreConvenienceBase as StoreConvenienceBase
 from LiuXin_alpha_plugins.api.storage.stores.file_api import StoreCoreAPI as StoreCoreAPI
 from LiuXin_alpha_plugins.api.storage.stores.file_api import StoreFileAPI as StoreFileAPI
-from LiuXin_alpha_plugins.api.storage.stores.file_api import StoreFileBase as StoreFileBase
+from LiuXin_alpha_plugins.storage import StoreFileBase as StoreFileBase
 from LiuXin_alpha_plugins.api.storage.stores.convenience_api import StoreFileIdentifier as StoreFileIdentifier
 from LiuXin_alpha_plugins.api.storage.stores.identity_api import StoreIdentityAPI as StoreIdentityAPI
 from LiuXin_alpha_plugins.api.storage.stores.lifecycle_api import StoreLifecycleAPI as StoreLifecycleAPI

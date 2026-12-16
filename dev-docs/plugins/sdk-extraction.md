@@ -57,12 +57,22 @@ template; real SQLite, APSW and PostgreSQL drivers remain covered by host suites
 
 ## Migrating plugin imports
 
-Use `LiuXin_alpha_plugins.api` and its domain modules for new implementations.
-For example, import `StorageDriverAPI` from `.api.storage.drivers`, `StoreAPI`
-from `.api.storage.stores`, or `DatabaseDriverAPI` from `.api.database`.
+`LiuXin_alpha_plugins.api` holds the contracts only: protocols, abstract
+classes, values, enums and errors. Type against it, and subclass the matching
+base from the top-level domain module when writing an implementation. For
+example, annotate with `StorageDriverAPI` from `.api.storage.drivers` but
+subclass `StorageDriverBase` from `.storage`; likewise `StoreAPI` and
+`StoreBase`, `DatabaseDriverAPI` and `.databases.DatabaseDriverBase`,
+`JobHandlerAPI` and `.jobs.JobHandlerBase`, `DiscoverySourceAPI` and
+`.discovery.DiscoverySourceBase`, and each format capability and its `...Base`
+in `.formats`. The bases carry the shared behaviour (declaration checks,
+convenience reads and writes, placement hints) that used to sit on the API
+classes, so a class that subclasses only the API must implement everything itself.
 Provider helper modules retain their names below `.providers`; pure storage
 helpers live below `.storage`. Declare `liuxin-alpha-plugins>=0.2.0,<0.3` as a
-runtime dependency. Existing supported SDK paths remain available.
+runtime dependency. The host's own compatibility names are unchanged: for
+example `LiuXin_alpha.storage.api.StorageDriverObjectAddressContract` is now an
+alias of the SDK's `StorageDriverObjectAddressAPI`.
 
 SDK 0.2.0 renames `liuxin_alpha_plugins` to `LiuXin_alpha_plugins`; update static
 and dynamic imports together with the dependency range. No lowercase alias is

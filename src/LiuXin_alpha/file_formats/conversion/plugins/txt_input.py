@@ -20,7 +20,8 @@ from LiuXin_alpha.file_formats.conversion.plugin import InputFormatPlugin, Optio
 from LiuXin_alpha.file_formats.conversion.plugins._workdir import (
     choose_conversion_workdir,
 )
-from LiuXin_alpha_plugins.api.formats.report import ConversionLossSample, ensure_conversion_report
+from LiuXin_alpha_plugins.api.formats.report import ConversionLossSample
+from LiuXin_alpha_plugins.formats.report import ensure_conversion_report
 from LiuXin_alpha.utils.calibre import CurrentDir, _ent_pat, walk, xml_entity_to_unicode
 from LiuXin_alpha.utils.localization import trans as _
 from LiuXin_alpha.utils.ptempfiles import TemporaryDirectory

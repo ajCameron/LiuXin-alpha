@@ -24,7 +24,7 @@ from LiuXin_alpha.file_formats.archive_preflight import (
     normalized_zip_member_name,
     validate_zip_member_infos,
 )
-from LiuXin_alpha_plugins.api.formats.report import ensure_conversion_report
+from LiuXin_alpha_plugins.formats.report import ensure_conversion_report
 
 from LiuXin_alpha.utils.calibre import CurrentDir
 from LiuXin_alpha.utils.localization import trans as _

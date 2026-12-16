@@ -20,7 +20,8 @@ from LiuXin_alpha.databases.maintenance.engine import (
 )
 from LiuXin_alpha.databases.maintenance.errors import MaintenanceFailure
 from LiuXin_alpha_plugins.api.maintenance.events import DirtyInterlinkEvent, DirtyRowEvent, MaintenanceEvent, RenameRequestEvent, ShutdownEvent, TickEvent
-from LiuXin_alpha_plugins.api.maintenance.plugins import MaintenancePluginBase, MaintenancePluginContext, MaintenancePluginResult
+from LiuXin_alpha_plugins.api.maintenance.plugins import MaintenancePluginContext, MaintenancePluginResult
+from LiuXin_alpha_plugins.maintenance import MaintenancePluginBase
 from LiuXin_alpha.databases.maintenance.runtime import MaintenanceRuntime
 from LiuXin_alpha.databases.maintenance.service import Maintainer
 

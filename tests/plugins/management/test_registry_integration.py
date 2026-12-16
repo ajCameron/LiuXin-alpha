@@ -11,6 +11,8 @@ from LiuXin_alpha_plugins.registry.packages import provider_snapshot
 from LiuXin_alpha.plugins.management.models import PluginManagementError
 from tests.plugins.management.test_core_cli import runtime
 from tests.plugins.management.test_management import configure
+from LiuXin_alpha_plugins.formats.conversion import OEBImporterBase
+from LiuXin_alpha_plugins.terminal import TerminalLifecyclePluginBase
 
 
 def test_configuration_uses_one_scan_and_captured_descriptor(
@@ -69,10 +71,9 @@ def test_host_resolves_exact_snapshot_without_second_discovery(installed, monkey
 
 
 def test_scoped_formats_preserve_domain_selection_and_do_not_construct(manager):
-    from LiuXin_alpha.file_formats.providers.conversion import OEBImporter
     from LiuXin_alpha.file_formats.providers.registry import ProviderRegistry
 
-    class Reader(OEBImporter):
+    class Reader(OEBImporterBase):
         provider_id = "example.reader"
         version = "1"
         licence = "GPL-3.0-only"
@@ -136,9 +137,8 @@ def test_terminal_inventory_is_scoped_and_detaches_after_failed_startup(
     from io import StringIO
 
     from LiuXin_alpha.surfaces.terminal.browser import TextDatabaseBrowser
-    from LiuXin_alpha.surfaces.terminal.plugins import TerminalLifecyclePluginAPI
 
-    class Failing(TerminalLifecyclePluginAPI):
+    class Failing(TerminalLifecyclePluginBase):
         name = "test-lifecycle"
 
         def on_startup(self, host):
@@ -221,7 +221,6 @@ def test_remote_terminal_uses_local_registry_without_remote_discovery(
 
     from LiuXin_alpha.core import RemoteCoreClient
     from LiuXin_alpha.surfaces.terminal.browser import TextDatabaseBrowser
-    from LiuXin_alpha.surfaces.terminal.plugins import TerminalLifecyclePluginAPI
 
     remote = RemoteCoreClient(endpoint="http://127.0.0.1:1")
     monkeypatch.setattr(
@@ -229,7 +228,7 @@ def test_remote_terminal_uses_local_registry_without_remote_discovery(
     )
     browser = TextDatabaseBrowser(
         remote,
-        lifecycle_plugins=[TerminalLifecyclePluginAPI()],
+        lifecycle_plugins=[TerminalLifecyclePluginBase()],
         output=StringIO(),
         history_file=tmp_path / "history",
     )

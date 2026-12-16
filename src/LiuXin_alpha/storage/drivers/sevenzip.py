@@ -40,7 +40,6 @@ from LiuXin_alpha.storage.api import (
     EnumerationCompleteness,
     ScopedDriverObjectAddressChecker,
     StorageCharacteristics,
-    StorageDriverAPI,
     StorageError,
     StorageIntegrityError,
     StorageInvalidAddress,
@@ -69,6 +68,7 @@ from LiuXin_alpha.storage.drivers.archive_common import (
     archive_version,
     canonical_archive_key,
 )
+from LiuXin_alpha_plugins.storage.driver_bases import StorageDriverBase
 
 
 DEFAULT_MAX_SEVENZIP_MEMBER_BYTES = 4 * 1024 * 1024 * 1024
@@ -431,7 +431,7 @@ class _SingleMemberFactory:
             self._spool.cleanup()
 
 
-class SevenZipStorageDriver(StorageDriverAPI[SevenZipObjectAddress]):
+class SevenZipStorageDriver(StorageDriverBase[SevenZipObjectAddress]):
     """
     Expose a validated regular-file projection of one local 7z archive.
 

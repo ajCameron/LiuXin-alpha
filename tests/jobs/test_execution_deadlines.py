@@ -4,14 +4,15 @@ import json
 from dataclasses import replace
 
 import pytest
+from LiuXin_alpha_plugins.jobs import JobHandlerBase
 
-from LiuXin_alpha.jobs.handler_api import JobHandlerAPI, JobHandlerRegistry
+from LiuXin_alpha.jobs.handler_api import JobHandlerRegistry
 from LiuXin_alpha.jobs.models import JobDefinition, JobRunState
 from LiuXin_alpha.jobs.repository import JobRepository
 from LiuXin_alpha.jobs.worker import JobWorker
 
 
-class DeadlineHandler(JobHandlerAPI):
+class DeadlineHandler(JobHandlerBase):
     job_kind = "deadline-test"
 
     def validate_payload(self, payload_json):

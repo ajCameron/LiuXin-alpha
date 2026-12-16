@@ -24,9 +24,8 @@ from LiuXin_alpha_plugins.api.formats.base import (
     Provider,
     ProviderAvailability,
     ProviderContext,
-    ProviderDefinitionError,
-    validate_provider_class,
-)
+    ProviderDefinitionError)
+from LiuXin_alpha_plugins.formats.base import validate_provider_class
 from LiuXin_alpha_plugins.api.formats.conversion import (
     Converter,
     Exporter,
@@ -48,10 +47,18 @@ from LiuXin_alpha_plugins.api.formats.metadata import (
 )
 from LiuXin_alpha_plugins.api.formats.stages import (
     HTMLStage,
-    OEBStage,
-    stage_position,
-)
+    OEBStage)
+from LiuXin_alpha_plugins.formats.stages import stage_position
 from tests.support.format_providers import Recorded, declare
+from LiuXin_alpha_plugins.formats.conversion import (
+    ConverterBase,
+    HTMLTransformBase,
+    OEBExporterBase,
+    OEBImporterBase,
+    OEBTransformBase,
+)
+from LiuXin_alpha_plugins.formats.base import ProviderBase
+from LiuXin_alpha_plugins.formats.conversion import HTMLImporterBase
 
 if TYPE_CHECKING:
     from LiuXin_alpha.file_formats.html.book import HTMLBook
@@ -73,7 +80,7 @@ CAPABILITY_BASES: tuple[type[Provider], ...] = (
 )
 
 
-class EpubRoundTrip(Recorded, OEBImporter, OEBExporter):
+class EpubRoundTrip(Recorded, OEBImporterBase, OEBExporterBase):
     """
     Read and write EPUB through OEB, as one provider offering two capabilities.
 
@@ -124,7 +131,7 @@ class EpubRoundTrip(Recorded, OEBImporter, OEBExporter):
         raise NotImplementedError
 
 
-class Compressor(Recorded, Converter):
+class Compressor(Recorded, ConverterBase):
     """
     Convert PDF to PDF and EPUB to EPUB, as a same-format converter would.
 
@@ -163,7 +170,7 @@ class Compressor(Recorded, Converter):
         raise NotImplementedError
 
 
-class OEBTidy(Recorded, OEBTransform):
+class OEBTidy(Recorded, OEBTransformBase):
     """
     Pass an OEB book through unchanged in the normalise stage.
 
@@ -191,7 +198,7 @@ class OEBTidy(Recorded, OEBTransform):
         return book
 
 
-class HTMLTidy(Recorded, HTMLTransform):
+class HTMLTidy(Recorded, HTMLTransformBase):
     """
     Pass an HTML book through unchanged in the normalise stage.
 
@@ -303,7 +310,7 @@ def test_a_provider_may_offer_several_capabilities() -> None:
     ("provider", "message"),
     [
         (
-            declare("NoId", Provider, version="1", licence="GPL-3.0-only"),
+            declare("NoId", ProviderBase, version="1", licence="GPL-3.0-only"),
             "provider_id must be set",
         ),
         (
@@ -319,7 +326,7 @@ def test_a_provider_may_offer_several_capabilities() -> None:
             "version must be a non-empty string",
         ),
         (
-            declare("NoLicence", Provider, provider_id="no.licence", version="1"),
+            declare("NoLicence", ProviderBase, provider_id="no.licence", version="1"),
             "licence must be set",
         ),
         (
@@ -387,10 +394,10 @@ def test_importers_declare_normalised_source_formats(value: object) -> None:
     :return: None after a well-formed importer passes and the variant is refused.
     """
     declare(
-        "Good", Recorded, HTMLImporter, html_source_formats=frozenset({"pdf", "docx"})
+        "Good", Recorded, HTMLImporterBase, html_source_formats=frozenset({"pdf", "docx"})
     ).validate_declaration()
 
-    bad = declare("Bad", Recorded, HTMLImporter, html_source_formats=value)
+    bad = declare("Bad", Recorded, HTMLImporterBase, html_source_formats=value)
     with pytest.raises(ProviderDefinitionError, match="html_source_formats"):
         bad.validate_declaration()
 
@@ -411,7 +418,7 @@ def test_exporters_name_their_required_transforms_by_id(value: object) -> None:
     declare(
         "Good",
         Recorded,
-        OEBExporter,
+        OEBExporterBase,
         oeb_target_formats=formats,
         required_oeb_transforms=("oeb.mobi-split.builtin", "oeb.rasterise_svg"),
     ).validate_declaration()
@@ -419,7 +426,7 @@ def test_exporters_name_their_required_transforms_by_id(value: object) -> None:
     bad = declare(
         "Bad",
         Recorded,
-        OEBExporter,
+        OEBExporterBase,
         oeb_target_formats=formats,
         required_oeb_transforms=value,
     )
@@ -446,7 +453,7 @@ def test_transforms_declare_a_stage_of_their_own_intermediate() -> None:
             "member of OEBStage",
         ),
         (declare("HTMLText", HTMLTidy, html_stage="normalise"), "member of HTMLStage"),
-        (declare("NoStage", Recorded, OEBTransform), "oeb_stage must be set"),
+        (declare("NoStage", Recorded, OEBTransformBase), "oeb_stage must be set"),
     ]
     for provider, message in cases:
         with pytest.raises(ProviderDefinitionError, match=message):

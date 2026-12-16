@@ -18,7 +18,8 @@ from uuid import UUID
 
 from LiuXin_alpha_plugins.api.storage.errors import StorageIntegrityError
 from LiuXin_alpha_plugins.api.storage.models import Digest, StoreUUID
-from LiuXin_alpha_plugins.api.storage.placement_hints_api import StorageHintSource, StoragePlacementHints, derive_storage_hints
+from LiuXin_alpha_plugins.api.storage.placement_hints_api import StorageHintSource, StoragePlacementHints
+from LiuXin_alpha_plugins.storage import derive_storage_hints
 from LiuXin_alpha.storage.api.storage_manager_api.catalog_api import (
     DigitalAssetRegistryAPI,
 )

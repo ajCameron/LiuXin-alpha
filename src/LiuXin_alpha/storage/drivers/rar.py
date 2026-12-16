@@ -42,7 +42,6 @@ from LiuXin_alpha.storage.api import (
     EnumerationCompleteness,
     ScopedDriverObjectAddressChecker,
     StorageCharacteristics,
-    StorageDriverAPI,
     StorageError,
     StorageIntegrityError,
     StorageInvalidAddress,
@@ -73,6 +72,7 @@ from LiuXin_alpha.storage.drivers.archive_common import (
     canonical_archive_key,
 )
 from LiuXin_alpha.utils.decompression.rarfile import rarfile as _legacy_rarfile
+from LiuXin_alpha_plugins.storage.driver_bases import StorageDriverBase
 
 
 DEFAULT_RAR_EXTRACT_TIMEOUT_S = 300.0
@@ -100,7 +100,7 @@ class RarObjectAddress(ArchiveObjectAddress):
     """
 
 
-class RarStorageDriver(StorageDriverAPI[RarObjectAddress]):
+class RarStorageDriver(StorageDriverBase[RarObjectAddress]):
     """
     Index regular RAR members and verify complete member spools before exposing ranges.
 

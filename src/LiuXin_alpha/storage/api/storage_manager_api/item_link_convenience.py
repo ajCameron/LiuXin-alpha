@@ -16,9 +16,8 @@ from LiuXin_alpha_plugins.api.storage.errors import StorageIntegrityError
 from LiuXin_alpha_plugins.api.storage.models import Digest, StoreUUID
 from LiuXin_alpha_plugins.api.storage.placement_hints_api import (
     StorageHintSource,
-    StoragePlacementHints,
-    derive_storage_hints,
-)
+    StoragePlacementHints)
+from LiuXin_alpha_plugins.storage import derive_storage_hints
 from LiuXin_alpha_plugins.api.storage.stores.facade_api import StoreAPI
 
 from LiuXin_alpha.storage.api.storage_manager_api._convenience_support import *  # noqa: F403

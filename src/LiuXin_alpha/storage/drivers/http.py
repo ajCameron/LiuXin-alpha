@@ -48,7 +48,6 @@ from LiuXin_alpha.storage.api import (
     ScopedDriverObjectAddressChecker,
     StorageAuthenticationFailed,
     StorageCharacteristics,
-    StorageDriverAPI,
     StorageError,
     StorageInvalidAddress,
     StorageNotFound,
@@ -67,6 +66,7 @@ from LiuXin_alpha.storage.drivers._validation import (
     reject_malformed_percent_escapes,
     reject_malformed_unicode,
 )
+from LiuXin_alpha_plugins.storage.driver_bases import StorageDriverBase
 
 
 @dataclasses.dataclass(slots=True, frozen=True)
@@ -328,7 +328,7 @@ class _HttpResponseReader(io.RawIOBase):
             super().close()
 
 
-class HttpStorageDriver(StorageDriverAPI[HttpObjectAddress]):
+class HttpStorageDriver(StorageDriverBase[HttpObjectAddress]):
     """
     Read HTTP objects under a configured root with injectable transport and discovery.
 

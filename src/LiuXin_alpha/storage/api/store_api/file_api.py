@@ -15,7 +15,7 @@ from LiuXin_alpha_plugins.api.storage.models import StoreCapabilities as StoreCa
 from LiuXin_alpha_plugins.api.storage.stores.file_api import StoreCoreAPI as StoreCoreAPI
 from LiuXin_alpha_plugins.api.storage.errors import StoreError as StoreError
 from LiuXin_alpha_plugins.api.storage.stores.file_api import StoreFileAPI as StoreFileAPI
-from LiuXin_alpha_plugins.api.storage.stores.file_api import StoreFileBase as StoreFileBase
+from LiuXin_alpha_plugins.storage import StoreFileBase as StoreFileBase
 from LiuXin_alpha_plugins.api.storage.models import StoreInventoryEntry as StoreInventoryEntry
 from LiuXin_alpha_plugins.api.storage.models import StoreInventoryPage as StoreInventoryPage
 from LiuXin_alpha_plugins.api.storage.errors import StoreNotFound as StoreNotFound

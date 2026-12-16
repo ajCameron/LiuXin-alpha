@@ -30,8 +30,8 @@ from LiuXin_alpha_plugins.api.database.schema import (
     StorageLinkSpec,
     StorageSchemaSpec,
     StorageTableSpec,
-    build_row_dataclass_for_table,
 )
+from LiuXin_alpha_plugins.databases.schema import build_row_dataclass_for_table
 
 from LiuXin_alpha.databases.api.driver_wrapper_api.driver_wrapper_api import (
     DatabaseDriverWrapperAPI,

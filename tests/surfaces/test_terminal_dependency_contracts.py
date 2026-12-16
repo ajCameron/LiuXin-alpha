@@ -21,6 +21,7 @@ from pathlib import Path
 from unittest.mock import create_autospec
 
 import pytest
+from LiuXin_alpha_plugins.terminal import TerminalLifecyclePluginBase
 
 from LiuXin_alpha.core import CoreClientAPI
 from LiuXin_alpha.surfaces.terminal import app, browser
@@ -173,7 +174,7 @@ def test_typed_extensions_receive_the_real_browser_and_shutdown_order() -> None:
             host.emit("extension output")
             return True
 
-    class Plugin(TerminalLifecyclePluginAPI[browser.TextDatabaseBrowser]):
+    class Plugin(TerminalLifecyclePluginBase[browser.TextDatabaseBrowser]):
         """
         Provide the plugin contract for validated ebook processing.
 
@@ -267,7 +268,9 @@ def test_extension_base_keeps_required_command_and_optional_lifecycle_hooks() ->
     """
     with pytest.raises(TypeError, match="abstract"):
         TerminalCommandAPI()
-    plugin = TerminalLifecyclePluginAPI[object]()
+    with pytest.raises(TypeError, match="abstract"):
+        TerminalLifecyclePluginAPI[object]()
+    plugin = TerminalLifecyclePluginBase[object]()
     assert plugin.on_startup(object()) is None
     assert plugin.on_shutdown(object(), reason="finished") is None
 

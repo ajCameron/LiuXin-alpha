@@ -49,10 +49,10 @@ from LiuXin_alpha.surfaces.terminal.commands import db as db_command_module
 from LiuXin_alpha.surfaces.terminal.commands import off as off_commands
 from LiuXin_alpha.surfaces.terminal.commands import on as on_commands
 from LiuXin_alpha.surfaces.terminal.commands import sync as sync_command_module
-from LiuXin_alpha.surfaces.terminal.plugins import TerminalLifecyclePluginAPI
 from LiuXin_alpha.utils.jobs import JobRequest
 from LiuXin_alpha.utils.jobs.manager import InMemoryJobManager
 from tests.support._surface_storage_tables import ensure_surface_asset_tables
+from LiuXin_alpha_plugins.terminal import TerminalLifecyclePluginBase
 
 
 @contextmanager
@@ -2463,7 +2463,7 @@ def test_text_browser_quit_command_rejects_args(driver_spec, tmp_path: Path) -> 
             shell.execute_line("quit now")
 
 
-class _RecorderLifecyclePlugin(TerminalLifecyclePluginAPI):
+class _RecorderLifecyclePlugin(TerminalLifecyclePluginBase):
     """
     Provide the recorderlifecycleplugin contract for validated ebook processing.
 
@@ -2525,7 +2525,7 @@ class _RecorderLifecyclePlugin(TerminalLifecyclePluginAPI):
         self.shutdown_reasons.append(reason)
 
 
-class _FailingShutdownPlugin(TerminalLifecyclePluginAPI):
+class _FailingShutdownPlugin(TerminalLifecyclePluginBase):
     """
     Provide the failingshutdownplugin contract for validated ebook processing.
 

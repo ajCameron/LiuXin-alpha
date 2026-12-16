@@ -55,6 +55,7 @@ from LiuXin_alpha.storage.api import (
     WriteSessionAPI,
     WriteMode,
 )
+from LiuXin_alpha_plugins.storage.store_bases import StoreBase
 
 
 _MAGIC = b"LXENC01\0"
@@ -857,7 +858,7 @@ class _EncryptedWriteSession:
             self.abort()
 
 
-class EncryptedStore(StoreAPI):
+class EncryptedStore(StoreBase):
     """
     Expose plaintext Locations over a range-readable inner Store using chunked AES-256-GCM.
 
