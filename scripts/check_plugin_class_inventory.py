@@ -293,6 +293,9 @@ def collect(host: Path, sdk: Path) -> dict[str, dict[str, Any]]:
         if parts[-1] == "__init__":
             parts.pop()
         seeds.add(".".join([*parts, binding["class"]]))
+    # A migrated host contract can be an explicit SDK re-export. Resolve those
+    # anchors with the same cycle-checked alias walk used for descendants.
+    seeds = {resolve(seed) for seed in seeds}
     missing_seeds = seeds - classes.keys()
     if missing_seeds:
         raise ValueError(f"Missing explicit/draft classes: {sorted(missing_seeds)}")

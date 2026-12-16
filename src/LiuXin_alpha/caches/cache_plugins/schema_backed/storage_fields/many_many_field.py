@@ -10,20 +10,24 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.many_many_field_api import (
+    ManyToManyFieldAPI as _DefaultManyToManyFieldAPI,
+)
+
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
 
 from typing import TYPE_CHECKING, Any, Optional, Sequence, Union, cast
 
+from LiuXin_alpha.caches.api.storage_cache_api.contracts import (
+    ManyToManyFieldAPI,
+    StorageCacheSingleTableAPI,
+)
 from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.many_many_field_api import (
     ManyManyInTwoTableFieldUpdate,
-    ManyToManyFieldAPI,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.util_mixins import (
     IndividualLinkProperties,
-)
-from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.single_table_api import (
-    StorageCacheSingleTableAPI,
 )
 from LiuXin_alpha.caches.cache_plugins.schema_backed.common import _ensure_db
 from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_fields.relation_base import (
@@ -39,9 +43,17 @@ if TYPE_CHECKING:
     )
 
 
+if TYPE_CHECKING:
+    _RuntimeDefaultManyToManyFieldAPI = _DefaultManyToManyFieldAPI[Any]
+else:
+    from LiuXin_alpha_plugins.caches.storage_fields_api.many_many_field_api import (
+        ManyToManyFieldAPI as _RuntimeDefaultManyToManyFieldAPI,
+    )
+
+
 class SchemaBackedManyManyField(
     _SchemaBackedRelationFieldBase[Any],
-    ManyToManyFieldAPI[Any],
+    _DefaultManyToManyFieldAPI[Any],
 ):
     """
     Expose many-to-many destination values and legacy relation updates.
@@ -88,7 +100,7 @@ class SchemaBackedManyManyField(
         """
 
         self._init_relation_field(cache, db)
-        ManyToManyFieldAPI.__init__(
+        _RuntimeDefaultManyToManyFieldAPI.__init__(
             self,
             src_table=src_table,
             src_table_id_col=src_table_id_col,

@@ -1,9 +1,26 @@
 # Working Memory Index
 
+Complete SDK extraction, **2026-12-15–16**, implemented and validated: see
+[`plugin-sdk-complete-extraction-2026-12-15.md`](plugin-sdk-complete-extraction-2026-12-15.md).
+Native plugin and cache authoring bases, supporting values and the remaining
+small contracts now belong to the SDK, with compatible host adapters. SDK artifact
+tests (557 at the delivered revision), installed host/SDK tests (11) and full host
+quality checks pass. Broad
+host regressions: 1,388 distinct tests passed, 71 existing skips, zero failures;
+three legacy modules have baseline native-extension collection failures. The
+current inventory has no missing or draft-only host bases; database output remains
+separately planned. The SDK extraction is committed as `b32dc93`, with remote
+release updates retained by `05cebfdd`, pushed and verified on SDK `origin/main`.
+The coordinated host commit on
+`sdk-pure-api-20261214` pins `05cebfdd96d496ac6fb1a7964c758894e3fcc96d` and updates
+the inventory links. Existing README/audit edits, the data-submodule change and
+all six stashes are preserved; see the delivery record above.
+
 Class-by-class SDK extraction inventory, **2026-12-08**: see
 [`plugin-sdk-class-inventory-2026-12-08.md`](plugin-sdk-class-inventory-2026-12-08.md).
-The ledger distinguishes 81 extracted SDK bases, 28 draft-only host bases and
-24 missing host bases. `DBOutputPlugin` is a required planned family, with a
+This historical ledger distinguished 81 extracted SDK bases, 28 draft-only host
+bases and 24 missing host bases; the 15–16 December record above supersedes those
+counts. `DBOutputPlugin` is a required planned family, with a
 SQLite SQL-text export plan. Source drift checks now run in CI; the exporter
 itself is not implemented. SDK pin and publication status are unchanged.
 

@@ -28,6 +28,18 @@ deferred. Use local SDK wheels for application development as described below.
 The SDK's [release guide](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/docs/releases.md)
 records the publication policy and verification process.
 
+## Native and cache extraction (15 December 2026)
+
+The SDK now also owns native lifecycle/file/conversion/source/profile/archive/UI
+bases, normalization algorithms, the complete cache field/table/link hierarchy,
+callable-job backend records, encryption-key providers and Palm handler contracts.
+Host adapters retain runtime services and policy. See the sibling SDK
+[ownership guide](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/docs/native-extraction.md) and
+[reviewed class inventory](class-inventory.md). The coordinated SDK extraction is
+committed at `05cebfdd96d496ac6fb1a7964c758894e3fcc96d`, as recorded in
+`scripts/plugin-sdk-revision.txt`. Rebuild the local SDK wheel before running this
+checkout; CI builds that exact committed revision.
+
 ## Building both repositories
 
 With both checkouts next to each other and a Python 3.14 environment:
@@ -147,7 +159,8 @@ runner uses disposable data and ordinary Python fixtures, including a supplied-S
 SQLite export/restore example. Resource ownership and failure behaviour are tested
 without claiming that any inventoried calibre plugin has been ported.
 
-The application's SDK pin remains unchanged by this layout work. The class
-inventory collector reads the canonical coverage file first and accepts the old
-location when auditing historical SDK pins. The committed class inventory remains
-evidence for its recorded baseline; do not relabel it as a review of the new tree.
+The application's SDK pin remains unchanged until the coordinated SDK changes
+have a committed revision. The class inventory collector reads the canonical
+coverage file first and accepts the old location when auditing historical SDK
+pins. The reviewed inventory records the coordinated working trees and their
+starting revisions explicitly.
