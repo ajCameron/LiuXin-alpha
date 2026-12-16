@@ -102,7 +102,8 @@ ingest and caches indexes collect ownership that was previously scattered.
   and the [storage API](storage_and_backup/storage_api.md).
 - Select a test lane or investigate resource use: [testing](hacking/testing/README.md)
   and [test streams](hacking/test-streams.md).
-- Build an installable artifact: [packaging](hacking/packaging.md).
+- Build an installable artifact: [packaging](hacking/packaging.md); publish it:
+  [releases](hacking/releases.md).
 
 ## Background and history
 
