@@ -5,6 +5,9 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from LiuXin_alpha_plugins.api.database.repair_types import PhysicalReference
+from LiuXin_alpha_plugins.api.database.schema import StorageLinkSpec
+
 from LiuXin_alpha.catalog.api.common import CatalogMutationError, MetadataCandidate
 from LiuXin_alpha.catalog.api.metadata_trees import (
     HierarchyIntegrityError,
@@ -22,8 +25,6 @@ from LiuXin_alpha.catalog.hierarchy import (
     subtree_rows,
 )
 from LiuXin_alpha.catalog.inspection import BoundedInspection
-from LiuXin_alpha.databases.db_types.repair_types import PhysicalReference
-from LiuXin_alpha.databases.schema_specs import StorageLinkSpec
 
 from .exact import ExactEntityRepository
 

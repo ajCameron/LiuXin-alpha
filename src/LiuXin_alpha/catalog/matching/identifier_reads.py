@@ -1,6 +1,6 @@
 """Select matching identifier rows without changing matcher evidence or ordering."""
 
-from LiuXin_alpha.databases.db_types.query_types import IdentifierMatch
+from LiuXin_alpha_plugins.api.database.query_types import IdentifierMatch
 
 
 def matching_identifier_rows(repository, prefix, candidate):

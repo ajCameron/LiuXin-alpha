@@ -976,9 +976,10 @@ def driver_factory_contracts(metadata_sql: "MetadataSQLAPI") -> None:
     )
 
     factory = load_database_driver("SQLite")
-    assert_type(factory, type[DatabaseDriverAPI])
+    assert_type(factory, type[DatabaseDriverAPI[DatabaseAPI]])
     assert_type(
-        factory({"database_path": "/tmp/example.db"}, set_conn=False), DatabaseDriverAPI
+        factory({"database_path": "/tmp/example.db"}, set_conn=False),
+        DatabaseDriverAPI[DatabaseAPI],
     )
     factory("metadata")  # expect-error: reportArgumentType arg-type
     metadata_sql.lock_agent_rows(
@@ -1059,11 +1060,11 @@ def backend_macro_and_cursor_contracts(
         PostgresDatabaseMacros,
     )
 
-    provider: DatabaseMacrosAPI = PostgresDatabaseMacros(None)
-    assert_type(db.macros, DatabaseMacrosAPI)
+    provider: DatabaseMacrosAPI[DatabaseAPI] = PostgresDatabaseMacros(None)
+    assert_type(db.macros, DatabaseMacrosAPI[DatabaseAPI])
     assert_type(provider.get_link_data("works", "agents", 7), LegacyLinkData)
     legacy = require_legacy_macros(db.macros)
-    assert_type(legacy, MacrosAPI)
+    assert_type(legacy, MacrosAPI[DatabaseAPI])
     CustomColumnMacros(db).mark_custom_column_for_delete(num=3)
     db.macros.mark_custom_column_for_delete(  # expect-error: reportAttributeAccessIssue attr-defined
         num=3

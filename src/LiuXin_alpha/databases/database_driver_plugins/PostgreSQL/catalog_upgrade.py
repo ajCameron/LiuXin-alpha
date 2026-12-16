@@ -16,12 +16,13 @@ from contextlib import closing
 from dataclasses import dataclass
 from typing import Any
 
+from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
+
 from LiuXin_alpha.databases.api.database_api import DatabaseAPI
 from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.link_ddl import (
     _q,
     _qualified_table,
 )
-from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
 from LiuXin_alpha.databases.schema_revision import validate_schema_revision
 from LiuXin_alpha.databases.transaction_participants import after_commit
 from LiuXin_alpha.databases.transactions import transaction_active

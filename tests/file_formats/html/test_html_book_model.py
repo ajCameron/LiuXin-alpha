@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import dataclasses
 import doctest
+import sys
 from pathlib import Path, PurePosixPath
 
 import pytest
@@ -434,7 +435,9 @@ def test_title_comes_from_the_entry_page_only() -> None:
 
 def test_examples_in_the_model_module_run() -> None:
     """
-    Run the docstring examples of the model module as doctests.
+    Run the docstring examples of the module that defines the model as doctests.
+
+    The definitions moved to the plugin SDK; the host module re-exports them.
 
     Example:
         >>> test_examples_in_the_model_module_run()
@@ -442,6 +445,7 @@ def test_examples_in_the_model_module_run() -> None:
 
     :return: None after every example in the module passes.
     """
-    result = doctest.testmod(book_module, verbose=False, report=False)
+    defining = sys.modules[book_module.HTMLBook.__module__]
+    result = doctest.testmod(defining, verbose=False, report=False)
     assert result.attempted > 0
     assert result.failed == 0

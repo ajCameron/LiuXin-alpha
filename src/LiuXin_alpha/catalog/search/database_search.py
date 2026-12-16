@@ -28,7 +28,7 @@ from LiuXin_alpha.catalog.api.common import (
     WemiLevel,
 )
 from LiuXin_alpha.catalog.repositories.base import WEMI_TABLES
-from LiuXin_alpha.databases.db_types.query_types import MissingSearchReference
+from LiuXin_alpha_plugins.api.database.query_types import MissingSearchReference
 from LiuXin_alpha.metadata.text_identity import normalize_identity_text
 from LiuXin_alpha.utils.search_query_parser import ParseException, Parser
 

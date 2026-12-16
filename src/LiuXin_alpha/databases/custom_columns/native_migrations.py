@@ -37,8 +37,9 @@ from LiuXin_alpha.databases.schema_readers import quote_identifier as q
 from LiuXin_alpha.databases.schema_readers import rows
 
 if TYPE_CHECKING:
+    from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
+
     from LiuXin_alpha.databases.custom_columns.native_api import CustomFieldHost
-    from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
 
 
 class NativeMigrations:

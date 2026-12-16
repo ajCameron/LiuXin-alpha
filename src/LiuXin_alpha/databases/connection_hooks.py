@@ -13,7 +13,7 @@ from types import TracebackType
 from typing import Any, Literal, Protocol, Self, overload
 from weakref import WeakSet
 
-from LiuXin_alpha.databases.db_types.driver_types import QueryConnection
+from LiuXin_alpha_plugins.api.database.driver_types import QueryConnection
 from LiuXin_alpha.databases.sqlite_values import encode_sqlite_parameters
 
 

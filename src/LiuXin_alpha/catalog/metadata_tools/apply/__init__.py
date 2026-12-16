@@ -9,7 +9,8 @@ from LiuXin_alpha.databases.api import DatabaseAPI
 
 from LiuXin_alpha.databases.row import Row
 
-from LiuXin_alpha.errors import DatabaseIntegrityError, InputIntegrityError
+from LiuXin_alpha.errors import InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 
 from LiuXin_alpha.metadata.ebook_metadata_tools import check_issn, check_isbn
 

@@ -1,4 +1,4 @@
-.TH LIUXIN 1 "2026-11-02" "LiuXin-alpha" "User Commands"
+.TH LIUXIN 1 "2026-12-05" "LiuXin-alpha" "User Commands"
 .SH NAME
 liuxin \- manage a LiuXin catalogue, storage and workflows
 .SH SYNOPSIS
@@ -25,6 +25,30 @@ For remote-file registration and optional downloads, see
 .BR liuxin-ingest-web (1).
 For the distinction between web and local-file ingest, see
 .BR liuxin-ingest (1).
+.SH OFFLINE MANUAL
+.B liuxin manual
+lists built-in guides and manual topics shipped with installed plugin packages.
+.B manual show TOPIC
+reads a page or chapter, and
+.B manual search WORDS
+searches topic metadata and page contents. Search matches all terms without
+case sensitivity; use
+.B \-\-limit
+to change the default maximum of 20 results.
+.PP
+.B manual list \-\-section TOPIC
+lists a chapter's immediate children. Add
+.B \-\-json
+to list, show or search for structured output with package provenance and warnings.
+Documentation is literal Markdown, read without importing plugin implementations.
+It remains readable when commands are disabled. Use the usual profile selectors
+to choose locally installed documentation; remote Core packages are not fetched.
+The built-in recovery guides remain available if plugin discovery fails.
+.PP
+.nf
+liuxin manual show plugins.installation
+liuxin manual search rollback
+.fi
 .SH CONNECTION SELECTION
 Core-backed commands accept one of
 .BR \-\-system-root " " DIRECTORY ,

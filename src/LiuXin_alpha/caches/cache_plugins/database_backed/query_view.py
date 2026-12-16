@@ -12,6 +12,8 @@ from collections.abc import Mapping
 from copy import deepcopy
 from typing import Any
 
+from LiuXin_alpha_plugins.api.database.schema import StorageTableSpec
+
 from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.base_field_api import (
     FieldBasicInterfaceAPI,
 )
@@ -38,7 +40,6 @@ from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.single_table
     SchemaBackedMainTableCache,
 )
 from LiuXin_alpha.databases.api import DatabaseAPI
-from LiuXin_alpha.databases.schema_specs import StorageTableSpec
 
 
 def _converted_row(

@@ -12,7 +12,7 @@ from LiuXin_alpha.surfaces.metadata_facets import (
     resolve_tag_or_label_table_token,
     tag_row_text,
 )
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 from LiuXin_alpha.surfaces.terminal.commands.link import _split_row_ref
 
 

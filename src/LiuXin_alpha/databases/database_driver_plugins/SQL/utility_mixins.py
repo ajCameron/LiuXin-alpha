@@ -19,13 +19,13 @@ from copy import deepcopy
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Iterable, Literal, Optional, Protocol, Union, cast
 
-from LiuXin_alpha.errors import DatabaseIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 from LiuXin_alpha.utils.language_tools.pluralizers import plural_singular_mapper
 from LiuXin_alpha.utils.libraries.liuxin_six import six_unicode
 from LiuXin_alpha.utils.libraries.liuxin_six import string_types as basestring
 
 if TYPE_CHECKING:
-    from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
+    from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
 
 
 class _LinkBuilderHost(Protocol):

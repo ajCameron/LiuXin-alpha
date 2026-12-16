@@ -1,5 +1,58 @@
 # Working Memory Index
 
+Class-by-class SDK extraction inventory, **2026-12-08**: see
+[`plugin-sdk-class-inventory-2026-12-08.md`](plugin-sdk-class-inventory-2026-12-08.md).
+The ledger distinguishes 81 extracted SDK bases, 28 draft-only host bases and
+24 missing host bases. `DBOutputPlugin` is a required planned family, with a
+SQLite SQL-text export plan. Source drift checks now run in CI; the exporter
+itself is not implemented. SDK pin and publication status are unchanged.
+
+SDK reStructuredText docstrings, **2026-12-08**: see
+[`plugin-sdk-rst-docstrings-2026-12-08.md`](plugin-sdk-rst-docstrings-2026-12-08.md).
+SDK `8511962` aligns docstring markup and quote placement with LiuXin-alpha,
+adds draft parameter/result/attribute fields and checks packaged RST in CI.
+Installed artifact suite: 242 passed; SDK/example runtime ASTs are unchanged.
+
+Draft API documentation and examples, **2026-12-08**: see
+[`plugin-sdk-draft-documentation-2026-12-08.md`](plugin-sdk-draft-documentation-2026-12-08.md).
+SDK `d7ca7f3` documents all 57 draft classes and 210 methods/properties, adds
+12 focused guides and runnable cases/recipes for all 24 families. Installed
+artifact checks: 230 passed; SDK runtime code and signatures are unchanged.
+
+Remaining plugin-family drafts, **2026-12-07**: see
+[`plugin-sdk-drafts-2026-12-07.md`](plugin-sdk-drafts-2026-12-07.md).
+SDK `d2f10b7` adds `api.drafts`, coverage for 24 families, source audits,
+standalone examples and explicit promotion gates. Drafts are not host support;
+retired/unavailable families remain inactive. Publication remains deferred.
+
+Public plugin authoring API, **2026-12-07**: see
+[`plugin-sdk-public-api-2026-12-07.md`](plugin-sdk-public-api-2026-12-07.md).
+SDK commit `425aef5` adds the domain APIs, independent examples and compatibility
+contracts. Host registries and execution remain application-owned; no new
+automatic discovery was added. Version **0.2.0 remains unreleased**, with
+production and TestPyPI publication held. Existing user edits are preserved.
+
+Plugin SDK namespace rename, **2026-12-06**: see
+[`plugin-sdk-namespace-rename-2026-12-06.md`](plugin-sdk-namespace-rename-2026-12-06.md).
+Current imports are `LiuXin_alpha_plugins` and the SDK is **0.2.0, unreleased**;
+consumer requirements and the CI pin move together. Distribution naming remains
+`liuxin-alpha-plugins`. Historical TestPyPI 0.1.0 uses lowercase imports.
+Production publication remains deferred. The user's SDK docstring edit is preserved.
+
+Plugin SDK TestPyPI release, **2026-12-06**: see
+[`plugin-sdk-pypi-release-2026-12-06.md`](plugin-sdk-pypi-release-2026-12-06.md)
+for pre-alpha warnings, artifact verification and the publication decision.
+TestPyPI 0.1.0 passed all 154 SDK tests, eight host compatibility tests and
+standalone plugin checks. **Production PyPI publication is explicitly deferred
+by the maintainer; do not retry it without a new decision.** Local SDK wheels
+remain the application setup route. This is separate from the earlier extraction.
+
+Plugin SDK extraction, **2026-12-06**: see
+[`plugin-sdk-extraction-2026-12-06.md`](plugin-sdk-extraction-2026-12-06.md) for
+the independent SDK repository, compatibility imports, coordinated wheel builds,
+CI revision pin and verification evidence. The canonical guide is
+[`SDK development`](../dev-docs/plugins/sdk-extraction.md).
+
 Core recovery completion and focused review, **2026-11-25**: see
 [`core-recovery-implementation-2026-11-25.md`](core-recovery-implementation-2026-11-25.md)
 for durable command outcomes, workflow delivery, guarded recovery, bounded Core

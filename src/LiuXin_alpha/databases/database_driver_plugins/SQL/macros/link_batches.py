@@ -11,8 +11,8 @@ import uuid
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
-from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
-from LiuXin_alpha.databases.schema_specs import StorageLinkSpec
+from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
+from LiuXin_alpha_plugins.api.database.schema import StorageLinkSpec
 
 if TYPE_CHECKING:
     from .portable_macros_mixin import SQLPortableMacrosMixin
@@ -20,13 +20,10 @@ from contextlib import contextmanager
 from dataclasses import replace
 from itertools import groupby
 
-from LiuXin_alpha.databases.db_types.macro_types import (
-    LINK_TYPE_UNSET,
-    LinkValue,
-    LinkRow,
-)
+from LiuXin_alpha_plugins.api.database.macro_types import LINK_TYPE_UNSET, LinkValue, LinkRow
 from LiuXin_alpha.databases.transactions import transaction_active, transaction_scope
-from LiuXin_alpha.errors import DatabaseIntegrityError, InputIntegrityError
+from LiuXin_alpha.errors import InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 
 
 def _q(identifier: str) -> str:

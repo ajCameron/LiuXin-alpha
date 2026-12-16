@@ -16,14 +16,25 @@ from queue import Queue
 from threading import RLock
 from typing import TYPE_CHECKING, Any, Literal
 
-from LiuXin_alpha.databases.api.driver_wrapper_api.driver_wrapper_api import (
-    DatabaseDriverWrapperAPI,
-)
-from LiuXin_alpha.databases.db_types.driver_types import (
+from LiuXin_alpha_plugins.api.database.driver_types import (
     QueryConnection,
     QueryCursor,
     SQLParameters,
     SQLRow,
+)
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
+from LiuXin_alpha_plugins.api.database.schema import (
+    LinkCapabilities,
+    LinkCardinality,
+    RelationKind,
+    StorageLinkSpec,
+    StorageSchemaSpec,
+    StorageTableSpec,
+    build_row_dataclass_for_table,
+)
+
+from LiuXin_alpha.databases.api.driver_wrapper_api.driver_wrapper_api import (
+    DatabaseDriverWrapperAPI,
 )
 from LiuXin_alpha.databases.driver_wrapper.diagnostics import observed
 from LiuXin_alpha.databases.driver_wrapper.driver_wrapper_add_mixin import (
@@ -54,20 +65,7 @@ from LiuXin_alpha.databases.driver_wrapper.driver_wrapper_view_mixin import (
     DriverWrapperViewMixin,
 )
 from LiuXin_alpha.databases.row import Row
-from LiuXin_alpha.databases.schema_specs import (
-    LinkCapabilities,
-    LinkCardinality,
-    RelationKind,
-    StorageLinkSpec,
-    StorageSchemaSpec,
-    StorageTableSpec,
-    build_row_dataclass_for_table,
-)
-from LiuXin_alpha.errors import (
-    DatabaseIntegrityError,
-    InputIntegrityError,
-    LogicalError,
-)
+from LiuXin_alpha.errors import InputIntegrityError, LogicalError
 from LiuXin_alpha.utils.libraries.liuxin_six import six_unicode
 from LiuXin_alpha.utils.logging import default_log
 from LiuXin_alpha.utils.python_tools import smart_dictionary_merge
@@ -105,10 +103,10 @@ class DriverWrapper(
         'works'
     """
 
-    _macros: DatabaseMacrosAPI
+    _macros: DatabaseMacrosAPI[DatabaseAPI]
 
     def __init__(
-        self, driver: DatabaseDriverAPI, db: DatabaseAPI | None = None
+        self, driver: DatabaseDriverAPI[DatabaseAPI], db: DatabaseAPI | None = None
     ) -> None:
         """
         Bind the driver, create a reentrant mutex and initialize wrapper caches.
@@ -1233,7 +1231,7 @@ class DriverWrapper(
         except Exception:
             pass
 
-    def set_macros(self, new_macros: DatabaseMacrosAPI) -> None:
+    def set_macros(self, new_macros: DatabaseMacrosAPI[DatabaseAPI]) -> None:
         """
         Store a non-None macro provider on this wrapper.
 
@@ -1251,7 +1249,7 @@ class DriverWrapper(
         self._macros = new_macros
 
     @property
-    def macros(self) -> DatabaseMacrosAPI:
+    def macros(self) -> DatabaseMacrosAPI[DatabaseAPI]:
         """
         Return the macro provider currently stored on the wrapper.
 

@@ -19,24 +19,14 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING
 
-from LiuXin_alpha.databases.db_types.maintenance_types import MaintenanceMode
-from LiuXin_alpha.databases.maintenance.events import (
-    DirtyInterlinkEvent,
-    DirtyRowEvent,
-    MaintenanceEvent,
-    RenameRequestEvent,
-    ShutdownEvent,
-    TickEvent,
-)
-from LiuXin_alpha.databases.maintenance.plugins import (
-    MaintenancePluginContext,
-    MaintenancePluginResult,
-)
+from LiuXin_alpha_plugins.api.maintenance.modes import MaintenanceMode
+from LiuXin_alpha_plugins.api.maintenance.events import DirtyInterlinkEvent, DirtyRowEvent, MaintenanceEvent, RenameRequestEvent, ShutdownEvent, TickEvent
+from LiuXin_alpha_plugins.api.maintenance.plugins import MaintenancePluginContext, MaintenancePluginResult
 from LiuXin_alpha.utils.logging import default_log
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api import DatabaseAPI
-    from LiuXin_alpha.databases.api.maintenance_api import MaintenancePluginAPI
+    from LiuXin_alpha_plugins.api.maintenance.contracts import MaintenancePluginAPI
 
 
 def _require_lazy_plugin(plugin: MaintenancePluginAPI) -> None:

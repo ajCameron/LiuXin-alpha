@@ -56,18 +56,13 @@ from LiuXin_alpha.databases.database.rating_mixin import DatabaseRatingMixin
 from LiuXin_alpha.databases.database.search_mixin import DatabaseSearchMixin
 from LiuXin_alpha.databases.database.tree_mixin import DatabaseTreeMixin
 from LiuXin_alpha.databases.database_driver_plugins.registry import load_database_driver
-from LiuXin_alpha.databases.db_types.driver_types import (
-    QueryConnection,
-    SQLConnection,
-    SQLExecuteManyOperation,
-    SQLExecuteOperation,
-    SQLGetOperation,
-)
+from LiuXin_alpha_plugins.api.database.driver_types import QueryConnection, SQLConnection, SQLExecuteManyOperation, SQLExecuteOperation, SQLGetOperation
 from LiuXin_alpha.databases.driver_wrapper import DriverWrapper
 from LiuXin_alpha.databases.maintenance import Maintainer
 from LiuXin_alpha.databases.metadata_sql import MetadataSQL
 from LiuXin_alpha.databases.row import Row
-from LiuXin_alpha.errors import DatabaseIntegrityError, InputIntegrityError
+from LiuXin_alpha.errors import InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 
 # Py2/Py3 compatibility layer
 from LiuXin_alpha.utils.libraries.liuxin_six import six_unicode
@@ -76,7 +71,7 @@ from LiuXin_alpha.utils.logging import default_log
 if TYPE_CHECKING:
     from _thread import RLock
 
-    from LiuXin_alpha.databases.api.maintenance_api import MaintenanceCallbackSinkAPI
+    from LiuXin_alpha_plugins.api.maintenance.contracts import MaintenanceCallbackSinkAPI
     from LiuXin_alpha.databases.api.row_api import RowAPI
     from LiuXin_alpha.storage.durable_manager import (
         StorageBootstrapReport,
@@ -249,9 +244,9 @@ class Database(
         inside the block. Disabling maintenance alone does not disable bootstrap writes.
     """
 
-    _driver: DatabaseDriverAPI | None = None
+    _driver: DatabaseDriverAPI[DatabaseAPI] | None = None
     _driver_wrapper: DatabaseDriverWrapperAPI | None = None
-    _macros: DatabaseMacrosAPI | None = None
+    _macros: DatabaseMacrosAPI[DatabaseAPI] | None = None
     dirtiable_tables: Set[str] | None
     helper_tables: Set[str]
     write_telemetry: DatabaseWriteTelemetry | None
@@ -284,7 +279,7 @@ class Database(
     maintenance: Maintainer | None
     maintainer: Maintainer | None
     _failed_runtime_maintainers: list[Maintainer]
-    _retired_drivers: list[DatabaseDriverAPI]
+    _retired_drivers: list[DatabaseDriverAPI[DatabaseAPI]]
     _link_has_priority: dict[str, bool] | None
     _lifecycle_state: Literal["initializing", "open", "closing", "closed"] = (
         "initializing"
@@ -297,7 +292,7 @@ class Database(
         db_type: str = "SQLite",
         create: bool = False,
         backup: bool = True,
-        existing_driver: DatabaseDriverAPI | None = None,
+        existing_driver: DatabaseDriverAPI[DatabaseAPI] | None = None,
         enable_storage_manager: bool = False,
         strict_storage_manager_bootstrap: bool = False,
         storage_startup_on_add: bool = False,
@@ -414,7 +409,7 @@ class Database(
             raise
 
     @property
-    def driver(self) -> DatabaseDriverAPI:
+    def driver(self) -> DatabaseDriverAPI[DatabaseAPI]:
         """
         Return the currently bound backend driver.
 
@@ -448,7 +443,7 @@ class Database(
         return self._driver_wrapper
 
     @property
-    def macros(self) -> DatabaseMacrosAPI:
+    def macros(self) -> DatabaseMacrosAPI[DatabaseAPI]:
         """
         Return the currently bound schema-specific SQL macros.
 
@@ -475,7 +470,7 @@ class Database(
 
     def existing_driver_init(
         self,
-        existing_driver: DatabaseDriverAPI,
+        existing_driver: DatabaseDriverAPI[DatabaseAPI],
         *,
         repair_bootstrap_rows: bool = True,
         enable_maintenance: bool = False,
@@ -805,7 +800,7 @@ class Database(
             strict=strict,
         )
 
-    def set_driver(self, new_driver: DatabaseDriverAPI) -> None:
+    def set_driver(self, new_driver: DatabaseDriverAPI[DatabaseAPI]) -> None:
         """Prepare and install a complete driver binding before retiring old resources.
 
         Validate replacement schema, refresh categories and identity caches, and

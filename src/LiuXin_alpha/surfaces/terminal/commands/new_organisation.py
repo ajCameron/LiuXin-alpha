@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 
 
 def _clean_optional(value: str) -> Optional[str]:

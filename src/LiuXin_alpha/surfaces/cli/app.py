@@ -18,7 +18,9 @@ from LiuXin_alpha.surfaces.cli.parsers import create_parser
 
 def build_parser() -> argparse.ArgumentParser:
     """
-    Build the complete command grammar with the standalone completion registrar.
+    Build the built-in command grammar with the standalone completion registrar.
+
+    main() extends it with the selected component scope's passive declarations.
 
     Example:
         >>> args = build_parser().parse_args(['completion', 'fish'])
@@ -127,7 +129,11 @@ def _hoist_global_selectors(argv: list[str]) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     """
-    Normalize selectors/shortcuts, parse arguments, and invoke the selected handler.
+    Normalize selectors/shortcuts, bind CLI extensions, and dispatch the handler.
+
+    Plugin commands, root help and completion bind passive declarations before
+    parsing. Built-in operations do not depend on extension discovery. Binding
+    failures report to stderr and leave the built-in grammar available.
 
     Truthy global root/profile selectors are mutually exclusive and are copied
     to the command namespace unless that same destination is already truthy.
@@ -147,7 +153,11 @@ def main(argv: list[str] | None = None) -> int:
     """
     parser = build_parser()
     selected = sys.argv[1:] if argv is None else argv
-    args = parser.parse_args(_hoist_global_selectors(list(selected)))
+    normalized = _hoist_global_selectors(list(selected))
+    from LiuXin_alpha.surfaces.cli.extensions import extend_parser
+
+    extend_parser(parser, normalized)
+    args = parser.parse_args(normalized)
     global_root = getattr(args, "global_system_root", None)
     global_profile = getattr(args, "global_profile", None)
     if global_root and global_profile:

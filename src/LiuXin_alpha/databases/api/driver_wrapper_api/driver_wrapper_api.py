@@ -18,27 +18,29 @@ from typing import (
     Literal,
 )
 
-from LiuXin_alpha.databases.api.driver_wrapper_api.mixins.query_operations_api import (
-    QueryOperationsAPI,
-)
-from LiuXin_alpha.databases.api.driver_wrapper_api.mixins.schema_introspection_api import (
-    SchemaIntrospectionAPI,
-)
-from LiuXin_alpha.databases.db_types.driver_types import (
+from LiuXin_alpha_plugins.api.database.driver_types import (
     QueryConnection,
     QueryCursor,
     SQLParameters,
     SQLRow,
 )
 
+from LiuXin_alpha.databases.api.driver_wrapper_api.mixins.query_operations_api import (
+    QueryOperationsAPI,
+)
+from LiuXin_alpha.databases.api.driver_wrapper_api.mixins.schema_introspection_api import (
+    SchemaIntrospectionAPI,
+)
+
 if TYPE_CHECKING:
     from queue import Queue
     from threading import RLock
 
+    from LiuXin_alpha_plugins.api.database.driver import DatabaseDriverAPI
+    from LiuXin_alpha_plugins.api.database.portable_macros_api import DatabaseMacrosAPI
+    from LiuXin_alpha_plugins.api.database.schema import StorageLinkSpec
+
     from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
-    from LiuXin_alpha.databases.api.driver_api import DatabaseDriverAPI
-    from LiuXin_alpha.databases.api.portable_macros_api import DatabaseMacrosAPI
-    from LiuXin_alpha.databases.schema_specs import StorageLinkSpec
 
 
 class DatabaseDriverWrapperAPI(SchemaIntrospectionAPI, QueryOperationsAPI):
@@ -78,12 +80,12 @@ class DatabaseDriverWrapperAPI(SchemaIntrospectionAPI, QueryOperationsAPI):
 
     @property
     @abc.abstractmethod
-    def driver(self) -> DatabaseDriverAPI:
+    def driver(self) -> DatabaseDriverAPI[DatabaseAPI]:
         """Return the bound backend; a detached wrapper raises RuntimeError."""
 
     @driver.setter
     @abc.abstractmethod
-    def driver(self, driver: DatabaseDriverAPI) -> None:
+    def driver(self, driver: DatabaseDriverAPI[DatabaseAPI]) -> None:
         """Bind a backend without transferring ownership of its connections."""
 
     @abc.abstractmethod
@@ -1346,7 +1348,7 @@ class DatabaseDriverWrapperAPI(SchemaIntrospectionAPI, QueryOperationsAPI):
 
     @property
     @abc.abstractmethod
-    def macros(self) -> DatabaseMacrosAPI:
+    def macros(self) -> DatabaseMacrosAPI[DatabaseAPI]:
         """
         Return the macro provider currently stored on the wrapper.
 
@@ -1455,7 +1457,7 @@ class DatabaseDriverWrapperAPI(SchemaIntrospectionAPI, QueryOperationsAPI):
         """
 
     @abc.abstractmethod
-    def set_macros(self, new_macros: DatabaseMacrosAPI) -> None:
+    def set_macros(self, new_macros: DatabaseMacrosAPI[DatabaseAPI]) -> None:
         """
         Store a non-None macro provider on this wrapper.
 

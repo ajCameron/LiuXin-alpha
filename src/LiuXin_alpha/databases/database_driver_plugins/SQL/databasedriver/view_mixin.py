@@ -9,7 +9,7 @@ inspect a table and does not verify that its target is a view.
 
 from typing import Any
 
-from LiuXin_alpha.databases.db_types.driver_types import QueryConnection
+from LiuXin_alpha_plugins.api.database.driver_types import QueryConnection
 
 
 from LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver._state import (

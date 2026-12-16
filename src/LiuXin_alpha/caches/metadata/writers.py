@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING, Any
 from LiuXin_alpha.caches.api import CacheState
 
 if TYPE_CHECKING:
+    from LiuXin_alpha_plugins.api.database.macro_types import LinkRow
+
     from LiuXin_alpha.caches.read_cache import ReadCache
     from LiuXin_alpha.catalog.catalog import Catalog
     from LiuXin_alpha.catalog.write import (
@@ -16,7 +18,6 @@ if TYPE_CHECKING:
         CatalogOwnedRowUpdate,
         LinkUpdate,
     )
-    from LiuXin_alpha.databases.db_types.macro_types import LinkRow
 
 
 def update_dependencies(

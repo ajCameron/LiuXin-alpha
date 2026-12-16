@@ -7,7 +7,7 @@ the Python process or close Core resources directly.
 
 from __future__ import annotations
 
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 
 
 class QuitCommand(TerminalCommandAPI):

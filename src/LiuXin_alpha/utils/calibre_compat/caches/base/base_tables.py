@@ -14,7 +14,8 @@ import re
 
 from typing import Optional, Callable, Any, Generic, TypeVar, Iterable, Mapping, Union
 
-from LiuXin_alpha.errors import DatabaseIntegrityError, InputIntegrityError
+from LiuXin_alpha.errors import InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 
 from LiuXin_alpha.preferences import preferences
 

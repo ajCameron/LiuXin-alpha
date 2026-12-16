@@ -17,6 +17,7 @@ import zlib
 from threading import Event
 
 import pytest
+from LiuXin_alpha.plugins.base import Plugin
 
 
 def _png_bytes(width: int, height: int, rgb=(255, 0, 0)) -> bytes:
@@ -63,7 +64,7 @@ def _png_bytes(width: int, height: int, rgb=(255, 0, 0)) -> bytes:
     return signature + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
 
 
-class _Plugin:
+class _Plugin(Plugin):
     """
     Provide the Plugin test fixture or double with explicit deterministic behavior.
 
@@ -87,6 +88,7 @@ class _Plugin:
         :param can_multi: Value supplied for can multi in the focused test operation.
         :return: None; the function records state or raises through its assertions.
         """
+        super().__init__(None)
         self.name = name
         self.payload = payload
         self.can_get_multiple_covers = can_multi

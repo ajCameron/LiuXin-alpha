@@ -9,11 +9,12 @@ import uuid
 from copy import deepcopy
 from typing import Any, Optional, Literal
 
-from LiuXin_alpha.databases.db_types.backend_capabilities import BackendCapabilities
-from LiuXin_alpha.databases.db_types.driver_types import QueryConnection
+from LiuXin_alpha_plugins.api.database.backend_capabilities import BackendCapabilities
+from LiuXin_alpha_plugins.api.database.driver_types import QueryConnection
 from LiuXin_alpha.databases.schema_readers import schema_connection
-from LiuXin_alpha.databases.schema_specs import PhysicalTableSpec
-from LiuXin_alpha.errors import DatabaseIntegrityError, InputIntegrityError
+from LiuXin_alpha_plugins.api.database.schema import PhysicalTableSpec
+from LiuXin_alpha.errors import InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 from LiuXin_alpha.utils.libraries.liuxin_six import force_unicode
 from LiuXin_alpha.utils.logging import default_log
 

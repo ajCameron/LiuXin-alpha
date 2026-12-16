@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-from LiuXin_alpha.jobs.handler_api import JobRunContext
+from LiuXin_alpha_plugins.api.jobs.contracts import JobRunContext
 
 _current: ContextVar[JobRunContext | None] = ContextVar(
     "core_workflow_context", default=None

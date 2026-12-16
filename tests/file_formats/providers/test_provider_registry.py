@@ -627,7 +627,7 @@ before = set(sys.modules)
 importlib.import_module("LiuXin_alpha.file_formats.providers.registry")
 importlib.import_module("LiuXin_alpha.file_formats.html.book")
 loaded = {{name.split(".")[0] for name in set(sys.modules) - before}}
-outside = sorted(loaded - set(sys.stdlib_module_names) - {{"LiuXin_alpha"}})
+outside = sorted(loaded - set(sys.stdlib_module_names) - {{"LiuXin_alpha", "LiuXin_alpha_plugins"}})
 assert not outside, outside
 """
     completed = subprocess.run(

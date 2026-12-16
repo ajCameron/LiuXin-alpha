@@ -13,7 +13,7 @@ from typing import Any
 from LiuXin_alpha.catalog.api.common import CatalogMutationError
 from LiuXin_alpha.catalog.relationships import CatalogRelationships
 from LiuXin_alpha.catalog.retrieval.selection import WemiPath
-from LiuXin_alpha.databases.db_types.macro_types import LinkValue
+from LiuXin_alpha_plugins.api.database.macro_types import LinkValue
 from LiuXin_alpha.metadata.calibre_conversion import (
     DEFAULT_CALIBRE_CONVERSION_POLICY,
     CalibreBookRef,

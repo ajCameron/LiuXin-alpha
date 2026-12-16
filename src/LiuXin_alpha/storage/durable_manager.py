@@ -63,10 +63,8 @@ from LiuXin_alpha.storage.storage_manager.store_bootstrap import (
     StoreBootstrapHost,
     StoreBootstrapper,
 )
-from LiuXin_alpha.storage.utils.backend_registry import (
-    DEFAULT_BACKEND_REGISTRY,
-    StoreConstructionContext,
-)
+from LiuXin_alpha.storage.utils.backend_registry import DEFAULT_BACKEND_REGISTRY
+from LiuXin_alpha_plugins.api.storage.backends import StoreConstructionContext
 from LiuXin_alpha.storage.utils.migrations import (
     StorageMigrationReport,
     can_migrate_storage_schema,

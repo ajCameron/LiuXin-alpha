@@ -49,7 +49,7 @@ from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.single_table
     SchemaBackedMainTableCache,
 )
 from LiuXin_alpha.databases.row import Row
-from LiuXin_alpha.databases.schema_specs import LinkCardinality, StorageLinkSpec
+from LiuXin_alpha_plugins.api.database.schema import LinkCardinality, StorageLinkSpec
 
 
 class SchemaBackedLinkTable(

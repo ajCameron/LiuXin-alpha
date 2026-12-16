@@ -20,10 +20,11 @@ from pathlib import Path, PurePosixPath
 from typing import Any, BinaryIO
 from urllib.parse import unquote, urlparse
 
-from LiuXin_alpha.storage.api.errors import (
+from LiuXin_alpha_plugins.api.storage.errors import (
     StoreIntegrityError,
     StorePreconditionFailed,
 )
+
 from LiuXin_alpha.storage.api.storage_manager_api.errors import NoReadableReplica
 from LiuXin_alpha.storage.api.storage_manager_api.models import (
     ReplicaMode,

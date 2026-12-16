@@ -7,7 +7,7 @@ are independent of ingest progress events and test resource telemetry.
 from __future__ import annotations
 
 import sqlite3
-from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
+from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
 from LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver._state import (
     SQLDriverMixinState,
 )

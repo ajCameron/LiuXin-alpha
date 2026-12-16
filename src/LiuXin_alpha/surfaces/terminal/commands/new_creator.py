@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 from LiuXin_alpha.metadata.constants import CREATOR_TYPES
 from LiuXin_alpha.metadata.author_names import author_to_author_sort
 

@@ -43,11 +43,7 @@ from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.single_table_a
 )
 from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
 from LiuXin_alpha.databases.row import Row
-from LiuXin_alpha.databases.schema_specs import (
-    LinkCardinality,
-    StorageLinkSpec,
-    StorageTableSpec,
-)
+from LiuXin_alpha_plugins.api.database.schema import LinkCardinality, StorageLinkSpec, StorageTableSpec
 
 try:
     import numpy as _numpy

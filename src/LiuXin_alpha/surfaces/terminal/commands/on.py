@@ -16,7 +16,7 @@ from LiuXin_alpha.surfaces.metadata_facets import (
     preferred_tag_table,
     search_tag_rows,
 )
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 from LiuXin_alpha.surfaces.terminal.commands.link import _resolve_table_token
 from LiuXin_alpha.metadata.standardization import (
     make_series_phash,

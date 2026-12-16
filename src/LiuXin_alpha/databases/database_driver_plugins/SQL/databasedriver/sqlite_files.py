@@ -8,11 +8,12 @@ from collections.abc import Iterable, Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
 
+from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
+
 from LiuXin_alpha.databases.creation import (
     create_sqlite_file,
     require_no_sqlite_sidecars,
 )
-from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
 from LiuXin_alpha.databases.schema_revision import validate_schema_revision
 from LiuXin_alpha.databases.search_functions import validate_search_index_semantics
 from LiuXin_alpha.databases.sqlite_uri import sqlite_file_uri

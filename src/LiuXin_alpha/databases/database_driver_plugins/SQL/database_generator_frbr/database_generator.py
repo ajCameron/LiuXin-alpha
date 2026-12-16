@@ -20,7 +20,7 @@ from collections.abc import Iterable, Sequence
 # Hopefully you will have the option to choose.
 from typing import Any, Literal, NotRequired, TypedDict
 
-from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
+from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
 
 try:
     import tomllib  # py3.11+

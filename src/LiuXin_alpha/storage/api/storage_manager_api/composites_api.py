@@ -10,7 +10,7 @@ import abc
 
 from collections.abc import Iterable, Iterator
 
-from LiuXin_alpha.storage.api.models import Digest, StoreUUID
+from LiuXin_alpha_plugins.api.storage.models import Digest, StoreUUID
 from LiuXin_alpha.storage.api.storage_manager_api.models import (
     CompositeDigitalAssetAvailabilityAssessment,
     CompositeDigitalAssetDeclaration,

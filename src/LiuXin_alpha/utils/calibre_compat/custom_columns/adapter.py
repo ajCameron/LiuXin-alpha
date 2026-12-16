@@ -12,28 +12,30 @@ import re
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any, Protocol, cast
 
-from LiuXin_alpha.databases.db_types.driver_types import (
+from LiuXin_alpha_plugins.api.database.driver_types import (
     QueryConnection,
     SQLConnection,
 )
+
 from LiuXin_alpha.utils.logging import default_log
 
 if TYPE_CHECKING:
+    from LiuXin_alpha_plugins.api.database.portable_macros_api import DatabaseMacrosAPI
+
     from LiuXin_alpha.databases.api.database_api import DatabaseAPI
-    from LiuXin_alpha.databases.api.portable_macros_api import DatabaseMacrosAPI
 
 
 class _MacroProvider(Protocol):
     """Read-only view of the macro provider installed by a concrete host."""
 
     @property
-    def macros(self) -> DatabaseMacrosAPI: ...
+    def macros(self) -> DatabaseMacrosAPI[DatabaseAPI]: ...
 
 
 class _MutableMacroProvider(Protocol):
     """Fallback host whose macro binding can be assigned during composition."""
 
-    macros: DatabaseMacrosAPI
+    macros: DatabaseMacrosAPI[DatabaseAPI]
 
 
 class CustomColumnAdapter[ConnectionT: QueryConnection]:
@@ -49,7 +51,9 @@ class CustomColumnAdapter[ConnectionT: QueryConnection]:
     """
 
     def __init__(
-        self, db: DatabaseAPI | None, macros: DatabaseMacrosAPI | None = None
+        self,
+        db: DatabaseAPI | None,
+        macros: DatabaseMacrosAPI[DatabaseAPI] | None = None,
     ) -> None:
         """
         Initialize database ownership, connection override and custom-table tracking.

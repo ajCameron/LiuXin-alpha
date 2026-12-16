@@ -16,13 +16,9 @@ from pathlib import Path, PurePosixPath
 from typing import BinaryIO, cast
 from uuid import UUID
 
-from LiuXin_alpha.storage.api.errors import StorageIntegrityError
-from LiuXin_alpha.storage.api.models import Digest, StoreUUID
-from LiuXin_alpha.storage.api.placement_hints_api import (
-    StorageHintSource,
-    StoragePlacementHints,
-    derive_storage_hints,
-)
+from LiuXin_alpha_plugins.api.storage.errors import StorageIntegrityError
+from LiuXin_alpha_plugins.api.storage.models import Digest, StoreUUID
+from LiuXin_alpha_plugins.api.storage.placement_hints_api import StorageHintSource, StoragePlacementHints, derive_storage_hints
 from LiuXin_alpha.storage.api.storage_manager_api.catalog_api import (
     DigitalAssetRegistryAPI,
 )
@@ -84,7 +80,7 @@ from LiuXin_alpha.storage.api.storage_manager_api.retrieval_api import (
 from LiuXin_alpha.storage.api.storage_manager_api.router_api import (
     StorageRouterAPI,
 )
-from LiuXin_alpha.storage.api.store_api.facade_api import StoreAPI
+from LiuXin_alpha_plugins.api.storage.stores.facade_api import StoreAPI
 
 type _AssetInput = (
     DigitalAssetID

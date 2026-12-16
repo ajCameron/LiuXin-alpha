@@ -5,9 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
-from LiuXin_alpha.databases.db_types.macro_types import (
-    NormalizedIdentityMigrationReport,
-)
+from LiuXin_alpha_plugins.api.database.macro_types import NormalizedIdentityMigrationReport
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api import DatabaseAPI

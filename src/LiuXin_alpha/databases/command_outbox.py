@@ -6,8 +6,9 @@ import json
 import time
 from typing import Any
 
+from LiuXin_alpha_plugins.api.database.driver_types import RowSQLConnection
+
 from LiuXin_alpha.databases.command_journal import fetchone, install, reserve
-from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection
 from LiuXin_alpha.databases.maintenance.schema import table_sql
 
 TABLE = "application_command_outbox"

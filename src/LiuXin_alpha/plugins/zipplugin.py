@@ -20,6 +20,8 @@ import os
 import zipfile
 import posixpath
 import importlib
+import hashlib
+from contextlib import contextmanager
 import threading
 import re
 try:
@@ -212,6 +214,9 @@ class PluginLoader:
         :return: None; validated state is stored on the receiving object.
         """
         self.loaded_plugins: dict[str, tuple[str, OrderedDict[str, zipfile.ZipInfo | Any]]] = {}
+        self._archive_signatures: dict[str, tuple[str, str]] = {}
+        self._classes: dict[str, type[Plugin]] = {}
+        self._generations: dict[str, object] = {}
         self._lock = threading.RLock()
         self._identifier_pat = re.compile(r"[a-zA-Z][_0-9a-zA-Z]*")
 
@@ -363,7 +368,57 @@ class PluginLoader:
 
         return mod
 
+    @contextmanager
+    def transaction(self):
+        """Restore the previous ZIP namespace if validation or publication aborts.
+
+        Plugin execution uses the same reentrant lock. This restores loader and
+        module publication, not arbitrary effects performed by trusted plugin code.
+        """
+        with self._lock:
+            modules = {
+                name: module for name, module in sys.modules.items()
+                if name == "calibre_plugins" or name.startswith("calibre_plugins.")
+            }
+            namespaces = {name: dict(module.__dict__) for name, module in modules.items()}
+            loaded = dict(self.loaded_plugins)
+            signatures = dict(self._archive_signatures)
+            classes = dict(self._classes)
+            generations = dict(self._generations)
+            try:
+                yield
+            except BaseException:
+                for name in tuple(sys.modules):
+                    if name == "calibre_plugins" or name.startswith("calibre_plugins."):
+                        sys.modules.pop(name, None)
+                for name, module in modules.items():
+                    module.__dict__.clear()
+                    module.__dict__.update(namespaces[name])
+                sys.modules.update(modules)
+                self.loaded_plugins.clear()
+                self.loaded_plugins.update(loaded)
+                self._archive_signatures = signatures
+                self._classes = classes
+                self._generations = generations
+                raise
+
+    @contextmanager
+    def execution(self, plugin_type: type[Plugin], *, current: bool = True):
+        """Pin a ZIP generation for one synchronous operation, including resources."""
+        with self._lock:
+            declaration = getattr(plugin_type, "__liuxin_zip_generation__", None)
+            if current and declaration is not None:
+                name, generation = declaration
+                if self._generations.get(name) is not generation:
+                    raise RuntimeError("ZIP plugin generation was replaced; reopen the plugin.")
+            yield
+
     def load(self, path_to_zip_file):
+        """Validate and publish an entire ZIP module generation atomically."""
+        with self.transaction():
+            return self._load(path_to_zip_file)
+
+    def _load(self, path_to_zip_file):
         """
         Load a plugin from a zip file.
 
@@ -381,16 +436,27 @@ class PluginLoader:
         if not os.access(path_to_zip_file, os.R_OK):
             raise PluginNotFound("Cannot access %r" % path_to_zip_file)
 
+        path_to_zip_file = os.path.abspath(path_to_zip_file)
+        with open(path_to_zip_file, "rb") as source:
+            signature = (path_to_zip_file, hashlib.file_digest(source, "sha256").hexdigest())
+
         with zipfile.ZipFile(path_to_zip_file) as zf:
             plugin_name = self._locate_code(zf, path_to_zip_file)
 
+        if self._archive_signatures.get(plugin_name) == signature and (
+            "calibre_plugins." + plugin_name in sys.modules
+        ):
+            return self._classes[plugin_name]
+
         try:
             plugin_module = "calibre_plugins.%s" % plugin_name
-            m = sys.modules.get(plugin_module, None)
-            if m is not None:
-                imp.reload(m)
-            else:
-                m = importlib.import_module(plugin_module)
+            for name in tuple(sys.modules):
+                if name == plugin_module or name.startswith(plugin_module + "."):
+                    del sys.modules[name]
+            parent = sys.modules.get("calibre_plugins")
+            if parent is not None:
+                parent.__dict__.pop(plugin_name, None)
+            m = importlib.import_module(plugin_module)
             plugin_classes = []
             for obj in dict_itervalues(m.__dict__):
                 if isinstance(obj, type) and issubclass(obj, Plugin) and obj.name != "Trivial Plugin":
@@ -414,6 +480,11 @@ class PluginLoader:
             if platform not in ans.supported_platforms:
                 raise InvalidPlugin("The plugin at %s cannot be used on %s" % (as_unicode(path_to_zip_file), platform))
 
+            generation = object()
+            ans.__liuxin_zip_generation__ = (plugin_name, generation)
+            self._generations[plugin_name] = generation
+            self._archive_signatures[plugin_name] = signature
+            self._classes[plugin_name] = ans
             return ans
         except:
             with self._lock:

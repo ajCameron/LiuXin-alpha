@@ -13,8 +13,8 @@ from collections.abc import Callable
 from contextlib import closing
 from typing import Protocol, runtime_checkable
 
-from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection
-from LiuXin_alpha.errors import DatabaseIntegrityError
+from LiuXin_alpha_plugins.api.database.driver_types import RowSQLConnection
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 from LiuXin_alpha.metadata.identifiers import normalise_identifier_pair
 from LiuXin_alpha.metadata.text_identity import normalize_identity_text
 

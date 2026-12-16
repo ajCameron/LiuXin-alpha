@@ -165,18 +165,22 @@ class SessionMixin[HostT](BrowserState[HostT]):
         if self._started:
             return
         self._started = True
-        self._load_command_history()
-        core_warning = self.core_runtime_startup_warning()
-        if core_warning:
-            self._write(f"WARNING: {core_warning}")
-        for plugin in self._lifecycle_plugins:
-            plugin_name = getattr(plugin, "name", plugin.__class__.__name__)
-            try:
-                plugin.on_startup(self._extension_host)
-            except Exception as exc:
-                raise RuntimeError(
-                    f"Lifecycle startup plugin {plugin_name!r} failed: {exc}"
-                ) from exc
+        try:
+            self._load_command_history()
+            core_warning = self.core_runtime_startup_warning()
+            if core_warning:
+                self._write(f"WARNING: {core_warning}")
+            for plugin in self._lifecycle_plugins:
+                plugin_name = getattr(plugin, "name", plugin.__class__.__name__)
+                try:
+                    plugin.on_startup(self._extension_host)
+                except Exception as exc:
+                    raise RuntimeError(
+                        f"Lifecycle startup plugin {plugin_name!r} failed: {exc}"
+                    ) from exc
+        except BaseException:
+            self._plugin_registry_attachment.close()
+            raise
 
     def shutdown(self, *, reason: str) -> None:
         """
@@ -196,6 +200,7 @@ class SessionMixin[HostT](BrowserState[HostT]):
         if self._closed:
             return
         self._closed = True
+        self._plugin_registry_attachment.close()
         self._shutdown_reason = str(reason)
         self._save_command_history()
         errors: list[str] = []

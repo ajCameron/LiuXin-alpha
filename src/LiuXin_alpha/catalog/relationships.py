@@ -6,8 +6,8 @@ from collections.abc import Mapping
 from typing import Any
 
 from LiuXin_alpha.catalog.api.common import CatalogMutationError, CatalogNotFoundError
-from LiuXin_alpha.databases.db_types.macro_types import LinkRow, LinkValue
-from LiuXin_alpha.databases.schema_specs import LinkCardinality, StorageLinkSpec
+from LiuXin_alpha_plugins.api.database.macro_types import LinkRow, LinkValue
+from LiuXin_alpha_plugins.api.database.schema import LinkCardinality, StorageLinkSpec
 
 
 class CatalogRelationships:

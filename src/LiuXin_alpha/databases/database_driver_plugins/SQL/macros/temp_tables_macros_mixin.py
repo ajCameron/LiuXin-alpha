@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from LiuXin_alpha.databases.database_driver_plugins._macro_state import MacroHostState
 from typing import Any, Iterable
-from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
-from LiuXin_alpha.errors import DatabaseIntegrityError
+from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 
 from LiuXin_alpha.databases.database_driver_plugins.SQL.macros.portable_macros_mixin import (
     _identifier,

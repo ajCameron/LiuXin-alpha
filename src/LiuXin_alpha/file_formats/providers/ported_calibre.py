@@ -33,22 +33,13 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
 
-from LiuXin_alpha.file_formats.providers.base import (
-    ProviderAvailability,
-    ProviderContext,
-    provider_id_from_name,
-)
+from LiuXin_alpha_plugins.api.formats.base import ProviderAvailability, ProviderContext, provider_id_from_name
 from LiuXin_alpha.file_formats.providers.fork_metadata import (
     reading_key,
     remember_reading,
     serialised_calibre,
 )
-from LiuXin_alpha.file_formats.providers.metadata import (
-    CalibreFields,
-    CalibreMetadataReader,
-    CoverExtractor,
-    CoverImage,
-)
+from LiuXin_alpha_plugins.api.formats.metadata import CalibreFields, CalibreMetadataReader, CoverExtractor, CoverImage
 from LiuXin_alpha.file_formats.providers.upstream_calibre import (
     UPSTREAM_CALIBRE_VERSION,
 )

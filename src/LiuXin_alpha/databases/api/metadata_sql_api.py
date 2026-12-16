@@ -12,14 +12,10 @@ import abc
 from collections.abc import Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
-from LiuXin_alpha.databases.db_types.macro_types import (
-    LINK_TYPE_UNSET,
-    LinkedTableRow,
-    NormalizedIdentityMigrationReport,
-)
+from LiuXin_alpha_plugins.api.database.macro_types import LINK_TYPE_UNSET, LinkedTableRow, NormalizedIdentityMigrationReport
 
 if TYPE_CHECKING:
-    from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection
+    from LiuXin_alpha_plugins.api.database.driver_types import RowSQLConnection
     from LiuXin_alpha.databases.api.database_api import DatabaseAPI
 
 

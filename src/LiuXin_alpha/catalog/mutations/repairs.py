@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from LiuXin_alpha.catalog.api.common import CatalogMutationError
 from LiuXin_alpha.catalog.inspection import BoundedInspection
 from LiuXin_alpha.catalog.repositories.base import WEMI_TABLES
-from LiuXin_alpha.databases.db_types.repair_types import repair_json_scalar
+from LiuXin_alpha_plugins.api.database.repair_types import repair_json_scalar
 
 _TABLES = {
     *WEMI_TABLES.values(),

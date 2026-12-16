@@ -13,7 +13,6 @@ Example:
 from __future__ import annotations
 
 import gzip
-import inspect
 import io
 import os
 import random
@@ -961,6 +960,7 @@ class Source(Plugin):
     type = _("Metadata source")
     author = "Kovid Goyal"
     supported_platforms = ["windows", "osx", "linux"]
+    legacy_preference_component = "metadata_sources"
 
     capabilities = frozenset()
     touched_fields = frozenset()
@@ -991,8 +991,6 @@ class Source(Plugin):
         plugin_path = kwargs.get("plugin_path", None)
         if plugin_path is None and args:
             plugin_path = args[0]
-        if plugin_path is None:
-            plugin_path = inspect.getfile(type(self))
         Plugin.__init__(self, plugin_path=plugin_path)
 
         self.running_a_test = False

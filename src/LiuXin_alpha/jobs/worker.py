@@ -13,16 +13,19 @@ import time
 import uuid
 from contextlib import nullcontext
 
-from LiuXin_alpha.jobs.execution_guard import execution_guard, resource_guard
-from LiuXin_alpha.jobs.handler_api import (
+from LiuXin_alpha_plugins.api.jobs.contracts import (
     JobCancelled,
     JobDeadlineExceeded,
-    JobHandlerRegistry,
     JobOutcomeFailure,
     JobRunContext,
 )
-from LiuXin_alpha.jobs.models import JobProgressUpdate, JobRun, now_ep_k
-from LiuXin_alpha.jobs.repository import JobLeaseLost, JobRepository
+from LiuXin_alpha_plugins.api.jobs.errors import JobLeaseLost
+from LiuXin_alpha_plugins.api.jobs.models import JobProgressUpdate
+
+from LiuXin_alpha.jobs.execution_guard import execution_guard, resource_guard
+from LiuXin_alpha.jobs.handler_api import JobHandlerRegistry
+from LiuXin_alpha.jobs.models import JobRun, now_ep_k
+from LiuXin_alpha.jobs.repository import JobRepository
 from LiuXin_alpha.utils.errors import exception_message
 
 
