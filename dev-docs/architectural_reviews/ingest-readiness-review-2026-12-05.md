@@ -10,6 +10,7 @@ Status (updated 2026-12-06; see the [IR01–IR03 follow-up](#follow-up-2026-12-0
 - **Once merged:** trials can grow past a few thousand files. Mixed ingest's cost per file no longer grows with the catalogue, and the IR01 and IR02 workarounds below are no longer needed.
 - **IR07 resolved** on branch `ingest-isbn-match-20261206`, stacked on the IR04 branch. Validated locally; not merged.
 - **IR05 resolved** on branch `ingest-zip-books-20261206`, stacked on the IR07 branch. Validated locally; not merged.
+- **Scale (2026-12-17)** on branch `ingest-scale-fixes-20261217`. A 4,000-book run showed matching and writing cost growing with the catalogue, from five per-book full reads: Work titles, Agent names, tag values, identifiers, and every Replica in apply's file check. Matchers now select candidates through indexes kept current from the change log, and the file check reads only the planned Asset's Replicas. Both are now flat. See [Candidate selection](../catalog/catalog-matching-policy.md#candidate-selection).
 - **Logging before larger trials (2026-12-09)** on branch `ingest-metadata-logging-20261209`, stacked on the IR05 branch. Not merged. The metadata step had no log of its own. Each dry run and apply now writes a run log beside its plan or report: every file read, with its time and the readers' messages, and every book as its transaction ends. See [Run logs](../ingest/embedded-metadata.md#run-logs).
 - **All seven findings now have fixes on branches.**
 

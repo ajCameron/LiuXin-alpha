@@ -39,6 +39,10 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+from LiuXin_alpha.catalog.matching.row_index import (
+    catalog_repositories,
+    refresh_indexes,
+)
 from LiuXin_alpha.ingest.embedded_metadata.identifiers import (
     SortedIdentifiers,
     sort_identifiers,
@@ -314,6 +318,7 @@ def apply_plan(
     report = ApplyReport(store=store, plan_path=plan_path)
     books = list(plan["books"])
     created = 0
+    repositories = catalog_repositories(catalog)
     started = time.perf_counter()
     if log is not None:
         log.write(
@@ -332,6 +337,8 @@ def apply_plan(
                 result = writer.apply(book)
                 created += result.outcome == OUTCOME_CREATED
                 report.books.append(result)
+                # Between transactions: let the matchers' indexes see other writes.
+                refresh_indexes(repositories)
                 if log is not None:
                     seconds = round(time.perf_counter() - began, 4)
                     log.write("book", seconds=seconds, **result.to_dict())
