@@ -55,6 +55,40 @@ def _workflow(name: str = PRIMARY) -> dict:
     return yaml.load((WORKFLOW_ROOT / name).read_text(), Loader=yaml.BaseLoader)
 
 
+@pytest.mark.parametrize(
+    "scope_result,upgrade,ecosystem_result,success",
+    [
+        ("success", "true", "success", True),
+        ("success", "false", "skipped", True),
+        ("success", "true", "failure", False),
+        ("success", "true", "skipped", False),
+        ("success", "true", "cancelled", False),
+        ("failure", "", "skipped", False),
+        ("success", "", "skipped", False),
+    ],
+)
+def test_ecosystem_summary_enforces_scope_and_required_run(
+    scope_result: str, upgrade: str, ecosystem_result: str, success: bool
+) -> None:
+    """Keep a stable required status when the reusable workflow is skipped."""
+    job = _workflow("ecosystem.yml")["jobs"]["ecosystem-passed"]
+    assert job["if"] == "always()"
+    assert set(job["needs"]) == {"scope", "ecosystem"}
+    result = subprocess.run(
+        ["bash", "-e", "-o", "pipefail", "-c", job["steps"][0]["run"]],
+        env={
+            **os.environ,
+            "SCOPE_RESULT": scope_result,
+            "UPGRADE": upgrade,
+            "ECOSYSTEM_RESULT": ecosystem_result,
+        },
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert (result.returncode == 0) == success, result.stderr
+
+
 def test_full_suite_has_one_workflow_owner() -> None:
     """
     Perform the test full suite has one workflow owner operation under explicit file-format and conversion rules.

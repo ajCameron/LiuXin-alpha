@@ -7,6 +7,9 @@ existing registration mechanisms and compatibility objects.
 [Database providers](database-providers.md) replace the complete database facade
 while retaining independent backend driver selection.
 
+[Published ecosystem testing](ecosystem-testing.md) checks pinned and newest
+releases together in fresh environments, with explicit coverage and upgrade gates.
+
 The [class-by-class extraction inventory](class-inventory.md) distinguishes moved
 bases from drafts, missing interfaces and deliberate exclusions. Extraction is
 incomplete. The [database-output plan](database-output-plan.md) keeps

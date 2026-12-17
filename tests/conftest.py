@@ -52,6 +52,8 @@ def _ensure_src_on_path() -> None:
     root_str = str(root)
     if root_str not in sys.path:
         sys.path.insert(0, root_str)
+    if os.environ.get("LIUXIN_INSTALLED_ECOSYSTEM") == "1":
+        return
     src = root / "src"
     if src.is_dir():
         src_str = str(src)
@@ -80,6 +82,8 @@ def _install_clint_stub() -> None:
         registered.
     """
 
+    if os.environ.get("LIUXIN_INSTALLED_ECOSYSTEM") == "1":
+        return
     if "clint" in sys.modules and "clint.textui" in sys.modules:
         return
 
