@@ -17,6 +17,10 @@ reusable workflow, pinned to a full commit SHA. Update both `uses` and
 passed separately as `candidate_ref`, so its proposed package metadata is checked
 against the tested release combination without installing checkout code.
 
+When configuring host repository rules, require **Published ecosystem gate**.
+That final check has a stable name even when an unrelated change skips the
+reusable workflow; a failed scope decision or required ecosystem run fails it.
+
 The initial published baseline is still incomplete. Missing release hashes,
 dependency/build locks and test-bundle fixtures prevent a green ecosystem run.
 Required-check settings and production publisher enforcement are not configured

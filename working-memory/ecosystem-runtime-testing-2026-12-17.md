@@ -32,7 +32,9 @@ Unrelated latest-lane failures remain advisory for upgrades.
   lanes, PR/push upgrade checks, PostgreSQL and local tools, 90-day evidence
   retention. Reusable calls separate immutable ecosystem and module references.
 - Host `.github/workflows/ecosystem.yml`: thin pinned workflow caller, scoped to
-  candidate metadata, installed-suite support and runner-pin changes.
+  candidate metadata, installed-suite support and runner-pin changes. Its final
+  `Published ecosystem gate` check remains present for unrelated PRs, and rejects
+  failed scope decisions or required runs that failed, skipped or were cancelled.
 - `scripts/verify_ecosystem_gate.py`: exact candidate fingerprint, complete stage
   coverage, optional project metadata and retained publication artifact checks.
 - Host conftest installed mode avoids source injection and Clint substitution.
@@ -47,6 +49,8 @@ Unrelated latest-lane failures remain advisory for upgrades.
   mismatched upgrade evidence, reindex byte mismatch, cross-repository PR scope
   handling and immutable workflow input checks.
 - Four existing scratch/conftest lifecycle regressions passed (eight deselected).
+- All 43 host workflow contract checks pass, including the new stable gate
+  handling for unrelated changes, failures, skips, cancellation and missing scope.
 - Inventory audit matches all seven current checkouts. Targeted Ruff and workflow
   YAML/shell syntax checks passed.
 - Initial pinned preflight is intentionally **incomplete: 130 blockers**: 124

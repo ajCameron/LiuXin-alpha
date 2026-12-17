@@ -56,3 +56,20 @@ jobs:
       candidate_ref: ${{ github.sha }}
       candidate_project: pyproject.toml
       index: ${{ inputs.index || 'testpypi' }}
+
+  ecosystem-passed:
+    name: Published ecosystem gate
+    if: always()
+    needs: [scope, ecosystem]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require the scoped compatibility result
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          UPGRADE: ${{ needs.scope.outputs.upgrade }}
+          ECOSYSTEM_RESULT: ${{ needs.ecosystem.result }}
+        run: |
+          case "$SCOPE_RESULT:$UPGRADE:$ECOSYSTEM_RESULT" in
+            success:true:success|success:false:skipped) exit 0 ;;
+            *) echo 'Required ecosystem compatibility evidence is missing or failed' >&2; exit 1 ;;
+          esac
