@@ -35,6 +35,7 @@ from .policy import (
     normalise_match_text,
     text_similarity,
 )
+from .row_index import candidate_rows
 
 
 class AgentMatcher:
@@ -469,10 +470,44 @@ class AgentMatcher:
             return (), identifier_decision
         results = tuple(
             result
-            for row in repository._all_rows()
+            for row in self._name_candidates(repository, data)
             if (result := self._evaluate_row(row, data)) is not None
         )
         return results, None
+
+    def _name_candidates(
+        self, repository: Any, data: RowMapping
+    ) -> tuple[RowMapping, ...]:
+        """
+        Read only the Agent rows with a name or alias equal to the candidate's, or every row without an index.
+
+        :meth:`_evaluate_row` keeps only rows whose name, sort name or alias
+        equals the candidate name after ``normalise_match_text``, so a lookup
+        of that normalised name returns exactly the rows the full scan could
+        keep. Without a name nothing can qualify and no row is read.
+
+        Example:
+            >>> AgentMatcher(None, None)._name_candidates(None, {})
+            ()
+
+
+        :param repository: Agent repository.
+        :param data: Normalised candidate fields.
+        :return: Candidate rows in ascending ID order.
+        """
+        name = self._candidate_name(data)
+        if name is None:
+            return ()
+        key = normalise_match_text(name)
+        rows = candidate_rows(
+            repository,
+            "agent-names",
+            lambda index: index.ids_for((key,)),
+            keys=lambda row: [
+                normalise_match_text(value) for _, value in self._row_names(row)
+            ],
+        )
+        return repository._all_rows() if rows is None else rows
 
     def candidates(
         self,

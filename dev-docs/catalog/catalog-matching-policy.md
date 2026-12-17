@@ -199,6 +199,75 @@ catalog = Catalog(
 )
 ```
 
+## Candidate selection
+
+Matchers used to read every row of their table for each candidate, so each
+match cost more as the catalogue grew, and an ingest of N books cost about N².
+The Work, Agent and exact-value matchers, and identifier ownership, now read
+only the rows that could pass their own rules, through an in-memory index per
+repository (`catalog/matching/row_index.py`). The matcher still applies its
+full rules to each of those rows, re-read fresh, so the index only narrows the
+search. A decision is the same as with the full scan.
+
+| Matcher | Keys | Why nothing that could match is left out |
+| --- | --- | --- |
+| Agent | Normalised canonical name, sort name and each alias | Only an exact normalised name qualifies. |
+| Exact-value entities (`exact`) | Each scalar field's value, normalised under that field's policy | Only an exact value under `_exact_equal` qualifies. |
+| Identifier ownership | Owner level, normalised scheme and value | Only equal normalised identifiers own a hint; with no hints nothing is read. |
+| Work | Normalised titles, and their padded character trigrams | See below. |
+
+A Work title qualifies only if it equals the candidate's, or scores at least
+`approximate_text_threshold` (0.88) under `SequenceMatcher.ratio`. That ratio
+is `2M / T`, with `M` at most the longest common subsequence and `T` the sum of
+the lengths, so a qualifying title is at most `floor(T × (1 − threshold))`
+insertions and deletions away. Each edit destroys at most three padded
+trigrams, so the two titles share at least a computable number of trigrams
+(`required_shared_trigrams`).
+
+The index counts, for every Work, how many of the candidate's trigrams its
+titles hold: one numpy `bincount` over those trigrams' postings. It keeps the
+Works reaching that number and checks them with the same ratio. A Work with
+several titles, or with stale postings from a changed title, can only count
+higher, so nothing that qualifies is left out.
+
+With English-like titles, a lookup took:
+
+| Titles | Per lookup |
+| --- | --- |
+| 10,000 | 0.3 ms |
+| 200,000 | 1.4 ms |
+| 1,000,000 | 7.6 ms |
+
+The full scan it replaces took about 2 s per lookup at 200,000 Works.
+
+**Keeping current.** An index is built on first use and follows the catalogue
+change log (`databases/change_log.py`). The log records every committed
+insert, update and delete, including writes from other processes. Indexes of an
+SQLite catalogue are shared by every Catalog the process opens on that file,
+since each Core plan job opens its own. They are keyed by the file's real path,
+device and inode, so a replaced catalogue gets new indexes. A lock serialises
+use across threads.
+
+- **Outside a transaction:** each lookup re-reads the rows the log names since
+  its last look. On SQLite it first checks whether the log has grown at all.
+- **Inside a write transaction:** it cannot read the log safely. The log would
+  include the transaction's own entries, and SQLite reuses their IDs after a
+  rollback. So it only adds rows with IDs above the highest it has seen.
+  Changes to older rows reach it at the next lookup outside a transaction.
+  Ingest's apply step also calls `refresh_indexes` between books. That catches
+  each index up at most every two seconds, because each catch-up opens a read
+  snapshot.
+- **Either way:** candidates are re-read before the matcher sees them, so a
+  stale index can never produce a wrong match.
+
+**Without a change log**, or for a repository that does not expose the
+database operations needed (test doubles), the matcher reads every row as
+before.
+
+**Cost.** An index holds each row's keys and, for Works, an 8-byte posting per
+title trigram. That is roughly 1 KB per Work, so about 1 GB per million Works in
+each process that matches. Building one for a million Works takes about 15 s.
+
 ## Non-goals
 
 - Matchers do not mutate, merge, or create rows.

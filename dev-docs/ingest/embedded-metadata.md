@@ -221,11 +221,15 @@ values (added 2026-12-06).
   1818-11-27. Such dates are flagged `date_may_be_partial`, but the precision is
   lost. The real fix is for the readers to keep the original date text and its
   precision. That is metadata work, which is on hold.
-- **Work matching scales with the catalogue.** For every file, the Work matcher
-  reads and scores every Work. With this change it skips the Agent read for
-  titles that can't qualify. That cut a 200-file run against 400 Works from
-  134 s to 18 s, but the cost still grows with the number of Works. A title
-  index for candidate selection is the next step for archive-scale runs.
+- **Matching no longer grows with the catalogue (2026-12-17).** Work, name,
+  tag and identifier matching used to read and score every row for each book.
+  The apply step's file check also read every Replica. So an ingest's cost
+  grew with the square of the library. Matchers now find their candidates
+  through indexes kept current from the change log (see
+  [Candidate selection](../catalog/catalog-matching-policy.md#candidate-selection)).
+  The file check reads only the planned Asset's Replicas. Indexes are built
+  once per Core process and then caught up, because plan jobs run in Core and
+  share them.
 - **Only the primary format's tags and credits are used.** Other formats are
   read and kept in the plan, but their tags aren't merged into the book's.
 
@@ -399,9 +403,21 @@ Measured on 200 one-file books in 100 folders, against 100 existing Works:
 | Stream, `--batch 25` | 0.30 s |
 
 Each read job costs about 1.5 s to start and open the catalogue. These figures
-were measured before read jobs became durable workflows and files native Assets. A stream also
-matches each batch against a catalogue that has grown during the run, so the
-Work matcher's cost (see [Known limits](#known-limits)) rises as it goes. With
-the default batch, books land every 10 to 15 seconds.
+were measured before read jobs became durable workflows and files native Assets.
+
+At scale (2026-12-17), 4,000 generated one-EPUB books were streamed in batches
+of 250, before and after the matching indexes and the narrowed file check:
+
+| Per book | Before: empty, then 3,750 Works | After: empty, then 3,750 Works |
+| --- | --- | --- |
+| Matching (plan) | 0.5 ms, then 170 ms | 5 ms, then 10 ms |
+| Writing (apply) | 155 ms, then 200 ms | about 23 ms throughout |
+| Whole stream | 1,126 s | 176 s |
+
+Before, the stream's cost grew with the square of the library: an estimated 37
+hours for 100,000 books, and months for a million. Now matching a title costs
+milliseconds even against a million Works, and writing doesn't grow with the
+catalogue. Reading real files costs more than these small EPUBs; dry-run a
+sample and check the run log's `file_read` times.
 
 Return to [ingest](README.md).

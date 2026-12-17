@@ -286,6 +286,53 @@ def test_apply_writes_the_plan_and_keeps_the_cache_current(tmp_path: Path) -> No
     ]
 
 
+def test_apply_reads_only_the_planned_files_replicas(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Checking a planned file reads that Asset's Replicas, never every Replica in the catalogue.
+
+    Example:
+        python -m pytest -q tests/ingest/test_embedded_metadata_apply.py
+
+
+    :param tmp_path: Pytest temporary folder.
+    :param monkeypatch: Pytest fixture used to forbid the full Replica load.
+    :return: None.
+    """
+    database = _catalogue(tmp_path)
+    plan = _plan(database, tmp_path / "plan.json")
+
+    def every_replica(*args: Any, **kwargs: Any) -> Any:
+        """
+        Fail if apply loads every Replica.
+
+        Example:
+            >>> every_replica()  # doctest: +SKIP
+
+
+        :param args: Ignored.
+        :param kwargs: Ignored.
+        :return: Never returns.
+        :raises AssertionError: Always.
+        """
+        raise AssertionError("apply loaded every Replica")
+
+    with _open(database) as lifecycle:
+        storage = lifecycle.library.storage
+        # Opening the storage manager counts the Replicas once; applying must not read them all.
+        monkeypatch.setattr(storage._replicas, "_load_all", every_replica)
+        services = lifecycle.core_services
+        report = apply_plan(
+            plan,
+            metadata=services.metadata,
+            catalog=services.catalog,
+            database=lifecycle.database,
+            storage=storage,
+        )
+    assert report.summary()["outcomes"] == {"created": 2}
+
+
 def test_apply_logs_each_book_as_its_transaction_finishes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
