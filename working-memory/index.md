@@ -1,5 +1,13 @@
 # Working Memory Index
 
+Published ecosystem runtime testing, **2026-12-17**: see
+[`ecosystem-runtime-testing-2026-12-17.md`](ecosystem-runtime-testing-2026-12-17.md).
+The runner, 124-distribution inventory, pinned/latest lanes and candidate evidence
+checks now live in `LiuXin-alpha-ecosystem-tests`; this host retains its own suites
+and a pinned CI caller. All 42 harness/CI-scope tests pass after extraction;
+the initial published release baseline remains incomplete and external publisher
+enforcement has not been activated.
+
 Whole-database provider hook, **2026-12-16**: see
 [`database-provider-hook-2026-12-16.md`](database-provider-hook-2026-12-16.md).
 The SDK owns the complete facade contract; Python remains the default, drivers
