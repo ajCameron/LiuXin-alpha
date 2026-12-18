@@ -1,0 +1,107 @@
+name: TestPyPI candidate archives
+
+on:
+  workflow_dispatch:
+    inputs:
+      ecosystem_ref:
+        description: Full ecosystem-tests commit containing reviewed inventory and release tools
+        required: true
+        type: string
+      publish:
+        description: Publish admitted retained archives to TestPyPI
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testpypi-candidates-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Require immutable release tooling
+        env:
+          ECOSYSTEM_REF: ${{ inputs.ecosystem_ref }}
+        run: '[[ "$ECOSYSTEM_REF" =~ ^[0-9a-f]{40}$ ]]'
+      - uses: actions/checkout@v4
+        with:
+          path: sources/LiuXin-alpha
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ajCameron/LiuXin-alpha-ecosystem-tests
+          ref: ${{ inputs.ecosystem_ref }}
+          path: release-tools
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install -r release-tools/requirements-release.txt
+      - name: Build wheels from retained source archives
+        run: >-
+          python release-tools/scripts/build_ecosystem_candidates.py
+          --sources sources --repository LiuXin-alpha --output retained
+      - name: Admit complete package inputs
+        run: >-
+          python release-tools/scripts/check_ecosystem_artifacts.py
+          --manifest release-tools/ecosystem/manifest.json
+          --candidate retained/candidate.json --artifacts retained/artifacts
+          --repository LiuXin-alpha --output admission
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidates-${{ github.sha }}
+          path: |
+            retained/
+            admission/
+          retention-days: 90
+          if-no-files-found: warn
+
+  publish-testpypi:
+    needs: build
+    if: inputs.publish
+    runs-on: ubuntu-24.04
+    environment: testpypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ajCameron/LiuXin-alpha-ecosystem-tests
+          ref: ${{ inputs.ecosystem_ref }}
+          path: release-tools
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install 'packaging==26.4'
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidates-${{ github.sha }}
+      - name: Recheck exact admitted bytes
+        run: >-
+          python release-tools/scripts/prepare_ecosystem_upload.py
+          --manifest release-tools/ecosystem/manifest.json
+          --candidate retained/candidate.json --admission admission/report.json
+          --artifacts retained/artifacts --output upload
+      - name: Refuse conflicting releases before upload
+        run: >-
+          python release-tools/scripts/prepare_ecosystem_upload.py
+          --candidate retained/candidate.json --check-index --allow-missing
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          packages-dir: upload/
+          skip-existing: true
+      - name: Verify served release bytes
+        run: >-
+          python release-tools/scripts/prepare_ecosystem_upload.py
+          --candidate retained/candidate.json --check-index

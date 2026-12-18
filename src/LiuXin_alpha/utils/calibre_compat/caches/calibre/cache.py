@@ -240,7 +240,8 @@ class BaseCalibreCache(BaseCache):
         self.clear_search_cache_count = 0
 
         # Add ins to assist with manipulating the database
-        self.library_md = LibraryMetadata(database=self.backend, library=None, override_fsm=self.backend.fsm)
+        self.library_md = (None if hasattr(backend, "read_cache_books") else
+                           LibraryMetadata(database=self.backend, library=None, override_fsm=self.backend.fsm))
 
         self._search_api: Search = Search(self, "saved_searches", self.field_metadata.get_search_terms())
         self.initialize_dynamic()
@@ -434,7 +435,8 @@ class CalibreCache(BaseCalibreCache):
                     self.composites[field] = self.fields[field]
 
                 # Preform a read of the attribute tables
-                self.fields[field].read_attribute_tables(db=self.backend)
+                if "expressions" not in self.backend.all_tables and not hasattr(self.backend, "read_cache_books"):
+                    self.fields[field].read_attribute_tables(db=self.backend)
 
             # The ondevice field is only ever a virtual field - has the book been copied to the device?
             self.fields["ondevice"] = calibre_create_field(
@@ -561,7 +563,7 @@ class CalibreCache(BaseCalibreCache):
             data = self.backend.custom_column_label_map[label_]
             label = self.field_metadata.custom_field_prefix + label_
             metadata = self.field_metadata[label].copy()
-            link_table = self.backend.custom_columns.custom_table_names(data["num"], in_table=data.get("in_table", "books"))[1]
+            link_table = CustomColumnAdapter.custom_table_names(data["num"], in_table=data.get("in_table", "books"))[1]
 
             # Assign the field the next free slot in the FIELD_MAP
             self.FIELD_MAP[data["num"]] = base = base + 1
@@ -603,10 +605,10 @@ class CalibreCache(BaseCalibreCache):
 
             # Note that the table is a custom column - needed to use the right read routine
             tables[label].custom = True
-            try:
+            if "expressions" not in self.backend.all_tables and not hasattr(self.backend, "read_cache_books"):
                 tables[label].set_link_table(self)
-            except AttributeError:
-                pass
+            else:
+                tables[label].link_table = link_table
 
         self.FIELD_MAP["ondevice"] = base = base + 1
         self.field_metadata.set_field_record_index("ondevice", base, prefer_custom=False)
@@ -630,6 +632,10 @@ class CalibreCache(BaseCalibreCache):
         :return: None; the operation mutates state, writes output or performs cleanup in
             place.
         """
+        if hasattr(self.backend, "initialize_cache_columns"):
+            self.backend.initialize_cache_columns()
+            self._setup_custom_data_adaptors()
+            return
         self.backend.custom_columns_deleted = False
         all_tables = self.backend.all_tables
 
@@ -812,7 +818,7 @@ class CalibreCache(BaseCalibreCache):
             # Tag-browser categories are facets over *books*.
             # - For normalized non-composite custom fields: appear as categories.
             # - For composite: calibre uses display.make_category instead (handled in categories.find_categories).
-            is_category = bool(v.get("normalized") and in_table == "books" and v.get("datatype") != "composite")
+            is_category = bool(v.get("normalized") and in_table in ("books", "expressions") and v.get("datatype") != "composite")
 
             self.field_metadata.add_custom_field(
                 label=v["label"],
@@ -988,11 +994,20 @@ class CalibreCache(BaseCalibreCache):
         # Use a single transaction, to ensure nothing modifies the db while we are reading
         with self.backend.lock:
 
+            if hasattr(self.backend, "read_cache_books"):
+                from .read_model import populate
+                populate(self, self.backend.read_cache_books())
+                return
+            if "expressions" in self.backend.all_tables:
+                from .read_model import frbr_books, populate
+                populate(self, frbr_books(self.backend))
+                return
+
             for table in itervalues(self.tables):
                 try:
                     table.read(self.backend)
                 except Exception as e:
-                    self.backend.log.exception("Failed to read table: %s metadata=%r", table.name, table.metadata)
+                    default_log.log_exception("Failed to read table: {}".format(table.name), e, "ERROR")
                     raise CacheLoadError(f"Failed to read table: {table}") from e
 
     def _initialize_dynamic_categories(self) -> None:
@@ -1176,6 +1191,11 @@ class CalibreCache(BaseCalibreCache):
         :return: None; the operation mutates state, writes output or performs cleanup in
             place.
         """
+        if "expressions" in self.backend.all_tables or hasattr(self.backend, "read_cache_books"):
+            self.init()
+            if clear_caches:
+                self.unlock.clear_caches()
+            return
         if clear_caches:
             self.unlock.clear_caches()
 
@@ -1207,7 +1227,7 @@ class CalibreCache(BaseCalibreCache):
 
         mi._proxy_metadata = ProxyMetadata(self, book_id, formatter=mi.formatter)
 
-        author_ids = self.unlock.field_ids_for("authors", book_id)
+        author_ids = self.unlock.field_ids_for("authors", book_id) or ()
         adata = self.unlock.author_data(author_ids)
         aut_list = [adata[i] for i in author_ids]
         aum = []
@@ -1269,14 +1289,15 @@ class CalibreCache(BaseCalibreCache):
                 val = self.unlock.field_for(key, book_id)
                 if isinstance(val, tuple):
                     val = list(val)
-                extra = self.unlock.field_for(key + "_index", book_id)
+                extra = (self.unlock.field_for(key + "_index", book_id)
+                         if meta["datatype"] == "series" else None)
                 mi.set(key, val=val, extra=extra)
         for key in composites:
             mi.set(key, val=self.unlock.composite_for(key, book_id, mi))
 
         user_cat_vals = {}
         if get_user_categories:
-            user_cats = self.backend.prefs["user_categories"]
+            user_cats = self.backend.prefs.get("user_categories", {})
             for ucat in user_cats:
                 res = []
                 for name, cat, ign in user_cats[ucat]:
@@ -3024,6 +3045,20 @@ class CalibreCache(BaseCalibreCache):
         :return: The normalized value, metadata record, path, stream result or collection
             described above.
         """
+        if hasattr(self.backend, "read_cache_books"):
+            raise TypeError("CalibreLibraryBackend is read-only")
+        if "expressions" in self.backend.all_tables:
+            from LiuXin_alpha.metadata.calibre_conversion import CalibreBookRef
+            from .read_model import write_custom_field
+            if name.startswith("#"):
+                write_custom_field(self, name, book_id_to_val_map)
+            else:
+                self.library_md.semantic_catalog.calibre.write_field(
+                    name, {CalibreBookRef(book): value for book, value in book_id_to_val_map.items()}
+                )
+            self.init()
+            self.unlock.clear_search_caches()
+            return set(book_id_to_val_map)
         f = self.fields[name]
 
         is_series = f.metadata["datatype"] == "series"
