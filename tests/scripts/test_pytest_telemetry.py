@@ -217,7 +217,9 @@ def test_sigkill_leaves_last_active_test_or_collector(
         assert active["phase"] == phase
     sample = state["resources"][0]["last_sample"]
     assert sample["memory_bytes"]["MemAvailable"] > 0
-    assert sample["tree_rss_bytes"] > 0
+    # A final procfs sample may see the killed process as a zero-RSS zombie.
+    # Require evidence of live memory usage across the observed process lifetime.
+    assert state["resources"][0]["peak_tree_rss_bytes"] > 0
     assert sample["disks_bytes"]["/dev/shm"]["total"] > 0
     assert child.pid in [process["pid"] for process in sample["processes"]]
     assert all("cmdline" not in process for process in sample["processes"])

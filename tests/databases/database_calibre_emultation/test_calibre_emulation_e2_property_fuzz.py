@@ -24,7 +24,7 @@ from hypothesis import HealthCheck, given, settings  # type: ignore  # noqa: E40
 import hypothesis.strategies as st  # type: ignore  # noqa: E402
 
 from LiuXin_alpha.utils.calibre_compat.calibre_database_emulation import CalibreReader
-from LiuXin_alpha.utils.calibre_compat.calibre_database_emulation import (
+from LiuXin_alpha.utils.calibre_compat.calibre_database_emulation.readers import (
     _coerce_custom_item,
     _dedupe_preserve_order,
     _normalize_datetime,

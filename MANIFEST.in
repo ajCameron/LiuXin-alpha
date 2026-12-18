@@ -17,3 +17,4 @@ prune tests/.pytest_cache
 
 recursive-include scripts *.json
 graft working-memory
+recursive-include external_plugins *.md
