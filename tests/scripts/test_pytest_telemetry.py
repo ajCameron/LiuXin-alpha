@@ -193,6 +193,8 @@ def test_sigkill_leaves_last_active_test_or_collector(
                     time.sleep(0.02)
                 else:
                     pytest.fail("sampler stalled while pytest was stopped")
+            live_sample = resources[0]["last_sample"]
+            assert child.pid in [process["pid"] for process in live_sample["processes"]]
             child.send_signal(signal.SIGKILL)
             assert child.wait(timeout=5) == -signal.SIGKILL
         finally:
@@ -221,7 +223,8 @@ def test_sigkill_leaves_last_active_test_or_collector(
     # Require evidence of live memory usage across the observed process lifetime.
     assert state["resources"][0]["peak_tree_rss_bytes"] > 0
     assert sample["disks_bytes"]["/dev/shm"]["total"] > 0
-    assert child.pid in [process["pid"] for process in sample["processes"]]
+    # The child can already have disappeared from the last post-kill sample.
+    assert live_sample["tree_rss_bytes"] > 0
     assert all("cmdline" not in process for process in sample["processes"])
 
 
