@@ -26,10 +26,7 @@ try:
 except ImportError:
     pass
 
-import importlib
-import pkgutil
 import unittest
-from pathlib import Path
 
 
 def find_tests() -> _typing.Any:
@@ -45,13 +42,12 @@ def find_tests() -> _typing.Any:
     :return: The normalized value, metadata record, path, stream result or collection
         described above.
     """
-    package = __package__ or "LiuXin_alpha.file_formats.oeb.polish.tests"
+    from . import base, container, parsing
+
     loader = unittest.TestLoader()
-    suite = unittest.TestSuite()
-    for module in pkgutil.iter_modules([str(Path(__file__).parent)]):
-        if module.name != "main":
-            suite.addTests(loader.loadTestsFromModule(importlib.import_module("." + module.name, package)))
-    return suite
+    return unittest.TestSuite(
+        loader.loadTestsFromModule(module) for module in (base, container, parsing)
+    )
 
 
 # Todo: Fix
