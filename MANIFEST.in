@@ -18,3 +18,6 @@ prune tests/.pytest_cache
 recursive-include scripts *.json
 graft working-memory
 recursive-include external_plugins *.md
+
+recursive-include src/LiuXin_alpha/utils/decompression/rarfile/test/files *
+recursive-include src/LiuXin_alpha/file_formats/oeb/polish/tests *.py *.html

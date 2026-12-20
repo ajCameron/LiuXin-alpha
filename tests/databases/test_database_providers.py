@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.support.runtime_imports import application_import_root
+
 import importlib.metadata
 import sqlite3
 import sys
@@ -289,7 +291,7 @@ def test_entry_point_survives_a_fresh_process(tmp_path):
     (tmp_path / "worker_native_factory.py").write_text(
         "def open_database(**options):\n    return options['db_type']\n"
     )
-    source = Path(__file__).resolve().parents[2] / "src"
+    source = application_import_root(Path(__file__).resolve().parents[2])
     env = {**os.environ, "PYTHONPATH": os.pathsep.join((str(tmp_path), str(source)))}
     result = subprocess.run(
         [

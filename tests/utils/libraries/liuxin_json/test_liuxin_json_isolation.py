@@ -13,6 +13,8 @@ Example:
 
 from __future__ import annotations
 
+from tests.support.runtime_imports import application_import_root
+
 import os
 import subprocess
 import sys
@@ -35,7 +37,7 @@ try:
 except Exception:
     _ROOT = Path.cwd().resolve()
 
-_SRC = str(Path(_ROOT) / "src")
+_SRC = str(application_import_root(Path(_ROOT)))
 if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
@@ -78,7 +80,7 @@ def _run_in_subprocess(code: str) -> subprocess.CompletedProcess[str]:
     """
     root = _project_root()
     env = os.environ.copy()
-    src = str(root / "src")
+    src = str(application_import_root(root))
     env["PYTHONPATH"] = src + os.pathsep + env.get("PYTHONPATH", "")
     return subprocess.run(
         [sys.executable, "-c", code],

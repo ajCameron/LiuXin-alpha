@@ -9,6 +9,8 @@ Python snippets remain subprocess fixtures, not documentation declarations.
 
 from __future__ import annotations
 
+from tests.support.runtime_imports import application_import_root
+
 import argparse
 import os
 import subprocess
@@ -76,7 +78,7 @@ def test_cold_import_does_not_load_application_entry_points(module: str) -> None
     result = subprocess.run(
         [sys.executable, "-c", command],
         cwd=ROOT,
-        env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+        env={**os.environ, "PYTHONPATH": str(application_import_root(ROOT))},
         capture_output=True,
         text=True,
         check=False,
@@ -202,8 +204,12 @@ def test_cli_completion_writes_the_same_script(tmp_path: Path, shell: str) -> No
     :param shell: Parametrized renderer name also used as the output extension.
     :return: None; assert output parity and expected zero/two/zero command statuses.
     """
+    from LiuXin_alpha.surfaces.cli.extensions import extend_parser
+
     target = tmp_path / f"liuxin.{shell}"
-    tree = completion._command_tree(app.build_parser())
+    parser = app.build_parser()
+    extend_parser(parser, ["completion", shell])
+    tree = completion._command_tree(parser)
     expected = getattr(completion, f"_{shell}")(tree).encode()
     assert app.main(["completion", shell, "--output", str(target)]) == 0
     assert target.read_bytes() == expected

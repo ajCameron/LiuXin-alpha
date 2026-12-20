@@ -409,7 +409,7 @@ def test_e2_fuzz_roundtrip_reader_payloads(provision_calibre_library, data: st.D
 
         expected[added.book_id] = {
             "title": title,
-            "authors": authors,
+            "authors": tuple(dict.fromkeys(authors)),
             "tags": tuple(sorted(set(tags))),
             "languages": tuple(sorted(set(languages))),
             "identifiers": dict(identifiers),

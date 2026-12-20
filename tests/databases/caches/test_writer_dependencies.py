@@ -7,6 +7,8 @@ Example:
         python -m pytest -q tests/databases/caches/test_writer_dependencies.py
 """
 
+from tests.support.runtime_imports import application_import_root
+
 import importlib
 import subprocess
 import sys
@@ -18,7 +20,7 @@ import pytest
 import LiuXin_alpha.utils.calibre_compat.caches.write as write
 from LiuXin_alpha.databases.db_types.database_types import MANY_MANY, MANY_ONE, ONE_MANY
 
-SOURCE_ROOT = Path(__file__).resolve().parents[3] / "src"
+SOURCE_ROOT = application_import_root(Path(__file__).resolve().parents[3])
 WRITER_OWNERS = {
     "BaseWriter": "base_writer",
     "AuthorSortWriter": "author_sort_writer",

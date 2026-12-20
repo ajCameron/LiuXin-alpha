@@ -6,6 +6,8 @@ as the dedicated CI step does. Ordinary restricted runners may skip this file.
 
 from __future__ import annotations
 
+from tests.support.runtime_imports import application_import_root
+
 import hashlib
 import io
 import json
@@ -57,7 +59,7 @@ def namespace_support():
 def _environment() -> dict[str, str]:
     """Import the checkout under test in every isolated worker."""
     result = dict(os.environ)
-    result["PYTHONPATH"] = str(REPO / "src") + os.pathsep + str(REPO)
+    result["PYTHONPATH"] = str(application_import_root(REPO)) + os.pathsep + str(REPO)
     return result
 
 

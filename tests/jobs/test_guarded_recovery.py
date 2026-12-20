@@ -1,5 +1,7 @@
 """Prove an expired lease cannot overlap a surviving effectful executor."""
 
+from tests.support.runtime_imports import application_import_root
+
 import threading
 
 from LiuXin_alpha_plugins.jobs import JobHandlerBase
@@ -150,7 +152,7 @@ with execution_guard(repo, claim.job_run_id):
         [sys.executable, "-c", worker, str(repository.sqlite_path), str(ready)],
         env={
             **os.environ,
-            "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src"),
+            "PYTHONPATH": str(application_import_root(Path(__file__).resolve().parents[2])),
         },
     )
     try:

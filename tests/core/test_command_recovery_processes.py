@@ -1,5 +1,7 @@
 """Use separate executors and abrupt exits to exercise catalogue arbitration."""
 
+from tests.support.runtime_imports import application_import_root
+
 import json
 import os
 import subprocess
@@ -59,7 +61,7 @@ def launch(path, backend, mode, tmp_path, number):
         stderr=subprocess.STDOUT,
         env={
             **os.environ,
-            "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src"),
+            "PYTHONPATH": str(application_import_root(Path(__file__).resolve().parents[2])),
         },
     )
     log.close()

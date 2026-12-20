@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.support.runtime_imports import application_import_root
+
 import os
 import subprocess
 import sys
@@ -39,7 +41,7 @@ def store_at(root: Path) -> Preferences:
     ],
 )
 def test_fresh_imports_do_not_install_startup_hooks_or_create_paths(tmp_path, module):
-    source = Path(__file__).resolve().parents[2] / "src"
+    source = application_import_root(Path(__file__).resolve().parents[2])
     script = f"""
 import builtins, importlib, pathlib, sys
 before_paths = tuple(pathlib.Path({str(tmp_path)!r}).rglob("*"))

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.support.runtime_imports import application_import_root
+
 import asyncio
 import io
 import json
@@ -84,7 +86,7 @@ def test_standalone_html_conversion_avoids_application_composition(
         env={
             **os.environ,
             "LIUXIN_BASE_DIR": str(tmp_path),
-            "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src"),
+            "PYTHONPATH": str(application_import_root(Path(__file__).resolve().parents[2])),
         },
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -397,7 +399,7 @@ def test_application_host_rebinds_shared_runtime(
         timeout=120,
         env={
             **os.environ,
-            "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src"),
+            "PYTHONPATH": str(application_import_root(Path(__file__).resolve().parents[2])),
             "LIUXIN_BASE_DIR": str(tmp_path),
             "LIUXIN_CONFIG_DIR": str(tmp_path / "config"),
         },

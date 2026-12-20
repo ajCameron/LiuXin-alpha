@@ -11,6 +11,8 @@ Example:
 """
 from __future__ import annotations
 
+from tests.support.runtime_imports import application_import_root
+
 import os
 import subprocess
 import sys
@@ -33,7 +35,7 @@ def test_import_time_modules_do_not_print_to_stdout_or_stderr(tmp_path) -> None:
     """
     root = Path(__file__).resolve().parents[2]
     env = os.environ.copy()
-    env["PYTHONPATH"] = str(root / "src")
+    env["PYTHONPATH"] = str(application_import_root(root))
     env["CALIBRE_CONFIG_DIRECTORY"] = str(tmp_path / "calibre-config")
     env["PYTHONWARNINGS"] = "ignore::SyntaxWarning"
 
