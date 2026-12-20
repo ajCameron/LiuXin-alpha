@@ -98,13 +98,13 @@ exclude = [
   "LiuXin_tests*",
   "LiuXin_alpha.file_formats.lrf.html.demo*",
   "LiuXin_alpha.file_formats.oeb.display.test-cfi*",
+  "LiuXin_alpha.file_formats.oeb.polish.tests*",
   "LiuXin_alpha.utils.decompression.rarfile.test*",
   "LiuXin_alpha.working-memory*",
 ]
 namespaces = true
 
 [tool.setuptools.package-data]
-"LiuXin_alpha.file_formats.oeb.polish.tests" = ["*.html"]
 "LiuXin_alpha.manual" = ["pages/*.md"]
 "LiuXin_alpha.plugins.management" = ["*.json"]
 "LiuXin_alpha.providers" = ["py.typed"]
