@@ -309,7 +309,9 @@ Connection failures distinguish a missing database from an unavailable local
 server/socket or unreachable remote host and point to `postgres setup-sql` or
 `pg_isready` as appropriate.
 
-The PostgreSQL database and login role must already exist. Use `liuxin postgres
-setup-sql` for reviewable server/database provisioning SQL when they do not,
-or keep using `liuxin postgres init` and `liuxin postgres check` directly in
-automation.
+The PostgreSQL database and login role must already exist for this initialization
+wizard. For a new database, `liuxin postgres wizard` interactively prepares
+separate, private server and database SQL files for review and manual execution;
+it does not apply administrator changes. Then use `liuxin init --wizard` for
+LiuXin schema creation/readiness, or `liuxin postgres init` and
+`liuxin postgres check` directly in automation.
