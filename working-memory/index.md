@@ -1,5 +1,12 @@
 # Working Memory Index
 
+CLI help and text-browser entry, **2026-12-22**: see
+[`cli-text-browser-entry-2026-12-22.md`](cli-text-browser-entry-2026-12-22.md).
+Bare `liuxin` now shows useful startup guidance; `liuxin terminal` opens the
+existing interactive browser and forwards its arguments. Host package metadata
+and runtime report version **0.1.0**. Focused pytest collection is blocked by
+the Python 3.12 environment versus the SDK's Python 3.14 syntax.
+
 Local Debian package and PostgreSQL wizard, **2026-12-21**: see
 [`local-deb-and-postgres-wizard-2026-12-21.md`](local-deb-and-postgres-wizard-2026-12-21.md).
 The experimental Ubuntu 24.04 amd64 package recipe, install guide, starter-library
