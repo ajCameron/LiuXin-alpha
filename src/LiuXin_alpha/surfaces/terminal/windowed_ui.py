@@ -25,6 +25,7 @@ from .windowed_components.models import WindowedBrowser, WindowedUiConfig
 from .windowed_components.presentation import PresentationMixin
 from .windowed_components.status import StatusMixin
 from .windowed_components.telemetry import TelemetryMixin
+from .windowed_components.workspace import Workspace
 
 
 class _CursesUiDriver(
@@ -71,6 +72,8 @@ class _CursesUiDriver(
         :return: None after state initialization, before a browser is bound or any curses windows exist.
         """
         self.core = core
+        self._workspace = None
+        self._output_capture = None
         self.config = config
         self.history_file = Path(history_file).expanduser() if history_file else None
 
@@ -125,9 +128,8 @@ class _WindowedTextDatabaseBrowser(TextDatabaseBrowser):
     """
     Reuse the text browser's commands/lifecycle while routing prompts, output, width, and panels through a curses driver.
 
-    Driver binding follows base-browser construction. An empty command response
-    remains empty rather than receiving a newline, so the inherited loop treats
-    both an accepted blank command and empty-buffer Ctrl-D as EOF.
+    Driver binding follows base-browser construction. The workspace distinguishes
+    accepted blank commands from EOF and leaves nested prompts modal.
 
     Example:
         >>> browser = _WindowedTextDatabaseBrowser(core, ui_driver=driver)  # doctest: +SKIP
@@ -172,11 +174,10 @@ class _WindowedTextDatabaseBrowser(TextDatabaseBrowser):
 
     def _read_command_line(self) -> str:
         """
-        Read a driver command and add a newline only when its response is nonempty.
+        Read a workspace command, retaining the legacy adapter before workspace setup.
 
-        Unlike the ordinary readline adapter, an accepted blank line is
-        indistinguishable from EOF to the inherited browser loop. Input interrupts
-        and rendering errors propagate.
+        Workspace blank Enter returns a newline; empty-buffer Ctrl-D returns EOF.
+        Input interrupts and rendering errors propagate.
 
         Example:
             >>> line = browser._read_command_line()  # doctest: +SKIP
@@ -184,6 +185,8 @@ class _WindowedTextDatabaseBrowser(TextDatabaseBrowser):
 
         :return: Empty string for a blank/EOF response, otherwise the driver's text plus one newline.
         """
+        if self._ui_driver._workspace is not None:
+            return self._ui_driver._workspace.read_command(self.prompt)
         line = self._ui_driver.read_line(self.prompt)
         if line == "":
             return ""
@@ -399,6 +402,7 @@ def run_windowed_browser(
             history_file=history_file,
             ui_driver=ui,
         )
+        ui._workspace = Workspace(ui)
         return shell.run()
 
     return ui.run_with_curses(_runner)

@@ -13,16 +13,20 @@ completion is checked as text, not installed or executed by a shell.
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import sqlite3
 import stat
+import sys
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
+from types import ModuleType
 
 import pytest
 
 from LiuXin_alpha.surfaces.cli import catalogue as catalogue_cli
+from LiuXin_alpha.surfaces.cli import config_cli
 from LiuXin_alpha.surfaces.cli import diagnostics as diagnostics_cli
 from LiuXin_alpha.surfaces.cli import ingest_runs as ingest_runs_cli
 from LiuXin_alpha.surfaces.cli import workflows as workflows_cli
@@ -1018,6 +1022,15 @@ def test_persistent_connect_selects_later_commands_and_disconnects_safely(
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     monkeypatch.delenv("LIUXIN_SYSTEM_ROOT", raising=False)
     monkeypatch.delenv("LIUXIN_PROFILE", raising=False)
+    monkeypatch.chdir(tmp_path)
+    discovered_database = tmp_path / "loose-library.sqlite"
+    with sqlite3.connect(discovered_database) as connection:
+        connection.execute("CREATE TABLE sample (id INTEGER PRIMARY KEY)")
+    (tmp_path / "not-a-database.sqlite").write_text("not sqlite")
+    nested = tmp_path / "nested"
+    nested.mkdir()
+    with sqlite3.connect(nested / "nested-library.sqlite") as connection:
+        connection.execute("CREATE TABLE sample (id INTEGER PRIMARY KEY)")
     root = tmp_path / "connected-system"
     assert cli_main(["init", str(root), "--no-store"]) == 0
     _ = capsys.readouterr()
@@ -1038,8 +1051,19 @@ def test_persistent_connect_selects_later_commands_and_disconnects_safely(
     assert connection_status["connected"] is True
     assert connection_status["effective_source"] == "active-connection"
     assert connection_status["persisted_manifest_exists"] is True
+    assert cli_main(["config", "profiles", "add", "home", str(root)]) == 0
+    _ = capsys.readouterr()
     assert cli_main(["connect"]) == 0
-    assert json.loads(capsys.readouterr().out)["connected"] is True
+    connection_listing = json.loads(capsys.readouterr().out)
+    assert connection_listing["count"] == 1
+    assert connection_listing["available_profiles"][0]["name"] == "home"
+    assert connection_listing["persisted_manifest_exists"] is True
+    assert connection_listing["database_count"] == 1
+    assert connection_listing["available_databases"][0]["path"] == str(
+        discovered_database
+    )
+    assert cli_main(["connect", "list"]) == 0
+    assert json.loads(capsys.readouterr().out)["count"] == 1
 
     assert cli_main(["core", "health"]) == 0
     assert json.loads(capsys.readouterr().out)["shutdown"] is False
@@ -1639,3 +1663,194 @@ def test_migration_apply_previews_until_confirmed(
     assert cli_main(["database", "migrations", "apply", *connection, "--yes"]) == 0
     applied = json.loads(capsys.readouterr().out)
     assert applied["applied"] is True
+
+
+def test_connect_menu_selects_cwd_database_and_persists_private_manifest(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Select a discovered local SQLite file from the numbered terminal menu."""
+    class _TTYInput(io.StringIO):
+        def isatty(self) -> bool:
+            return True
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.delenv("LIUXIN_SYSTEM_ROOT", raising=False)
+    monkeypatch.delenv("LIUXIN_PROFILE", raising=False)
+    monkeypatch.chdir(tmp_path)
+    database = tmp_path / "books.sqlite"
+    with sqlite3.connect(database) as connection:
+        connection.execute("CREATE TABLE sample (id INTEGER PRIMARY KEY)")
+    monkeypatch.setattr(config_cli.sys, "stdin", _TTYInput("1\n"))
+
+    assert cli_main(["connect", "--no-health-check"]) == 0
+    output = capsys.readouterr().out
+    assert "Available LiuXin connections" in output
+    assert "  1) books.sqlite" in output
+    receipt = json.loads(output[output.index("{\n") :])
+    manifest = Path(receipt["manifest"])
+    assert manifest.parent == tmp_path / "config" / "liuxin" / "connections"
+    assert stat.S_IMODE(manifest.stat().st_mode) == 0o600
+    assert json.loads(manifest.read_text(encoding="utf-8"))["database"] == str(
+        database
+    )
+
+
+@pytest.mark.parametrize(
+    "surface,module_name,mode",
+    [
+        ("text", "terminal", "plain"),
+        ("terminal", "terminal", "plain"),
+        ("windowed", "terminal", "windowed"),
+        ("web", "web_readonly", None),
+        ("web-write", "web_readwrite", None),
+        ("api", "api_readonly", None),
+        ("opds", "opds_readonly", None),
+        ("calibre", "web_calibre_readonly", None),
+    ],
+)
+def test_connect_number_opens_surface_with_selected_catalog(
+    tmp_path, monkeypatch, capsys, surface, module_name, mode
+):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("LIUXIN_PROFILE", str(tmp_path / "other-profile.json"))
+    monkeypatch.delenv("LIUXIN_SYSTEM_ROOT", raising=False)
+    monkeypatch.chdir(tmp_path)
+    database = tmp_path / "catalog.sqlite"
+    _sqlite(database)
+    core = _OperatorCore()
+    probes = []
+
+    def open_core(args, **kwargs):
+        probes.append(args.profile)
+        return _session(core)
+
+    monkeypatch.setattr(config_cli, "open_cli_core", open_core)
+    calls = []
+    module_path = "LiuXin_alpha.surfaces.{}.app".format(module_name)
+    module = ModuleType(module_path)
+    module.main = lambda argv: calls.append(argv) or 7
+    monkeypatch.setitem(sys.modules, module_path, module)
+
+    assert cli_main(["connect", "list"]) == 0
+    listing = json.loads(capsys.readouterr().out)
+    assert listing["available_databases"][0]["index"] == 1
+    assert cli_main(["connect", "1", surface]) == 7
+    output = capsys.readouterr().out
+    assert output == "Opening {} surface...\n".format(surface)
+    manifest = config_cli.persisted_manifest_path()
+    assert manifest is not None
+    assert json.loads(manifest.read_text())["database"] == str(database)
+    assert config_cli.persisted_manifest_path() == manifest
+    assert probes == [str(manifest)]
+    assert core.queries == [("health", {})]
+    assert len(calls) == 1
+    assert calls[0][:2] == ["--profile", str(manifest)]
+    if mode:
+        assert calls[0][2:] == ["--ui-mode", mode]
+    else:
+        assert calls[0][calls[0].index("--host") + 1] == "127.0.0.1"
+
+
+@pytest.mark.parametrize("selector", ["number", "profile", "root"])
+def test_connect_surface_selects_saved_profile(tmp_path, monkeypatch, capsys, selector):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.delenv("LIUXIN_PROFILE", raising=False)
+    monkeypatch.delenv("LIUXIN_SYSTEM_ROOT", raising=False)
+    monkeypatch.chdir(tmp_path)
+    root = tmp_path / "system"
+    root.mkdir()
+    manifest = root / "liuxin-system.json"
+    manifest.write_text(json.dumps({
+        "format": config_cli.SYSTEM_MANIFEST_FORMAT,
+        "version": config_cli.SYSTEM_MANIFEST_VERSION,
+        "db_type": "SQLite",
+        "database": str(root / "catalog.sqlite"),
+    }))
+    profiles = config_cli.named_profiles_directory()
+    profiles.mkdir(parents=True)
+    (profiles / "a-broken.json").write_text("broken")
+    (profiles / "home.json").write_text(json.dumps({
+        "format": PROFILE_POINTER_FORMAT,
+        "version": config_cli.PROFILE_POINTER_VERSION,
+        "manifest": str(manifest),
+    }))
+    _sqlite(tmp_path / "loose.sqlite")
+    assert cli_main(["connect", "list"]) == 0
+    listing = json.loads(capsys.readouterr().out)
+    assert listing["available_profiles"][1]["index"] == 1
+    assert listing["available_databases"][0]["index"] == 2
+    calls = []
+    monkeypatch.setattr(config_cli, "_open_connection_surface", lambda *args: calls.append(args) or 0)
+    selectors = {
+        "number": ["1", "text"],
+        "profile": ["--profile", "home", "text"],
+        "root": [str(root), "text"],
+    }
+    receipt_path = tmp_path / "receipt.json"
+    assert cli_main([
+        "connect", *selectors[selector], "--no-health-check",
+        "--output", str(receipt_path),
+    ]) == 0
+    assert calls == [("text", manifest)]
+    assert json.loads(receipt_path.read_text())["manifest"] == str(manifest)
+
+
+@pytest.mark.parametrize("arguments", [
+    ["0", "text"], ["-1", "text"], ["2", "text"],
+    ["list", "text"], ["status", "text"], ["text"],
+])
+def test_connect_surface_rejects_invalid_selection(tmp_path, monkeypatch, capsys, arguments):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.delenv("LIUXIN_PROFILE", raising=False)
+    monkeypatch.delenv("LIUXIN_SYSTEM_ROOT", raising=False)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(config_cli.sys, "stdin", io.StringIO())
+    _sqlite(tmp_path / "catalog.sqlite")
+    monkeypatch.setattr(config_cli, "_open_connection_surface", lambda *args: pytest.fail("Unexpected surface launch"))
+    assert cli_main(["connect", *arguments]) == 2
+    assert "ERROR:" in capsys.readouterr().err
+    assert not config_cli.active_connection_path().exists()
+
+
+def test_connect_surface_does_not_launch_after_health_failure(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.delenv("LIUXIN_PROFILE", raising=False)
+    monkeypatch.delenv("LIUXIN_SYSTEM_ROOT", raising=False)
+    monkeypatch.chdir(tmp_path)
+    _sqlite(tmp_path / "catalog.sqlite")
+
+    def failed_core(*args, **kwargs):
+        raise ValueError("Catalog cannot be opened")
+
+    monkeypatch.setattr(config_cli, "open_cli_core", failed_core)
+    monkeypatch.setattr(config_cli, "_open_connection_surface", lambda *args: pytest.fail("Unexpected surface launch"))
+    assert cli_main(["connect", "1", "text"]) == 2
+    assert "Catalog cannot be opened" in capsys.readouterr().err
+    assert not config_cli.active_connection_path().exists()
+
+
+@pytest.mark.parametrize("answer", ["1\n", "0\n"])
+def test_connect_surface_menu_selection_and_cancel(tmp_path, monkeypatch, answer):
+    class _TTYInput(io.StringIO):
+        def isatty(self):
+            return True
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.delenv("LIUXIN_PROFILE", raising=False)
+    monkeypatch.delenv("LIUXIN_SYSTEM_ROOT", raising=False)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(config_cli.sys, "stdin", _TTYInput(answer))
+    _sqlite(tmp_path / "catalog.sqlite")
+    calls = []
+    monkeypatch.setattr(
+        config_cli, "_open_connection_surface",
+        lambda *args: calls.append(args) or 0,
+    )
+    assert cli_main(["connect", "text", "--no-health-check"]) == 0
+    if answer == "1\n":
+        assert calls == [("text", config_cli.persisted_manifest_path())]
+    else:
+        assert calls == []
+        assert not config_cli.active_connection_path().exists()

@@ -8,6 +8,8 @@ view where possible, subject to deque eviction and viewport clamping.
 
 from __future__ import annotations
 
+import threading
+
 from .contracts import WindowedState
 
 
@@ -59,6 +61,12 @@ class ConsoleMixin(WindowedState):
         :return: ``None``; a completely empty combined payload makes no changes.
         """
         payload = str(text) + str(end)
+        capture = getattr(self, "_output_capture", None)
+        if capture is not None:
+            if threading.get_ident() != capture.owner:
+                capture.stdout.write(payload)
+                return
+            capture.drain()
         if payload == "":
             return
         chunks = payload.splitlines()

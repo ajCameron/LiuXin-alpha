@@ -13,7 +13,7 @@ from abc import ABC, abstractmethod
 from collections import deque
 from pathlib import Path
 
-from .models import CursesWindow, WindowedBrowser, WindowedUiConfig
+from .models import CursesWindow, WindowedBrowser, WindowedUiConfig, WorkspaceSession
 
 
 class WindowedState(ABC):
@@ -32,6 +32,7 @@ class WindowedState(ABC):
     """
 
     core: object
+    _workspace: WorkspaceSession | None
     config: WindowedUiConfig
     history_file: Path | None
     browser: WindowedBrowser | None

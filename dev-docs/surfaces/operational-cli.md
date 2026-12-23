@@ -16,6 +16,42 @@ The [user documentation](../../docs/README.md) includes installed man pages and
 a [worked web-ingest guide](../../docs/web-ingest.md) for remote registration,
 selective acquisition and resume.
 
+## Keyboard catalog workspace
+
+`liuxin connect 1 windowed` opens the connected catalog in a bordered,
+keyboard-first browser. Alternatively use `liuxin terminal --ui-mode windowed`
+with the normal connection selectors. Books is the initial view.
+
+- F2/F3/F4/F5 select Books/Authors/Stores/Jobs.
+- Arrow keys select rows; PageUp/PageDown change pages; Enter inspects.
+- `/` searches Books/Authors/Stores; Enter applies and Esc cancels.
+- F6 cycles panes; F7 focuses the existing command console (history and Tab completion).
+- F8 refreshes; F1 shows help; Esc returns to the list; F10 exits normally.
+- Press Esc again within one second to exit, following the "Esc again to quit"
+  hint. Other keys cancel the hint. Closing help or cancelling search does not
+  arm exit, and nested command prompts retain their modal behaviour.
+- Jobs Enter attaches a bounded incremental log reader to Activity.
+
+Navigation and inspection are read-only; commands retain their existing write
+capabilities and modal prompts. Blank Enter does not exit the console.
+Wide terminals (110x30 or larger) show results/details and console/activity
+side by side. Smaller terminals show one pane, selected with F6; below 60x16
+the session asks for a resize without losing input. `NO_COLOR=1` disables color.
+Views cache pages and preserve their own filters. F8 retries unavailable views;
+query failures mark retained results stale rather than closing the console.
+Store configuration and credential-bearing fields are redacted in inspection.
+
+During a windowed session, Python prints, warnings, terminal logging, and native
+or subprocess stderr are buffered into Console; worker output never draws curses
+directly. Console diagnostics wrap to the pane width; focus it with F7 and use
+PageUp/PageDown to read earlier output. F8 also forces a physical screen repaint.
+Foreground ingest/sync failures include the job ID, available traceback, Core-host
+log path, and a `jobs show <id> --traceback` command rather than a generic failure.
+
+The optional `text` argument to `browse.category.items` filters labels
+case-insensitively before pagination/counting; omitting it preserves existing
+behavior. Catalog navigation adds no schema changes or worker-thread DB access.
+
 ## Connection and output contract
 
 Every Core-backed leaf accepts one explicit transport or one system selector:
@@ -43,7 +79,12 @@ An operator can persist a credential-free pointer to one manifest instead of
 repeating a selector:
 
 ```bash
-liuxin connect /srv/liuxin
+liuxin connect                     # numbered menu of profiles and local databases
+liuxin connect 1 text              # connect and open the plain text shell
+liuxin connect 1 windowed          # connect and open the split-pane terminal
+liuxin connect 1 web               # connect and serve the read-only web UI
+liuxin connect --profile home      # select a named profile
+liuxin connect /srv/liuxin         # select a manifest by system root
 liuxin connect status             # inspect persisted/effective selection
 liuxin doctor
 liuxin storage status
@@ -54,8 +95,30 @@ The pointer lives at `$XDG_CONFIG_HOME/liuxin/active-connection.json` (or
 `~/.config/liuxin/`) with mode 0600 and contains only an absolute manifest
 path. `connect` validates the manifest and opens Core by default; use
 `--no-health-check` only when deliberately selecting an offline system.
-`connect status` reports both the persisted pointer and the effective selector
-after environment precedence. Bare `connect` remains a compatibility alias.
+On a terminal, bare `connect` shows a numbered menu of valid named profiles and
+top-level SQLite files in the current working directory. Selecting a profile
+uses it normally; selecting a database writes a mode-0600 generated manifest in
+the user's LiuXin config directory and persists that connection. The usual
+health check runs unless `--no-health-check` is supplied. Discovery reads only
+the SQLite file signature; it does not modify database files, follow symlinks,
+recurse into subdirectories, or test database health. `connect list` returns the
+same choices as structured JSON without prompting. `connect status` reports the
+persisted pointer and effective selector.
+`connect NUMBER` selects the same numbered entry without prompting. Add a surface
+to connect and launch it in one step: `text` (or `terminal`), `windowed`, `web`,
+`web-write`, `api`, `opds`, or `calibre`. For example, `liuxin connect 1 text`
+opens the plain text shell against the selected catalog. Saved profiles and
+system roots also work: `liuxin connect --profile home text` or
+`liuxin connect /srv/liuxin web`. `liuxin connect text` opens the selection menu
+first on a terminal. Cancelling the menu does not launch a surface.
+Numbers are recomputed from valid saved profiles followed by current-directory
+SQLite files; check the menu or the JSON `index` fields after those inputs change.
+The launched surface receives the selected manifest explicitly, even when an
+environment variable overrides the saved default for later commands. HTTP
+surfaces use their usual loopback defaults; use `liuxin serve SURFACE --profile
+NAME` for custom server options.
+Combined connect-and-open commands print a short launch message; use
+`--output receipt.json` to save the full connection and health receipt.
 `disconnect` removes only this pointer and never changes the manifest,
 database, or Stores. Selection precedence is explicit command arguments,
 then `LIUXIN_SYSTEM_ROOT`/`LIUXIN_PROFILE`, then the persisted connection.

@@ -25,6 +25,18 @@ For remote-file registration and optional downloads, see
 .BR liuxin-ingest-web (1).
 For the distinction between web and local-file ingest, see
 .BR liuxin-ingest (1).
+.SH WINDOWED CATALOG BROWSER
+.B liuxin connect 1 windowed
+opens a keyboard-first catalog workspace. F2 through F5 select Books,
+Authors, Stores and Jobs. Arrow keys select, PageUp/PageDown page,
+Enter inspects, and / searches. Navigation is read-only.
+.PP
+F6 cycles panes, F7 opens the existing command input, F8 refreshes,
+F1 shows help and F10 quits. Commands retain their existing write capabilities.
+Esc returns to the list; a second Esc within one second exits. Other keys cancel
+the exit hint. Closing help or cancelling search does not arm exit, and command
+prompts remain modal. Narrow terminals display one pane at a time;
+the minimum size is 60 columns by 16 rows.
 .SH OFFLINE MANUAL
 .B liuxin manual
 lists built-in guides and manual topics shipped with installed plugin packages.
@@ -60,6 +72,27 @@ A saved connection from
 .B liuxin connect
 can supply the default. Explicit selectors take precedence over environment
 selectors and saved connections.
+.PP
+.B liuxin connect
+lists registered named profiles, top-level SQLite files in the current working
+directory, and the current effective selection. Discovery checks file signatures
+only and does not open databases or recurse. On an interactive terminal,
+.B liuxin connect
+prompts with numbered choices. Selecting a database stores a private generated
+manifest and runs the usual health check; use
+.B \-\-no-health-check
+to skip that check.
+.PP
+.B liuxin connect 1 text
+connects to numbered entry 1 and opens the plain text shell against that catalog.
+Other launch choices are terminal (an alias for text), windowed, web, web-write,
+api, opds, and calibre. A system root or named profile can also be used, for
+example
+.BR "liuxin connect --profile home web" .
+Numbers follow valid saved profiles, then current-directory SQLite files;
+.B liuxin connect list
+includes their indices. The launched surface uses the selected manifest
+explicitly. HTTP surfaces retain their loopback defaults.
 .PP
 .B \-\-core-token-file PATH
 supplies a remote Core bearer token.

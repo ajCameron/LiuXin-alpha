@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import zipfile
 from pathlib import Path
 
@@ -101,7 +102,7 @@ def main() -> int:
     parser.add_argument("--python-prefix", type=Path, default=Path(os.environ.get("LIUXIN_PYTHON_PREFIX", DEFAULT_PYTHON_PREFIX)))
     parser.add_argument("--rust-wheel", type=Path, default=DEV / "LiuXin-alpha-rust/dist/liuxin_alpha_rust-0.1.0-cp314-cp314-manylinux_2_34_x86_64.whl")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "dist/deb")
-    parser.add_argument("--version", help="Debian package version (default: 0.0.0~alphaYYYYMMDD+host-revision)")
+    parser.add_argument("--version", help="Debian package version (default: project version from pyproject.toml)")
     args = parser.parse_args()
 
     if platform.machine() != "x86_64":
@@ -116,7 +117,8 @@ def main() -> int:
         if not (project / "pyproject.toml").is_file():
             parser.error(f"missing {label} source checkout: {project}")
 
-    version = args.version or f"0.0.0~alpha{__import__('datetime').date.today():%Y%m%d}+{git_revision(ROOT)[:8]}"
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    version = args.version or project["project"]["version"]
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="liuxin-deb-build-") as tmp_s:

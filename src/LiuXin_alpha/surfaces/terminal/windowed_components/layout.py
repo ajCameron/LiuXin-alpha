@@ -102,9 +102,11 @@ class LayoutMixin(WindowedState):
 
         :return: ``None``; window references are assigned without drawing their contents.
         """
-        if self._stdscr is None:
+        if self._stdscr is None or self._workspace is not None:
             return
         rows, cols = self._stdscr.getmaxyx()
+        if rows < 16 or cols < 60:
+            return
         status_h = max(5, min(int(self.config.status_height), max(5, rows - 4)))
         telemetry_h, job_h = self._allocate_aux_panel_heights(
             rows=rows, status_h=status_h
@@ -142,6 +144,12 @@ class LayoutMixin(WindowedState):
         """
         if self._stdscr is None:
             return
+        if self._workspace is not None:
+            self._workspace.render()
+            return
+        capture = getattr(self, "_output_capture", None)
+        if capture is not None:
+            capture.drain()
         try:
             rows, cols = self._stdscr.getmaxyx()
             if self._status_win is None or self._console_win is None:

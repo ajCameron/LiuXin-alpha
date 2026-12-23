@@ -15,6 +15,12 @@ from LiuXin_alpha.utils.jobs.manager import JobManagerAPI
 from ..browser_components.models import BrowseWindow, CommandCompletion
 
 
+class WorkspaceSession(Protocol):
+    def render(self) -> None: ...
+
+    def read_command(self, prompt: str) -> str: ...
+
+
 class CursesWindow(Protocol):
     """
     Describe the curses window operations used for input and pane rendering.

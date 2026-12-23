@@ -390,9 +390,15 @@ class InputMixin(WindowedState):
         self._rebuild_windows()
         self.load_history()
         self._render(force_status=True)
+        escape_delay = curses.get_escdelay()
+        curses.set_escdelay(min(escape_delay, 100))
         try:
-            return int(runner())
+            from .output_capture import OutputCapture
+
+            with OutputCapture(self):
+                return int(runner())
         finally:
+            curses.set_escdelay(escape_delay)
             self.save_history()
 
     def _read_key_with_refresh(self) -> str | int | None:

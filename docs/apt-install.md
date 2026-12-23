@@ -7,7 +7,7 @@ The local Debian package is built for **Ubuntu 24.04 amd64**. It includes a priv
 After obtaining the `.deb` artifact, install it with APT from its directory:
 
 ```sh
-sudo apt install ./liuxin-alpha_0.0.0~alphaYYYYMMDD+REV_amd64.deb
+sudo apt install ./liuxin-alpha_VERSION_amd64.deb
 liuxin --help
 ```
 
