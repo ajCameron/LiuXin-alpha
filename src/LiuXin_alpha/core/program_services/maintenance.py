@@ -138,7 +138,8 @@ def maintenance_run(
     Run one maintenance-service pass with a positive event budget and project its plugin results.
 
     An attached durable runtime accepts action=install/drain/retry/pause/resume/
-    prune/prune-jobs/start/rebuild/upgrade. Upgrade defaults to an inspected migration preview.
+    prune/prune-jobs/start/rebuild/upgrade/uninstall. Upgrade and uninstall default to an
+    inspected preview; uninstall does not need the plugin's implementation.
     Rebuild checkpoints bounded Work projection pages without
     starting a worker; restart explicitly requests a new scan. Install is explicit
     schema/configuration work; drain uses bounded
@@ -174,6 +175,8 @@ def maintenance_run(
             return {"action": action, **durable.install()}
         if action == "upgrade":
             return {"action": action, **_upgrade_plugin(durable, payload)}
+        if action == "uninstall":
+            return {"action": action, **_uninstall_plugin(durable, payload)}
         if action == "rebuild":
             return {
                 "action": action,
@@ -233,6 +236,18 @@ def _upgrade_plugin(durable: Any, payload: Mapping[str, Any]) -> dict[str, Any]:
         return durable.upgrade(
             _required_text(payload, "plugin_id"),
             expected_version=_required_text(payload, "expected_version"),
+            expected_definition=payload.get("expected_definition"),
+            dry_run=payload.get("dry_run", True),
+        )
+    except (ValueError, TypeError) as error:
+        raise CoreDispatchError(str(error), code="invalid_payload") from error
+
+
+def _uninstall_plugin(durable: Any, payload: Mapping[str, Any]) -> dict[str, Any]:
+    """Adapt an explicit removal request and report malformed fields consistently."""
+    try:
+        return durable.uninstall(
+            _required_text(payload, "plugin_id"),
             expected_definition=payload.get("expected_definition"),
             dry_run=payload.get("dry_run", True),
         )

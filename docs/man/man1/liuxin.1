@@ -138,6 +138,17 @@ Run the owner's rebuild afterward; an obsolete Work rebuild needs
 .BR \-\-restart .
 Status retains the latest upgrade receipt for each plugin.
 .PP
+.B maintenance uninstall PLUGIN
+removes an installed plugin, even if its code is missing. Use it when a missing
+prompt plugin makes the catalogue refuse writes. Without
+.B \-\-yes
+it only reports what would be removed;
+.B \-\-expected-definition HASH
+from that preview refuses a plugin that has changed since.
+Its pending work, projections and rebuild progress are permanently deleted. Books,
+metadata, files and rows the plugin wrote to other tables are unchanged. Plugins
+that depend on it must be uninstalled first.
+.PP
 .B maintenance duplicates TABLE COLUMN
 reports duplicate candidates without changing rows or starting a worker.
 Results contain value, scope and row_ids; only repeated nonblank text is returned.
