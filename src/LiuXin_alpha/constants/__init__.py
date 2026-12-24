@@ -39,8 +39,10 @@ __appname__ = "LiuXin"
 
 from LiuXin_alpha.utils.which_os import iswindows, isosx, isportable
 
-LIUXIN_NUMERIC_VERSION = (0, 15, 0)
-__version__ = ".".join(map(str, LIUXIN_NUMERIC_VERSION))
+from LiuXin_alpha._version import (
+    LIUXIN_NUMERIC_VERSION as LIUXIN_NUMERIC_VERSION,
+    __version__ as __version__,
+)
 
 logger = logging.getLogger(__name__)
 

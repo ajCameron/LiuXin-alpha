@@ -1129,6 +1129,22 @@ class StorageManager(_StorageManagerOrchestrator):
             startup=startup,
         )
 
+    def synchronize_configurations(self) -> manager_api.StorageBootstrapReport:
+        """Publish committed configuration changes without probing or recovering bytes.
+
+        Unchanged live facades keep their identity and open streams. Only new,
+        changed or removed configurations alter the registry. Core calls this
+        while publishing an owned worker's committed catalogue unit.
+        """
+        if self.db is None:
+            return manager_api.StorageBootstrapReport()
+        return StoreBootstrapper(cast(StoreBootstrapHost, self)).load(
+            self.db,
+            clear_existing=True,
+            startup=False,
+            configuration_only=True,
+        )
+
     @override
     def reload_stores(
         self,

@@ -1,9 +1,8 @@
-"""UI-thread coordinator for managed folder workers and incremental Core writes."""
+"""UI-thread coordinator for durable folder and metadata application workers."""
 
 from __future__ import annotations
 
 from collections import deque
-from pathlib import Path
 from uuid import uuid4
 
 from .commands.ingest_metadata_stream import book_line
@@ -195,6 +194,8 @@ class FolderActivity:
             )
             self.messages.extend(f"  Error: {err}" for err in result.get("errors", []))
             self.phase = "refresh"
+        elif self.phase == "apply_wait":
+            self._applied(result)
         else:
             self.planned = result
             self.books_planned += int(result.get("summary", {}).get("books", 0))
@@ -227,31 +228,25 @@ class FolderActivity:
             )
             self.phase = "plan"
             return
-        plan_path = self.planned["report_path"]
-        report = str(
-            Path(plan_path).with_name(
-                f"{Path(plan_path).stem}-apply-{self.offset:06d}.json"
-            )
-        )
-        applied = self._command(
-            "ingest.metadata.apply",
+        self._submit(
+            "ingest.metadata.apply.start",
             {
-                "plan_path": plan_path,
+                "plan_path": self.planned["report_path"],
                 "store_id": self.store_id,
-                "book_offset": self.offset,
-                "book_count": 1,
-                "expected_plan_digest": self.digest,
-                "report_path": report,
                 "books_in_result": True,
             },
         )
-        self.offset = applied["next_book_offset"]
-        self.digest = applied["plan_digest"]
+        self.phase = "apply_wait"
+
+    def _applied(self, applied):
         self.books_created += int(applied.get("summary", {}).get("works_created", 0))
         self.messages.extend(book_line(book) for book in applied.get("books", []))
+        self.messages.append(f"  Apply report: {applied.get('report_path')}")
         self.browser.notify_write_completed()
         self.changed = True
-        if applied["plan_complete"]:
+        if self.cancel_requested:
+            self._finish("Cancelled")
+        else:
             skipped = self.planned.get("summary", {}).get("files_skipped", {})
             cursor = self.planned.get("last_folder")
             if cursor is not None and skipped.get("over_limit"):

@@ -5,6 +5,7 @@ from functools import wraps
 from typing import Any
 
 from LiuXin_alpha.core.errors import CoreDispatchError
+from LiuXin_alpha.core.lifecycle import CONTROL_OPERATIONS
 
 SCAN_ROWS = 10_000
 PAGE_ROWS = 1000
@@ -63,17 +64,22 @@ def bounded_dispatch(function: Callable[..., Any]) -> Callable[..., Any]:
 
     @wraps(function)
     def call(runtime: Any, envelope: Any, **kwargs: Any) -> Any:
-        if envelope.name in ("health.live", "jobs.cancel"):
-            return function(runtime, envelope, **kwargs)
-        if not runtime._dispatch_slots.acquire(blocking=False):
+        name = str(envelope.name).strip().lower()
+        slots = (
+            runtime._control_slots
+            if name in CONTROL_OPERATIONS
+            else runtime._dispatch_slots
+        )
+        if not slots.acquire(blocking=False):
             raise CoreDispatchError(
                 "Core application queue is full; retry with the same command ID",
                 code="busy",
             )
         try:
-            return function(runtime, envelope, **kwargs)
+            with runtime._lifecycle.admission(name):
+                return function(runtime, envelope, **kwargs)
         finally:
-            runtime._dispatch_slots.release()
+            slots.release()
 
     return call
 

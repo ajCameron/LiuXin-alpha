@@ -144,13 +144,15 @@ class LibraryServices:
         No library graph may be using the target. Opening the replacement is a
         separate operation; a failed later bootstrap does not remove its backup.
         """
+        from LiuXin_alpha.core.ownership import CatalogueOwnership
         from LiuXin_alpha.databases.database import Database
 
-        return Database.replace_database(
-            {"database_path": str(pathlib.Path(database_path).expanduser())},
-            backup_path=backup_path,
-            db_type=db_type,
-        )
+        with CatalogueOwnership(database_path=database_path, db_type=db_type):
+            return Database.replace_database(
+                {"database_path": str(pathlib.Path(database_path).expanduser())},
+                backup_path=backup_path,
+                db_type=db_type,
+            )
 
     @staticmethod
     def recover_sqlite_database(
@@ -358,9 +360,7 @@ class LibraryServices:
                 if active_maintenance is None:
                     active_maintenance = getattr(database, "maintenance", None)
                 if enable_maintenance and active_maintenance is None:
-                    initialise = getattr(
-                        database, "configure_maintenance", None
-                    )
+                    initialise = getattr(database, "configure_maintenance", None)
                     if not callable(initialise):
                         raise TypeError(
                             "The database cannot attach an owned maintenance service."

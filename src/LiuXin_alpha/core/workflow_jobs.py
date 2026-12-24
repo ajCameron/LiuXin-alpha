@@ -33,25 +33,55 @@ def _open_library_services(
 ):
     """Open a one-shot library through Core's sole lifecycle owner."""
 
-    from LiuXin_alpha.core.library_services import LibraryServices
     from LiuXin_alpha.core.workflow_context import checkpoint, expected_library_uuid
 
     checkpoint()
-    lifecycle = LibraryServices.open(
+    from LiuXin_alpha.core.ownership import find_owner, owned_worker_library
+
+    owner = find_owner(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
         database_provider=database_provider,
-        create=create,
-        backup=False,
-        storage_startup_on_add=storage_startup_on_add,
-        enable_maintenance=False,
     )
-    expected = expected_library_uuid()
-    if expected is not None and str(lifecycle.library.db.uuid) != expected:
-        lifecycle.close()
-        raise ValueError("Workflow target catalogue identity changed")
-    return lifecycle
+    if owner is not None:
+        return owned_worker_library(
+            owner,
+            database_path=database_path,
+            db_type=db_type,
+            database_metadata=database_metadata,
+            database_provider=database_provider,
+            create=False,
+            backup=False,
+            repair_bootstrap_rows=False,
+            storage_startup_on_add=storage_startup_on_add,
+            enable_maintenance=False,
+        )
+    from contextlib import contextmanager
+
+    from LiuXin_alpha.core.factory import create_core
+
+    @contextmanager
+    def standalone():
+        # Standalone workers must also acquire catalogue ownership. They cannot
+        # silently bypass an owner in another process through a raw database open.
+        with create_core(
+            database_path=database_path,
+            db_type=db_type,
+            database_metadata=database_metadata,
+            database_provider=database_provider,
+            create=create,
+            backup=False,
+            start_jobs=False,
+            storage_startup_on_add=storage_startup_on_add,
+            enable_maintenance=False,
+        ) as runtime:
+            expected = expected_library_uuid()
+            if expected is not None and str(runtime.database.uuid) != expected:
+                raise ValueError("Workflow target catalogue identity changed")
+            yield runtime._library_services
+
+    return standalone()
 
 
 def run_application_operation_job(**kwargs: Any) -> dict[str, Any]:

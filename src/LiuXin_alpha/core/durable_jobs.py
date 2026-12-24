@@ -515,7 +515,7 @@ class DurableJobService:
                 self._worker.stop()
             thread = self._thread
         if thread is not None and thread is not threading.current_thread():
-            thread.join(timeout=5.0 if wait else 0.25)
+            thread.join(timeout=None if wait else 0.25)
 
 
 class RoutedJobManager(JobManagerAPI):

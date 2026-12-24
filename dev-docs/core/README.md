@@ -1,5 +1,8 @@
 # Core
 
+- [Worker batches and lifecycle decisions](worker-batches-and-lifecycle.md):
+  coordinated shutdown, independent controls and staged worker migration.
+
 Updated **2026-11-28** with explicit external Provider composition.
 
 Core owns application composition, configuration, lifecycle and the command/query
@@ -8,6 +11,8 @@ Catalog, metadata and storage owners.
 
 - [Whole-Core review and completion plan](review-and-completion-plan-2026-11-23.md):
   strengths, functional coverage, evidenced weaknesses and ordered sign-off work.
+- [Concurrency torture suite](concurrency-torture.md): adversarial client races,
+  process deadlines, retained evidence, and multi-owner acceptance gaps.
 - [Core API](core-api.md): named operations, clients, read sources and failure contracts.
 - [External record Providers](../providers/README.md): configured source instances,
   foreign records, snapshot paging, package/ZIP composition and optional local
@@ -48,3 +53,5 @@ The [refactor plan](refactor-plan-2026-12-01.md) orders the structural work towa
 that target and maps the 2026-12-01 review TODOs onto it.
 
 Return to the [developer index](../README.md).
+
+- [Catalogue ownership and automatic local hosting](ownership-and-hosting.md) — connection fencing, client leases, worker publication and response capacity.

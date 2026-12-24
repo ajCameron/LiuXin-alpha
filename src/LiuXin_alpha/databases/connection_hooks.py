@@ -62,8 +62,13 @@ def flush_connection_work(connection: object) -> None:
         hook = vars(connection).get("_liuxin_before_completion")
     except TypeError:
         return
+    owner_check = vars(connection).get("_liuxin_core_before_completion")
+    if owner_check is not None:
+        owner_check()
     if hook is not None:
         hook(connection)
+    if owner_check is not None:
+        owner_check()
 
 
 def before_statement(connection: object, sql: str) -> None:

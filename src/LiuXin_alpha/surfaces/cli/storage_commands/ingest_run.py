@@ -136,7 +136,7 @@ def _run_ingest(
         result = execute_mixed_ingest(request)
     else:
         assert database_path is not None
-        from LiuXin_alpha.core.library_services import LibraryServices
+        from LiuXin_alpha.core.factory import create_core
 
         create = not database_path.exists()
         application_event(
@@ -151,7 +151,8 @@ def _run_ingest(
             else redirect_stdout(captured_stdout)
         )
         with stdout_context:
-            lifecycle = LibraryServices.open(
+            lifecycle = create_core(
+                start_jobs=False,
                 database_path=database_path,
                 db_type="SQLite",
                 create=create,

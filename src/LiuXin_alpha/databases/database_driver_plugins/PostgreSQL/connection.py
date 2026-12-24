@@ -299,7 +299,9 @@ def connect_postgres(
             ("database_target", redact_postgres_target(target)),
             ("application_name", application_name),
         )
-        return conn
+        from LiuXin_alpha.core.ownership import current_owner
+        owner = current_owner()
+        return conn if owner is None else owner.fence_postgres_connection(conn)
     except Exception as exc:
         if (
             configured_password
@@ -324,7 +326,9 @@ def connect_postgres(
             ("database_target", redact_postgres_target(target)),
             ("application_name", application_name),
         )
-        return conn
+        from LiuXin_alpha.core.ownership import current_owner
+        owner = current_owner()
+        return conn if owner is None else owner.fence_postgres_connection(conn)
     except Exception as retry_exc:
         raise PostgresConnectionError(redact_postgres_error(retry_exc, target.label)) from retry_exc
 

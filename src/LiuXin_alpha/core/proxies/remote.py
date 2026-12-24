@@ -870,7 +870,7 @@ class RemoteCoreClient(_RemoteProxyBase, CoreAPI):
 
         return _unsubscribe
 
-    def shutdown(self) -> int:
+    def shutdown(self, timeout_seconds: float = 30.0) -> int:
         """
         Send the named shutdown command to the hosted runtime and integer-convert its result.
 
@@ -883,7 +883,7 @@ class RemoteCoreClient(_RemoteProxyBase, CoreAPI):
 
         :return: Server-reported shutdown status converted to an integer.
         """
-        result = self.command("shutdown")
+        result = self.command("shutdown", {"timeout_seconds": timeout_seconds})
         return int(result)
 
 
