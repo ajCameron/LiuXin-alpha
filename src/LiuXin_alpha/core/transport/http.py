@@ -420,12 +420,18 @@ class CoreHttpDaemon:
                             )
                         except CoreWireError:
                             status = HTTPStatus.INTERNAL_SERVER_ERROR
+                            # The command may have committed. Its ID lets the
+                            # client resolve the outcome instead of guessing.
+                            command_id = payload.get("command_id")
+                            if not isinstance(command_id, str) or len(command_id) > 256:
+                                command_id = None
                             output, size = response.enter_context(
                                 encoded_response(
                                     {
                                         "ok": False,
                                         "error_code": "response_limit",
                                         "error": "Core response exceeds wire limits.",
+                                        "command_id": command_id,
                                     },
                                     daemon._buffers,
                                 )

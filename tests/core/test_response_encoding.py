@@ -133,6 +133,41 @@ def test_http_capacity_errors_are_structured_and_release_budget():
         daemon.stop()
 
 
+def test_oversized_command_result_still_identifies_its_command():
+    """The write may have committed, so the client needs an ID to resolve it."""
+    import urllib.error
+    import urllib.request
+    from unittest.mock import Mock
+
+    from LiuXin_alpha.core.authorization import CoreTransportPolicy
+    from LiuXin_alpha.core.commands import CoreCommandResult
+    from LiuXin_alpha.core.transport.http import CoreHttpDaemon
+
+    runtime = Mock()
+    runtime.subscribe.return_value = lambda: None
+    runtime.execute_command.side_effect = lambda command, **_: CoreCommandResult(
+        ok=True, command_id=command.command_id, result="雪" * (2 * 1024 * 1024)
+    )
+    daemon = CoreHttpDaemon(runtime, policy=CoreTransportPolicy.trusted("token"))
+    daemon.start()
+    try:
+        request = urllib.request.Request(
+            daemon.base_url + "/rpc/command",
+            data=json.dumps({"name": "example", "command_id": "write-1"}).encode(),
+            headers={
+                "Authorization": "Bearer token",
+                "Content-Type": "application/json",
+            },
+        )
+        with pytest.raises(urllib.error.HTTPError) as failure:
+            urllib.request.urlopen(request, timeout=10)
+        reply = json.loads(failure.value.read())
+        assert reply["error_code"] == "response_limit"
+        assert reply["command_id"] == "write-1"
+    finally:
+        daemon.stop()
+
+
 @pytest.mark.parametrize(
     "value", [datetime.date(2026, 12, 24), decimal.Decimal("1.25"), b"abc"]
 )
