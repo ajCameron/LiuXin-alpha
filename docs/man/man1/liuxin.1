@@ -25,6 +25,67 @@ For remote-file registration and optional downloads, see
 .BR liuxin-ingest-web (1).
 For the distinction between web and local-file ingest, see
 .BR liuxin-ingest (1).
+.SH GUIDED FOLDER IMPORT
+Inside a connected text or windowed console, enter
+.B import folder ~/Downloads
+to choose registration in place, registration with verified copies to a store,
+or a counts/size preview. Copy mode lists writable stores and can create a local
+managed store in a new or empty folder. Original files are never moved or deleted.
+Subfolders are included; symlinks are skipped.
+.PP
+The shorthand import ~/Downloads is also accepted. Tab completes directory paths,
+including relative paths and ~/; spaces are escaped automatically. Continue
+typing after the trailing slash to complete child directories. Windowed Tab and
+Shift-Tab cycle ambiguous matches; text-console Tab twice lists matches.
+.PP
+Tab also completes registered commands, subcommands, help targets and documented
+long options. Windowed ambiguous matches appear in a paged menu: Tab/Shift-Tab or
+Up/Down selects, Enter keeps the selection without executing, and Esc closes the
+menu without arming exit. A second Enter executes the command.
+Left/Right edits at the cursor; Home/End or Ctrl-A/E jumps to either end.
+Ctrl-W deletes a word; Ctrl-U/K cuts before/after the cursor; Ctrl-Y restores it.
+Up/Down recalls history and restores the unfinished draft when leaving history.
+These are LiuXin commands, not an operating-system shell.
+.PP
+Choose immediate metadata ingestion, a metadata review plan, or file registration
+only. Confirmation defaults to No. Errors retain successful work and prevent
+automatic metadata ingestion. In the windowed surface, F7 focuses command input.
+.SH LISTING RECORDS
+In a connected console, list agents 'Clarke' searches agent names, ignoring case.
+list agents 10:100 displays result positions 10 through 100, inclusive;
+list agents 'Clarke' 1:20 combines filtering and paging.
+Results are ordered by ascending ID, but ranges are positions, not ID values.
+row agents:42 still inspects a particular ID.
+.PP
+Use list agents --details 'Clarke' 1:20 for expanded records with grouped,
+labelled fields. Options follow the table and may surround selectors. It works with
+other tables and the same search/range rules. Each record includes its result
+position and table:ID reference. In the windowed console, F9 expands output;
+PageUp/PageDown scroll through it. Detailed fields are indented, with bold
+labels, cyan section headings and dimmed empty values. NO_COLOR disables colour;
+plain-text output remains ANSI-free.
+.PP
+Each search word must occur in a name/title field. Quote multiword text.
+Use list works --search '1984' for numeric text, and --search for text containing
+a colon. Without a range, the configured page size applies; requests are limited
+to 1000 rows. Output includes match counts and any incomplete-result warning.
+Legacy list TABLE LIMIT OFFSET remains available with a zero-based offset.
+next [limit] and prev [limit] retain the last list filter, sort and display.
+browse or use leaves list paging mode. Pages are fresh reads.
+.PP
+--sort name sorts by the preferred label; --sort -FIELD reverses order.
+Comma-separated sort fields are supported, with an ID tie-breaker.
+--columns id,name,type chooses display/export columns. Exact column names and
+unique suffixes are also accepted; ambiguous names are rejected.
+.PP
+--related implies details, previewing up to five related tables and three records
+and link roles per table. Roles summarize source links, not individual previews.
+.PP
+--export PATH.csv or PATH.json exports only the selected page/range using the
+same filters, sort and columns. Existing files and incomplete results are refused.
+Paging does not repeat an export. Files contain raw values, not related previews.
+JSON retains JSON-compatible types; CSV nulls are empty and cell text is unchanged.
+Tab completes tables and options; help list gives examples.
 .SH WINDOWED CATALOG BROWSER
 .B liuxin connect 1 windowed
 opens a keyboard-first catalog workspace. F2 through F5 select Books,
@@ -33,6 +94,13 @@ Enter inspects, and / searches. Navigation is read-only.
 .PP
 F6 cycles panes, F7 opens the existing command input, F8 refreshes,
 F1 shows help and F10 quits. Commands retain their existing write capabilities.
+.PP
+F9 expands or restores command output. Tables fit the console pane and reflow
+on resize without rerunning commands. PageUp/PageDown scroll by a visible page.
+Record lists prioritize IDs, names and types; row agents:123 shows all fields of
+an agent. Substitute the appropriate table and ID for other records.
+Help and prose wrap at word boundaries; table columns use terminal-cell widths.
+.PP
 Esc returns to the list; a second Esc within one second exits. Other keys cancel
 the exit hint. Closing help or cancelling search does not arm exit, and command
 prompts remain modal. Narrow terminals display one pane at a time;

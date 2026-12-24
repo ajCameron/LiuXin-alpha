@@ -1,5 +1,74 @@
 # LiuXin operational CLI
 
+## Guided folder import (text and windowed consoles)
+
+After connecting to a catalogue, enter `import ~/Downloads` or `import folder ~/Downloads` (quote paths
+containing spaces), or `import folder` to be prompted for the path. The equivalent
+spellings are `ingest folder` and `import-folder`.
+
+Complete folders with Tab: type `import /mn`, press Tab to get `/mnt/`, then
+continue typing and completing each directory. Relative paths and `~/` work too;
+spaces are escaped automatically. Only directories are suggested. An ambiguous
+prefix expands as far as possible; in the windowed console, a menu lists matches
+and further Tab/Shift-Tab cycles them. In the text console, press Tab twice to list matches. These are
+command-line completions, not completions for the wizard's numbered prompts.
+If a folder has the same name as a subcommand, use `import ./folder-name`.
+
+### Shell-like command editing
+
+Press Tab on an empty command line to discover registered commands. Completion
+also understands groups (`jobs <Tab>`), help targets (`help imp<Tab>`), and
+documented long options (`jobs show 123 --<Tab>`), in addition to folders.
+Suggestions come from the command registry and command usage text, including
+plugin registrations, rather than a separate static command list.
+
+In the windowed console, ambiguous completions open a paged list above the prompt.
+Tab/Shift-Tab or Up/Down selects; Enter keeps the selection without running it;
+press Enter again to execute. Esc dismisses the menu without arming exit. Editing
+or moving the cursor dismisses the menu too. A unique match completes immediately.
+For a selected directory, Right dismisses the menu and the next Tab lists children.
+
+Left/Right edits anywhere in the line; Home/End or Ctrl-A/E jumps to its ends.
+Backspace/Delete remove characters; Ctrl-D deletes at the cursor or exits only
+when the command is empty. Ctrl-W deletes the preceding whitespace-delimited word;
+Ctrl-U/K cuts before/after the cursor and Ctrl-Y restores the last cut text.
+Up/Down (or Ctrl-P/N) recalls history and restores the unfinished draft at the end.
+These editing operations reuse `prompt_toolkit`'s Buffer/Document implementation;
+curses remains responsible for workspace drawing and input dispatch. Plain text
+retains the platform readline/libedit editor and its native history/search keys.
+No shell execution, pipes, command substitution, or environment expansion is added.
+
+The numbered menu offers registration in place, registration plus verified copies
+into a managed store, and a counts/size preview. Scanning includes subfolders and
+recognised ebook extensions, skips symlinks, and never moves or deletes originals.
+Preview does not register files or stores, but the managed job still has a receipt.
+
+Copy mode lists configured writable stores or offers to create a local store in a
+new/empty folder. Availability is checked by the import job. Source and destination
+trees must not overlap. The existing
+storage layer allocates destination names and verifies copied bytes; equal content
+retains one Asset identity. Repeat imports recheck and reuse healthy destination
+copies rather than producing another copy for each source filename.
+
+Choose whether to add books from embedded metadata immediately, generate a metadata
+review plan, or register files only. A final confirmation defaults to No. Metadata
+operates on unattached files in the source store, including previously registered
+files, not merely files discovered in this run. If scanning/copying reports errors,
+metadata does not start automatically. Successful work remains recorded and errors
+are shown; correcting the problem and rerunning can reuse it. A created destination
+store or directory is not rolled back after a later failure.
+
+In the windowed surface, press F7 before typing the command. After the wizard,
+import runs in the activity panel while navigation and commands remain available.
+Use `import folder status` for its summary or `import folder cancel` to request a
+stop. One folder import runs per UI session. Cancellation keeps completed work;
+closing the UI stops scheduling later phases and requests cancellation of the
+current worker. If receipt delivery is still pending, the close message retains
+the command receipt for inspection in Jobs; cancellation is not claimed confirmed.
+Metadata is applied one book at a time between input polls. The plain text console
+continues to wait for completion. The advanced
+`ingest disk` and `ingest metadata` commands remain available unchanged.
+
 Reviewed **2026-10-20**. Entry-point composition and named Core operations were checked. See [next tasks](next_tasks.md); older stage counts remain dated evidence.
 
 The installed `liuxin` command exposes named, stable Core operations as
@@ -15,6 +84,98 @@ options; other commands use `liuxin COMMAND --help`.
 The [user documentation](../../docs/README.md) includes installed man pages and
 a [worked web-ingest guide](../../docs/web-ingest.md) for remote registration,
 selective acquisition and resume.
+
+## Listing and filtering records
+
+In either connected console:
+
+```text
+list agents 'Clarke'
+list agents 10:100
+list agents 'Clarke' 1:20
+list works --search '1984'
+```
+
+Search ignores case and matches each search word within the table's name/title
+fields (agent names, work titles, filenames, store names, tags, etc.). The output
+names the fields searched. Quote multiword text; use `--search` for numeric or
+colon-containing text. For tables without recognized identity fields, use the
+existing `search <table> <text>` command to search all fields.
+
+Ranges are **1-based, inclusive result positions**, after filtering, in ascending
+ID order. They are not ID ranges: `row agents:42` still selects ID 42. Output shows
+the filter, displayed positions and total matches, and warns if the read source
+reports incomplete results. Without a range, the configured page size applies.
+At most 1000 rows may be requested at once; listing does not change browse state.
+The old `list <table> <limit> [offset]` syntax remains supported (zero-based offset),
+as do the unchanged `top` and `head` commands. Tab completes table names and
+`--search`; `help list` shows examples.
+
+## Readable command output
+
+The windowed console formats tables for its actual content width, rather than
+the whole terminal. Tables and grouped record details retain snapshots and reflow
+when resized or expanded; this does not rerun the command or modify the catalogue.
+Press **F9** to expand/restore command output, and **PageUp/PageDown** to scroll
+by the visible output-page height. The input line and history remain intact.
+
+Record lists such as `list agents`, `list works`, `list files` and `list stores`
+prioritize IDs, meaningful names/titles, and type/status where available. Use
+`list agents --details 'Clarke' 1:20` for grouped, labelled fields for each
+matching record, or `list works --details 1:10` for an expanded page without a
+filter. Options follow the table name and can appear before or after the search
+and range. Each card includes its result position and record reference.
+Use `row agents:123` (substitute the table and ID) for a single complete record. Plain text
+retains its full-schema lists. Other command tables, including jobs, store views,
+and import reports, use the same reflow support. Wider output can reveal columns
+that did not fit the narrower view; per-cell preview limits still apply.
+Ordinary prose/help wraps at word boundaries. Tables account for wide Unicode
+characters and combining marks and escape control characters in cells.
+Scrollback remains bounded; oversized tables retain recent rows and headings.
+Windowed detailed records use indented field/value cards: section headings are
+cyan and bold, field labels are bold, and empty values are dimmed and marked
+`(empty)`. Continuation lines align beneath their values. Cards reflow on resize
+and F9 expansion. Set `NO_COLOR` to disable colours; indentation and emphasis
+remain. Plain-text output retains its existing grouped tables, without ANSI codes.
+
+### List navigation, sorting, columns, relations and export
+
+```text
+list agents 'Clarke' 1:20 --sort name --columns id,name,type
+next
+prev
+list works --sort -created_timestamp_ep_k 1:10
+list agents 'Clarke' 1:5 --related
+list agents 'Clarke' 1:100 --columns id,name,type --export clarke.csv
+list works 1:20 --export works.json
+```
+
+`next [limit]` and `prev [limit]` retain the last successful list's filter, sort,
+columns and detailed/related display settings. The forward step uses the previous
+page size; an optional limit sets the new page size. Empty or failed requests
+retain the previous position. `browse` and `use` leave list paging mode. Pages
+are fresh reads, so intervening catalogue edits can move result positions.
+
+Sort accepts comma-separated fields; prefix a field with `-` for descending
+order. An ID tie-breaker keeps equal-valued records in a stable order. Fields
+accept exact schema column names, unique suffixes, `id`, and `name`/`title` for
+the table's preferred name/title field. Unknown or ambiguous fields are errors.
+`--columns` controls both the displayed fields and exported columns, including
+in detailed mode. It does not change which name/title fields are searched.
+
+`--related` implies details and previews up to five related tables (works first),
+three related records per table, and up to three link roles where available.
+Counts and incomplete/unavailable previews are labelled. Role previews summarize
+links for the source record; they are not paired with the displayed related rows.
+Underlying query scan limits still apply. Use `show all TABLE:ID` for more.
+
+`--export PATH.csv` or `PATH.json` writes the selected page/range, **not every
+match**, using the same filter, ordering and chosen columns. Export is not
+repeated by `next`/`prev`. Existing paths are never overwritten; incomplete
+query results are refused. The parent directory must exist. Exports contain raw
+record fields, not rendered/truncated cells or related previews. JSON retains
+JSON-compatible types; CSV quotes commas/newlines and represents null as an empty
+cell. CSV cells retain their original text, including spreadsheet formulas.
 
 ## Keyboard catalog workspace
 

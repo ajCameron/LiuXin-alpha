@@ -67,6 +67,31 @@ _PREFERRED_ROW_FIELDS = {
 }
 
 
+def list_search_columns(table: str, columns: Sequence[str]) -> list[str]:
+    """Select human-readable identity fields, excluding storage/type metadata."""
+    return [
+        column
+        for column in _PREFERRED_ROW_FIELDS.get(table, ())
+        if column in columns and not column.endswith(("_type", "_kind", "_root_uri"))
+    ]
+
+
+def compact_row_columns(
+    table: str, columns: Sequence[str], id_column: str | None
+) -> list[str]:
+    """Choose identity, a meaningful label, and type/status for narrow record lists."""
+    preferred = [
+        column for column in _PREFERRED_ROW_FIELDS.get(table, ()) if column in columns
+    ]
+    if not preferred:
+        return list(columns)
+    selected = ([id_column] if id_column in columns else []) + preferred[:1]
+    selected.extend(
+        column for column in columns if column.endswith(("_type", "_kind", "_status"))
+    )
+    return list(dict.fromkeys(selected))
+
+
 def _lookup_row_value(row: RowRecord, column: str) -> tuple[bool, object]:
     """
     Distinguish missing keys from present None values, tolerating access failures only for non-Mapping rows.

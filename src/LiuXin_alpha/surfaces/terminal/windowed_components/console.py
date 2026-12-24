@@ -1,8 +1,8 @@
 """
 Buffer console output and select a bottom-relative viewport for the curses pane.
 
-Logical lines live in the driver's bounded deque; wrapping is recalculated for
-the current width. New output advances a scrolled-back offset to preserve the
+Logical lines and table snapshots live in the driver's bounded deque; layout is
+recalculated for the current width. New output advances a scrolled-back offset to preserve the
 view where possible, subject to deque eviction and viewport clamping.
 """
 
@@ -11,6 +11,7 @@ from __future__ import annotations
 import threading
 
 from .contracts import WindowedState
+from .output import ReflowableOutput, console_lines
 
 
 class ConsoleMixin(WindowedState):
@@ -47,8 +48,8 @@ class ConsoleMixin(WindowedState):
         """
         Append line-split output and redraw while compensating an active scrollback.
 
-        Text and terminator are stringified together, then split with ``splitlines``.
-        Each call appends separate logical lines; an unterminated fragment is not
+        Plain text is split into lines; structured tables retain reflowable snapshots.
+        Each call appends separate entries; an unterminated fragment is not
         joined to the previous call. The bounded deque may evict old content. A
         scrolled-back offset grows by the new wrapped-line count before redraw.
 
@@ -69,14 +70,26 @@ class ConsoleMixin(WindowedState):
             capture.drain()
         if payload == "":
             return
-        chunks = payload.splitlines()
-        added_wrapped_lines = len(
-            self._wrap_lines_for_width(chunks, width=self._console_content_width())
+        chunks = (
+            [text]
+            if isinstance(text, ReflowableOutput) and end == "\n"
+            else payload.splitlines()
         )
+        limit = self._lines.maxlen or 1000
+        if len(payload.splitlines()) > limit:
+            chunks = (
+                [text.tail(limit, self._console_content_width())]
+                if isinstance(text, ReflowableOutput) and end == "\n"
+                else payload.splitlines()[-limit:]
+            )
+        added_wrapped_lines = len(console_lines(chunks, self._console_content_width()))
         if self._console_scroll_offset > 0 and added_wrapped_lines > 0:
             self._console_scroll_offset += added_wrapped_lines
         for line in chunks:
             self._lines.append(line)
+        retained = sum(max(1, len(str(line).splitlines())) for line in self._lines)
+        while self._lines and retained > limit:
+            retained -= max(1, len(str(self._lines.popleft()).splitlines()))
         self._render(force_status=False)
 
     def _console_content_width(self) -> int:
@@ -90,6 +103,8 @@ class ConsoleMixin(WindowedState):
         :return: Window width minus one, or terminal width minus one before window creation.
         """
         win = self._console_win
+        if self._workspace is not None and self._stdscr is not None:
+            return max(1, self._workspace.display.console_geometry()[3] - 2)
         if win is not None:
             _, cols = win.getmaxyx()
             return max(1, cols - 1)
@@ -106,6 +121,8 @@ class ConsoleMixin(WindowedState):
         :return: At least one log row for an existing window, or ten before it exists.
         """
         win = self._console_win
+        if self._workspace is not None and self._stdscr is not None:
+            return max(1, self._workspace.display.console_geometry()[2] - 2)
         if win is not None:
             rows, _ = win.getmaxyx()
             return max(1, rows - 1)
@@ -122,7 +139,7 @@ class ConsoleMixin(WindowedState):
         :param width: Explicit character width, clamped to one; ``None`` uses the pane width.
         :return: Newly wrapped lines in buffer order, including preserved blank lines.
         """
-        return self._wrap_lines_for_width(
+        return console_lines(
             list(self._lines),
             width=max(
                 1, self._console_content_width() if width is None else int(width)

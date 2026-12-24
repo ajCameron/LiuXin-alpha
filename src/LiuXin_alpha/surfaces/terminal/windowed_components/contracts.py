@@ -13,6 +13,8 @@ from abc import ABC, abstractmethod
 from collections import deque
 from pathlib import Path
 
+from prompt_toolkit.buffer import Buffer
+
 from .models import CursesWindow, WindowedBrowser, WindowedUiConfig, WorkspaceSession
 
 
@@ -45,6 +47,8 @@ class WindowedState(ABC):
     _lines: deque[str]
     _current_prompt: str
     _current_input: str
+    _input_cursor: int
+    _editor: Buffer
     _history: list[str]
     _history_cursor: int | None
     _telemetry_tables: tuple[str, ...] | None

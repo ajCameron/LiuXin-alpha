@@ -69,7 +69,7 @@ def ingest_disk_start(
     command: CoreCommand,
 ) -> dict[str, Any]:
     """
-    Submit an unmanaged-disk ingestion job carrying the current path-backed database identity.
+    Submit disk ingestion, with optional guided folder choices, using the current database identity.
 
     A missing/None ebook_extensions field passes None; other values use ordered,
     stripped text-list normalization. store_name passes through unchanged. Hashing,
@@ -102,6 +102,8 @@ def ingest_disk_start(
         "attach_store_links": boolean(payload, "attach_store_links", True),
         "refresh_storage_manager": boolean(payload, "refresh_storage_manager", True),
     }
+    if payload.get("folder_options") is not None:
+        kwargs["folder_options"] = _mapping(payload, "folder_options")
     return _job_submit(
         runtime,
         payload,
@@ -225,6 +227,20 @@ def ingest_metadata_apply(
         raise CoreDispatchError(
             f"The plan is for Store {planned_store}, not Store {store_id}."
         )
+    offset = _optional_int(payload, "book_offset", minimum=0) or 0
+    count = _optional_int(payload, "book_count", minimum=1)
+    total = len(plan["books"])
+    if offset > total:
+        raise CoreDispatchError("book_offset exceeds the plan length")
+    import hashlib
+    import json
+
+    digest = hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
+    expected = payload.get("expected_plan_digest")
+    if expected is not None and expected != digest:
+        raise CoreDispatchError("The metadata plan changed during application")
+    stop = total if count is None else min(total, offset + count)
+    plan = {**plan, "books": plan["books"][offset:stop]}
     services = runtime.services
     storage = _ingest_storage(runtime)
     target = Path(report_path) if report_path else default_report_path(plan_path)
@@ -239,12 +255,37 @@ def ingest_metadata_apply(
             limit=limit,
             log=log,
         )
-    return apply_result(
+    result = apply_result(
         report,
         write_report(report, target),
         include_books=bool(payload.get("books_in_result", False)),
         run_log_path=log.path,
     )
+
+    result.update(
+        next_book_offset=stop,
+        plan_total_books=total,
+        plan_complete=stop == total,
+        plan_digest=digest,
+    )
+    return result
+
+
+def ingest_folder_refresh(runtime: CoreRuntime, command: CoreCommand) -> dict[str, Any]:
+    """Reconcile committed worker writes before the live UI uses them."""
+    payload = _payload(command)
+    result = runtime.services.reconcile({})
+    store_uuid = payload.get("store_uuid")
+    if store_uuid:
+        rows = runtime.database.search("stores", "store_uuid", str(store_uuid))
+        if len(rows) != 1:
+            raise CoreDispatchError("Imported source store could not be resolved")
+        result["store_id"] = int(rows[0]["store_id"])
+        storage = _ingest_storage(runtime)
+        storage.load_from_database(
+            runtime.database, clear_existing=False, startup=False
+        )
+    return result
 
 
 def _ingest_storage(runtime: CoreRuntime) -> Any:

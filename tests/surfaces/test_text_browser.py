@@ -2168,9 +2168,9 @@ def test_text_browser_readline_mode_configures_command_completion(monkeypatch, d
     assert line == "help add st\n"
     assert prompts == ["liuxin-db> "]
     assert fake_readline.binds == ["tab: complete"]
-    assert fake_readline.delims == [" \t\n"]
+    assert fake_readline.delims == [""]
     assert fake_readline.completer is not None
-    assert fake_readline.completer("st", 0) == "store"
+    assert fake_readline.completer("st", 0) == "help add store"
     assert fake_readline.completer("st", 1) is None
 
 

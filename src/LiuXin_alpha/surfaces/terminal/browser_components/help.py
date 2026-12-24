@@ -149,6 +149,9 @@ class HelpMixin[HostT](BrowserState[HostT]):
 
         usage = str(getattr(command, "usage", "") or "").strip() or canonical_name
         self._write(f"Usage: {usage}")
+        help_text = str(getattr(command, "help_text", "") or "").strip()
+        if help_text:
+            self._write(help_text)
 
         if group_name:
             direct_names: list[str] = []

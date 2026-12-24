@@ -73,6 +73,7 @@ class BrowsingMixin[HostT](BrowserState[HostT]):
         table = self._resolve_table(args[0])
         self.current_table = table
         self.window = None
+        self._list_window = None
         self._write(f"Current table: {table}")
 
     def _cmd_schema(self, args: list[str]) -> None:
@@ -169,10 +170,11 @@ class BrowsingMixin[HostT](BrowserState[HostT]):
 
         self.current_table = table
         self.window = _BrowseWindow(table=table, limit=limit, offset=offset)
+        self._list_window = None
 
     def _cmd_next(self, args: list[str]) -> None:
         """
-        Browse forward by the requested or current limit from the active window offset.
+        Page the last list selection, or browse forward from the active window.
 
         A supplied limit controls both the new page size and the advance distance;
         the previous window's limit is not used for the step when overridden.
@@ -185,6 +187,10 @@ class BrowsingMixin[HostT](BrowserState[HostT]):
         :return: ``None``; delegate printing and state updates to the browse command.
         :raises ValueError: If no browse window exists or the supplied limit is not an integer.
         """
+        from ..commands.list_rows import page_list
+
+        if page_list(self, args, 1):
+            return
         if self.window is None:
             raise ValueError("No active browse window. Use `browse` first.")
         limit = self.window.limit
@@ -199,7 +205,7 @@ class BrowsingMixin[HostT](BrowserState[HostT]):
 
     def _cmd_prev(self, args: list[str]) -> None:
         """
-        Browse backward by the requested or current limit, clamping the next offset to zero.
+        Page the last list selection backward, or move the active browse window.
 
         Example:
             >>> browser._cmd_prev([])  # doctest: +SKIP
@@ -209,6 +215,10 @@ class BrowsingMixin[HostT](BrowserState[HostT]):
         :return: ``None``; delegate printing and state updates to the browse command.
         :raises ValueError: If no browse window exists or the supplied limit is not an integer.
         """
+        from ..commands.list_rows import page_list
+
+        if page_list(self, args, -1):
+            return
         if self.window is None:
             raise ValueError("No active browse window. Use `browse` first.")
         limit = self.window.limit

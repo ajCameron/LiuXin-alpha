@@ -16,6 +16,7 @@ class Workspace:
         self.driver = driver
         self.catalog = Catalog(driver.browser)
         self.focus = "list"
+        self.console_expanded = False
         self.scroll = {"details": 0, "activity": 0}
         self.help = False
         self.modal = False
@@ -42,6 +43,14 @@ class Workspace:
         return time.monotonic() < self.exit_deadline
 
     def _escape_key(self) -> str | None:
+        if (
+            self.driver._completion_matches
+            and self.focus == "console"
+            and not self.help
+        ):
+            self.driver._reset_completion()
+            self.exit_deadline = 0.0
+            return None
         self.focus = "list"
         if self.help:
             self.help = False
@@ -60,6 +69,14 @@ class Workspace:
         ):
             return
         self.last_poll = now
+        activity = getattr(self.driver.browser, "folder_activity", None)
+        if activity is not None and not self.modal:
+            activity.poll()
+            if activity.changed:
+                for page in self.catalog.pages.values():
+                    page.loaded = False
+                self.catalog.refresh()
+                activity.changed = False
         try:
             health = self.catalog.query("health.live", {})
             self.status = (
@@ -110,7 +127,9 @@ class Workspace:
             self.log_error = f"Log unavailable: {type(exc).__name__}: {exc}"
 
     def activity_lines(self) -> list[str]:
-        lines = list(self.telemetry)
+        activity = getattr(self.driver.browser, "folder_activity", None)
+        lines = activity.lines() if activity is not None else []
+        lines += list(self.telemetry)
         if self.log_job:
             lines += [f"Job: {self.log_job}", self.log_error] + list(self.log_lines)
             if self.log_pending:
@@ -189,6 +208,10 @@ class Workspace:
             self.display.repaint = True
             self.catalog.refresh()
             self.poll(force=True)
+        elif key == curses.KEY_F9:
+            self.console_expanded = not self.console_expanded
+            self.focus = "console"
+            self.display.repaint = True
         else:
             return False
         return True
@@ -196,14 +219,17 @@ class Workspace:
     def _console_key(self, key: str | int) -> str | None:
         driver = self.driver
         if key in ("\n", "\r", curses.KEY_ENTER):
+            if driver._completion_matches:
+                driver._reset_completion()
+                return None
             return driver._accept_current_input() + "\n"
         if key == "\x04" and not driver._current_input:
             return ""
         if key in (curses.KEY_PPAGE, curses.KEY_NPAGE):
-            delta = 10 if key == curses.KEY_PPAGE else -10
-            driver._console_scroll_offset = max(
-                0, min(len(driver._lines), driver._console_scroll_offset + delta)
+            delta = driver._console_visible_log_rows() * (
+                1 if key == curses.KEY_PPAGE else -1
             )
+            driver._scroll_console_relative(delta)
         elif key == "\t":
             driver._complete_current_input(direction=1)
         elif key == curses.KEY_BTAB:
@@ -213,8 +239,7 @@ class Workspace:
             and isinstance(key, str)
             and key.isprintable()
         ):
-            driver._current_input += key
-            driver._reset_completion()
+            driver._insert_input(key)
         return None
 
     def _browse_key(self, key: str | int) -> None:

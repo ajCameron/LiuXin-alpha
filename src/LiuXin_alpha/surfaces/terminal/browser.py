@@ -158,6 +158,7 @@ class TextDatabaseBrowser(
         )
         self.current_table: str | None = None
         self.window: _BrowseWindow | None = None
+        self._list_window = None
         self._commands: dict[str, TerminalCommandAPI[TextDatabaseBrowser]] = {}
         self._group_alias_to_group: dict[str, str] = {}
         self._command_groups: dict[

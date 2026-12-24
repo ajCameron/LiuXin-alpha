@@ -1,8 +1,8 @@
 """
-Handle curses session setup, end-of-buffer editing, pane navigation, and text history.
+Handle curses session setup, shell-style editing, pane navigation, and text history.
 
 History persistence is best-effort. Interactive state and drawing are supplied by
-the composed driver; key dispatch does not implement arbitrary cursor-position editing.
+the composed driver; prompt_toolkit owns the editable document and cursor operations.
 """
 
 from __future__ import annotations
@@ -10,20 +10,37 @@ from __future__ import annotations
 import curses
 from collections.abc import Callable
 
+from prompt_toolkit.buffer import Buffer
+from prompt_toolkit.document import Document
+
 from .contracts import WindowedState
 from .models import CursesWindow
 
 
 class InputMixin(WindowedState):
-    """
-    Supply a synchronous input loop and session hooks to the composed curses driver.
+    """Adapt prompt_toolkit editing to the existing synchronous curses input loop."""
 
-    Printable input appends at the end; history replaces the whole buffer. Completion
-    and scrolling delegate to their owners, while the session wrapper manages curses.
+    @property
+    def _current_input(self) -> str:
+        return self._editor.text
 
-    Example:
-        >>> response = driver.read_line("Name: ", default="Untitled")  # doctest: +SKIP
-    """
+    @_current_input.setter
+    def _current_input(self, text: str) -> None:
+        if not hasattr(self, "_editor"):
+            self._editor = Buffer()
+        self._editor.document = Document(str(text), cursor_position=len(str(text)))
+
+    @property
+    def _input_cursor(self) -> int:
+        return self._editor.cursor_position
+
+    @_input_cursor.setter
+    def _input_cursor(self, position: int) -> None:
+        self._editor.cursor_position = max(0, min(len(self._current_input), position))
+
+    def _insert_input(self, text: str) -> None:
+        self._editor.insert_text(text)
+        self._reset_completion()
 
     def _active_scroll_target(self) -> str:
         """
@@ -91,9 +108,9 @@ class InputMixin(WindowedState):
         Read an editable line while refreshing panes and routing history/completion/scroll keys.
 
         Start from the supplied default, resetting history selection and completion.
-        Enter accepts the buffer. Ctrl-D returns empty only for an empty buffer;
-        otherwise it is ignored. Ctrl-C raises without clearing the current input
-        state. Other printable strings append at the end; unhandled keys are ignored.
+        Enter accepts the buffer. Ctrl-D returns empty for an empty buffer or
+        deletes at the cursor otherwise. Ctrl-C raises without clearing input.
+        Printable strings insert at the cursor; unhandled keys are ignored.
 
         Example:
             >>> value = driver.read_line("Search: ")  # doctest: +SKIP
@@ -114,9 +131,15 @@ class InputMixin(WindowedState):
             ch = self._read_key_with_refresh()
             if ch is None:
                 continue
+            if ch == "\x1b" and self._completion_matches:
+                self._reset_completion()
+                continue
             if ch in ("\n", "\r", curses.KEY_ENTER):
+                if self._completion_matches:
+                    self._reset_completion()
+                    continue
                 return self._accept_current_input()
-            if self._handle_navigation_key(ch) or self._handle_buffer_key(ch):
+            if self._handle_buffer_key(ch) or self._handle_navigation_key(ch):
                 continue
             if ch == "\x04":  # Ctrl-D
                 if not self._current_input:
@@ -132,8 +155,7 @@ class InputMixin(WindowedState):
                 raise KeyboardInterrupt
 
             if isinstance(ch, str) and ch.isprintable():
-                self._current_input += ch
-                self._reset_completion()
+                self._insert_input(ch)
 
     def _accept_current_input(self) -> str:
         """
@@ -230,9 +252,9 @@ class InputMixin(WindowedState):
 
     def _handle_buffer_key(self, ch: str | int) -> bool:
         """
-        Handle trailing-character deletion and previous/next history selection.
+        Handle cursor movement, deletion, kill/yank, and history selection.
 
-        Backspace on an empty buffer is still handled; completion resets only after a deletion.
+        Editing and cursor movement dismiss the completion menu.
 
         Example:
             >>> handled = driver._handle_buffer_key(curses.KEY_BACKSPACE)  # doctest: +SKIP
@@ -242,16 +264,46 @@ class InputMixin(WindowedState):
         :return: Whether the key was recognized, irrespective of buffer/history changes.
         """
         if ch in (curses.KEY_BACKSPACE, "\b", "\x7f"):
-            if self._current_input:
-                self._current_input = self._current_input[:-1]
-                self._reset_completion()
+            self._editor.delete_before_cursor()
+            self._reset_completion()
             return True
 
-        if ch == curses.KEY_UP:
+        if ch in (curses.KEY_LEFT, "\x02"):
+            self._editor.cursor_left()
+        elif ch in (curses.KEY_RIGHT, "\x06"):
+            self._editor.cursor_right()
+        elif ch in (curses.KEY_HOME, "\x01"):
+            self._input_cursor = 0
+        elif ch in (curses.KEY_END, "\x05"):
+            self._input_cursor = len(self._current_input)
+        elif ch == curses.KEY_DC or (ch == "\x04" and self._current_input):
+            self._editor.delete()
+        elif ch == "\x17":
+            count = -(self._editor.document.find_start_of_previous_word(WORD=True) or 0)
+            self._killed_input = self._editor.delete_before_cursor(count)
+        elif ch == "\x15":
+            self._killed_input = self._editor.delete_before_cursor(self._input_cursor)
+        elif ch == "\x0b":
+            self._killed_input = self._editor.delete(
+                len(self._current_input) - self._input_cursor
+            )
+        elif ch == "\x19":
+            self._editor.insert_text(getattr(self, "_killed_input", ""))
+        else:
+            return self._handle_history_key(ch)
+        self._reset_completion()
+        return True
+
+    def _handle_history_key(self, ch: str | int) -> bool:
+        if ch in (curses.KEY_UP, curses.KEY_DOWN) and self._completion_matches:
+            self._complete_current_input(direction=-1 if ch == curses.KEY_UP else 1)
+            return True
+
+        if ch in (curses.KEY_UP, "\x10"):
             self._previous_history_entry()
             return True
 
-        if ch == curses.KEY_DOWN:
+        if ch in (curses.KEY_DOWN, "\x0e"):
             self._next_history_entry()
             return True
 
@@ -272,6 +324,7 @@ class InputMixin(WindowedState):
         if not self._history:
             return
         if self._history_cursor is None:
+            self._history_draft = self._editor.document
             self._history_cursor = len(self._history) - 1
         elif self._history_cursor > 0:
             self._history_cursor -= 1
@@ -281,9 +334,9 @@ class InputMixin(WindowedState):
 
     def _next_history_entry(self) -> None:
         """
-        Recall a newer history entry, or leave history with an empty input buffer.
+        Recall a newer history entry, or restore the saved draft and cursor.
 
-        No selected history entry is a no-op. Moving past the newest entry does not restore a draft.
+        No selected history entry is a no-op.
 
         Example:
             >>> driver._next_history_entry()  # doctest: +SKIP
@@ -295,7 +348,7 @@ class InputMixin(WindowedState):
             return
         if self._history_cursor >= len(self._history) - 1:
             self._history_cursor = None
-            self._current_input = ""
+            self._editor.document = getattr(self, "_history_draft", Document())
         else:
             self._history_cursor += 1
             self._current_input = self._history[self._history_cursor]

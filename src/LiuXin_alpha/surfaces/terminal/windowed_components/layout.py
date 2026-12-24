@@ -254,15 +254,18 @@ class LayoutMixin(WindowedState):
             except Exception:
                 continue
 
-        prompt_line = f"{self._current_prompt}{self._current_input}"
-        if len(prompt_line) >= cols:
-            prompt_line = prompt_line[-(cols - 1) :]
+        from .workspace_display import input_view
+
+        prompt_line, cursor_x = input_view(
+            f"{self._current_prompt}{self._current_input}",
+            len(self._current_prompt) + self._input_cursor,
+            max(1, cols - 1),
+        )
         try:
             win.addstr(rows - 1, 0, prompt_line)
         except Exception:
             pass
 
-        cursor_x = min(max(0, len(prompt_line)), max(0, cols - 1))
         try:
             win.move(rows - 1, cursor_x)
         except Exception:

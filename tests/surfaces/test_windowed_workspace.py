@@ -356,6 +356,38 @@ def test_focus_help_and_resize_preserve_input(workspace):
     assert workspace.driver._current_input == "x"
 
 
+def test_completion_menu_enter_and_escape_do_not_execute_or_arm_exit(workspace):
+    workspace.handle_key(curses.KEY_F7)
+    driver = workspace.driver
+    driver._current_input = "help"
+    driver._completion_matches = ("help", "history")
+    assert workspace.handle_key("\n") is None
+    assert driver._current_input == "help"
+    assert driver._completion_matches == ()
+    driver._completion_matches = ("help", "history")
+    workspace.handle_key("\x1b")
+    assert workspace.focus == "console"
+    assert not workspace.exit_armed
+    assert driver._current_input == "help"
+    assert workspace.handle_key("\n") == "help\n"
+
+
+def test_completion_popup_pages_all_matches(workspace, monkeypatch):
+    driver = workspace.driver
+    driver._completion_matches = tuple(f"command-{index}" for index in range(35))
+    driver._completion_index = 23
+    boxes = []
+    monkeypatch.setattr(
+        workspace.display, "box", lambda *args, **kwargs: boxes.append((args, kwargs))
+    )
+    monkeypatch.setattr(workspace.display, "put", lambda *args, **kwargs: None)
+    workspace.display._completions(24, 80)
+    args, kwargs = boxes[0]
+    assert "21-30/35" in args[0]
+    assert len(args[1]) == 10
+    assert kwargs["selected"] == 3
+
+
 def test_monochrome_does_not_initialize_colors(workspace, monkeypatch):
     monkeypatch.setenv("NO_COLOR", "1")
     monkeypatch.setattr(
@@ -382,3 +414,21 @@ def test_resize_reconciles_kernel_dimensions_without_sigwinch(workspace, monkeyp
     )
     workspace.display._sync_terminal_size()
     assert resized == [(24, 80)]
+
+
+def test_folder_activity_pauses_during_prompts_and_preserves_selection(workspace):
+    from unittest.mock import Mock
+
+    activity = Mock(changed=True)
+    activity.lines.return_value = ["Folder import: Adding books"]
+    workspace.driver.browser.folder_activity = activity
+    workspace.catalog.move(1)
+    selected = workspace.catalog.selected_record()["work_id"]
+    workspace.modal = True
+    workspace.poll(force=True)
+    activity.poll.assert_not_called()
+    workspace.modal = False
+    workspace.poll(force=True)
+    activity.poll.assert_called_once()
+    assert workspace.catalog.selected_record()["work_id"] == selected
+    assert workspace.activity_lines()[0] == "Folder import: Adding books"

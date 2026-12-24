@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "liuxin-alpha"
-version = "0.8.0"
+version = "0.15.0"
 description = "LiuXin alpha codebase"
 readme = "README.md"
 license = "GPL-3.0-only"
@@ -17,6 +17,7 @@ dependencies = [
   "lxml>=5.0",
   "numpy>=1.26",
   "python-dateutil>=2.8",
+  "prompt-toolkit>=3.0.52,<4",
 ]
 
 [project.scripts]

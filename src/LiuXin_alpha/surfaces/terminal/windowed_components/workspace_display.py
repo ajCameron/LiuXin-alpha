@@ -56,6 +56,11 @@ def input_tail(text: str, width: int) -> str:
     return clip_cells(text[start:], width)
 
 
+def input_view(text: str, cursor: int, width: int) -> tuple[str, int]:
+    before = input_tail(text[:cursor], max(0, width - 1))
+    return clip_cells(before + text[cursor:], width), cell_width(before)
+
+
 def wrap_cells(lines: list[str], width: int) -> list[str]:
     wrapped = []
     for line in lines:
@@ -85,7 +90,12 @@ HELP = [
     "Esc closes help/details or returns to the list",
     "Esc twice within one second quits; other keys cancel the exit hint",
     "Closing help or cancelling search does not arm exit; prompts stay modal",
-    "Console: Enter runs commands; Up/Down history; Tab completion",
+    "Console: Tab lists commands, subcommands, options and folders",
+    "F9 expands/restores command output; PgUp/PgDn scrolls output",
+    "Menu: Tab/Shift-Tab or arrows select; Enter keeps; Esc closes",
+    "Console: Left/Right edit; Home/End or Ctrl-A/E jump; Delete removes",
+    "Ctrl-W deletes word; Ctrl-U/K cuts before/after cursor; Ctrl-Y pastes",
+    "Up/Down history restores your draft when you return to newest",
     "Blank Enter is harmless. Ctrl-D on empty command exits.",
     "Command prompts are modal. Existing commands may change data.",
     "Narrow screens: F6 switches the visible workspace pane.",
@@ -105,7 +115,7 @@ class WorkspaceDisplay:
             return
         self.colors_initialized = True
         try:
-            if not os.environ.get("NO_COLOR") and curses.has_colors():
+            if "NO_COLOR" not in os.environ and curses.has_colors():
                 curses.start_color()
                 curses.use_default_colors()
                 curses.init_pair(1, curses.COLOR_CYAN, -1)
@@ -147,8 +157,31 @@ class WorkspaceDisplay:
             self.put(top + index + 1, left, "|", 1)
             self.put(top + index + 1, left + width - 1, "|", 1)
             if index < len(lines):
-                attribute = curses.A_REVERSE if index == selected else 0
-                self.put(top + index + 1, left + 1, lines[index], width - 2, attribute)
+                line = lines[index]
+                role = getattr(line, "role", "")
+                attribute = (
+                    self.heading
+                    if role == "heading"
+                    else (
+                        curses.A_DIM
+                        if role == "muted"
+                        else curses.A_BOLD
+                        if role == "label"
+                        else 0
+                    )
+                )
+                if index == selected:
+                    attribute |= curses.A_REVERSE
+                self.put(top + index + 1, left + 1, line, width - 2, attribute)
+                label_cells = getattr(line, "label_cells", 0)
+                if label_cells and role == "field":
+                    self.put(
+                        top + index + 1,
+                        left + 1,
+                        line,
+                        min(label_cells, width - 2),
+                        attribute | curses.A_BOLD,
+                    )
         self.put(top + height - 1, left, "+" + "-" * (width - 2) + "+", width)
 
     def _results(self, geometry: tuple[int, int, int, int]) -> None:
@@ -184,7 +217,7 @@ class WorkspaceDisplay:
         elif name == "activity":
             lines = workspace.activity_lines()
         else:
-            lines = wrap_cells(list(driver._lines), max(2, geometry[3] - 2))
+            lines = driver._wrapped_console_lines(width=max(2, geometry[3] - 2))
         capacity = max(1, geometry[2] - 2)
         if name == "console":
             driver._console_scroll_offset = min(
@@ -198,7 +231,11 @@ class WorkspaceDisplay:
                 start = max(0, len(lines) - capacity)
                 workspace.scroll[name] = start
             lines = lines[start:]
-        title = name.title() + (" [FOCUS]" if workspace.focus == name else "")
+        title = name.title()
+        activity = getattr(driver.browser, "folder_activity", None)
+        if name == "activity" and activity is not None:
+            title += f" — {activity.stage} · {activity.books_created} books added"
+        title += " [FOCUS]" if workspace.focus == name else ""
         self.box(title, lines, geometry)
 
     def render(self) -> None:
@@ -267,11 +304,20 @@ class WorkspaceDisplay:
         else:
             self._panes(rows, columns)
         prompt = driver._current_prompt + driver._current_input
+        cursor = len(driver._current_prompt) + driver._input_cursor
         if workspace.search_text is not None:
             prompt = "Search / " + workspace.search_text
-        prompt = input_tail(
-            ("PROMPT " if workspace.modal else "") + prompt, columns - 2
-        )
+            cursor = len(prompt)
+        if workspace.modal:
+            prompt = "PROMPT " + prompt
+            cursor += len("PROMPT ")
+        prompt, cursor_column = input_view(prompt, cursor, columns - 2)
+        if (
+            driver._completion_matches
+            and workspace.focus == "console"
+            and not workspace.help
+        ):
+            self._completions(rows, columns)
         self.put(rows - 3, 0, prompt, columns, curses.A_REVERSE)
         self.put(
             rows - 2,
@@ -285,11 +331,11 @@ class WorkspaceDisplay:
             0,
             "Esc again to quit"
             if workspace.exit_armed
-            else "F8 Refresh | F10 / Esc Esc Quit | PgUp/PgDn Page/Scroll",
+            else "F8 Refresh | F9 Output size | F10 Quit | PgUp/PgDn Scroll",
             columns,
         )
         try:
-            driver._stdscr.move(rows - 3, min(columns - 2, cell_width(prompt)))
+            driver._stdscr.move(rows - 3, cursor_column)
             curses.curs_set(
                 1
                 if workspace.modal
@@ -300,15 +346,49 @@ class WorkspaceDisplay:
         except curses.error:
             pass
 
+    def _completions(self, rows: int, columns: int) -> None:
+        driver = self.workspace.driver
+        matches = driver._completion_matches
+        capacity = max(1, min(10, rows - 8))
+        selected = driver._completion_index
+        start = ((selected or 0) // capacity) * capacity
+        page = matches[start : start + capacity]
+        height = len(page) + 2
+        top = rows - 3 - height
+        width = columns - 1
+        for row in range(top, top + height):
+            self.put(row, 0, " " * width, width)
+        lines = [
+            f"{start + offset + 1:>3}  {candidate}"
+            for offset, candidate in enumerate(page)
+        ]
+        self.box(
+            f"Matches {start + 1}-{start + len(page)}/{len(matches)} | Tab select | Enter keep | Esc close",
+            lines,
+            (top, 0, height, width),
+            selected=-1 if selected is None else selected - start,
+        )
+
     def _panes(self, rows: int, columns: int) -> None:
         workspace = self.workspace
+        if workspace.console_expanded and workspace.focus == "console":
+            self._pane("console", self.console_geometry())
+            return
         if columns >= 110 and rows >= 30:
             upper = max(8, (rows - 5) * 2 // 3)
             middle = columns // 2
             self._pane("list", (2, 0, upper, middle))
             self._pane("details", (2, middle, upper, columns - middle - 1))
             bottom = rows - upper - 5
-            self._pane("console", (2 + upper, 0, bottom, middle))
+            self._pane("console", self.console_geometry())
             self._pane("activity", (2 + upper, middle, bottom, columns - middle - 1))
         else:
             self._pane(workspace.focus, (2, 0, rows - 5, columns - 1))
+
+    def console_geometry(self) -> tuple[int, int, int, int]:
+        rows, columns = self.workspace.driver._stdscr.getmaxyx()
+        expanded = self.workspace.console_expanded and self.workspace.focus == "console"
+        if columns >= 110 and rows >= 30 and not expanded:
+            upper = max(8, (rows - 5) * 2 // 3)
+            return (2 + upper, 0, rows - upper - 5, columns // 2)
+        return (2, 0, rows - 5, columns - 1)

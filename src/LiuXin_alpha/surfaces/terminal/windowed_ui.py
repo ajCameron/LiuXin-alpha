@@ -16,12 +16,15 @@ from pathlib import Path
 from typing import Any
 
 from .browser import TextDatabaseBrowser
+from .browser_components.rows import compact_row_columns
+from .presentation import shorten_column_headers
 from .windowed_components.completion import CompletionMixin
 from .windowed_components.console import ConsoleMixin
 from .windowed_components.input import InputMixin
 from .windowed_components.job_output import JobOutputMixin
 from .windowed_components.layout import LayoutMixin
 from .windowed_components.models import WindowedBrowser, WindowedUiConfig
+from .windowed_components.output import DetailSnapshot, ReflowableOutput, TableSnapshot
 from .windowed_components.presentation import PresentationMixin
 from .windowed_components.status import StatusMixin
 from .windowed_components.telemetry import TelemetryMixin
@@ -260,15 +263,76 @@ class _WindowedTextDatabaseBrowser(TextDatabaseBrowser):
 
     def get_terminal_width(self) -> int:
         """
-        Expose the driver's current width, including its pre-window fallback and lower bound.
+        Expose the console's usable width, excluding pane borders.
 
         Example:
             >>> width = browser.get_terminal_width()  # doctest: +SKIP
 
 
-        :return: Driver terminal_width value without an additional adapter clamp or probe.
+        :return: Console content width, with the driver's fallback before windows exist.
         """
-        return self._ui_driver.terminal_width
+        return self._ui_driver._console_content_width()
+
+    def render_table(self, headers, rows, *, max_cell_width=60) -> str:
+        """Snapshot cells so existing command output can reflow without rerunning queries."""
+        return ReflowableOutput(
+            [TableSnapshot.capture(headers, rows, max_cell_width)],
+            self.get_terminal_width(),
+        )
+
+    def format_rows_as_table(self, table, rows, *, max_cell_width=60) -> str:
+        """Show compact identities in lists; keep full fields in row-detail commands."""
+        all_columns = self.get_table_columns(table)
+        columns = compact_row_columns(
+            table, all_columns, self.get_table_id_column(table)
+        )
+        headers = shorten_column_headers(columns, table_name=table)
+        parts = [
+            self.render_table(
+                headers,
+                [
+                    [row[column] if column in row else None for column in columns]
+                    for row in rows
+                ],
+                max_cell_width=max_cell_width,
+            )
+        ]
+        if columns != all_columns:
+            parts.append(f"Full record: row {table}:<id>")
+        return ReflowableOutput(parts, self.get_terminal_width())
+
+    def render_detail_sections(
+        self, sections, *, key_header="field", value_header="value", max_cell_width=120
+    ) -> str:
+        """Render indented detail cards with section/label styling and resize support."""
+        parts = []
+        for title, rows in sections:
+            values = list(rows)
+            if not values:
+                continue
+            if parts:
+                parts.append("")
+            parts.append(DetailSnapshot.capture_section(title, values, max_cell_width))
+        return ReflowableOutput(parts, self.get_terminal_width())
+
+    def start_folder_activity(self, source, options, metadata):
+        from .folder_activity import FolderActivity
+
+        current = getattr(self, "folder_activity", None)
+        if current is not None and current.active:
+            raise ValueError(
+                "A folder import is already running; use import folder status or cancel"
+            )
+        self.folder_activity = FolderActivity(self, source, options, metadata)
+        self.emit(
+            "Import running in the activity panel. You can continue using the library."
+        )
+
+    def shutdown(self, *, reason):
+        activity = getattr(self, "folder_activity", None)
+        if activity is not None and activity.active:
+            activity.close()
+        super().shutdown(reason=reason)
 
     def supports_job_output_panel(self) -> bool:
         """

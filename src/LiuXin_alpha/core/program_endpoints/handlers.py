@@ -617,6 +617,12 @@ class ContentWorkflowsHandlers(Protocol):
         """
         ...
 
+    def ingest_folder_refresh(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """Reconcile worker writes and resolve the imported store."""
+        ...
+
     def ingest_disk_start(
         self, runtime: CoreRuntime, command: CoreCommand
     ) -> Mapping[str, object]:
