@@ -30,6 +30,7 @@ MERGE_JOBS = {
     "file-formats-heavy",
     "full",
     "database-regressions",
+    "core-concurrency",
 }
 ALL_EVENTS = "github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'"
 MERGE_EVENTS = (
@@ -137,6 +138,7 @@ def test_workflow_preserves_event_selection_and_dependency_extras() -> None:
         "quality-modern",
         "file-formats-fast",
         "database-regressions",
+        "core-concurrency",
     ):
         assert jobs[name]["if"] == ALL_EVENTS
     for name in ("full", "file-formats-heavy"):
@@ -430,3 +432,29 @@ def test_database_ratchet_requires_all_backends_and_preserves_evidence():
     )
     assert upload["if"] == "always()"
     assert job["steps"][0]["with"]["fetch-depth"] == "0"
+
+
+def test_core_concurrency_gate_covers_both_drivers_and_preserves_evidence():
+    """The torture tests skip themselves elsewhere, so this job must run them."""
+    job = _workflow()["jobs"]["core-concurrency"]
+    install = next(
+        step
+        for step in job["steps"]
+        if step.get("name") == "Install Core concurrency dependencies"
+    )
+    assert shlex.split(install["run"])[-1] == "apsw"
+    run = next(
+        step
+        for step in job["steps"]
+        if step.get("name") == "Run concurrent clients against one owning Core"
+    )
+    command = shlex.split(run["run"])
+    assert "scripts/run_core_torture_tests.py" in command
+    assert command[command.index("--backend") + 1] == "all"
+    assert command[command.index("--topology") + 1] == "all"
+    # Neither a narrower scope nor one transport may satisfy the gate.
+    assert "--scope" not in command and "--transport" not in command
+    assert int(command[command.index("--clients") + 1]) >= 8
+    upload = job["steps"][-1]
+    assert upload["if"] == "always()"
+    assert upload["uses"] == "actions/upload-artifact@v4"

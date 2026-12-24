@@ -66,54 +66,50 @@ cancellation, lease/ownership, blocked-wait, observer-overflow, admission limits
 and shutdown interleavings;
 the new catalogue storms complement them.
 
+## Required check
+
+The `Core Concurrency Torture` job in the
+[Tests workflow](../../.github/workflows/tests-on-push.yml) runs on every push and
+pull request, and `Tests Passed` requires it. It covers both topologies on
+SQLite and SQLite/APSW, over local and HTTP clients, with eight clients and four
+rounds, plus the lifecycle and job group. Its logs, JUnit files and failing
+catalogues are uploaded even when it fails.
+
+Elsewhere these tests skip themselves, so the full suite does not run them twice.
+
 ## What the topologies mean
 
 `shared` gives every client its own adapter to one Core and database connection.
-`independent` gives clients two Core runtimes, each with its own connection and
-cache over the same catalogue file. Both run in one process; this is not an
-independent-process crash or distributed-systems test.
+`independent` first checks that a second Core over the same catalogue is refused,
+then gives clients separate adapters, or separate HTTP listeners, on the owner. See
+[ownership and hosting](ownership-and-hosting.md). Neither is an independent-process
+crash or distributed-systems test; `test_core_ownership.py` covers separate processes.
 
-The independent topology deliberately requires a stronger application contract
-than today's explicit cache snapshots: a read started after a successful command
-must observe that commit. Current metadata caches document owner-driven
-invalidation for writes through another connection. Failures here expose the
-remaining multi-owner architecture gap, not a promise that snapshot caches
-already provide automatic invalidation.
-
-The [Core boundary proposal](core-boundary.md) already identifies this ownership
-problem (CB-03/CB-05) and proposes one owning Core per catalogue. Either enforce
-that ownership and route other clients/workers to it, or specify and implement
-cross-owner freshness. Do not make the suite green by inserting test-only cache
-refreshes: ordinary clients currently do not perform them either.
-
-HTTP tokens currently identify deployment roles, not individual people. This
-suite checks authority separation; it does not establish per-user identity,
-record ownership, tenant isolation, or auditing. Green shared-Core cells also do
-not establish parallel write throughput: ordinary dispatch uses one command lock.
+HTTP tokens identify deployment roles, not individual people. This suite checks
+authority separation; it does not establish per-user identity, record ownership,
+tenant isolation or auditing. Passing shared cells do not establish parallel write
+throughput either: ordinary dispatch uses one command lock.
 
 ## Response capacity
 
-The twelve-client run also observed HTTP 503 during concurrent permission denials.
-The transport currently reserves 24 MiB for each response against a 64 MiB shared
-buffer budget, even for small error replies. At most two such response reservations
-fit simultaneously. This is safe bounded rejection, but limits the intended
-multi-client experience. The denial test intentionally requires a structured
-permission result; it does not silently retry 503s or claim they bypass authority.
-Retained failures distinguish this capacity limit from cache visibility.
+Under load, concurrent permission denials used to return HTTP 503, even with four
+clients: each reply reserved 24 MiB of a shared 64 MiB budget, so a third overlapping
+reply was refused however small it was. Replies are now encoded into a bounded
+temporary file before their headers are sent, and reserve only the memory they use.
+The wire format and the 8 MiB response limit are unchanged.
 
-## Evidence and remaining work
+Real exhaustion still returns a structured 503 `capacity_exhausted` with
+`Retry-After`. A result over the wire limits returns `response_limit` with its
+`command_id`, because the command may have committed.
 
-See [the 2026-12-24 handoff](../../working-memory/core-concurrency-torture-2026-12-24.md)
-for executed cells and findings. The full stress matrix, PostgreSQL, native
-Windows, independent processes, long-duration fairness/resource growth, and
-power-loss recovery require separate evidence. Keep the existing large-catalogue
-load/soak suite for capacity and latency measurements.
+## Not covered yet
 
-## Ownership resolution
+- Clients waiting on jobs, slow handlers, running durable workers, and more callers
+  than Core admits at once.
+- PostgreSQL, native Windows, separate processes, long-duration fairness and resource
+  growth, and power-loss recovery.
 
-The original independent-owner runs above remain historical failure evidence. The
-resolution is [one owning Core per catalogue](ownership-and-hosting.md). The
-`independent` topology now checks owner exclusion, then exercises independent
-clients/listeners on that owner; it no longer admits two competing cache owners.
-Separate-process connect-or-start, crash release and live PostgreSQL fencing have
-additional acceptance tests. The five contention invariants remain enforced.
+Keep the existing large-catalogue load and soak suite for capacity and latency
+measurements.
+
+Return to [Core](README.md).

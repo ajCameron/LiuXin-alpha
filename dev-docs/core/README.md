@@ -11,8 +11,8 @@ Catalog, metadata and storage owners.
 
 - [Whole-Core review and completion plan](review-and-completion-plan-2026-11-23.md):
   strengths, functional coverage, evidenced weaknesses and ordered sign-off work.
-- [Concurrency torture suite](concurrency-torture.md): adversarial client races,
-  process deadlines, retained evidence, and multi-owner acceptance gaps.
+- [Concurrency torture suite](concurrency-torture.md): many clients racing on one Core,
+  the required CI check, and what it does not cover.
 - [Core API](core-api.md): named operations, clients, read sources and failure contracts.
 - [External record Providers](../providers/README.md): configured source instances,
   foreign records, snapshot paging, package/ZIP composition and optional local
