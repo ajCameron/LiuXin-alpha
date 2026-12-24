@@ -146,6 +146,14 @@ explicit restart. The latest upgrade receipt per plugin is retained in maintenan
 metadata, without introducing another jobs log. See the
 [operator sequence](../../docs/maintenance.md#upgrade-an-installed-plugin).
 
+`runtime.uninstall(plugin_id, dry_run=True)` previews removal and needs only the
+stored declaration, so it works when the implementation is missing. Applying it
+deletes the plugin's rows from the maintenance tables, any rebuild checkpoint that
+includes it, and the capture triggers on tables left without a subscriber, in one
+serialized transaction. Installed dependents block it. Captured changes stay until
+pruned, and tables the plugin owns are never touched. See the
+[operator steps](../../docs/maintenance.md#uninstall-a-plugin).
+
 Durable handlers use `context.connection`; `context.db` is None to prevent
 accidentally opening a second connection through the general facade. The borrowed
 connection accepts single row statements, refuses transaction/schema controls,
