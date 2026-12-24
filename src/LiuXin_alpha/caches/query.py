@@ -65,7 +65,8 @@ def _freeze_key(value: Any) -> Hashable:
     if isinstance(value, ProvidedMatch):
         raise TypeError("Execution providers require fresh evaluation")
     if value is None or isinstance(value, (str, bytes, bool, int, float)):
-        return (type(value), value)
+        kind: type = type(value)
+        return (kind, value)
     if is_dataclass(value) and not isinstance(value, type):
         return (
             type(value),
