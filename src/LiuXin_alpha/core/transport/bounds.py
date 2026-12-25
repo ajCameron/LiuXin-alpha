@@ -32,7 +32,7 @@ class BufferBudget:
             yield
 
     @contextmanager
-    def growing(self):
+    def growing(self) -> Iterator[_Reservation]:
         """Account a growing workspace without one context object per allocation."""
         reservation = _Reservation(self)
         try:
@@ -44,10 +44,12 @@ class BufferBudget:
 
 
 class _Reservation:
-    def __init__(self, budget):
+    """One caller's share of a budget; BufferBudget.growing releases it."""
+
+    def __init__(self, budget: BufferBudget) -> None:
         self.budget, self.size, self.closed = budget, 0, False
 
-    def grow(self, size):
+    def grow(self, size: int) -> None:
         with self.budget._lock:
             if self.closed:
                 raise RuntimeError("Reservation is closed")
@@ -135,6 +137,10 @@ class BoundedHTTPServer(ThreadingHTTPServer):
         self._data_admission = threading.BoundedSemaphore(
             max_requests - control_reserve
         )
+        # Job waits may hold at most half the application slots at once.
+        self._wait_admission = threading.BoundedSemaphore(
+            max(1, (max_requests - control_reserve) // 2)
+        )
         self._shutdown_admission = threading.BoundedSemaphore(1)
         self._requests = threading.Condition()
         self._active_requests = 0
@@ -147,6 +153,14 @@ class BoundedHTTPServer(ThreadingHTTPServer):
     def release_data_request(self) -> None:
         """Release application capacity after response handling finishes."""
         self._data_admission.release()
+
+    def admit_wait_request(self) -> bool:
+        """Claim one bounded place to wait; a refused wait is answered at once."""
+        return self._wait_admission.acquire(blocking=False)
+
+    def release_wait_request(self) -> None:
+        """Release a waiting place after response handling finishes."""
+        self._wait_admission.release()
 
     def admit_shutdown_request(self) -> bool:
         """Allow one waiting shutdown RPC without monopolizing control capacity."""

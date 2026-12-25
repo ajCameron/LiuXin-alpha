@@ -5,9 +5,12 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
-from weakref import WeakValueDictionary
+from weakref import ref
 
 from LiuXin_alpha.core.commands import CoreCommand, CoreCommandResult
 from LiuXin_alpha.core.errors import CoreDispatchError
@@ -20,8 +23,10 @@ SUBMIT_ROUTE = "workers.batch.submit"
 APPLY_ROUTE = "ingest.metadata.apply.start"
 MAX_BATCH_BYTES = 256 * 1024
 WORKFLOW = "run_ingest_metadata_apply_job"
-_owners: WeakValueDictionary[str, Any] = WeakValueDictionary()
 _clients: dict[str, Any] = {}
+# The Core whose own worker is running this workflow. A library UUID cannot select
+# it, because a copied catalogue opened in the same process shares that UUID.
+_owner: ContextVar[Any | None] = ContextVar("core_worker_owner", default=None)
 
 
 def canonical(value: Any) -> bytes:
@@ -73,15 +78,24 @@ class WorkerGateway:
         )
 
 
+@contextmanager
+def worker_owner(runtime: Any | None) -> Iterator[None]:
+    """Bind workflows run by a Core's own worker to that Core."""
+    token = _owner.set(runtime)
+    try:
+        yield
+    finally:
+        _owner.reset(token)
+
+
 def local_gateway(library_uuid: str) -> WorkerGateway:
+    """Use this worker's own Core, or a client bound in a separate worker process."""
+    owner = _owner.get()
+    if owner is not None:
+        return WorkerGateway(owner)
     if library_uuid in _clients:
         return WorkerGateway(_clients[library_uuid])
-    try:
-        return WorkerGateway(_owners[library_uuid])
-    except KeyError as error:
-        raise CoreDispatchError(
-            "No installed worker gateway for this library"
-        ) from error
+    raise CoreDispatchError("No installed worker gateway for this library")
 
 
 def configure_worker_client(library_uuid: str, client: CoreClientAPI) -> None:
@@ -225,9 +239,8 @@ def install(runtime: Any) -> None:
     """Install before starting workers/HTTP; submit must remain admitted during drain."""
     from LiuXin_alpha.core.metadata_apply_workflow import start
 
-    library_uuid = getattr(runtime.database, "uuid", None)
-    if library_uuid is not None:
-        _owners[str(library_uuid)] = runtime
+    if getattr(runtime, "_durable_jobs", None) is not None:
+        runtime._durable_jobs.owner = ref(runtime)
     runtime._lifecycle.worker_operations.add(SUBMIT_ROUTE)
     runtime.register_command_handler(
         SUBMIT_ROUTE,

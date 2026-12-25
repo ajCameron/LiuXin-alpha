@@ -29,7 +29,23 @@ unit completes, the owner reconciles its metadata cache and Store configuration 
 another client enters. Unchanged Store facades keep their identity; publication does not probe
 backends or run ingest recovery. Hashing, scanning, copying and provider I/O remain outside these
 transaction boundaries. Queries can wait behind an active database unit; this is not a new
-lock-free snapshot implementation.
+lock-free snapshot implementation. On SQLite the owner publishes only when another
+connection has committed since its last publication, so worker reads cost no reconciliation.
+
+## What runs outside the command lock
+
+Slow I/O must not make other clients wait. A query handler resolves what it needs from the
+shared graph, then returns `OutsideLock` with the remaining work. Teardown still drains it.
+
+- **Provider reads** (`providers.search` and the rest). Calls into one provider never overlap,
+  because adapters may rely on that; different providers proceed independently.
+- **File content** (`acquisition.read`, `acquisition.read-range`, `storage.file.read`), when the
+  Store declares `thread_safe` and `concurrent_reads`. Other Stores keep serialized reads. At
+  most four reads run at once; further readers queue for up to 30 seconds.
+- **Store startup in a worker graph.** The graph opens and gets its commit boundary under the
+  lock, then starts its Stores outside it.
+
+In-process callers beyond 32 queue for up to 30 seconds before `busy`.
 
 Shutdown stops durable polling, finishes its active handler, and drains every issued worker graph
 and admitted application call before closing services or releasing ownership. Callers wait at most
@@ -76,7 +92,9 @@ independent writer.
 
 Twelve application HTTP requests share sixteen socket slots, reserving four slots for controls
 after authentication and parsing. At most one shutdown RPC may wait, leaving the other reserved
-slots for status, health and lease calls. This does not bypass the total socket cap or promise availability
+slots for status, health and lease calls. Job waits are served as polls of at most five
+seconds, six at a time; past that, a wait is answered with the job's current state. The remote
+client repeats them, so a wait can outlast one HTTP timeout and an abandoned one ends itself. This does not bypass the total socket cap or promise availability
 against arbitrary slow unauthenticated sockets.
 
 JSON responses are encoded into private temporary files before headers are sent. The wire format,

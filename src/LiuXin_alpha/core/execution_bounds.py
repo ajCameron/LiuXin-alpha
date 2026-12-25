@@ -5,10 +5,13 @@ from functools import wraps
 from typing import Any
 
 from LiuXin_alpha.core.errors import CoreDispatchError
+from LiuXin_alpha.core.job_waits import is_wait
 from LiuXin_alpha.core.lifecycle import CONTROL_OPERATIONS
 
 SCAN_ROWS = 10_000
 PAGE_ROWS = 1000
+# In-process callers queue for a slot rather than failing while Core is merely busy.
+QUEUE_SECONDS = 30.0
 
 
 def bounded_values[T](values: Iterable[T], *, maximum: int = SCAN_ROWS) -> list[T]:
@@ -65,18 +68,23 @@ def bounded_dispatch(function: Callable[..., Any]) -> Callable[..., Any]:
     @wraps(function)
     def call(runtime: Any, envelope: Any, **kwargs: Any) -> Any:
         name = str(envelope.name).strip().lower()
-        slots = (
-            runtime._control_slots
-            if name in CONTROL_OPERATIONS
-            else runtime._dispatch_slots
-        )
-        if not slots.acquire(blocking=False):
+        lifecycle = runtime._lifecycle
+        if is_wait(name) or lifecycle.depth:
+            # A wait only observes a job, so it must not consume the capacity which
+            # that job's own submissions need. A nested call already holds a slot.
+            with lifecycle.admission(name):
+                return function(runtime, envelope, **kwargs)
+        if name in CONTROL_OPERATIONS:
+            slots, patience = runtime._control_slots, 0.0
+        else:
+            slots, patience = runtime._dispatch_slots, QUEUE_SECONDS
+        if not slots.acquire(timeout=patience):
             raise CoreDispatchError(
                 "Core application queue is full; retry with the same command ID",
                 code="busy",
             )
         try:
-            with runtime._lifecycle.admission(name):
+            with lifecycle.admission(name):
                 return function(runtime, envelope, **kwargs)
         finally:
             slots.release()

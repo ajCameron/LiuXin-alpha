@@ -31,6 +31,7 @@ from LiuXin_alpha.core.authorization import CoreAuthorizationError, CoreTranspor
 from LiuXin_alpha.core.commands import CoreCommand
 from LiuXin_alpha.core.errors import core_error_details
 from LiuXin_alpha.core.events import CoreEvent
+from LiuXin_alpha.core.job_waits import REMOTE_WAIT_S, bounded_payload, is_wait
 from LiuXin_alpha.core.lifecycle import CONTROL_OPERATIONS
 from LiuXin_alpha.core.queries import CoreQuery
 from LiuXin_alpha.core.runtime import CoreRuntime
@@ -388,6 +389,23 @@ class CoreHttpDaemon:
                     },
                 )
                 return False
+
+            def _bound_wait(self, query: CoreQuery) -> CoreQuery:
+                """Serve a job wait as a bounded poll which its client can repeat.
+
+                The server cannot see a client leave while its handler waits, so a
+                long wait would keep capacity for nobody. When every waiting place
+                is taken, answer with the job's current state instead.
+                """
+                if not is_wait(query.name):
+                    return query
+                limit = 0.0
+                if self.server.admit_wait_request():
+                    self._request_buffers.callback(self.server.release_wait_request)
+                    limit = REMOTE_WAIT_S
+                return dataclasses.replace(
+                    query, payload=bounded_payload(query.payload, limit)
+                )
 
             def _send_json(self, status: int, payload: dict[str, Any]) -> None:
                 """
@@ -867,7 +885,8 @@ class CoreHttpDaemon:
                         return
                     try:
                         query_result = daemon.runtime.execute_query(
-                            query_envelope, capabilities=daemon.policy.capabilities
+                            self._bound_wait(query_envelope),
+                            capabilities=daemon.policy.capabilities,
                         )
                     except Exception as exc:
                         self._send_core_error(

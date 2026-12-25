@@ -13,6 +13,9 @@ outside the catalogue boundary, and submit bounded declarative batches. Core own
 validation, claim fencing, transactions and publication. Workers never send SQL,
 callbacks or live service objects. Parallel workers do not imply parallel writers.
 
+A Core's own worker submits to that Core. The library UUID does not select it, because
+a copied catalogue opened in the same process has the same UUID.
+
 Migrate incrementally. Reviewed metadata-plan application is the pilot, one book
 per transaction/submission. Other workers retain their owner-issued private
 connections and commit fences until explicitly migrated. Keep the synchronous
@@ -44,6 +47,13 @@ Stop durable polling and drain workers without holding the catalogue lock they
 need. Then drain application dispatch, close resources and events, and finally
 release ownership. Timeout or failure never authorizes takeover or discards live
 resources. Operators may terminate a stuck process; there is no automatic kill.
+
+A job wait only observes a job, so it never holds Core open. `jobs.wait` returns the
+job as it stands when shutdown starts, and `jobs.result` ends with `core_shutdown`.
+A call nested inside an admitted operation belongs to that operation: it is not
+refused during draining and takes no second slot. A shutdown requested from inside an
+operation starts draining and raises `shutdown_timeout` at once, because it cannot
+wait for its own caller.
 
 Explicit lifecycle/session controls bypass catalogue checks and application queue
 capacity, not authentication or authorization. Control admission is also bounded.

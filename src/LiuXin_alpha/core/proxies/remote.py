@@ -15,6 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from typing import Any
 
 from LiuXin_alpha.core.api import CoreAPI
@@ -22,6 +23,7 @@ from LiuXin_alpha.core.authorization import CoreTransportPolicy
 from LiuXin_alpha.core.commands import CoreCommand, CoreCommandResult
 from LiuXin_alpha.core.dispatch import looks_like_write_method
 from LiuXin_alpha.core.events import CoreEvent, make_core_event
+from LiuXin_alpha.core.job_waits import follow_job, is_wait
 from LiuXin_alpha.core.proxies.jobs import (
     JobsProxyABC,
     JobStatesArg,
@@ -70,6 +72,13 @@ class RemoteProxyError(RuntimeError):
         self.status_code = status_code
         self.code = code
         self.details = dict(details or {})
+
+
+def _refused_for_capacity(error: Exception) -> bool:
+    """Recognize refusals which a repeated read may safely retry."""
+    return isinstance(error, RemoteProxyError) and (
+        error.code in {"capacity_exhausted", "busy"} or error.status_code == 503
+    )
 
 
 class _NoCredentialRedirect(urllib.request.HTTPRedirectHandler):
@@ -552,6 +561,9 @@ class RemoteCoreClient(_RemoteProxyBase, CoreAPI):
         when missing. A truthy ok field is required but need not be a boolean.
         Result tags remain decoded dictionaries rather than native binary/date objects.
 
+        ``jobs.wait`` and ``jobs.result`` are followed over several short requests, so
+        a wait may outlast one HTTP timeout. Core or this session closing ends it.
+
         Example:
             >>> response = client.execute_query(CoreQuery("health"))  # doctest: +SKIP
 
@@ -560,6 +572,30 @@ class RemoteCoreClient(_RemoteProxyBase, CoreAPI):
         :return: New CoreQueryResult with ok true, decoded result, and normalized response metadata.
         :raises RemoteProxyError: For transport/JSON failure or a falsey/missing response ok field.
         """
+        if not is_wait(query.name):
+            return self._send_query(query)
+        answers: dict[str, CoreQueryResult] = {}
+
+        def send(name: str, payload: dict[str, Any]) -> Any:
+            self._check_session(query.name)
+            answer = self._send_query(replace(query, name=name, payload=payload))
+            answers["last"] = answer
+            return answer.result
+
+        follow_job(
+            send,
+            str(query.name),
+            dict(query.payload or {}),
+            request_timeout_s=self.timeout_seconds,
+            retryable=_refused_for_capacity,
+        )
+        return answers["last"]
+
+    def _check_session(self, name: str) -> None:
+        """Let a leased session end a long wait; a plain client has no session."""
+
+    def _send_query(self, query: CoreQuery) -> CoreQueryResult:
+        """Send exactly one query request and rebuild its response envelope."""
         response = self._http_json(
             method="POST",
             url=self._url("/rpc/query"),
@@ -1056,7 +1092,7 @@ class RemoteJobsProxy(_RemoteProxyBase, JobsProxyABC):
 
     def wait(self, job_id: str, *, timeout_s: float | None = None) -> Mapping[str, Any]:
         """
-        Request jobs.wait with an optional endpoint timeout, still subject to the separate HTTP request timeout.
+        Follow jobs.wait until the job finishes or the optional timeout passes, using requests which each fit the HTTP timeout.
 
         None omits the endpoint timeout. A returned job need not be terminal or
         successful; an unexpected non-dictionary result becomes an empty dictionary.
@@ -1073,7 +1109,13 @@ class RemoteJobsProxy(_RemoteProxyBase, JobsProxyABC):
         payload: dict[str, Any] = {"job_id": self.normalize_job_id(job_id)}
         if timeout_s is not None:
             payload["timeout_s"] = float(timeout_s)
-        result = self._rpc_query("jobs.wait", payload=payload)
+        result = follow_job(
+            lambda name, body: self._rpc_query(name, payload=body),
+            "jobs.wait",
+            payload,
+            request_timeout_s=self.timeout_seconds,
+            retryable=_refused_for_capacity,
+        )
         return dict(result if isinstance(result, dict) else {})
 
     def cancel(self, job_id: str) -> Mapping[str, Any]:

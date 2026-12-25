@@ -55,6 +55,7 @@ class CatalogueOwnership:
         self._workers = threading.Condition()
         self._worker_count = 0
         self._closing = False
+        self._published_version = None
         self._postgres = not is_sqlite(self.connection["db_type"])
         if self._postgres and self.connection["db_type"] != "PostgreSQL":
             raise ValueError("Core ownership is unsupported for this database backend")
@@ -158,6 +159,27 @@ class CatalogueOwnership:
                 if self._file_identity is not None and identity != self._file_identity:
                     raise CatalogueOwnershipLost("Owned catalogue was replaced")
                 self._file_identity = identity
+
+    def catalogue_changed(self, runtime):
+        """Report whether another connection may have committed since the last call.
+
+        SQLite counts other connections' commits per connection, so an owner can skip
+        publishing when a worker only read. The caller holds the command lock, which
+        every worker commit also needs. Anything uncertain counts as changed.
+        """
+        if self._postgres:
+            return True
+        connection = getattr(getattr(runtime.database, "driver", None), "conn", None)
+        try:
+            rows = list(connection.execute("PRAGMA data_version"))
+            version = (id(connection), int(rows[0][0]))
+        except Exception:
+            self._published_version = None
+            return True
+        if version == self._published_version:
+            return False
+        self._published_version = version
+        return True
 
     def fence_postgres_connection(self, raw, *, borrowed=False):
         """Admit a fresh raw handle before any catalogue operation.
@@ -291,9 +313,16 @@ def current_owner():
 
 @contextmanager
 def owner_scope(owner):
+    from LiuXin_alpha.databases.connection_hooks import connection_fence
+
     token = _current.set(owner)
     try:
-        yield
+        with connection_fence(
+            None
+            if owner is None
+            else lambda connection: owner.fence_postgres_connection(connection)
+        ):
+            yield
     finally:
         _current.reset(token)
 
@@ -536,7 +565,7 @@ class _WorkerBoundary:
         self.lock.release()
         self.local.depth -= 1
         try:
-            if self.local.depth == 0:
+            if self.local.depth == 0 and self.owner.catalogue_changed(runtime):
                 from LiuXin_alpha.core.workflow_context import without_cancellation
 
                 with without_cancellation():
@@ -556,6 +585,10 @@ class _WorkerBoundary:
                                     "storage_issues": len(report.issues),
                                 },
                             )
+        except BaseException:
+            # Publish again next time, whether or not anything else has committed.
+            self.owner._published_version = None
+            raise
         finally:
             runtime._command_lock.release()
 
@@ -605,9 +638,12 @@ def _owned_worker_library(owner, **options):
     if runtime is None:
         raise CatalogueOwnershipLost("Owning Core is unavailable")
     with owner_scope(owner):
+        # Starting Stores can wait on slow services. Leave it until this graph has
+        # its commit boundary and no longer holds up the owner's other clients.
+        defer = options.get("enable_storage_manager", True)
         with runtime._command_lock:
             owner.check()
-            services = LibraryServices.open(**options)
+            services = LibraryServices.open(**options, defer_storage_bootstrap=defer)
             try:
                 _admit_database(owner, services.database)
                 boundary = _WorkerBoundary(owner, services.database.lock)
@@ -625,6 +661,11 @@ def _owned_worker_library(owner, **options):
                 services.close()
                 raise
         with services:
+            if defer:
+                services.bootstrap_storage(
+                    startup=options.get("storage_startup_on_add", False),
+                    strict=options.get("strict_storage_manager_bootstrap", False),
+                )
             from LiuXin_alpha.core.workflow_context import expected_library_uuid
 
             expected = expected_library_uuid()

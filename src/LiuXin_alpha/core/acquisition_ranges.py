@@ -9,11 +9,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote, urlparse
 
+from LiuXin_alpha.core.dispatch import OutsideLock
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.storage.api import Location
 from LiuXin_alpha.storage.utils.store_configuration import store_configuration_from_row
@@ -23,6 +24,45 @@ if TYPE_CHECKING:
     from LiuXin_alpha.storage.api.storage_manager_api import StorageRouterAPI
 
 CHUNK_BYTES = 1024 * 1024
+# Readers beyond the content limit queue this long before being refused.
+READER_PATIENCE_S = 30.0
+
+
+def shares_reads(manager: Any, store_uuid: Any) -> bool:
+    """Trust only a Store's own claim that overlapping reads are safe."""
+    try:
+        claim = manager.get_store(store_uuid).capabilities.concurrency
+        return bool(claim.thread_safe and claim.concurrent_reads)
+    except Exception:
+        return False
+
+
+def store_reader(
+    runtime: CoreRuntime, work: Callable[[], object], *, shared: bool
+) -> object:
+    """
+    Read Store content outside the command lock whenever its Store permits that.
+
+    A slow or unreachable Store then delays only its own readers. Stores without a
+    concurrent-read claim keep Core's serialized dispatch.
+
+    :param runtime: Runtime supplying the content-reader limit.
+    :param work: Bounded read using only resources resolved under the command lock.
+    :param shared: Whether the read may overlap other Core work.
+    :return: Work for dispatch to finish, or the completed serialized read.
+    """
+    if not shared:
+        return work()
+
+    def bounded() -> object:
+        if not runtime._content_slots.acquire(timeout=READER_PATIENCE_S):
+            raise CoreDispatchError("All content readers are busy", code="busy")
+        try:
+            return work()
+        finally:
+            runtime._content_slots.release()
+
+    return OutsideLock(bounded)
 
 
 def read_small_location(manager: StorageRouterAPI, location: Location) -> bytes:

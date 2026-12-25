@@ -139,7 +139,9 @@ def transaction_scope[ConnectionT: QueryConnection](
             return
 
         if not transaction_active(connection):
-            raise RuntimeError("A borrowed or nested unit requires an active transaction")
+            raise RuntimeError(
+                "A borrowed or nested unit requires an active transaction"
+            )
         name = f"liuxin_unit_{uuid4().hex}"
         execute_transaction_control(connection, f"SAVEPOINT {name}")
         try:

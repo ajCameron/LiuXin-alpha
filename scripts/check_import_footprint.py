@@ -180,7 +180,7 @@ IMPORT_BUDGETS = (
     ),
     ImportBudget(
         "LiuXin_alpha.file_formats.rendering",
-        16,
+        17,
         CONVERSION_CONTRACT_FORBIDDEN_DOMAINS,
         PLUGIN_HOST_PREFIXES,
     ),
@@ -222,7 +222,7 @@ IMPORT_BUDGETS = (
     ),
     ImportBudget(
         "LiuXin_alpha.file_formats.html.book",
-        17,
+        18,
         CONVERSION_CONTRACT_FORBIDDEN_DOMAINS,
         FORMAT_PROVIDER_FORBIDDEN_MODULES,
     ),
@@ -238,7 +238,7 @@ IMPORT_BUDGETS = (
     ),
     ImportBudget(
         "LiuXin_alpha.plugins.application",
-        44,
+        45,
         PLUGIN_NAMESPACE_FORBIDDEN_DOMAINS - {"file_formats"},
     ),
     ImportBudget(
@@ -255,7 +255,7 @@ IMPORT_BUDGETS = (
     ),
     ImportBudget(
         "LiuXin_alpha.metadata.utils",
-        31,  # Includes the neutral atomic application-preferences persistence helper.
+        32,  # Includes atomic preferences persistence and the shared version module.
         (ISOLATED_DOMAINS - {"metadata"}) | {"databases", "surfaces"},
     ),
     ImportBudget(

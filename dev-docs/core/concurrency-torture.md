@@ -102,12 +102,16 @@ Real exhaustion still returns a structured 503 `capacity_exhausted` with
 `Retry-After`. A result over the wire limits returns `response_limit` with its
 `command_id`, because the command may have committed.
 
+## Progress and shutdown
+
+The runner's lifecycle group includes `test_shared_core_progress.py`: job waiters during
+shutdown, abandoned HTTP waits, more callers than dispatch slots, slow providers and Stores,
+nested calls while draining, and worker publication.
+
 ## Not covered yet
 
-- Clients waiting on jobs, slow handlers, running durable workers, and more callers
-  than Core admits at once.
-- PostgreSQL, native Windows, separate processes, long-duration fairness and resource
-  growth, and power-loss recovery.
+PostgreSQL, native Windows, separate processes, long-duration fairness and resource growth,
+and power-loss recovery.
 
 Keep the existing large-catalogue load and soak suite for capacity and latency
 measurements.

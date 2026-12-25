@@ -18,7 +18,7 @@ import inspect
 import threading
 import uuid
 from collections.abc import Callable, Iterable, Mapping
-from contextlib import ExitStack, nullcontext
+from contextlib import AbstractContextManager, ExitStack, nullcontext
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,7 +38,7 @@ from LiuXin_alpha.core.description import (
     CorePayloadFieldDescription,
     CoreTargetDescription,
 )
-from LiuXin_alpha.core.dispatch import looks_like_write_method
+from LiuXin_alpha.core.dispatch import OutsideLock, looks_like_write_method
 from LiuXin_alpha.core.errors import (
     CoreDispatchError,
     CoreHandlerError,
@@ -47,6 +47,7 @@ from LiuXin_alpha.core.errors import (
 )
 from LiuXin_alpha.core.events import CoreEvent, make_core_event
 from LiuXin_alpha.core.execution_bounds import bounded_dispatch, validate_input
+from LiuXin_alpha.core.job_waits import wait_for_job
 from LiuXin_alpha.core.lifecycle import CONTROL_OPERATIONS, Lifecycle
 from LiuXin_alpha.core.ownership import owned_dispatch, owned_runtime, release_owner
 from LiuXin_alpha.core.payloads import (
@@ -246,6 +247,10 @@ class CoreRuntime(CoreAPI):
             self._providers = ProviderRegistry(
                 providers, admission=self.plugin_manager.admit_provider
             )
+            self._provider_locks: dict[object, threading.Lock] = {
+                description.provider_id: threading.Lock()
+                for description in self._providers.descriptions()
+            }
             self._plugin_attachments.append(
                 self.plugin_manager.attach_providers(self._providers.descriptions())
             )
@@ -751,6 +756,15 @@ class CoreRuntime(CoreAPI):
         """
 
         return self._services
+
+    def provider_turn(self, provider_id: object) -> AbstractContextManager[object]:
+        """Serialize calls into one configured source, but not across sources.
+
+        Adapters may rely on Core never overlapping their calls. An unknown ID gets
+        no lock; the registry reports it.
+        """
+        lock = self._provider_locks.get(provider_id)
+        return nullcontext() if lock is None else lock
 
     @property
     def providers(self) -> ProviderRegistry:
@@ -1473,6 +1487,12 @@ class CoreRuntime(CoreAPI):
 
                 with use_preferences(preferences), authority_scope(capabilities):
                     result = registration.handler(self, query)
+                if isinstance(result, OutsideLock):
+                    # The handler resolved everything it needs from the shared
+                    # graph. Its remaining I/O must not make other clients wait.
+                    handler_scope.close()
+                    with use_preferences(preferences), authority_scope(capabilities):
+                        result = result.work()
             except Exception as exc:
                 error_code, error_details = core_error_details(exc)
                 raise CoreHandlerError(
@@ -2647,7 +2667,7 @@ class CoreRuntime(CoreAPI):
         job_id = self._normalize_job_id(payload)
         timeout_s = self._normalize_wait_timeout(payload)
         try:
-            info = self.job_manager.wait(job_id, timeout=timeout_s)
+            info = wait_for_job(self, job_id, timeout_s)
         except KeyError as exc:
             raise CoreDispatchError(f"Unknown job id: {job_id!r}") from exc
         return {

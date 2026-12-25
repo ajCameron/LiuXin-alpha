@@ -140,6 +140,8 @@ RUFF_CMD=(
     "src/LiuXin_alpha/core/transport/bounds.py"
     "src/LiuXin_alpha/core/transport/encoding.py"
     "tests/core/test_concurrency_torture.py"
+    "tests/core/test_shared_core_progress.py"
+    "src/LiuXin_alpha/core/job_waits.py"
     "tests/core/test_response_encoding.py"
     "src/LiuXin_alpha/core/workflow_context.py"
     "src/LiuXin_alpha/core/workflow_delivery.py"

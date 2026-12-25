@@ -47,7 +47,7 @@ class Cancellation:
 
 
 @contextmanager
-def without_cancellation():
+def without_cancellation() -> Iterator[None]:
     """Publish an already committed result even if cancellation arrives afterward."""
     token = _current.set(None)
     try:

@@ -52,6 +52,7 @@ class _PostgresConnector(Protocol):
     ) -> NativeConnection: ...
 
 
+from LiuXin_alpha.databases.connection_hooks import issue_connection
 from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.config import (
     PostgresConfigError,
     PostgresConnectionTarget,
@@ -299,9 +300,7 @@ def connect_postgres(
             ("database_target", redact_postgres_target(target)),
             ("application_name", application_name),
         )
-        from LiuXin_alpha.core.ownership import current_owner
-        owner = current_owner()
-        return conn if owner is None else owner.fence_postgres_connection(conn)
+        return issue_connection(conn)
     except Exception as exc:
         if (
             configured_password
@@ -326,9 +325,7 @@ def connect_postgres(
             ("database_target", redact_postgres_target(target)),
             ("application_name", application_name),
         )
-        from LiuXin_alpha.core.ownership import current_owner
-        owner = current_owner()
-        return conn if owner is None else owner.fence_postgres_connection(conn)
+        return issue_connection(conn)
     except Exception as retry_exc:
         raise PostgresConnectionError(redact_postgres_error(retry_exc, target.label)) from retry_exc
 

@@ -35,7 +35,13 @@ class Lifecycle:
         self.failure: BaseException | None = None
         self.thread: threading.Thread | None = None
         self.ownership_lost = False
+        self._local = threading.local()
         self.worker_operations: set[str] = set()
+
+    @property
+    def depth(self) -> int:
+        """Count the admitted operations already on this thread's call stack."""
+        return getattr(self._local, "depth", 0)
 
     def status(self) -> dict[str, Any]:
         with self.condition:
@@ -53,6 +59,10 @@ class Lifecycle:
             self.condition.notify_all()
 
     def check_admission(self, name: str) -> None:
+        # A nested call belongs to an operation which teardown already waits for.
+        # Refusing it would stop that operation halfway.
+        if self.depth > 1:
+            return
         with self.condition:
             if name == "jobs.cancel" and (
                 self.state in {"CLOSED", "FAILED"}
@@ -80,12 +90,16 @@ class Lifecycle:
         if name in CONTROL_OPERATIONS and name != "jobs.cancel":
             yield
             return
+        depth = self.depth
         with self.condition:
-            self.check_admission(name)
+            if not depth:
+                self.check_admission(name)
             self.active += 1
+        self._local.depth = depth + 1
         try:
             yield
         finally:
+            self._local.depth = depth
             with self.condition:
                 self.active -= 1
                 self.condition.notify_all()
@@ -104,6 +118,10 @@ class Lifecycle:
             or timeout_seconds < 0
         ):
             raise ValueError("timeout_seconds must be a finite nonnegative number")
+        if self.depth:
+            # Teardown waits for the operation making this call, so waiting here
+            # could only use up the timeout. It completes once the caller returns.
+            timeout_seconds = 0
         with self.condition:
             if self.state == "RUNNING":
                 self.state, self.phase = "DRAINING", "workers"

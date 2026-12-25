@@ -162,7 +162,7 @@ def test_durable_worker_writes_report_without_opening_catalogue(
             lambda **kwargs: pytest.fail("Worker opened a catalogue"),
         )
         registry = JobHandlerRegistry()
-        registry.register(WorkflowHandler(str(metadata_db.uuid)))
+        registry.register(WorkflowHandler(str(metadata_db.uuid), owner=lambda: runtime))
         assert JobWorker(repository=service.repository, handlers=registry).run_once()
         run = service.repository.list_runs()[0]
         assert run.state == JobRunState.SUCCEEDED, run.error_text
@@ -260,7 +260,7 @@ def test_cancellation_during_submission_stops_worker(
 
         monkeypatch.setattr(WorkerGateway, "submit", cancel)
         registry = JobHandlerRegistry()
-        registry.register(WorkflowHandler(str(metadata_db.uuid)))
+        registry.register(WorkflowHandler(str(metadata_db.uuid), owner=lambda: runtime))
         JobWorker(repository=service.repository, handlers=registry).run_once()
         run = service.repository.list_runs()[0]
         assert run.state == JobRunState.CANCELLED, run.error_text
@@ -283,7 +283,7 @@ def test_changed_plan_fails_before_any_batch(metadata_db, tmp_path, monkeypatch)
             WorkerGateway, "submit", lambda *args: pytest.fail("Submitted changed plan")
         )
         registry = JobHandlerRegistry()
-        registry.register(WorkflowHandler(str(metadata_db.uuid)))
+        registry.register(WorkflowHandler(str(metadata_db.uuid), owner=lambda: runtime))
         JobWorker(repository=service.repository, handlers=registry).run_once()
         run = service.repository.list_runs()[0]
         assert run.state == JobRunState.FAILED
@@ -396,13 +396,13 @@ from dataclasses import replace
 from unittest.mock import patch
 from LiuXin_alpha.core.proxies.remote import RemoteCoreClient, RemoteProxyError
 from LiuXin_alpha.core.worker_gateway import (
-    MetadataBookBatch, WorkerClaim, configure_worker_client, local_gateway, _owners,
+    MetadataBookBatch, WorkerClaim, configure_worker_client, local_gateway, _owner,
 )
 
 request = json.load(sys.stdin)
 claim = WorkerClaim(**request['claim'])
 batch = MetadataBookBatch(**request['batch'])
-assert not _owners
+assert _owner.get() is None
 with (
     patch('LiuXin_alpha.databases.database.Database.__init__', side_effect=AssertionError('Catalogue opened')),
     patch('LiuXin_alpha.core.library_services.LibraryServices.open', side_effect=AssertionError('Library opened')),

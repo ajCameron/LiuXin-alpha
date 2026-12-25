@@ -516,11 +516,7 @@ class OwnerSessions:
 
 
 def _busy(runtime):
-    if (
-        runtime._dispatch_slots._value < 32
-        or runtime._content_slots._value < 4
-        or runtime._catalogue_owner._worker_count
-    ):
+    if runtime._lifecycle.active or runtime._catalogue_owner._worker_count:
         return True
     manager = runtime.job_manager
     utility = getattr(manager, "utility", manager)

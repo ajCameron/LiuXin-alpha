@@ -205,6 +205,7 @@ def main():
         record(
             "lifecycle-and-jobs",
             [
+                "tests/core/test_shared_core_progress.py",
                 "tests/core/test_job_wait_dispatch.py",
                 "tests/core/test_durable_storage_audit.py",
                 "tests/core/test_service_lifecycle_boundaries.py",

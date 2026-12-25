@@ -148,7 +148,7 @@ class ReadOnlyCoreClient(CoreAPI):
             "Read-only clients cannot subscribe to global events."
         )
 
-    def shutdown(self) -> int:
+    def shutdown(self, timeout_seconds: float = 30.0) -> int:
         """Refuse server lifecycle mutation; the owner closes its own session.
 
         Example:

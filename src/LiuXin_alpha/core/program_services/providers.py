@@ -17,6 +17,7 @@ from LiuXin_alpha_plugins.providers.api import (
 )
 
 from LiuXin_alpha.core.commands import CoreCommand
+from LiuXin_alpha.core.dispatch import OutsideLock
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.core.queries import CoreQuery
 from LiuXin_alpha.plugins.management.models import PluginManagementError
@@ -198,6 +199,31 @@ def providers_query(runtime: CoreRuntime, query: CoreQuery) -> object:
             return {"providers": registry.descriptions()}
         if name == "providers.describe":
             return registry.describe(payload["provider_id"])
+        # Source I/O can take as long as a remote service does, so finish it outside
+        # the command lock. Adapters still see one call at a time, as they expect.
+        source = (
+            _object(payload, "ref").get("provider_id")
+            if name in ("providers.get_record", "providers.assets")
+            else payload["provider_id"]
+        )
+        turn = runtime.provider_turn(source)
+
+        def read() -> object:
+            with turn:
+                return _provider_read(registry, name, payload)
+
+        return OutsideLock(read)
+    except (ProviderError, PluginManagementError) as exc:
+        raise CoreDispatchError(str(exc), code=exc.code) from exc
+    except (TypeError, ValueError, KeyError) as exc:
+        raise CoreDispatchError(
+            "Invalid Provider request.", code="invalid_payload"
+        ) from exc
+
+
+def _provider_read(registry: Any, name: str, payload: Mapping[str, Any]) -> object:
+    """Call one source and keep its stable domain error codes."""
+    try:
         if name == "providers.get_record":
             return registry.get_record(ProviderRecordRef(**_object(payload, "ref")))
         return _provider_page(registry, name, payload)
