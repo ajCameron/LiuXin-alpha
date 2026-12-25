@@ -24,7 +24,6 @@ from LiuXin_alpha.core.wire import to_wire
 from LiuXin_alpha.databases import command_journal as journal
 
 if TYPE_CHECKING:
-
     from LiuXin_alpha.core.queries import CoreQuery
     from LiuXin_alpha.core.runtime import CoreRuntime
 
