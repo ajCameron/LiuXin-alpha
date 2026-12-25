@@ -56,6 +56,10 @@ class RegistryMixin[HostT](BrowserState[HostT]):
 
         group_name = self._group_alias_to_group.get(command)
         if group_name is not None:
+            if command == "import" and args:
+                group_map = self._command_groups.get(group_name, {})
+                if args[0].lower().split(":", 1)[0] not in group_map:
+                    args = ["folder", *args]
             return self._execute_group_command(group_name, args)
 
         command_impl = self._commands.get(command)

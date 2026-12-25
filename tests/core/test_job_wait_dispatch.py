@@ -14,7 +14,12 @@ from LiuXin_alpha.core.proxies.local import LocalCoreClient
 from LiuXin_alpha.core.proxies.remote import RemoteCoreClient, RemoteProxyError
 from LiuXin_alpha.utils.jobs import JobRequest
 from LiuXin_alpha.utils.jobs.manager import InMemoryJobManager
-from tests.core.test_core_runtime_jobs_phase2 import _build_runtime_with_manager
+from tests.core.test_core_runtime_jobs_phase2 import (
+    _build_runtime_with_manager,
+)
+from tests.core.test_core_runtime_jobs_phase2 import (
+    owned_runtimes as owned_runtimes,
+)
 
 
 def blocked_job(started, release):
@@ -38,7 +43,7 @@ class ObservedManager(InMemoryJobManager):
 
 
 @pytest.fixture
-def running_job():
+def running_job(owned_runtimes):
     manager = ObservedManager()
     runtime = _build_runtime_with_manager(manager)
     started, release = Event(), Event()
@@ -112,9 +117,7 @@ def test_waiting_client_does_not_block_health_progress_or_cancel(
 
 
 @pytest.mark.parametrize("route", ("jobs.wait", "jobs.result"))
-def test_wait_authority_timeout_and_shutdown_preserve_manager_ownership(
-    running_job, route
-):
+def test_wait_authority_timeout_and_shutdown_release_waiters_only(running_job, route):
     runtime, manager, job_id, release = running_job
     query = CoreQuery(route, {"job_id": job_id, "timeout_s": 0})
     with pytest.raises(CoreAuthorizationError):
@@ -135,11 +138,17 @@ def test_wait_authority_timeout_and_shutdown_preserve_manager_ownership(
             pending = pool.submit(runtime.query, route, {"job_id": job_id})
             assert manager.wait_entered.wait(3)
             assert pool.submit(runtime.shutdown).result(timeout=3) == 0
-            assert not pending.done()
+            # Shutdown ends the wait. It neither waits for the job nor stops it.
+            if route == "jobs.wait":
+                assert pending.result(timeout=3)["job"]["state"] == "running"
+            else:
+                with pytest.raises(CoreHandlerError) as ended:
+                    pending.result(timeout=3)
+                assert ended.value.code == "core_shutdown"
+            assert manager.get(job_id).state == "running"
             with pytest.raises(CoreShutdownError):
                 runtime.query("health")
             release.set()
-            pending.result(timeout=3)
             # This runtime borrowed its manager; shutdown cannot close it.
             next_job = manager.submit(
                 JobRequest(module_name="math", function_name="sqrt", args=(9,))
@@ -153,6 +162,7 @@ def test_wait_authority_timeout_and_shutdown_preserve_manager_ownership(
 def test_disconnected_http_wait_leaves_job_running_and_dispatch_available(
     running_job, route
 ):
+    """Send one raw request and leave, as a killed client would."""
     runtime, manager, job_id, release = running_job
     token = "disconnected-job-client"
     daemon = CoreHttpDaemon(runtime, policy=CoreTransportPolicy.trusted(token))
@@ -165,7 +175,7 @@ def test_disconnected_http_wait_leaves_job_running_and_dispatch_available(
             endpoint=daemon.base_url, bearer_token=token, timeout_seconds=3
         )
         with pytest.raises(RemoteProxyError):
-            waiter.query(route, {"job_id": job_id})
+            waiter._send_query(CoreQuery(route, {"job_id": job_id}))
         assert manager.wait_entered.wait(3)
         assert observer.query("health")["core_uuid"] == runtime.core_uuid
         assert (
@@ -229,9 +239,13 @@ def test_queued_handlers_refuse_execution_after_shutdown(core_runtime_factory, k
             lock.attempted.clear()
             pending = pool.submit(getattr(runtime, kind), "example.queued")
             assert lock.attempted.wait(3)
-            runtime.shutdown()
+            # Teardown needs this lock, so it can only begin while we hold it.
+            with pytest.raises(CoreShutdownError) as draining:
+                runtime.shutdown(timeout_seconds=0)
+            assert draining.value.code == "shutdown_timeout"
         with pytest.raises(CoreShutdownError):
             pending.result(timeout=3)
+    assert runtime.shutdown() == 0
     assert not entered.is_set()
     if kind == "command":
         assert runtime.wait_for_events(2)

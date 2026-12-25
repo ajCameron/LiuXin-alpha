@@ -21,6 +21,15 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import urlsplit
 
+from LiuXin_alpha_plugins.api.database.driver_types import (
+    QueryConnection,
+    SQLConnection,
+    SQLExecuteManyOperation,
+    SQLExecuteOperation,
+    SQLGetOperation,
+)
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
+
 from LiuXin_alpha.configuration import current_preferences
 from LiuXin_alpha.constants.paths import LiuXin_default_database
 from LiuXin_alpha.databases.api import (
@@ -56,13 +65,11 @@ from LiuXin_alpha.databases.database.rating_mixin import DatabaseRatingMixin
 from LiuXin_alpha.databases.database.search_mixin import DatabaseSearchMixin
 from LiuXin_alpha.databases.database.tree_mixin import DatabaseTreeMixin
 from LiuXin_alpha.databases.database_driver_plugins.registry import load_database_driver
-from LiuXin_alpha_plugins.api.database.driver_types import QueryConnection, SQLConnection, SQLExecuteManyOperation, SQLExecuteOperation, SQLGetOperation
 from LiuXin_alpha.databases.driver_wrapper import DriverWrapper
 from LiuXin_alpha.databases.maintenance import Maintainer
 from LiuXin_alpha.databases.metadata_sql import MetadataSQL
 from LiuXin_alpha.databases.row import Row
 from LiuXin_alpha.errors import InputIntegrityError
-from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 
 # Py2/Py3 compatibility layer
 from LiuXin_alpha.utils.libraries.liuxin_six import six_unicode
@@ -71,8 +78,13 @@ from LiuXin_alpha.utils.logging import default_log
 if TYPE_CHECKING:
     from _thread import RLock
 
-    from LiuXin_alpha_plugins.api.maintenance.contracts import MaintenanceCallbackSinkAPI
+    from LiuXin_alpha_plugins.api.maintenance.contracts import (
+        MaintenanceCallbackSinkAPI,
+    )
+    from LiuXin_alpha_plugins.api.maintenance.contracts import MaintenancePluginAPI
+
     from LiuXin_alpha.databases.api.row_api import RowAPI
+    from LiuXin_alpha.databases.maintenance.runtime import MaintenanceRuntime
     from LiuXin_alpha.storage.durable_manager import (
         StorageBootstrapReport,
         StorageManager,
@@ -672,6 +684,31 @@ class Database(
                     self.ensure_null_rows()
 
         self._initialise_runtime_collaborators(enable_maintenance=enable_maintenance)
+
+    def configure_maintenance(self, *, enabled: bool) -> None:
+        """
+        Attach or detach maintenance through the public facade provider hook.
+
+        :param enabled: Whether the facade should own active maintenance callbacks.
+        :return: None after reconfiguration.
+        """
+        self._initialise_runtime_collaborators(enable_maintenance=enabled)
+
+    def get_maintenance_runtime(
+        self, plugins: Iterable[MaintenancePluginAPI] = ()
+    ) -> MaintenanceRuntime:
+        """
+        Attach supplied maintenance plugins without migrating or starting work.
+
+        :param plugins: Domain implementations used when creating the runtime.
+        :return: Existing runtime, or a newly attached runtime for this driver.
+        """
+        from LiuXin_alpha.databases.maintenance.runtime import MaintenanceRuntime
+
+        existing = vars(self.driver).get("_maintenance_runtime")
+        if existing is not None:
+            return existing
+        return MaintenanceRuntime(self, plugins)
 
     def _initialise_runtime_collaborators(
         self,

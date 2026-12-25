@@ -6,7 +6,10 @@ Licensed under the GNU General Public License version 3; see [LICENSE](LICENSE)
 and [COPYRIGHT](COPYRIGHT). Much of the code is derived from calibre.
 
 Start with the [user guides and manual pages](docs/README.md) for installed
-commands, including [web registration and downloads](docs/web-ingest.md).
+commands, including the [public-domain starter library walkthrough](docs/starter-library.md)
+and [web registration and downloads](docs/web-ingest.md).
+For the experimental Ubuntu 24.04 amd64 package, see the [pre-alpha installation guide](docs/apt-install.md).
+
 Use the [developer documentation index](dev-docs/README.md) for
 architecture, subsystem guides, testing, and CI ownership. Dated implementation
 handoffs live in the [working-memory index](working-memory/index.md).

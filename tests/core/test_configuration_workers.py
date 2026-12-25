@@ -118,16 +118,47 @@ def test_unbound_jobs_pin_process_default_at_submission(tmp_path, monkeypatch, b
         manager.shutdown(wait=True, cancel_pending=True)
 
 
+def test_another_process_cannot_open_an_owned_catalogue(tmp_path):
+    """Only the owning Core writes; other processes must go through it."""
+    manager = InMemoryJobManager(max_workers=1, default_backend="process")
+    try:
+        with create_core(
+            database_path=tmp_path / "library.sqlite",
+            create=True,
+            preferences=make_store(tmp_path / "profile"),
+            enable_storage_manager=False,
+            enable_maintenance=False,
+            job_manager=manager,
+        ) as core:
+            identity = manager.submit(
+                JobRequest(
+                    module_name=OPEN_LIBRARY,
+                    function_name="run",
+                    module_is_source_code=True,
+                    kwargs={
+                        "connection": core.services.database_connection,
+                        "title": "intruder",
+                    },
+                ),
+                no_output=True,
+            )
+            refused = manager.result(identity, timeout=60)
+            assert not refused.ok
+            assert "CatalogueOwnedError" in refused.traceback
+            assert not list(core.database.get("SELECT work_title FROM works"))
+    finally:
+        manager.shutdown(wait=True, cancel_pending=True)
+
+
 @pytest.mark.parametrize("driver", ["SQLite", "SQLite_apsw"])
-@pytest.mark.parametrize("backend", ["serial", "process"])
 def test_real_worker_graphs_keep_database_and_profile_together(
-    tmp_path, monkeypatch, driver, backend
+    tmp_path, monkeypatch, driver
 ):
     if driver == "SQLite_apsw":
         pytest.importorskip("apsw")
     stores = [make_store(tmp_path / name) for name in ("first", "second")]
     runtimes = []
-    manager = InMemoryJobManager(max_workers=1, default_backend=backend)
+    manager = InMemoryJobManager(max_workers=1, default_backend="serial")
     try:
         monkeypatch.chdir(tmp_path)
         for i, store in enumerate(stores):

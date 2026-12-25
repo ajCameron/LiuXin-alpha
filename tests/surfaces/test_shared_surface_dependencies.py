@@ -15,8 +15,9 @@ import pytest
 
 from LiuXin_alpha.surfaces import acquisition_types, presentation
 from LiuXin_alpha.surfaces.core import CoreRow
+from tests.support.runtime_imports import application_import_root
 
-SOURCE_ROOT = Path(__file__).resolve().parents[2] / "src"
+SOURCE_ROOT = application_import_root(Path(__file__).resolve().parents[2])
 
 
 @pytest.mark.parametrize(

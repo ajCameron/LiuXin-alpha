@@ -32,7 +32,9 @@ def _looks_like_project_root(path: Path) -> bool:
     :return: The normalized value, metadata record, path, stream result or collection
         described above.
     """
-    return (path / ".git").exists() and (path / "src" / "LiuXin_alpha").is_dir()
+    return (path / "src" / "LiuXin_alpha").is_dir() and (
+        (path / ".git").exists() or (path / "source-provenance.json").is_file()
+    )
 
 
 def choose_conversion_workdir(prefix: str) -> str:

@@ -1,0 +1,23 @@
+include pytest.ini
+include .gitmodules
+include .gitignore source-provenance.json
+graft dev-docs
+graft docs
+graft LiuXin_alpha_data
+prune LiuXin_alpha_data/.git
+global-exclude .git
+recursive-include .github *.yml
+recursive-include scripts *.py *.sh *.txt
+recursive-include tests *
+recursive-include docs *.md *.rst
+recursive-include dev-docs *.md *.json
+recursive-include examples *.py *.toml *.json *.md
+global-exclude __pycache__ *.py[cod]
+prune tests/.pytest_cache
+
+recursive-include scripts *.json
+graft working-memory
+recursive-include external_plugins *.md
+
+recursive-include src/LiuXin_alpha/utils/decompression/rarfile/test/files *
+recursive-include src/LiuXin_alpha/file_formats/oeb/polish/tests *.py *.html

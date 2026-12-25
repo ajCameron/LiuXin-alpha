@@ -8,6 +8,8 @@ provider package stays passive.
 
 from __future__ import annotations
 
+from tests.support.runtime_imports import application_import_root
+
 import subprocess
 import sys
 import types
@@ -63,7 +65,7 @@ if TYPE_CHECKING:
     from LiuXin_alpha.file_formats.html.book import HTMLBook
     from LiuXin_alpha.file_formats.oeb.base import OEBBook
 
-SOURCE_ROOT = Path(__file__).resolve().parents[3] / "src"
+SOURCE_ROOT = application_import_root(Path(__file__).resolve().parents[3])
 
 
 class Importing(Recorded, OEBImporterBase):

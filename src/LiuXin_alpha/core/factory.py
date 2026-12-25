@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pathlib
 from collections.abc import Iterable, Mapping
+from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -18,8 +19,8 @@ if TYPE_CHECKING:
     from LiuXin_alpha.caches.field_metadata import FieldMetadata
     from LiuXin_alpha.catalog.api.retrieval.hydration import MetadataReadSourceAPI
     from LiuXin_alpha.catalog.catalog import Catalog
+    from LiuXin_alpha.databases.api.database_api import DatabaseAPI
     from LiuXin_alpha.databases.api.maintenance_api import DatabaseMaintainerAPI
-    from LiuXin_alpha.databases.database import Database
     from LiuXin_alpha.databases.dbprefs import DBPrefs
     from LiuXin_alpha.library import Library
     from LiuXin_alpha.plugins.management.service import PluginManager
@@ -35,18 +36,21 @@ from LiuXin_alpha.configuration import (
 )
 from LiuXin_alpha.core.api import CoreClientAPI
 from LiuXin_alpha.core.connections import is_sqlite, resolve_database_connection
+from LiuXin_alpha.core.ownership import owned_factory
 from LiuXin_alpha.core.proxies.local import LocalCoreClient
 from LiuXin_alpha.core.proxies.remote import RemoteCoreClient
 from LiuXin_alpha.core.runtime import CoreRuntime
 
 
+@owned_factory
 def create_core(
     *,
     library: Library | None = None,
-    database: Database | None = None,
+    database: DatabaseAPI | None = None,
     database_path: str | pathlib.Path | None = None,
     db_type: str = "SQLite",
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str | None = None,
     create: bool = False,
     backup: bool = False,
     enable_storage_manager: bool = True,
@@ -101,6 +105,7 @@ def create_core(
     :param database_path: Database file path or server connection/service selector used when opening a database.
     :param db_type: Driver selector for a database opened by the library.
     :param database_metadata: Backend connection options retained for workers; PostgreSQL metadata may supply the target when database_path is omitted.
+    :param database_provider: Whole-database factory selector, independent of db_type.
     :param create: Request new database creation; existing files or populated server schemas are rejected.
     :param backup: Compatibility argument; ordinary opening never implicitly replaces a database.
     :param enable_storage_manager: Storage-manager setup flag for a newly opened database.
@@ -164,6 +169,7 @@ def create_core(
             database_path=database_path,
             db_type=db_type,
             database_metadata=database_metadata,
+            database_provider=database_provider,
         )
         database_path = connection["database_path"]
         db_type = connection["db_type"]
@@ -178,6 +184,7 @@ def create_core(
                 database_path=database_path,
                 db_type=db_type,
                 database_metadata=database_metadata,
+                database_provider=database_provider,
                 create=create,
                 backup=backup,
                 enable_storage_manager=enable_storage_manager,
@@ -227,10 +234,13 @@ def create_core(
 
                 def open_worker_library(
                     *, storage: bool = enable_storage_manager
-                ) -> LibraryServices:
+                ) -> AbstractContextManager[LibraryServices]:
                     # Each worker owns this graph; no main connection crosses threads.
+                    from LiuXin_alpha.core.ownership import owned_worker_library
+
                     with use_preferences(preferences):
-                        return LibraryServices.open(
+                        return owned_worker_library(
+                            runtime._catalogue_owner,
                             **worker_connection,
                             create=False,
                             backup=False,
@@ -249,6 +259,7 @@ def create_core(
                     open_outbox_library=lambda: open_worker_library(storage=False),
                 )
         runtime = CoreRuntime(
+            database_provider=database_provider,
             library=library,
             core_uuid=core_uuid,
             core_version=core_version,
@@ -281,7 +292,7 @@ def create_core(
         failures: list[BaseException] = []
         if durable_jobs is not None:
             try:
-                durable_jobs.stop(wait=False)
+                durable_jobs.stop(wait=True)
             except BaseException as error:
                 failures.append(error)
         if library_services is not None:
@@ -290,6 +301,11 @@ def create_core(
             except BaseException as error:
                 failures.append(error)
         if failures:
+            from LiuXin_alpha.core.ownership import current_owner
+
+            owner = current_owner()
+            if owner is not None:
+                owner._cleanup_failed = True
             raise BaseExceptionGroup(
                 "Core factory startup and rollback failed",
                 [startup_error, *failures],

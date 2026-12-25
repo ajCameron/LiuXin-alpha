@@ -15,6 +15,8 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+from LiuXin_alpha.databases.providers import normalize_database_provider
+
 
 def normalize_database_type(db_type: str) -> str:
     """Canonicalize built-in aliases while retaining third-party driver names."""
@@ -39,6 +41,7 @@ def resolve_database_connection(
     database_path: str | Path | None,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str | None = None,
 ) -> dict[str, Any]:
     """Resolve an absolute file path or a PostgreSQL target and schema, without opening resources.
 
@@ -86,10 +89,18 @@ def resolve_database_connection(
             raise ValueError("A database path is required.")
         path = str(Path(selected).expanduser().resolve())
     metadata["database_path"] = path
-    return {"database_path": path, "db_type": kind, "database_metadata": metadata}
+    connection = {"database_path": path, "db_type": kind, "database_metadata": metadata}
+    provider = normalize_database_provider(
+        "python" if database_provider is None else database_provider
+    )
+    if provider != "python":
+        connection["database_provider"] = provider
+    return connection
 
 
-def capture_database_connection(database: Any) -> dict[str, Any] | None:
+def capture_database_connection(
+    database: Any, *, database_provider: str | None = None
+) -> dict[str, Any] | None:
     """Copy an open database's effective target/schema for later worker graphs.
 
     Borrowed facades without connection metadata remain usable synchronously.
@@ -102,7 +113,9 @@ def capture_database_connection(database: Any) -> dict[str, Any] | None:
     metadata = deepcopy(dict(raw))
     kind = str(getattr(database, "type", None) or "SQLite")
     path = metadata.get("database_path")
-    driver = getattr(database, "_driver", None)
+    driver = getattr(database, "driver", None)
+    if driver is None:
+        driver = getattr(database, "_driver", None)
     target = getattr(driver, "connection_target", None)
     if (
         normalize_database_type(kind) == "PostgreSQL"
@@ -114,5 +127,12 @@ def capture_database_connection(database: Any) -> dict[str, Any] | None:
     if not path and kind.strip().casefold() not in {"postgres", "postgresql", "pg"}:
         return None
     return resolve_database_connection(
-        database_path=path, db_type=kind, database_metadata=metadata
+        database_path=path,
+        db_type=kind,
+        database_metadata=metadata,
+        database_provider=(
+            database_provider
+            if database_provider is not None
+            else getattr(database, "database_provider", "python")
+        ),
     )

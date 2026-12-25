@@ -232,7 +232,7 @@ class BrowseCommand(TerminalCommandAPI):
 
 class NextCommand(TerminalCommandAPI):
     """
-    Expose forward paging from an existing browse window.
+    Expose forward paging for the last list selection or browse window.
 
     An optional limit changes both the new page size and the forward step in the
     maintained host, rather than retaining the previous page's step distance.
@@ -244,7 +244,7 @@ class NextCommand(TerminalCommandAPI):
 
     name = "next"
     aliases = ()
-    summary = "Next page for current browse table."
+    summary = "Next page of the last list or browse selection."
     usage = "next [limit]"
 
     def execute(self, browser, args: list[str]) -> bool:
@@ -269,7 +269,7 @@ class NextCommand(TerminalCommandAPI):
 
 class PrevCommand(TerminalCommandAPI):
     """
-    Expose backward paging from an existing browse window.
+    Expose backward paging for the last list selection or browse window.
 
     The maintained host subtracts the requested or current page limit and clamps
     the next offset to zero. This is not navigation through a saved page history.
@@ -281,7 +281,7 @@ class PrevCommand(TerminalCommandAPI):
 
     name = "prev"
     aliases = ()
-    summary = "Previous page for current browse table."
+    summary = "Previous page of the last list or browse selection."
     usage = "prev [limit]"
 
     def execute(self, browser, args: list[str]) -> bool:

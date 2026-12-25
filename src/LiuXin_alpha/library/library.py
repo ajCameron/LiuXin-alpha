@@ -18,7 +18,7 @@ from typing import Any, BinaryIO
 from uuid import UUID
 
 from LiuXin_alpha.catalog.retrieval.hydration import ItemMetadataHydrator
-from LiuXin_alpha.databases.database import Database
+from LiuXin_alpha.databases.api.database_api import DatabaseAPI
 from LiuXin_alpha.databases.row import Row
 from LiuXin_alpha.ingest.models import (
     RemoteHtmlRegistrationReport,
@@ -75,7 +75,7 @@ class Library:
     def __init__(
         self,
         *,
-        database: Database,
+        database: DatabaseAPI,
         storage: StorageManager | None = None,
     ) -> None:
         """
@@ -95,14 +95,15 @@ class Library:
         self._database = database
         self._storage = storage if storage is not None else getattr(database, "storage", None)
         self._closed = False
-        if isinstance(database, Database):
+        maintenance_runtime = getattr(database, "get_maintenance_runtime", None)
+        if callable(maintenance_runtime):
             from LiuXin_alpha.catalog.maintenance import catalog_maintenance
 
             # Attach implementations only; installation and workers remain explicit.
             self.maintenance_runtime = catalog_maintenance(database)
 
     @property
-    def database(self) -> Database:
+    def database(self) -> DatabaseAPI:
         """
         Perform the database operation under explicit file-format and conversion rules.
 
@@ -118,7 +119,7 @@ class Library:
         return self._database
 
     @property
-    def db(self) -> Database:
+    def db(self) -> DatabaseAPI:
         """
         Perform the db operation under explicit file-format and conversion rules.
 

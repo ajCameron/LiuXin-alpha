@@ -10,7 +10,7 @@ Example:
         python -m pytest -q tests/surfaces/test_surface_read_errors.py
 """
 
-LIUXIN_NUMERIC_VERSION = (0, 0, 8)
-__version__ = "0.0.8"
+LIUXIN_NUMERIC_VERSION = (0, 16, 0)
+__version__ = ".".join(map(str, LIUXIN_NUMERIC_VERSION))
 
 __all__ = ["LIUXIN_NUMERIC_VERSION", "__version__"]

@@ -1,16 +1,18 @@
 """
 Format terminal values, table layouts, row-detail labels, and simple stream prompts.
 
-Rendering uses Python character counts, not terminal display-cell measurements.
-Helpers neither initialize a UI nor sanitize arbitrary control sequences; their
-documented escaping and truncation rules apply only to the named transformations.
+Tables use terminal display-cell widths and escape control characters. Compact
+repr previews retain their character-based limits. Helpers do not initialize a UI.
 """
 
 from __future__ import annotations
 
 import sys
+import unicodedata
 from collections.abc import Sequence
 from typing import TextIO
+
+from prompt_toolkit.utils import get_cwidth
 
 
 def truncate(value: object, *, width: int = 80) -> str:
@@ -84,7 +86,8 @@ def stringify_table_cell(value: object, *, width: int = 60) -> str:
     Stringify a table cell, render line breaks as backslash-n pairs, and abbreviate long text.
 
     ``None`` becomes empty. CRLF and lone CR normalize to newline before escaping;
-    tabs and other control characters are not changed. Width includes the ellipsis,
+    tabs and other control characters are escaped. Width counts terminal cells,
+    including the ellipsis,
     so a truncation marker can exceed a requested width below three.
 
     Example:
@@ -103,9 +106,25 @@ def stringify_table_cell(value: object, *, width: int = 60) -> str:
     else:
         text = str(value)
     text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\\n")
-    if len(text) <= width:
+    text = "".join(
+        "\\t"
+        if character == "\t"
+        else f"\\x{ord(character):02x}"
+        if unicodedata.category(character) in {"Cc", "Cs"}
+        else character
+        for character in text
+    )
+    if get_cwidth(text) <= width:
         return text
-    return text[: max(0, width - 3)] + "..."
+    result = ""
+    used = 0
+    for character in text:
+        cells = get_cwidth(character)
+        if used + cells > max(0, width - 3):
+            break
+        result += character
+        used += cells
+    return result + "..."
 
 
 def preview_row_text(value: object, *, max_len: int = 64) -> str:
@@ -392,7 +411,7 @@ def _fit_table_width(
     """
     # Width model for this renderer:
     # total = 1 + sum(column_width + 3)
-    preferred_min_widths = [min(max(6, len(h)), 14) for h in normalized_headers]
+    preferred_min_widths = [min(max(6, get_cwidth(h)), 14) for h in normalized_headers]
 
     # If preferred-readable columns won't fit, drop columns from the right.
     omitted_columns = 0
@@ -408,7 +427,7 @@ def _fit_table_width(
             normalized_headers[-1] = (
                 normalized_headers[-1] + f" (+{omitted_columns} cols)"
             )
-            widths[-1] = max(widths[-1], len(normalized_headers[-1]))
+            widths[-1] = max(widths[-1], get_cwidth(normalized_headers[-1]))
         else:
             return False
 
@@ -448,11 +467,11 @@ def _truncate_fitted_cells(
     """
     # Re-truncate headers and cells to final widths.
     for idx, header in enumerate(normalized_headers):
-        if len(header) > widths[idx]:
+        if get_cwidth(header) > widths[idx]:
             normalized_headers[idx] = stringify_table_cell(header, width=widths[idx])
     for row in normalized_rows:
         for idx, cell in enumerate(row):
-            if len(cell) > widths[idx]:
+            if get_cwidth(cell) > widths[idx]:
                 row[idx] = stringify_table_cell(cell, width=widths[idx])
 
 
@@ -499,10 +518,10 @@ def render_ascii_table(
             cells = cells[: len(normalized_headers)]
         normalized_rows.append(cells)
 
-    widths = [len(h) for h in normalized_headers]
+    widths = [get_cwidth(h) for h in normalized_headers]
     for row in normalized_rows:
         for idx, cell in enumerate(row):
-            widths[idx] = max(widths[idx], len(cell))
+            widths[idx] = max(widths[idx], get_cwidth(cell))
 
     if max_table_width is not None and max_table_width > 0:
         if not _fit_table_width(
@@ -515,7 +534,9 @@ def render_ascii_table(
     lines.append(
         "| "
         + " | ".join(
-            normalized_headers[idx].ljust(widths[idx]) for idx in range(len(widths))
+            normalized_headers[idx]
+            + " " * (widths[idx] - get_cwidth(normalized_headers[idx]))
+            for idx in range(len(widths))
         )
         + " |"
     )
@@ -523,7 +544,10 @@ def render_ascii_table(
     for row in normalized_rows:
         lines.append(
             "| "
-            + " | ".join(row[idx].ljust(widths[idx]) for idx in range(len(widths)))
+            + " | ".join(
+                row[idx] + " " * (widths[idx] - get_cwidth(row[idx]))
+                for idx in range(len(widths))
+            )
             + " |"
         )
     lines.append(divider)

@@ -127,6 +127,26 @@ def _hoist_global_selectors(argv: list[str]) -> list[str]:
     return [*selected, *_normalise_shortcuts(remainder)]
 
 
+def _parse_arguments(
+    parser: argparse.ArgumentParser, normalized: list[str]
+) -> argparse.Namespace:
+    """Parse normalized tokens, handing everything after ``terminal`` to that command."""
+    index = 0
+    while index < len(normalized):
+        token = normalized[index]
+        if token in {"--system-root", "--profile"}:
+            index += 2
+        elif token.startswith(("--system-root=", "--profile=")):
+            index += 1
+        else:
+            break
+    if index < len(normalized) and normalized[index] == "terminal":
+        args = parser.parse_args(normalized[: index + 1])
+        args.terminal_args = normalized[index + 1 :]
+        return args
+    return parser.parse_args(normalized)
+
+
 def main(argv: list[str] | None = None) -> int:
     """
     Normalize selectors/shortcuts, bind CLI extensions, and dispatch the handler.
@@ -138,9 +158,10 @@ def main(argv: list[str] | None = None) -> int:
     Truthy global root/profile selectors are mutually exclusive and are copied
     to the command namespace unless that same destination is already truthy.
     Repeated global options ordinarily retain argparse's last-value behavior;
-    this is not a general duplicate-token detector. A missing handler prints
-    help and returns two. Ordinary handler and integer-result conversion errors
-    print ERROR to stderr and return two. Parser/construction errors and
+    this is not a general duplicate-token detector. A bare invocation prints
+    getting-started help and returns zero; other invocations without a command
+    print help and return two. Ordinary handler and integer-result conversion
+    errors print ERROR to stderr and return two. Parser/construction errors and
     BaseException subclasses such as SystemExit or KeyboardInterrupt propagate.
 
     Example:
@@ -157,7 +178,7 @@ def main(argv: list[str] | None = None) -> int:
     from LiuXin_alpha.surfaces.cli.extensions import extend_parser
 
     extend_parser(parser, normalized)
-    args = parser.parse_args(normalized)
+    args = _parse_arguments(parser, normalized)
     global_root = getattr(args, "global_system_root", None)
     global_profile = getattr(args, "global_profile", None)
     if global_root and global_profile:
@@ -173,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     handler = getattr(args, "handler", None)
     if handler is None:
         parser.print_help()
-        return 2
+        return 0 if not normalized else 2
     try:
         return int(handler(args))
     except Exception as error:

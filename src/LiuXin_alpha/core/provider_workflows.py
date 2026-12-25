@@ -296,6 +296,7 @@ def run_acquire(
     database_path: str,
     db_type: str,
     database_metadata: dict[str, Any] | None = None,
+    database_provider: str = "python",
     store_uuid: str,
     **kwargs: Any,
 ) -> dict[str, Any]:
@@ -305,6 +306,7 @@ def run_acquire(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
         storage_startup_on_add=True,
     ) as services:
         store = services.library.storage.get_store(UUID(store_uuid))
@@ -316,6 +318,7 @@ def run_refresh(
     database_path: str,
     db_type: str,
     database_metadata: dict[str, Any] | None = None,
+    database_provider: str = "python",
     source_directory: str,
     workflow_id: str,
     provider_id: str,
@@ -328,6 +331,7 @@ def run_refresh(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
     ):
         checkpoint()
         result = ProviderSources(Path(source_directory)).refresh(

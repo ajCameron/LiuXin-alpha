@@ -260,15 +260,14 @@ class ExistingDriveSquashfsBackupJobHandler(JobHandlerBase):
             staging_root=payload.staging_root,
             reporter=reporter,
         )
-        from LiuXin_alpha.core.library_services import LibraryServices
+        from LiuXin_alpha.core.workflow_jobs import _open_library_services
 
         database_path = pathlib.Path(payload.database_path)
-        with LibraryServices.open(
-            database_path=database_path,
+        with _open_library_services(
+            database_path=str(database_path),
+            db_type="SQLite",
             create=not database_path.exists(),
-            backup=False,
             storage_startup_on_add=False,
-            enable_maintenance=False,
         ) as lifecycle:
             result = prototype.run(
                 payload.input_paths,

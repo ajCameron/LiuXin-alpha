@@ -107,6 +107,29 @@ def test_main_selects_profile_before_plugin_dispatch(fleet, monkeypatch, capsys)
     assert marker.exists()
 
 
+def test_bare_invocation_prints_getting_started_help(capsys):
+    assert app.main([]) == 0
+    output = capsys.readouterr().out
+    assert "Getting started:" in output
+    assert "liuxin init --wizard" in output
+    assert "liuxin terminal" in output
+    assert "liuxin manual" in output
+    assert "liuxin status" in output
+    assert "liuxin COMMAND --help" in output
+
+
+def test_terminal_command_forwards_options_and_global_profile(monkeypatch):
+    from LiuXin_alpha.surfaces.terminal import app as terminal_app
+
+    calls = []
+    monkeypatch.setattr(terminal_app, "main", lambda argv: calls.append(argv) or 7)
+
+    assert app.main(["terminal", "--profile", "home", "--ui-mode", "plain"]) == 7
+    assert calls == [["--profile", "home", "--ui-mode", "plain"]]
+    assert app.main(["terminal", "--help"]) == 7
+    assert calls[-1] == ["--help"]
+
+
 @pytest.mark.parametrize(
     "edit",
     [

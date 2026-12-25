@@ -13,6 +13,8 @@ Example:
 
 from __future__ import annotations
 
+from tests.support.runtime_imports import application_import_root
+
 import pytest
 
 
@@ -108,7 +110,7 @@ def test_namespace_import_does_not_load_implementations(package: str) -> None:
     import sys
     from pathlib import Path
 
-    source = str(Path(__file__).resolve().parents[2] / "src")
+    source = str(application_import_root(Path(__file__).resolve().parents[2]))
     code = (
         "import importlib, sys\n"
         f"sys.path.insert(0, {source!r})\n"

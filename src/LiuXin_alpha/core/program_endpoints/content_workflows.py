@@ -197,6 +197,7 @@ def install_commands(
         summary="Submit local-disk ingestion as a managed job.",
         payload_fields=(
             field("disk_path", required=True, field_type="string"),
+            field("folder_options", field_type="object|null"),
             field("store_name", field_type="string|null"),
             field("ebook_extensions", field_type="array|null"),
             field("source_label", field_type="string"),
@@ -211,6 +212,15 @@ def install_commands(
     )
 
     command(
+        "ingest.folder.refresh",
+        api.ingest_folder_refresh,
+        summary="Refresh the live library after a folder worker finishes.",
+        payload_fields=(field("store_uuid", field_type="string|null"),),
+        tags=("ingest", "write"),
+        remote_capabilities=("write",),
+    )
+
+    command(
         "ingest.metadata.apply",
         api.ingest_metadata_apply,
         summary="Write a reviewed metadata plan into the catalogue, one book per transaction.",
@@ -220,6 +230,9 @@ def install_commands(
             field("limit", field_type="integer|null"),
             field("report_path", field_type="string|null"),
             field("books_in_result", field_type="boolean"),
+            field("book_offset", field_type="integer|null"),
+            field("book_count", field_type="integer|null"),
+            field("expected_plan_digest", field_type="string|null"),
         ),
         tags=("ingest", "metadata", "write"),
         remote_capabilities=("write",),

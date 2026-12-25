@@ -1,5 +1,9 @@
 # Core boundary
 
+For the 2026-12-24 implementation decisions and staged worker migration, see
+[worker batches and lifecycle](worker-batches-and-lifecycle.md). The historical
+proposal below is not an implementation-status checklist.
+
 Proposed **2026-11-30**, for agreement. Three decisions were made the same day
 (see [Decided](#decided)) and three questions remain (see
 [Questions to settle](#questions-to-settle)). Nothing here is implemented yet;
@@ -180,6 +184,16 @@ lands.
 - **CB-07, boundary checks.** An import rule that stops surfaces, workers and
   plugins importing LibraryServices, the database or the caches, added to the
   [layer-direction ratchet](../architectural_reviews/layer-direction-ratchet.md).
+
+## Ownership implementation update (2026-12-24)
+
+CB-05 and automatic local connect-or-start are implemented; see
+[ownership and hosting](ownership-and-hosting.md). CB-03 currently uses private
+worker connections issued and fenced by the owner, with database units serialized
+through Core and cache/Store publication before the next client. It does not yet
+replace every worker database operation with a returned-facts protocol. CB-06's
+nonblocking read snapshots remain separate work. One-shot initialisation and
+legacy offline helpers take the same exclusion guard.
 
 ## Questions to settle
 

@@ -239,7 +239,7 @@ class ApplyReport:
         }
 
 
-def load_plan(path: str | Path) -> dict[str, Any]:
+def load_plan(path: str | Path, *, max_bytes: int | None = None) -> dict[str, Any]:
     """
     Read a dry-run plan file and check it has the shape the apply step needs.
 
@@ -252,7 +252,11 @@ def load_plan(path: str | Path) -> dict[str, Any]:
     :raises PlanError: If the file is unreadable, not JSON, not a dry-run plan, or a book lacks its files.
     """
     try:
-        plan = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+        with Path(path).expanduser().open("rb") as stream:
+            content = stream.read() if max_bytes is None else stream.read(max_bytes + 1)
+        if max_bytes is not None and len(content) > max_bytes:
+            raise PlanError("Reviewed plan exceeds size limit")
+        plan = json.loads(content)
     except (OSError, ValueError) as exc:
         raise PlanError(f"Cannot read plan {path}: {exc}") from exc
     if not isinstance(plan, dict) or plan.get("dry_run") is not True:

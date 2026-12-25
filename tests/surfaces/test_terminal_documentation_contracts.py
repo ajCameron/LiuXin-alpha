@@ -262,7 +262,7 @@ def test_windowed_adapter_preserves_blank_eof_and_single_boolean_prompt() -> Non
     :return: None after newline handling, one-shot input, and exact warning/default behavior are checked.
     """
     shell = object.__new__(_WindowedTextDatabaseBrowser)
-    driver = Mock()
+    driver = Mock(_workspace=None)
     driver.read_line.side_effect = ["", "help", " MAYBE "]
     shell._ui_driver = driver
     assert shell._read_command_line() == ""

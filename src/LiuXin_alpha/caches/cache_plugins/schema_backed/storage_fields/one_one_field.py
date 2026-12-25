@@ -11,18 +11,27 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.one_one_field_api import (
+    CacheOneOneInSameTableFieldAPI as _DefaultCacheOneOneInSameTableFieldAPI,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.one_one_field_api import (
+    CacheOneOneInTwoTableFieldAPI as _DefaultCacheOneOneInTwoTableFieldAPI,
+)
+
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
 from typing import TYPE_CHECKING, Any, Iterable, Optional, Union, cast
 
-from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.one_one_field_api import (
+from LiuXin_alpha_plugins.api.database.schema import StorageColumnSpec
+
+from LiuXin_alpha.caches.api.storage_cache_api.contracts import (
     CacheOneOneInSameTableFieldAPI,
     CacheOneOneInTwoTableFieldAPI,
+    StorageCacheSingleTableAPI,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.one_one_field_api import (
     OneOneInOneTableFieldUpdate,
     OneOneInTwoTableFieldUpdate,
-)
-from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.single_table_api import (
-    StorageCacheSingleTableAPI,
 )
 from LiuXin_alpha.caches.cache_plugins.schema_backed.common import (
     _canonical_field_key,
@@ -37,7 +46,6 @@ from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.link_tables.
 from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.single_table import (
     SchemaBackedMainTableCache,
 )
-from LiuXin_alpha_plugins.api.database.schema import StorageColumnSpec
 
 if TYPE_CHECKING:
     from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_cache import (
@@ -45,7 +53,17 @@ if TYPE_CHECKING:
     )
 
 
-class SchemaBackedSameTableField(CacheOneOneInSameTableFieldAPI[Any]):
+if TYPE_CHECKING:
+    _RuntimeDefaultCacheOneOneInTwoTableFieldAPI = (
+        _DefaultCacheOneOneInTwoTableFieldAPI[Any]
+    )
+else:
+    from LiuXin_alpha_plugins.caches.storage_fields_api.one_one_field_api import (
+        CacheOneOneInTwoTableFieldAPI as _RuntimeDefaultCacheOneOneInTwoTableFieldAPI,
+    )
+
+
+class SchemaBackedSameTableField(_DefaultCacheOneOneInSameTableFieldAPI[Any]):
     """
     Cache one scalar column by owner ID and support bounded value repair.
 
@@ -478,7 +496,7 @@ class SchemaBackedSameTableField(CacheOneOneInSameTableFieldAPI[Any]):
 
 class SchemaBackedTwoTableOneOneField(
     _SchemaBackedRelationFieldBase[Any],
-    CacheOneOneInTwoTableFieldAPI[Any],
+    _DefaultCacheOneOneInTwoTableFieldAPI[Any],
 ):
     """
     Expose one-to-one destination values and legacy relation updates.
@@ -526,7 +544,7 @@ class SchemaBackedTwoTableOneOneField(
         """
 
         self._init_relation_field(cache, db)
-        CacheOneOneInTwoTableFieldAPI.__init__(
+        _RuntimeDefaultCacheOneOneInTwoTableFieldAPI.__init__(
             self,
             src_table=src_table,
             src_table_id_col=src_table_id_col,

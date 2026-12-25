@@ -7,6 +7,7 @@ whole candidates. The driver owns the buffer, cached token span, and redraw hook
 
 from __future__ import annotations
 
+from ..browser_components.path_completion import shell_token_end
 from .contracts import WindowedState
 
 
@@ -105,12 +106,10 @@ class CompletionMixin(WindowedState):
 
     def _apply_completion_candidate(self, candidate: str) -> str:
         """
-        Replace the cached token span and ensure the resulting input ends with a space.
+        Replace the cached token span, leaving directory paths ready for children.
 
-        Use the saved base input when truthy, otherwise the current buffer. Bounds
-        are clamped to nonnegative order and sliced normally. Any suffix after the
-        replaced span is retained; the space is appended to the complete line, not
-        inserted immediately after the candidate.
+        Use the saved base input, including an empty input. Preserve subsequent
+        arguments and append a space only for a non-directory at the line end.
 
         Example:
             >>> completed = driver._apply_completion_candidate("browse")  # doctest: +SKIP
@@ -119,22 +118,37 @@ class CompletionMixin(WindowedState):
         :param candidate: Complete token text to splice into the saved input.
         :return: New input string; driver state is not changed by this helper.
         """
-        base = str(self._completion_base_input or self._current_input)
+        base = (
+            self._current_input
+            if self._completion_base_input is None
+            else self._completion_base_input
+        )
         start = max(0, int(self._completion_token_start))
         end = max(start, int(self._completion_token_end))
-        completed = f"{base[:start]}{candidate}{base[end:]}"
-        if not completed.endswith(" "):
-            completed += " "
-        return completed
+        suffix = base[end:]
+        separator = " " if not candidate.endswith("/") and not suffix else ""
+        return f"{base[:start]}{candidate}{separator}{suffix}"
+
+    def _select_completion(self, candidate: str) -> None:
+        base = (
+            self._current_input
+            if self._completion_base_input is None
+            else self._completion_base_input
+        )
+        self._current_input = self._apply_completion_candidate(candidate)
+        separator = int(
+            not candidate.endswith("/") and self._completion_token_end == len(base)
+        )
+        self._input_cursor = self._completion_token_start + len(candidate) + separator
 
     def _complete_current_input(self, *, direction: int = 1) -> bool:
         """
-        Expand or select completion at the input end, or cycle an active selection.
+        Complete at the cursor and show a menu before cycling ambiguous matches.
 
         An unchanged active selection cycles by ``direction`` modulo the match
         count. A fresh lookup first expands a longer shared prefix; otherwise it
-        applies the sole match or starts a cycle at the first/last match according
-        to the direction's sign. Applied completions update the hint and redraw.
+        applies the sole match or displays the available matches. Subsequent Tab
+        selects the first/last match according to direction. Redraw after each step.
 
         An unavailable browser, lookup exception, or empty result clears the cache
         and returns ``False`` without editing input. Invalid result conversion and
@@ -157,15 +171,15 @@ class CompletionMixin(WindowedState):
             self._completion_matches
             and self._completion_base_input is not None
             and self._completion_active_input == self._current_input
-            and self._completion_index is not None
         ):
-            next_index = (self._completion_index + int(direction)) % len(
-                self._completion_matches
+            next_index = (
+                (0 if direction >= 0 else len(self._completion_matches) - 1)
+                if self._completion_index is None
+                else (self._completion_index + int(direction))
+                % len(self._completion_matches)
             )
             self._completion_index = next_index
-            self._current_input = self._apply_completion_candidate(
-                self._completion_matches[next_index]
-            )
+            self._select_completion(self._completion_matches[next_index])
             self._completion_active_input = self._current_input
             self._completion_hint = self._format_completion_hint(
                 self._completion_matches,
@@ -176,7 +190,7 @@ class CompletionMixin(WindowedState):
 
         try:
             completion = browser.command_completion_candidates(
-                self._current_input, cursor=len(self._current_input)
+                self._current_input, cursor=self._input_cursor
             )
         except Exception:
             self._reset_completion()
@@ -187,25 +201,33 @@ class CompletionMixin(WindowedState):
         )
         if not matches:
             self._reset_completion()
+            self._completion_hint = "No matching commands or paths"
+            self._render(force_status=False)
             return False
 
         self._reset_completion(keep_hint=True)
+        self._completion_base_input = self._current_input
+        self._completion_token_start = int(completion.token_start)
+        self._completion_token_end = shell_token_end(
+            self._current_input, completion.token_start
+        )
+        if len(matches) > 1:
+            self._completion_matches = matches
         shared_prefix = self._shared_prefix(matches)
         if len(matches) > 1 and len(shared_prefix) > len(str(completion.prefix)):
             self._current_input = (
                 self._current_input[: completion.token_start]
                 + shared_prefix
-                + self._current_input[completion.token_end :]
+                + self._current_input[self._completion_token_end :]
             )
+            self._input_cursor = completion.token_start + len(shared_prefix)
+            self._completion_active_input = self._current_input
             self._completion_hint = self._format_completion_hint(matches)
             self._render(force_status=False)
             return True
 
         if len(matches) == 1:
-            self._completion_base_input = self._current_input
-            self._completion_token_start = int(completion.token_start)
-            self._completion_token_end = int(completion.token_end)
-            self._current_input = self._apply_completion_candidate(matches[0])
+            self._select_completion(matches[0])
             self._completion_active_input = self._current_input
             self._completion_hint = self._format_completion_hint(
                 matches, selected_index=0
@@ -213,14 +235,7 @@ class CompletionMixin(WindowedState):
             self._render(force_status=False)
             return True
 
-        self._completion_matches = matches
-        self._completion_base_input = self._current_input
-        self._completion_token_start = int(completion.token_start)
-        self._completion_token_end = int(completion.token_end)
-        self._completion_index = 0 if int(direction) >= 0 else (len(matches) - 1)
-        self._current_input = self._apply_completion_candidate(
-            matches[self._completion_index]
-        )
+        self._completion_index = None
         self._completion_active_input = self._current_input
         self._completion_hint = self._format_completion_hint(
             matches, selected_index=self._completion_index

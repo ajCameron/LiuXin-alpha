@@ -11,6 +11,8 @@ installed wheel. Final-file assertions do not prove crash-time publication safet
 
 from __future__ import annotations
 
+from tests.support.runtime_imports import application_import_root
+
 import json
 import os
 import signal
@@ -521,7 +523,7 @@ def test_module_invocation_exposes_storage_surface_from_checkout(
     :return: None; assert clean exit and advertised preflight/report/signal behavior.
     """
     environment = dict(os.environ)
-    source_path = str(REPO_ROOT / "src")
+    source_path = str(application_import_root(REPO_ROOT))
     environment["PYTHONPATH"] = os.pathsep.join(
         part for part in (source_path, environment.get("PYTHONPATH", "")) if part
     )

@@ -25,7 +25,6 @@ from LiuXin_alpha.file_formats.conversion.plugin import (
 )
 from LiuXin_alpha.file_formats.conversion.profiles import InputProfile, OutputProfile
 from LiuXin_alpha.plugins.base import Plugin
-from LiuXin_alpha.plugins.lifecycle import mutation_scope
 from LiuXin_alpha.plugins.configuration import config, is_disabled
 from LiuXin_alpha.plugins.configuration import (
     customize_plugin as customize_plugin,
@@ -38,6 +37,7 @@ from LiuXin_alpha.plugins.file_types import (
     MetadataReaderPlugin,
     MetadataWriterPlugin,
 )
+from LiuXin_alpha.plugins.lifecycle import mutation_scope
 from LiuXin_alpha.utils.libraries.liuxin_six import six_unicode
 from LiuXin_alpha.utils.logging import default_log
 
@@ -114,10 +114,14 @@ def replace_plugins(
         try:
             _retire_plugins(plugins)
         except BaseException as cleanup:
-            raise BaseExceptionGroup("Plugin startup and cleanup failed", [error, cleanup]) from None
+            raise BaseExceptionGroup(
+                "Plugin startup and cleanup failed", [error, cleanup]
+            ) from None
         raise
     retained_ids = {id(plugin) for plugin in plugins}
-    displaced = tuple(plugin for plugin in previous_owned if id(plugin) not in retained_ids)
+    displaced = tuple(
+        plugin for plugin in previous_owned if id(plugin) not in retained_ids
+    )
     (retire or _retire_plugins)(displaced)
     return plugins
 
@@ -133,7 +137,9 @@ def _ensure_plugins() -> None:
 
 
 def bind_plugins(
-    plugins: Iterable[Plugin], *, retire: Callable[[Iterable[Plugin]], None] | None = None
+    plugins: Iterable[Plugin],
+    *,
+    retire: Callable[[Iterable[Plugin]], None] | None = None,
 ) -> None:
     """Borrow host-owned instances; their owner retains shutdown responsibility."""
     global _owned_plugins
@@ -143,7 +149,9 @@ def bind_plugins(
         _publish_plugins(incoming)
         _owned_plugins = ()
     retained_ids = {id(plugin) for plugin in incoming}
-    (retire or _retire_plugins)(plugin for plugin in previous_owned if id(plugin) not in retained_ids)
+    (retire or _retire_plugins)(
+        plugin for plugin in previous_owned if id(plugin) not in retained_ids
+    )
 
 
 def reset_plugins() -> None:
@@ -209,7 +217,7 @@ def reread_filetype_plugins() -> None:
     _on_postprocess = {}
 
     for plugin in initialized_plugins():
-        if isinstance(plugin, FileTypePlugin):
+        if isinstance(plugin, _SDKFileTypePlugin):
             for ft in plugin.file_types:
                 if plugin.on_import:
                     if ft not in _on_import.keys():  # used to use "has_ket"
@@ -359,7 +367,7 @@ def input_profiles() -> Iterator[InputProfile]:
     """
 
     for plugin in initialized_plugins():
-        if isinstance(plugin, InputProfile):
+        if isinstance(plugin, _SDKInputProfile):
             yield plugin
 
 
@@ -376,7 +384,7 @@ def output_profiles() -> Iterator[OutputProfile]:
     :return: An iterator yielding the normalized values described above.
     """
     for plugin in initialized_plugins():
-        if isinstance(plugin, OutputProfile):
+        if isinstance(plugin, _SDKOutputProfile):
             yield plugin
 
 
@@ -409,12 +417,12 @@ def reread_metadata_plugins() -> None:
     _metadata_readers = {}
     _metadata_writers = {}
     for plugin in initialized_plugins():
-        if isinstance(plugin, MetadataReaderPlugin):
+        if isinstance(plugin, _SDKMetadataReaderPlugin):
             for ft in plugin.file_types:
                 if ft not in _metadata_readers.keys():
                     _metadata_readers[ft] = []
                 _metadata_readers[ft].append(plugin)
-        elif isinstance(plugin, MetadataWriterPlugin):
+        elif isinstance(plugin, _SDKMetadataWriterPlugin):
             for ft in plugin.file_types:
                 if ft not in _metadata_writers.keys():
                     _metadata_writers[ft] = []
@@ -641,7 +649,11 @@ def set_file_type_metadata(
                     force_identifiers=force_identifiers.force_identifiers,
                 ):
                     try:
-                        plugin.set_metadata(stream, _record_for_writer(plugin, mi), ftype.lower().strip())
+                        plugin.set_metadata(
+                            stream,
+                            _record_for_writer(plugin, mi),
+                            ftype.lower().strip(),
+                        )
                         break
                     except Exception:
                         if report_error is None:
@@ -696,7 +708,7 @@ def input_format_plugins() -> Iterator[InputFormatPlugin]:
     :return: An iterator yielding the normalized values described above.
     """
     for plugin in initialized_plugins():
-        if isinstance(plugin, InputFormatPlugin):
+        if isinstance(plugin, _SDKInputFormatPlugin):
             yield plugin
 
 
@@ -776,7 +788,7 @@ def output_format_plugins() -> Iterator[OutputFormatPlugin]:
     :return: An iterator yielding the normalized values described above.
     """
     for plugin in initialized_plugins():
-        if isinstance(plugin, OutputFormatPlugin):
+        if isinstance(plugin, _SDKOutputFormatPlugin):
             yield plugin
 
 
@@ -821,7 +833,9 @@ def available_output_formats() -> set[str]:
     return formats
 
 
-def run_import_plugins(path_or_stream: str | os.PathLike[str] | BinaryIO, fmt: str) -> str:
+def run_import_plugins(
+    path_or_stream: str | os.PathLike[str] | BinaryIO, fmt: str
+) -> str:
     """Run file-import hooks for a path or a binary stream.
 
     Streams are rewound and copied to a persistent temporary file with the
@@ -840,3 +854,20 @@ def run_import_plugins(path_or_stream: str | os.PathLike[str] | BinaryIO, fmt: s
     else:
         path = path_or_stream
     return run_plugins_on_import(path)
+
+
+from LiuXin_alpha_plugins.conversion import (
+    InputFormatPluginBase as _SDKInputFormatPlugin,
+)
+from LiuXin_alpha_plugins.conversion import (
+    OutputFormatPluginBase as _SDKOutputFormatPlugin,
+)
+from LiuXin_alpha_plugins.file_hooks import FileTypePluginBase as _SDKFileTypePlugin
+from LiuXin_alpha_plugins.file_hooks import (
+    MetadataReaderPluginBase as _SDKMetadataReaderPlugin,
+)
+from LiuXin_alpha_plugins.file_hooks import (
+    MetadataWriterPluginBase as _SDKMetadataWriterPlugin,
+)
+from LiuXin_alpha_plugins.profiles import InputProfileBase as _SDKInputProfile
+from LiuXin_alpha_plugins.profiles import OutputProfileBase as _SDKOutputProfile

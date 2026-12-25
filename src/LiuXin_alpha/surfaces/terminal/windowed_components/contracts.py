@@ -13,7 +13,9 @@ from abc import ABC, abstractmethod
 from collections import deque
 from pathlib import Path
 
-from .models import CursesWindow, WindowedBrowser, WindowedUiConfig
+from prompt_toolkit.buffer import Buffer
+
+from .models import CursesWindow, WindowedBrowser, WindowedUiConfig, WorkspaceSession
 
 
 class WindowedState(ABC):
@@ -32,6 +34,7 @@ class WindowedState(ABC):
     """
 
     core: object
+    _workspace: WorkspaceSession | None
     config: WindowedUiConfig
     history_file: Path | None
     browser: WindowedBrowser | None
@@ -43,7 +46,7 @@ class WindowedState(ABC):
     _status_last_render: float
     _lines: deque[str]
     _current_prompt: str
-    _current_input: str
+    _editor: Buffer
     _history: list[str]
     _history_cursor: int | None
     _telemetry_tables: tuple[str, ...] | None
@@ -65,6 +68,40 @@ class WindowedState(ABC):
     _completion_token_start: int
     _completion_token_end: int
     _completion_index: int | None
+
+    @property
+    @abstractmethod
+    def _current_input(self) -> str:
+        """
+        Expose the editable console text; assignment moves the cursor to its end.
+
+        See :meth:`LiuXin_alpha.surfaces.terminal.windowed_components.input.InputMixin._current_input`
+        for the maintained owner's state transitions and error boundaries.
+
+        :return: Text held by the shared editor.
+        """
+        ...
+
+    @_current_input.setter
+    @abstractmethod
+    def _current_input(self, text: str) -> None: ...
+
+    @property
+    @abstractmethod
+    def _input_cursor(self) -> int:
+        """
+        Expose the cursor offset in the console text; assignment clamps it to the text.
+
+        See :meth:`LiuXin_alpha.surfaces.terminal.windowed_components.input.InputMixin._input_cursor`
+        for the maintained owner's state transitions and error boundaries.
+
+        :return: Zero-based character offset held by the shared editor.
+        """
+        ...
+
+    @_input_cursor.setter
+    @abstractmethod
+    def _input_cursor(self, position: int) -> None: ...
 
     @property
     @abstractmethod
@@ -386,7 +423,7 @@ class WindowedState(ABC):
     @abstractmethod
     def _complete_current_input(self, *, direction: int = 1) -> bool:
         """
-        Expand or select completion at the input end, or cycle an active selection.
+        Complete at the cursor and show a menu before cycling ambiguous matches.
 
         See :meth:`LiuXin_alpha.surfaces.terminal.windowed_components.completion.CompletionMixin._complete_current_input`
         for the maintained owner's state transitions and error boundaries.

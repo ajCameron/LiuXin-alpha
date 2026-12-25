@@ -107,6 +107,26 @@ environment file, but it does not add a separately prompted password. Prefer
 commands below remain the reproducible route for automation and for creating
 server roles/databases.
 
+For an interactive first-time setup, use the PostgreSQL setup wizard to choose
+the database, owner/runtime roles, schema, and destination for two SQL files:
+
+```bash
+liuxin postgres wizard
+```
+
+The wizard validates names using the same rules as `setup-sql`, shows the files
+and objects it will describe, then writes `01-server.sql` and `02-database.sql`
+with mode `0600`. It does not connect to the server or apply changes. Review and
+run the server file against a maintenance database, set both role passwords
+separately, and run the database file against the new target database. The
+wizard prints the matching `psql` commands. Once PostgreSQL is ready, continue
+with `liuxin init --wizard` to create LiuXin tables and check readiness.
+
+The wizard also prints conditional Ubuntu/Debian server commands: install with
+`sudo apt update && sudo apt install postgresql` if PostgreSQL is missing, use
+`sudo systemctl start postgresql` if it is installed but stopped, and check it
+with `pg_isready`. It only suggests these commands; it does not run them.
+
 ## Create Roles, Database, And Schema
 
 Generate server-level setup SQL first. Run this as a PostgreSQL admin from a
@@ -255,9 +275,10 @@ For an installed package, use `python -m pip install
 target.
 
 `database "..." does not exist` means the server was reached but the selected
-database has not been provisioned. The CLI points to `liuxin postgres
-setup-sql --help`; generate and apply its server section as a PostgreSQL admin,
-then its database section against the new database.
+database has not been provisioned. Run `liuxin postgres wizard` to prepare
+reviewable server and database setup files, or use `liuxin postgres setup-sql
+--help` for the noninteractive SQL generator. Apply the server section as a
+PostgreSQL admin, then the database section against the new database.
 
 Connection-refused, missing local socket, and host-resolution failures include
 a reachability hint. For a local target, check installation/service state with

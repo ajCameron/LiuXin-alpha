@@ -175,7 +175,7 @@ def _ensure_src_on_path(repo_root: Path) -> None:
     """
     src = (repo_root / "src").resolve()
     src_text = str(src)
-    if src_text not in sys.path:
+    if (repo_root / ".git").exists() and src_text not in sys.path:
         sys.path.insert(0, src_text)
 
 

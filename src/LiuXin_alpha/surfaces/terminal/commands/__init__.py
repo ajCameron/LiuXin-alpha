@@ -24,6 +24,7 @@ from .core import (
     UseCommand,
 )
 from .db import DbUnlockCommand
+from .import_folder import ImportFolderCommand
 from .ingest import IngestDiskCommand
 from .ingest_metadata import IngestMetadataCommand
 from .jobs import (
@@ -34,6 +35,7 @@ from .jobs import (
     JobsTailCommand,
 )
 from .link import LinkCommand, LinksCommand, UnlinkCommand
+from .list_rows import ListCommand
 from .mutate import DeleteCommand, EditCommand, SetCommand
 from .new_creator import NewCreatorWizardCommand
 from .new_expression import NewExpressionWizardCommand
@@ -77,11 +79,11 @@ from .show import (
     ShowSubjectsCommand,
     ShowTagsCommand,
 )
+from .store_view import StoreFilesCommand, StoreListCommand, StoreShowCommand
 from .summary import SummaryCommand
 from .sync import SyncStoreCommand
 from .telemetry import TelemetryPanelCommand
 from .top import TopCommand
-from .store_view import StoreFilesCommand, StoreListCommand, StoreShowCommand
 
 DEFAULT_COMMAND_CLASSES = (
     ClearCommand,
@@ -109,6 +111,7 @@ DEFAULT_COMMAND_CLASSES = (
     JobsPanelCommand,
     TelemetryPanelCommand,
     TopCommand,
+    ListCommand,
     LinkCommand,
     UnlinkCommand,
     LinksCommand,
@@ -147,6 +150,7 @@ DEFAULT_COMMAND_CLASSES = (
     NewWorkWizardCommand,
     NewManifestationWizardCommand,
     IngestDiskCommand,
+    ImportFolderCommand,
     IngestMetadataCommand,
     SyncStoreCommand,
     StoreListCommand,
@@ -188,6 +192,7 @@ MUTATING_COMMAND_CLASSES = (
     NewWorkWizardCommand,
     NewManifestationWizardCommand,
     IngestDiskCommand,
+    ImportFolderCommand,
     IngestMetadataCommand,
     SyncStoreCommand,
 )
@@ -231,6 +236,7 @@ __all__ = [
     "RowCommand",
     "PageSizeCommand",
     "IngestDiskCommand",
+    "ImportFolderCommand",
     "IngestMetadataCommand",
     "SummaryCommand",
     "SearchCommand",

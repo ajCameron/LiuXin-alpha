@@ -1,0 +1,507 @@
+{
+  "date": "2026-12-24",
+  "branch": "core-concurrency-torture-20261224",
+  "base_commit": "ab1fbbecf9e8aa052c08c227e47a7dce0cc7d978",
+  "acceptance": "failing: cross-owner cache visibility and HTTP response capacity",
+  "production_code_changed": false,
+  "runs": [
+    {
+      "name": "first",
+      "artifact_directory": "/tmp/core-torture-first-20261224",
+      "report": {
+        "python": "3.14.11 (main, Dec 15 2026, 20:42:21) [Clang 23.1.3 ]",
+        "platform": "Linux-6.18.33.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "profile": "smoke",
+        "clients": 4,
+        "rounds": 2,
+        "cells": [
+          {
+            "name": "SQLite-schema_backed-local-shared-seed0",
+            "passed": true,
+            "timed_out": false,
+            "returncode": 0,
+            "seconds": 95.27573828000459,
+            "counts": {
+              "tests": 4,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0
+            },
+            "log": "SQLite-schema_backed-local-shared-seed0.log",
+            "junit": "SQLite-schema_backed-local-shared-seed0.xml",
+            "settings": {
+              "LIUXIN_TORTURE_CLIENTS": "4",
+              "LIUXIN_TORTURE_ROUNDS": "2",
+              "LIUXIN_TORTURE_BACKEND": "SQLite",
+              "LIUXIN_TORTURE_CACHE": "schema_backed",
+              "LIUXIN_TORTURE_TRANSPORT": "local",
+              "LIUXIN_TORTURE_TOPOLOGY": "shared",
+              "LIUXIN_TORTURE_SEED": "0"
+            }
+          },
+          {
+            "name": "SQLite-schema_backed-local-independent-seed0",
+            "passed": false,
+            "timed_out": false,
+            "returncode": 1,
+            "seconds": 96.51406389899785,
+            "counts": {
+              "tests": 4,
+              "failures": 3,
+              "errors": 0,
+              "skipped": 0
+            },
+            "log": "SQLite-schema_backed-local-independent-seed0.log",
+            "junit": "SQLite-schema_backed-local-independent-seed0.xml",
+            "settings": {
+              "LIUXIN_TORTURE_CLIENTS": "4",
+              "LIUXIN_TORTURE_ROUNDS": "2",
+              "LIUXIN_TORTURE_BACKEND": "SQLite",
+              "LIUXIN_TORTURE_CACHE": "schema_backed",
+              "LIUXIN_TORTURE_TRANSPORT": "local",
+              "LIUXIN_TORTURE_TOPOLOGY": "independent",
+              "LIUXIN_TORTURE_SEED": "0"
+            }
+          },
+          {
+            "name": "SQLite-schema_backed-http-shared-seed0",
+            "passed": true,
+            "timed_out": false,
+            "returncode": 0,
+            "seconds": 57.28530575000332,
+            "counts": {
+              "tests": 4,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0
+            },
+            "log": "SQLite-schema_backed-http-shared-seed0.log",
+            "junit": "SQLite-schema_backed-http-shared-seed0.xml",
+            "settings": {
+              "LIUXIN_TORTURE_CLIENTS": "4",
+              "LIUXIN_TORTURE_ROUNDS": "2",
+              "LIUXIN_TORTURE_BACKEND": "SQLite",
+              "LIUXIN_TORTURE_CACHE": "schema_backed",
+              "LIUXIN_TORTURE_TRANSPORT": "http",
+              "LIUXIN_TORTURE_TOPOLOGY": "shared",
+              "LIUXIN_TORTURE_SEED": "0"
+            }
+          },
+          {
+            "name": "SQLite-schema_backed-http-independent-seed0",
+            "passed": false,
+            "timed_out": false,
+            "returncode": 1,
+            "seconds": 134.51318982099474,
+            "counts": {
+              "tests": 4,
+              "failures": 2,
+              "errors": 0,
+              "skipped": 0
+            },
+            "log": "SQLite-schema_backed-http-independent-seed0.log",
+            "junit": "SQLite-schema_backed-http-independent-seed0.xml",
+            "settings": {
+              "LIUXIN_TORTURE_CLIENTS": "4",
+              "LIUXIN_TORTURE_ROUNDS": "2",
+              "LIUXIN_TORTURE_BACKEND": "SQLite",
+              "LIUXIN_TORTURE_CACHE": "schema_backed",
+              "LIUXIN_TORTURE_TRANSPORT": "http",
+              "LIUXIN_TORTURE_TOPOLOGY": "independent",
+              "LIUXIN_TORTURE_SEED": "0"
+            }
+          },
+          {
+            "name": "lifecycle-and-jobs",
+            "passed": false,
+            "timed_out": false,
+            "returncode": 1,
+            "seconds": 236.48927611000545,
+            "counts": {
+              "tests": 66,
+              "failures": 1,
+              "errors": 0,
+              "skipped": 0
+            },
+            "log": "lifecycle-and-jobs.log",
+            "junit": "lifecycle-and-jobs.xml",
+            "settings": {
+              "LIUXIN_TORTURE_CLIENTS": "4",
+              "LIUXIN_TORTURE_ROUNDS": "2"
+            }
+          }
+        ]
+      },
+      "failures": [
+        {
+          "case": "test_new_core_process_reports_interrupted_audit_without_replaying_it",
+          "type": null,
+          "message": "subprocess.TimeoutExpired: Command '['/tmp/liuxin-rust-20261223/venv/bin/python', '-c', '\\nimport json, sys\\nfrom types import SimpleNamespace\\nfrom LiuXin_alpha.core.durable_jobs import DurableJobService\\nfrom LiuXin_alpha.core.runtime import CoreRuntime\\ndef refuse_open():\\n    raise AssertionError(\"Inspection must not replay an audit\")\\nservice = DurableJobService(path=sys.argv[1], library_uuid=\"library-1\", open_library=refuse_open)\\ndb = SimpleNamespace(type=\"SQLite\", metadata={})\\nruntime = CoreRuntime(library=SimpleNamespace(database=db, storage=None), durable_jobs=service, preferences={})\\ntry:\\n    assert runtime.services._catalog is None\\n    print(json.dumps(runtime.query(\"jobs.get\", {\"job_id\": sys.argv[2]})))\\n    assert runtime.services._catalog is None\\nfinally:\\n    runtime.shutdown()\\n', '/tmp/pytest-of-blackjane/pytest-8/test_new_core_process_reports_0/jobs.sqlite', 'durable:f00a7c7b10e94d6fbc1921abf6991014:1']' timed out after 15 seconds",
+          "detail_excerpt": "audit_runtime = (<LiuXin_alpha.core.runtime.CoreRuntime object at 0x74810bc50a50>, <LiuXin_alpha.core.durable_jobs.DurableJobService o...t 0x74810c6b1e00>, ['opened', 'closed'], <LiuXin_alpha.utils.jobs.manager.InMemoryJobManager object at 0x74810c6b23f0>)\n\n    def test_new_core_process_reports_interrupted_audit_without_replaying_it(audit_runtime):\n        runtime, durable, storage, _lifetime, _utility = audit_runtime\n        job_id = runtime.command(\"storage.audit.start\", {\"request_key\": \"interrupted\"})[\n            \"job_id\"\n        ]\n        assert storage.entered.wait(4)\n        # Simulate a dead owner's last persisted lease while its test thread stays gated.\n        run_id = durable.get(job_id).durable[\"run_id\"]\n        with closing(durable.repository.connect()) as connection, connection:\n            connection.execute(\n                \"UPDATE job_runs SET lease_expires_timestamp_ep_k=1 WHERE job_run_id=?\",\n                (run_id,),\n            )\n>       result = subprocess.run(\n            [\n                sys.executable,\n                \"-c\",\n                \"\"\"\n    import json, sys\n    from types import SimpleNamespace\n    from LiuXin_alpha.core.durable_jobs import DurableJobService\n    from LiuXin_alpha.core.runtime import CoreRuntime\n    def refuse_open():\n        raise AssertionError(\"Inspection must not replay an audit\")\n    service = DurableJobService(path=sys.argv[1], library_uuid=\"library-1\", open_library=refuse_open)\n    db = SimpleNamespace(type=\"SQLite\", metadata={})\n    runtime = CoreRuntime(library=SimpleNamespace(database=db, storage=None), durable_jobs=service, preferences={})\n    try:\n        assert runtime.services._catalog is None\n        print(json.dumps(runtime.query(\"jobs.get\", {\"job_id\": sys.argv[2]})))\n        assert runtime.services._catalog is None\n    finally:\n        runtime.shutdown()\n    \"\"\",\n                str(durable.path),\n                job_id,\n            ],\n            check=True,\n            capture_output=True,\n            text=True,\n            timeout=15,\n        )\n\n/mnt/c/dev/LiuXin-alpha/tests/core/test_durable_storage_audit.py:183: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n/opt/liuxin/runtime/lib/python3.14/subprocess.py:557: in run\n    stdout, stderr = process.communicate(input, timeout=timeout)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n/opt/liuxin/runtime/lib/python3.14/subprocess.py:1221: in communicate\n    stdout, stderr = self._communicate(input, endtime, timeout)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n/opt/liuxin/runtime/lib/python3.14/subprocess.py:2154: in _communicate\n    self._check_timeout(endtime, orig_timeout, stdout, stderr)\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <Popen: returncode: -9 args: ['/tmp/liuxin-rust-20261223/venv/bin/python', '...>\nendtime = 121598.499577944, orig_timeout = 15, stdout_seq = [], stderr_seq = []\nskip_check_and_raise = False\n\n    def _check_timeout(self, endtime, orig_timeout, stdout_seq, stderr_seq,\n                       skip_check_and_raise=False):\n        \"\"\"Convenience for checking if a timeout has expired.\"\"\"\n        if endtime is None:\n            return\n        if skip_check_and_raise or _time() > endtime:\n>           raise TimeoutExpired(\n                    self.args, orig_timeout,\n                    output=b''.join(stdout_seq) if stdout_seq else None,\n                    stderr=b''.join(stderr_seq) if stderr_seq else None)\nE           subprocess.TimeoutExpired: Command '['/tmp/liuxin-rust-20261223/venv/bin/python', '-c', '\\nimport json, sys\\nfrom types import SimpleNamespace\\nfrom LiuXin_alpha.core.durable_jobs import DurableJobService\\nfrom LiuXin_alpha.core.runtime import CoreRuntime\\ndef refuse_open():\\n    raise AssertionError(\"Inspection must not replay an audit\")\\nservice = DurableJobService(path=sys.argv[1], library_uuid=\"library-1\", open_library=refuse_open)\\ndb = SimpleNamespace(type=\"SQLite\", metadata={})\\nruntime = CoreRuntime(library=SimpleNamespace(database=db, storage=None), durable_jobs=service, preferences={})\\ntry:\\n    assert runtime.services._catalog is None\\n    print(json.dumps(runtime.query(\"jobs.get\", {\"job_id\": sys.argv[2]})))\\n    assert runtime.services._catalog is None\\nfinally:\\n    runtime.shutdown()\\n', '/tmp/pytest-of-blackjane/pytest-8/test_new_core_process_reports_0/jobs.sqlite', 'durable:f00a7c7b10e94d6fbc1921abf6991014:1']' timed out after 15 seconds\n\n/opt/liuxin/runtime/lib/python3.14/subprocess.py:1268: TimeoutExpired"
+        },
+        {
+          "case": "test_hot_record_batches_have_one_winner_and_no_partial_effects",
+          "type": null,
+          "message": "AssertionError: assert set() == {'Round0Actor2'}\n  \n  Extra items in the right set:\n  'Round0Actor2'\n  Use -v to get more diff",
+          "detail_excerpt": "clients = ([<LiuXin_alpha.core.proxies.remote.RemoteCoreClient object at 0x74aae8e286e0>, <LiuXin_alpha.core.proxies.remote.Remo....core.runtime.CoreRuntime object at 0x74aae9f8c050>, <LiuXin_alpha.core.runtime.CoreRuntime object at 0x74aae9422710>])\n\n    def test_hot_record_batches_have_one_winner_and_no_partial_effects(clients):\n        actors, _ = clients\n        work = result(actors[0], \"metadata.create\", data={\"title\": \"Initial\"})\n        winners = set()\n        for round_number in range(ROUNDS):\n            snapshots = race(\n                [\n                    lambda client=client: client.query(\n                        \"metadata.read_for_edit\", {\"entity_id\": work}\n                    )\n                    for client in actors\n                ],\n                salt=round_number * 3,\n            )\n            assert all(s[\"revision\"] == snapshots[0][\"revision\"] for s in snapshots)\n    \n            def attempt(index, round_number=round_number, snapshots=snapshots):\n                title = f\"Round{round_number}Actor{index}\"\n                try:\n                    result(\n                        actors[index],\n                        \"metadata.batch\",\n                        expected=[snapshots[index][\"revision\"]],\n                        operations=[\n                            step(\n                                \"work\",\n                                \"metadata.update\",\n                                entity_id=work,\n                                data={\"title\": title},\n                            ),\n                            step(\n                                \"tag\",\n                                \"metadata.shared.create\",\n                                kind=\"tags\",\n                                data={\"name\": title},\n                            ),\n                        ],\n                    )\n                    return title\n                except ERRORS as error:\n                    assert error.code == \"metadata_conflict\", (\n                        index,\n                        error.code,\n                        error.details,\n                    )\n                    return None\n    \n            outcomes = race(\n                [lambda i=i: attempt(i) for i in range(CLIENTS)], salt=round_number * 3 + 1\n            )\n            committed = [title for title in outcomes if title is not None]\n            assert len(committed) == 1, outcomes\n            winners.add(committed[0])\n            for client in actors:\n                assert (\n                    client.query(\"metadata.read_for_edit\", {\"entity_id\": work})[\"fields\"][\n                        \"title\"\n                    ]\n                    == committed[0]\n                )\n                tags = client.query(\n                    \"metadata.shared.list\", {\"kind\": \"tags\", \"limit\": ROUNDS + 1}\n                )[\"records\"]\n>               assert {tag[\"fields\"][\"name\"] for tag in tags} == winners\nE               AssertionError: assert set() == {'Round0Actor2'}\nE                 \nE                 Extra items in the right set:\nE                 'Round0Actor2'\nE                 Use -v to get more diff\n\n/mnt/c/dev/LiuXin-alpha/tests/core/test_concurrency_torture.py:190: AssertionError"
+        },
+        {
+          "case": "test_simultaneous_retries_and_conflicting_command_ids_execute_once",
+          "type": null,
+          "message": "assert 0 == (0 + 1)",
+          "detail_excerpt": "clients = ([<LiuXin_alpha.core.proxies.remote.RemoteCoreClient object at 0x74aae8e54fc0>, <LiuXin_alpha.core.proxies.remote.Remo....core.runtime.CoreRuntime object at 0x74aae9f1b750>, <LiuXin_alpha.core.runtime.CoreRuntime object at 0x74aae8fc7610>])\n\n    def test_simultaneous_retries_and_conflicting_command_ids_execute_once(clients):\n        actors, runtimes = clients\n        for round_number in range(ROUNDS):\n            command = CoreCommand(\n                \"metadata.create\", {\"data\": {\"title\": f\"Once{round_number}\"}}\n            )\n            outcomes = race(\n                [\n                    lambda client=client, command=command: (\n                        client.execute_command(command).result\n                    )\n                    for client in actors\n                ],\n                salt=round_number,\n            )\n            assert len({value[\"result\"] for value in outcomes}) == 1\n            assert all(value[\"persistence\"] == \"committed\" for value in outcomes)\n            collision = replace(command, payload={\"data\": {\"title\": \"Forbidden duplicate\"}})\n    \n            def collide(client, collision=collision):\n                with pytest.raises(ERRORS) as failure:\n                    client.execute_command(collision)\n                assert failure.value.code == \"command_conflict\"\n    \n            race(\n                [lambda client=client: collide(client) for client in actors],\n                salt=round_number + ROUNDS,\n            )\n            for client in actors:\n>               assert (\n                    client.query(\"metadata.search\", {})[\"total_count\"] == round_number + 1\n                )\nE               assert 0 == (0 + 1)\n\n/mnt/c/dev/LiuXin-alpha/tests/core/test_concurrency_torture.py:228: AssertionError"
+        },
+        {
+          "case": "test_hot_record_batches_have_one_winner_and_no_partial_effects",
+          "type": null,
+          "message": "AssertionError: assert set() == {'Round0Actor1'}\n  \n  Extra items in the right set:\n  'Round0Actor1'\n  Use -v to get more diff",
+          "detail_excerpt": "clients = ([<LiuXin_alpha.core.proxies.local.LocalCoreClient object at 0x7e84eda23770>, <LiuXin_alpha.core.proxies.local.LocalCo....core.runtime.CoreRuntime object at 0x7e84ee49c050>, <LiuXin_alpha.core.runtime.CoreRuntime object at 0x7e84ed91e710>])\n\n    def test_hot_record_batches_have_one_winner_and_no_partial_effects(clients):\n        actors, _ = clients\n        work = result(actors[0], \"metadata.create\", data={\"title\": \"Initial\"})\n        winners = set()\n        for round_number in range(ROUNDS):\n            snapshots = race(\n                [\n                    lambda client=client: client.query(\n                        \"metadata.read_for_edit\", {\"entity_id\": work}\n                    )\n                    for client in actors\n                ],\n                salt=round_number * 3,\n            )\n            assert all(s[\"revision\"] == snapshots[0][\"revision\"] for s in snapshots)\n    \n            def attempt(index, round_number=round_number, snapshots=snapshots):\n                title = f\"Round{round_number}Actor{index}\"\n                try:\n                    result(\n                        actors[index],\n                        \"metadata.batch\",\n                        expected=[snapshots[index][\"revision\"]],\n                        operations=[\n                            step(\n                                \"work\",\n                                \"metadata.update\",\n                                entity_id=work,\n                                data={\"title\": title},\n                            ),\n                            step(\n                                \"tag\",\n                                \"metadata.shared.create\",\n                                kind=\"tags\",\n                                data={\"name\": title},\n                            ),\n                        ],\n                    )\n                    return title\n                except ERRORS as error:\n                    assert error.code == \"metadata_conflict\", (\n                        index,\n                        error.code,\n                        error.details,\n                    )\n                    return None\n    \n            outcomes = race(\n                [lambda i=i: attempt(i) for i in range(CLIENTS)], salt=round_number * 3 + 1\n            )\n            committed = [title for title in outcomes if title is not None]\n            assert len(committed) == 1, outcomes\n            winners.add(committed[0])\n            for client in actors:\n                assert (\n                    client.query(\"metadata.read_for_edit\", {\"entity_id\": work})[\"fields\"][\n                        \"title\"\n                    ]\n                    == committed[0]\n                )\n                tags = client.query(\n                    \"metadata.shared.list\", {\"kind\": \"tags\", \"limit\": ROUNDS + 1}\n                )[\"records\"]\n>               assert {tag[\"fields\"][\"name\"] for tag in tags} == winners\nE               AssertionError: assert set() == {'Round0Actor1'}\nE                 \nE                 Extra items in the right set:\nE                 'Round0Actor1'\nE                 Use -v to get more diff\n\n/mnt/c/dev/LiuXin-alpha/tests/core/test_concurrency_torture.py:190: AssertionError"
+        },
+        {
+          "case": "test_simultaneous_retries_and_conflicting_command_ids_execute_once",
+          "type": null,
+          "message": "assert 0 == (0 + 1)",
+          "detail_excerpt": "clients = ([<LiuXin_alpha.core.proxies.local.LocalCoreClient object at 0x7e84ec1fc2b0>, <LiuXin_alpha.core.proxies.local.LocalCo....core.runtime.CoreRuntime object at 0x7e84ee417750>, <LiuXin_alpha.core.runtime.CoreRuntime object at 0x7e84ee384690>])\n\n    def test_simultaneous_retries_and_conflicting_command_ids_execute_once(clients):\n        actors, runtimes = clients\n        for round_number in range(ROUNDS):\n            command = CoreCommand(\n                \"metadata.create\", {\"data\": {\"title\": f\"Once{round_number}\"}}\n            )\n            outcomes = race(\n                [\n                    lambda client=client, command=command: (\n                        client.execute_command(command).result\n                    )\n                    for client in actors\n                ],\n                salt=round_number,\n            )\n            assert len({value[\"result\"] for value in outcomes}) == 1\n            assert all(value[\"persistence\"] == \"committed\" for value in outcomes)\n            collision = replace(command, payload={\"data\": {\"title\": \"Forbidden duplicate\"}})\n    \n            def collide(client, collision=collision):\n                with pytest.raises(ERRORS) as failure:\n                    client.execute_command(collision)\n                assert failure.value.code == \"command_conflict\"\n    \n            race(\n                [lambda client=client: collide(client) for client in actors],\n                salt=round_number + ROUNDS,\n            )\n            for client in actors:\n>               assert (\n                    client.query(\"metadata.search\", {})[\"total_count\"] == round_number + 1\n                )\nE               assert 0 == (0 + 1)\n\n/mnt/c/dev/LiuXin-alpha/tests/core/test_concurrency_torture.py:228: AssertionError"
+        },
+        {
+          "case": "test_rollback_storm_does_not_erase_other_clients_commits",
+          "type": null,
+          "message": "AssertionError: assert 3 == 4\n +  where 4 = len({'Keep0Actor0', 'Keep0Actor2', 'Keep1Actor0', 'Keep1Actor2'})",
+          "detail_excerpt": "clients = ([<LiuXin_alpha.core.proxies.local.LocalCoreClient object at 0x7e84ee4af250>, <LiuXin_alpha.core.proxies.local.LocalCo....core.runtime.CoreRuntime object at 0x7e8506263110>, <LiuXin_alpha.core.runtime.CoreRuntime object at 0x7e84ed91e210>])\n\n    def test_rollback_storm_does_not_erase_other_clients_commits(clients):\n        actors, _ = clients\n        expected = set()\n        for round_number in range(ROUNDS):\n    \n            def write(index, round_number=round_number):\n                title = f\"Keep{round_number}Actor{index}\"\n                if index % 2 == 0:\n                    result(actors[index], \"metadata.create\", data={\"title\": title})\n                    return title\n                command = CoreCommand(\n                    \"metadata.batch\",\n                    {\n                        \"operations\": [\n                            step(\n                                \"first\", \"metadata.create\", data={\"title\": \"Must roll back\"}\n                            ),\n                            step(\n                                \"fail\",\n                                \"metadata.update\",\n                                entity_id=999999999,\n                                data={\"title\": \"Absent\"},\n                            ),\n                        ]\n                    },\n                )\n                for _ in range(2):\n                    with pytest.raises(ERRORS):\n                        actors[index].execute_command(command)\n                outcome = actors[index].query(\n                    \"commands.outcome\", {\"command_id\": command.command_id}\n                )\n                assert outcome[\"state\"] == \"failed\" and outcome[\"effects\"] == \"none\"\n                return None\n    \n            expected.update(\n                value\n                for value in race(\n                    [lambda i=i: write(i) for i in range(CLIENTS)], salt=round_number\n                )\n                if value\n            )\n            for client in actors:\n>               assert client.query(\"metadata.search\", {})[\"total_count\"] == len(expected)\nE               AssertionError: assert 3 == 4\nE                +  where 4 = len({'Keep0Actor0', 'Keep0Actor2', 'Keep1Actor0', 'Keep1Actor2'})\n\n/mnt/c/dev/LiuXin-alpha/tests/core/test_concurrency_torture.py:287: AssertionError"
+        }
+      ],
+      "source_manifest_sha256": "acbfbbf036d210046bf7c5de3ffc7ee367396e1025a89dad124bce52a338dcc7"
+    },
+    {
+      "name": "independent-uncached",
+      "artifact_directory": "/tmp/core-torture-independent-uncached-20261224",
+      "report": {
+        "python": "3.14.11 (main, Dec 15 2026, 20:42:21) [Clang 23.1.3 ]",
+        "platform": "Linux-6.18.33.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "profile": "smoke",
+        "scope": "contention",
+        "clients": 6,
+        "rounds": 3,
+        "cells": [
+          {
+            "name": "SQLite-none-local-independent-seed17",
+            "passed": true,
+            "timed_out": false,
+            "returncode": 0,
+            "seconds": 87.59336655699008,
+            "counts": {
+              "tests": 5,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0
+            },
+            "log": "SQLite-none-local-independent-seed17.log",
+            "junit": "SQLite-none-local-independent-seed17.xml",
+            "settings": {
+              "LIUXIN_TORTURE_CLIENTS": "6",
+              "LIUXIN_TORTURE_ROUNDS": "3",
+              "LIUXIN_TORTURE_BACKEND": "SQLite",
+              "LIUXIN_TORTURE_CACHE": "none",
+              "LIUXIN_TORTURE_TRANSPORT": "local",
+              "LIUXIN_TORTURE_TOPOLOGY": "independent",
+              "LIUXIN_TORTURE_SEED": "17"
+            }
+          },
+          {
+            "name": "SQLite_apsw-none-local-independent-seed17",
+            "passed": true,
+            "timed_out": false,
+            "returncode": 0,
+            "seconds": 112.20854373399925,
+            "counts": {
+              "tests": 5,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0
+            },
+            "log": "SQLite_apsw-none-local-independent-seed17.log",
+            "junit": "SQLite_apsw-none-local-independent-seed17.xml",
+            "settings": {
+              "LIUXIN_TORTURE_CLIENTS": "6",
+              "LIUXIN_TORTURE_ROUNDS": "3",
+              "LIUXIN_TORTURE_BACKEND": "SQLite_apsw",
+              "LIUXIN_TORTURE_CACHE": "none",
+              "LIUXIN_TORTURE_TRANSPORT": "local",
+              "LIUXIN_TORTURE_TOPOLOGY": "independent",
+              "LIUXIN_TORTURE_SEED": "17"
+            }
+          }
+        ]
+      },
+      "failures": [],
+      "source_manifest_sha256": "fb997c0142bd7221ff568a91b3216ec87f749f3081e8bdec90b21770e85b715c"
+    },
+    {
+      "name": "independent-cache",
+      "artifact_directory": "/tmp/core-torture-independent-cache-20261224",
+      "report": {
+        "python": "3.14.11 (main, Dec 15 2026, 20:42:21) [Clang 23.1.3 ]",
+        "platform": "Linux-6.18.33.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "profile": "smoke",
+        "scope": "contention",
+        "clients": 4,
+        "rounds": 3,
+        "cells": [
+          {
+            "name": "SQLite-schema_backed-http-independent-seed17",
+            "passed": false,
+            "timed_out": false,
+            "returncode": 1,
+            "seconds": 268.1541999059991,
+            "counts": {
+              "tests": 5,
+              "failures": 3,
+              "errors": 0,
+              "skipped": 0
+            },
+            "log": "SQLite-schema_backed-http-independent-seed17.log",
+            "junit": "SQLite-schema_backed-http-independent-seed17.xml",
+            "settings": {
+              "LIUXIN_TORTURE_CLIENTS": "4",
+              "LIUXIN_TORTURE_ROUNDS": "3",
+              "LIUXIN_TORTURE_BACKEND": "SQLite",
+              "LIUXIN_TORTURE_CACHE": "schema_backed",
+              "LIUXIN_TORTURE_TRANSPORT": "http",
+              "LIUXIN_TORTURE_TOPOLOGY": "independent",
+              "LIUXIN_TORTURE_SEED": "17"
+            }
+          }
+        ]
+      },
+      "failures": [
+        {
+          "case": "test_hot_record_batches_have_one_winner_and_no_partial_effects",
+          "type": null,
+          "message": "AssertionError: assert set() == {'Round0Actor0'}\n  \n  Extra items in the right set:\n  'Round0Actor0'\n  Use -v to get more diff",
+          "detail_excerpt": "clients = ([<LiuXin_alpha.core.proxies.remote.RemoteCoreClient object at 0x793596b58830>, <LiuXin_alpha.core.proxies.remote.Remo....core.runtime.CoreRuntime object at 0x793597cac1a0>, <LiuXin_alpha.core.runtime.CoreRuntime object at 0x79359714a5d0>])\n\n    def test_hot_record_batches_have_one_winner_and_no_partial_effects(clients):\n        actors, _ = clients\n        work = result(actors[0], \"metadata.create\", data={\"title\": \"Initial\"})\n        winners = set()\n        for round_number in range(ROUNDS):\n            snapshots = race(\n                [\n                    lambda client=client: client.query(\n                        \"metadata.read_for_edit\", {\"entity_id\": work}\n                    )\n                    for client in actors\n                ],\n                salt=round_number * 3,\n            )\n            assert all(s[\"revision\"] == snapshots[0][\"revision\"] for s in snapshots)\n    \n            def attempt(index, round_number=round_number, snapshots=snapshots):\n                title = f\"Round{round_number}Actor{index}\"\n                try:\n                    result(\n                        actors[index],\n                        \"metadata.batch\",\n                        expected=[snapshots[index][\"revision\"]],\n                        operations=[\n                            step(\n                                \"work\",\n                                \"metadata.update\",\n                                entity_id=work,\n                                data={\"title\": title},\n                            ),\n                            step(\n                                \"tag\",\n                                \"metadata.shared.create\",\n                                kind=\"tags\",\n                                data={\"name\": title},\n                            ),\n                        ],\n                    )\n                    return title\n                except ERRORS as error:\n                    assert error.code == \"metadata_conflict\", (\n                        index,\n                        error.code,\n                        error.details,\n                    )\n                    return None\n    \n            outcomes = race(\n                [lambda i=i: attempt(i) for i in range(CLIENTS)], salt=round_number * 3 + 1\n            )\n            committed = [title for title in outcomes if title is not None]\n            assert len(committed) == 1, outcomes\n            winners.add(committed[0])\n            for client in actors:\n                assert (\n                    client.query(\"metadata.read_for_edit\", {\"entity_id\": work})[\"fields\"][\n                        \"title\"\n                    ]\n                    == committed[0]\n                )\n                tags = client.query(\n                    \"metadata.shared.list\", {\"kind\": \"tags\", \"limit\": ROUNDS + 1}\n                )[\"records\"]\n>               assert {tag[\"fields\"][\"name\"] for tag in tags} == winners\nE               AssertionError: assert set() == {'Round0Actor0'}\nE                 \nE                 Extra items in the right set:\nE                 'Round0Actor0'\nE                 Use -v to get more diff\n\n/mnt/c/dev/LiuXin-alpha/tests/core/test_concurrency_torture.py:190: AssertionError"
+        },
+        {
+          "case": "test_simultaneous_retries_and_conflicting_command_ids_execute_once",
+          "type": null,
+          "message": "AssertionError: [None, None, RemoteProxyError(\"HTTP 400 for POST http://127.0.0.1:41417/rpc/command: Command handler failed for 'metadata.create': database is locked\"), None]\nassert not ['RemoteProxyError(\"HTTP 400 for POST http://127.0.0.1:41417/rpc/command: Command handler failed for \\'metadata.create\\': database is locked\")']",
+          "detail_excerpt": "clients = ([<LiuXin_alpha.core.proxies.remote.RemoteCoreClient object at 0x793596b890f0>, <LiuXin_alpha.core.proxies.remote.Remo....core.runtime.CoreRuntime object at 0x793597c7b610>, <LiuXin_alpha.core.runtime.CoreRuntime object at 0x793596b802d0>])\n\n    def test_simultaneous_retries_and_conflicting_command_ids_execute_once(clients):\n        actors, runtimes = clients\n        for round_number in range(ROUNDS):\n            command = CoreCommand(\n                \"metadata.create\", {\"data\": {\"title\": f\"Once{round_number}\"}}\n            )\n>           outcomes = race(\n                [\n                    lambda client=client, command=command: (\n                        client.execute_command(command).result\n                    )\n                    for client in actors\n                ],\n                salt=round_number,\n            )\n\n/mnt/c/dev/LiuXin-alpha/tests/core/test_concurrency_torture.py:205: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nactions = [<function test_simultaneous_retries_and_conflicting_command_ids_execute_once.<locals>.<lambda> at 0x79359425d6f0>, <f...50>, <function test_simultaneous_retries_and_conflicting_command_ids_execute_once.<locals>.<lambda> at 0x79359425d900>]\n\n    def race(actions, *, salt=0):\n        \"\"\"Release all actors together and surface every exception within a deadline.\"\"\"\n        barrier = threading.Barrier(len(actions))\n        outcomes = [None] * len(actions)\n        errors = [None] * len(actions)\n    \n        def run(index, action):\n            try:\n                barrier.wait(timeout=20)\n                time.sleep(random.Random(SEED * 10000 + salt * 100 + index).random() / 1000)\n                outcomes[index] = action()\n            except BaseException as error:\n                errors[index] = error\n                barrier.abort()\n    \n        threads = [\n            threading.Thread(\n                target=run, args=(i, action), name=f\"torture-{salt}-{i}\", daemon=True\n            )\n            for i, action in enumerate(actions)\n        ]\n        for thread in threads:\n            thread.start()\n        deadline = time.monotonic() + 60\n        for thread in threads:\n            thread.join(max(0, deadline - time.monotonic()))\n        assert not [t.name for t in threads if t.is_alive()], \"Actors exceeded 60 seconds\"\n>       assert not [repr(error) for error in errors if error is not None], errors\nE       AssertionError: [None, None, RemoteProxyError(\"HTTP 400 for POST http://127.0.0.1:41417/rpc/command: Command handler failed for 'metadata.create': database is locked\"), None]\nE       assert not ['RemoteProxyError(\"HTTP 400 for POST http://127.0.0.1:41417/rpc/command: Command handler failed for \\'metadata.create\\': database is locked\")']\n\n/mnt/c/dev/LiuXin-alpha/tests/core/test_concurrency_torture.py:71: AssertionError"
+        },
+        {
+          "case": "test_rollback_storm_does_not_erase_other_clients_commits",
+          "type": null,
+          "message": "AssertionError: assert 1 == 2\n +  where 2 = len({'Keep0Actor0', 'Keep0Actor2'})",
+          "detail_excerpt": "clients = ([<LiuXin_alpha.core.proxies.remote.RemoteCoreClient object at 0x793597b44750>, <LiuXin_alpha.core.proxies.remote.Remo....core.runtime.CoreRuntime object at 0x793597ba0550>, <LiuXin_alpha.core.runtime.CoreRuntime object at 0x79359714b110>])\n\n    def test_rollback_storm_does_not_erase_other_clients_commits(clients):\n        actors, _ = clients\n        expected = set()\n        for round_number in range(ROUNDS):\n    \n            def write(index, round_number=round_number):\n                title = f\"Keep{round_number}Actor{index}\"\n                if index % 2 == 0:\n                    result(actors[index], \"metadata.create\", data={\"title\": title})\n                    return title\n                command = CoreCommand(\n                    \"metadata.batch\",\n                    {\n                        \"operations\": [\n                            step(\n                                \"first\", \"metadata.create\", data={\"title\": \"Must roll back\"}\n                            ),\n                            step(\n                                \"fail\",\n                                \"metadata.update\",\n                                entity_id=999999999,\n                                data={\"title\": \"Absent\"},\n                            ),\n                        ]\n                    },\n                )\n                for _ in range(2):\n                    with pytest.raises(ERRORS) as failure:\n                        actors[index].execute_command(command)\n                    assert failure.value.details[\"operation_index\"] == 1\n                outcome = actors[index].query(\n                    \"commands.outcome\", {\"command_id\": command.command_id}\n                )\n                assert outcome[\"state\"] == \"failed\" and outcome[\"effects\"] == \"none\"\n                return None\n    \n            expected.update(\n                value\n                for value in race(\n                    [lambda i=i: write(i) for i in range(CLIENTS)], salt=round_number\n                )\n                if value\n            )\n            for client in actors:\n>               assert client.query(\"metadata.search\", {})[\"total_count\"] == len(expected)\nE               AssertionError: assert 1 == 2\nE                +  where 2 = len({'Keep0Actor0', 'Keep0Actor2'})\n\n/mnt/c/dev/LiuXin-alpha/tests/core/test_concurrency_torture.py:288: AssertionError"
+        }
+      ],
+      "source_manifest_sha256": "fb997c0142bd7221ff568a91b3216ec87f749f3081e8bdec90b21770e85b715c"
+    },
+    {
+      "name": "shared-stress",
+      "artifact_directory": "/tmp/core-torture-shared-stress-20261224",
+      "report": {
+        "python": "3.14.11 (main, Dec 15 2026, 20:42:21) [Clang 23.1.3 ]",
+        "platform": "Linux-6.18.33.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "profile": "stress",
+        "scope": "contention",
+        "clients": 12,
+        "rounds": 8,
+        "cells": [
+          {
+            "name": "SQLite-schema_backed-http-shared-seed17",
+            "passed": false,
+            "timed_out": true,
+            "returncode": -9,
+            "seconds": 300.042908798001,
+            "counts": {
+              "tests": 0,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0
+            },
+            "log": "SQLite-schema_backed-http-shared-seed17.log",
+            "junit": "SQLite-schema_backed-http-shared-seed17.xml",
+            "settings": {
+              "LIUXIN_TORTURE_CLIENTS": "12",
+              "LIUXIN_TORTURE_ROUNDS": "8",
+              "LIUXIN_TORTURE_BACKEND": "SQLite",
+              "LIUXIN_TORTURE_CACHE": "schema_backed",
+              "LIUXIN_TORTURE_TRANSPORT": "http",
+              "LIUXIN_TORTURE_TOPOLOGY": "shared",
+              "LIUXIN_TORTURE_SEED": "17"
+            }
+          }
+        ]
+      },
+      "failures": [],
+      "source_manifest_sha256": "fb997c0142bd7221ff568a91b3216ec87f749f3081e8bdec90b21770e85b715c"
+    },
+    {
+      "name": "shared-final",
+      "artifact_directory": "/tmp/core-torture-shared-final-20261224",
+      "report": {
+        "python": "3.14.11 (main, Dec 15 2026, 20:42:21) [Clang 23.1.3 ]",
+        "platform": "Linux-6.18.33.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "profile": "stress",
+        "scope": "contention",
+        "clients": 12,
+        "rounds": 3,
+        "cells": [
+          {
+            "name": "SQLite-schema_backed-http-shared-seed17",
+            "passed": false,
+            "timed_out": false,
+            "returncode": 1,
+            "seconds": 145.56620188099623,
+            "counts": {
+              "tests": 5,
+              "failures": 1,
+              "errors": 0,
+              "skipped": 0
+            },
+            "log": "SQLite-schema_backed-http-shared-seed17.log",
+            "junit": "SQLite-schema_backed-http-shared-seed17.xml",
+            "settings": {
+              "LIUXIN_TORTURE_CLIENTS": "12",
+              "LIUXIN_TORTURE_ROUNDS": "3",
+              "LIUXIN_TORTURE_BACKEND": "SQLite",
+              "LIUXIN_TORTURE_CACHE": "schema_backed",
+              "LIUXIN_TORTURE_TRANSPORT": "http",
+              "LIUXIN_TORTURE_TOPOLOGY": "shared",
+              "LIUXIN_TORTURE_SEED": "17"
+            }
+          }
+        ]
+      },
+      "failures": [
+        {
+          "case": "test_read_only_role_cannot_replay_writers_command_during_contention",
+          "type": null,
+          "message": "AssertionError: [None, None, AssertionError('assert None == \\'permission_denied\\'\n   +  where None = RemoteProxyError(\\'HTTP 503 for PO...nnot process the request due to a high load.</p>\\\n      </body>\\\n  </html>\\\n  \\') tblen=3>.value'), None, None, None, ...]\nassert not [\"AssertionError('assert None == \\\\'permission_denied\\\\'\\\\n +  where None = RemoteProxyError(\\\\'HTTP 503 for POST http...- The server cannot process the request due to a high load.</p>\\\\\\\\n    </body>\\\\\\\\n</html>\\\\\\\\n\\\\') tblen=3>.value')\"]",
+          "detail_excerpt": "clients = ([<LiuXin_alpha.core.proxies.remote.RemoteCoreClient object at 0x7732bd333e70>, <LiuXin_alpha.core.proxies.remote.Remo...e.RemoteCoreClient object at 0x7732bd333230>, ...], [<LiuXin_alpha.core.runtime.CoreRuntime object at 0x7732bd99ce10>])\n\n    def test_read_only_role_cannot_replay_writers_command_during_contention(clients):\n        actors, runtimes = clients\n        daemon = CoreHttpDaemon(runtimes[0], policy=CoreTransportPolicy())\n        daemon.start()\n        try:\n            reader = RemoteCoreClient(endpoint=daemon.base_url, timeout_seconds=45)\n            for round_number in range(ROUNDS):\n                command = CoreCommand(\n                    \"metadata.create\", {\"data\": {\"title\": f\"Authorized{round_number}\"}}\n                )\n    \n                def denied(command=command):\n                    with pytest.raises(RemoteProxyError) as failure:\n                        reader.execute_command(command)\n                    assert failure.value.code == \"permission_denied\"\n    \n>               race(\n                    [lambda command=command: actors[0].execute_command(command)]\n                    + [denied] * (CLIENTS - 1),\n                    salt=round_number,\n                )\n\n/mnt/c/dev/LiuXin-alpha/tests/core/test_concurrency_torture.py:319: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nactions = [<function test_read_only_role_cannot_replay_writers_command_during_contention.<locals>.<lambda> at 0x7732bd9a10c0>, <... <function test_read_only_role_cannot_replay_writers_command_during_contention.<locals>.denied at 0x7732bc1a0300>, ...]\n\n    def race(actions, *, salt=0):\n        \"\"\"Release all actors together and surface every exception within a deadline.\"\"\"\n        barrier = threading.Barrier(len(actions))\n        outcomes = [None] * len(actions)\n        errors = [None] * len(actions)\n    \n        def run(index, action):\n            try:\n                barrier.wait(timeout=20)\n                time.sleep(random.Random(SEED * 10000 + salt * 100 + index).random() / 1000)\n                outcomes[index] = action()\n            except BaseException as error:\n                errors[index] = error\n                barrier.abort()\n    \n        threads = [\n            threading.Thread(\n                target=run, args=(i, action), name=f\"torture-{salt}-{i}\", daemon=True\n            )\n            for i, action in enumerate(actions)\n        ]\n        for thread in threads:\n            thread.start()\n        deadline = time.monotonic() + 60\n        for thread in threads:\n            thread.join(max(0, deadline - time.monotonic()))\n        assert not [t.name for t in threads if t.is_alive()], \"Actors exceeded 60 seconds\"\n>       assert not [repr(error) for error in errors if error is not None], errors\nE       AssertionError: [None, None, AssertionError('assert None == \\'permission_denied\\'\nE          +  where None = RemoteProxyError(\\'HTTP 503 for PO...nnot process the request due to a high load.</p>\\\nE             </body>\\\nE         </html>\\\nE         \\') tblen=3>.value'), None, None, None, ...]\nE       assert not [\"AssertionError('assert None == \\\\'permission_denied\\\\'\\\\n +  where None = RemoteProxyError(\\\\'HTTP 503 for POST http...- The server cannot process the request due to a high load.</p>\\\\\\\\n    </body>\\\\\\\\n</html>\\\\\\\\n\\\\') tblen=3>.value')\"]\n\n/mnt/c/dev/LiuXin-alpha/tests/core/test_concurrency_torture.py:71: AssertionError"
+        }
+      ],
+      "source_manifest_sha256": "10b92bb1edeb7e25a973c7be7b958fad7b5e74c96954b9874b47c6b36b93ff72"
+    },
+    {
+      "name": "lifecycle-recheck",
+      "artifact_directory": "/tmp/core-torture-lifecycle-recheck-20261224",
+      "report": {
+        "name": "audit-process-recovery",
+        "passed": true,
+        "timed_out": false,
+        "returncode": 0,
+        "seconds": 28.609183822001796,
+        "counts": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "log": "audit-process-recovery.log",
+        "junit": "audit-process-recovery.xml",
+        "settings": {}
+      },
+      "failures": []
+    },
+    {
+      "name": "final-checks",
+      "artifact_directory": "/tmp/core-torture-final-checks-20261224",
+      "report": {
+        "name": "rollback-denials-and-resource-bounds",
+        "passed": false,
+        "timed_out": false,
+        "returncode": 1,
+        "seconds": 46.954691010003444,
+        "counts": {
+          "tests": 8,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0
+        },
+        "log": "rollback-denials-and-resource-bounds.log",
+        "junit": "rollback-denials-and-resource-bounds.xml",
+        "settings": {
+          "LIUXIN_TORTURE_TRANSPORT": "local",
+          "LIUXIN_TORTURE_ROUNDS": "3",
+          "LIUXIN_TORTURE_SEED": "17",
+          "LIUXIN_TORTURE_BACKEND": "SQLite_apsw",
+          "LIUXIN_TORTURE_CACHE": "none",
+          "LIUXIN_TORTURE_TOPOLOGY": "independent",
+          "LIUXIN_TORTURE_CLIENTS": "12"
+        }
+      },
+      "failures": [
+        {
+          "case": "test_concurrent_read_only_requests_return_permission_denials",
+          "type": null,
+          "message": "AssertionError('HTTP 503 for POST http://127.0.0.1:34281/rpc/command: <!DOCTYPE HTML>\\n  <html lang=\"en\">\\n      <head>\\n          <meta charset=\"utf-8\">\\n          <style type=\"text/css\">\\n              :root {\\n                  color-scheme: light dark;\\n              }\\n          </style>\\n          <title>Error response</title>\\n      </head>\\n      <body>\\n          <h1>Error response</h1>\\n          <p>Error code: 503</p>\\n          <p>Message: Response buffer budget exhausted.</p>\\n          <p>Error code explanation: 503 - The server cannot process the request due to a high load.</p>\\n      </body>\\n  </html>\\n  \\nassert None == \\'permission_denied\\'\\n +  where None = RemoteProxyError(\\'HTTP 503 for POST http://127.0.0.1:34281/rpc/command: <!DOCTYPE HTML>\\\\n<html lang=\"en\">\\\\n    <head>\\\\...p>Error code explanation: 503 - The server cannot process the request due to a high load.</p>\\\\n    </body>\\\\n</html>\\\\n\\').code\\n +    where RemoteProxyError(\\'HTTP 503 for POST http://127.0.0.1:34281/rpc/command: <!DOCTYPE HTML>\\\\n<html lang=\"en\">\\\\n    <head>\\\\...p>Error code explanation: 503 - The server cannot process the request due to a high load.</p>\\\\n    </body>\\\\n</html>\\\\n\\') = <ExceptionInfo RemoteProxyError(\\'HTTP 503 for POST http://127.0.0.1:34281/rpc/command: <!DOCTYPE HTML>\\\\n<html lang=\"en...ode explanation: 503 - The server cannot process the request due to a high load.</p>\\\\n    </body>\\\\n</html>\\\\n\\') tblen=3>.value') [single exception in ExceptionGroup]",
+          "detail_excerpt": "+ Exception Group Traceback (most recent call last):\n  |   File \"/mnt/c/dev/LiuXin-alpha/tests/core/test_concurrency_torture.py\", line 321, in test_concurrent_read_only_requests_return_permission_denials\n  |     race(\n  |     ~~~~^\n  |         [lambda command=command: actors[0].execute_command(command)]\n  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  |         + [denied] * (CLIENTS - 1),\n  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  |         salt=round_number,\n  |         ^^^^^^^^^^^^^^^^^^\n  |     )\n  |     ^\n  |   File \"/mnt/c/dev/LiuXin-alpha/tests/core/test_concurrency_torture.py\", line 73, in race\n  |     raise BaseExceptionGroup(\"Concurrent actor failures\", failures)\n  | ExceptionGroup: Concurrent actor failures (1 sub-exception)\n  +-+---------------- 1 ----------------\n    | Traceback (most recent call last):\n    |   File \"/mnt/c/dev/LiuXin-alpha/tests/core/test_concurrency_torture.py\", line 54, in run\n    |     outcomes[index] = action()\n    |                       ~~~~~~^^\n    |   File \"/mnt/c/dev/LiuXin-alpha/tests/core/test_concurrency_torture.py\", line 319, in denied\n    |     assert failure.value.code == \"permission_denied\", str(failure.value)\n    | AssertionError: HTTP 503 for POST http://127.0.0.1:34281/rpc/command: <!DOCTYPE HTML>\n    |   <html lang=\"en\">\n    |       <head>\n    |           <meta charset=\"utf-8\">\n    |           <style type=\"text/css\">\n    |               :root {\n    |                   color-scheme: light dark;\n    |               }\n    |           </style>\n    |           <title>Error response</title>\n    |       </head>\n    |       <body>\n    |           <h1>Error response</h1>\n    |           <p>Error code: 503</p>\n    |           <p>Message: Response buffer budget exhausted.</p>\n    |           <p>Error code explanation: 503 - The server cannot process the request due to a high load.</p>\n    |       </body>\n    |   </html>\n    |   \n    | assert None == 'permission_denied'\n    |  +  where None = RemoteProxyError('HTTP 503 for POST http://127.0.0.1:34281/rpc/command: <!DOCTYPE HTML>\\n<html lang=\"en\">\\n    <head>\\...p>Error code explanation: 503 - The server cannot process the request due to a high load.</p>\\n    </body>\\n</html>\\n').code\n    |  +    where RemoteProxyError('HTTP 503 for POST http://127.0.0.1:34281/rpc/command: <!DOCTYPE HTML>\\n<html lang=\"en\">\\n    <head>\\...p>Error code explanation: 503 - The server cannot process the request due to a high load.</p>\\n    </body>\\n</html>\\n') = <ExceptionInfo RemoteProxyError('HTTP 503 for POST http://127.0.0.1:34281/rpc/command: <!DOCTYPE HTML>\\n<html lang=\"en...ode explanation: 503 - The server cannot process the request due to a high load.</p>\\n    </body>\\n</html>\\n') tblen=3>.value\n    +------------------------------------"
+        }
+      ]
+    }
+  ],
+  "canonical_observations": [
+    {
+      "case_directory": "test_hot_record_batches_have_o0",
+      "works": [
+        [
+          1,
+          "Round0Actor0"
+        ]
+      ],
+      "tags": [
+        [
+          1,
+          "Round0Actor0"
+        ]
+      ]
+    },
+    {
+      "case_directory": "test_rollback_storm_does_not_e0",
+      "works": [
+        [
+          1,
+          "Keep0Actor2"
+        ],
+        [
+          2,
+          "Keep0Actor0"
+        ]
+      ],
+      "tags": []
+    },
+    {
+      "case_directory": "test_simultaneous_retries_and_0",
+      "works": [
+        [
+          1,
+          "Once0"
+        ]
+      ],
+      "tags": []
+    }
+  ],
+  "implementation_sha256": {
+    "scripts/run_core_torture_tests.py": "252fd63b80af3a8e613bd30defae72dbb199b2fec200e5c0d49b0ad27480426a",
+    "tests/core/test_concurrency_torture.py": "3ab7f34aaa31ce0bcc6c34768521fe08986a010b1b934583a1fc5de296ecb21d"
+  },
+  "interpretation": [
+    "Shared-Core small local and HTTP cells passed; independent uncached SQLite and SQLite/APSW cells passed.",
+    "Independent schema-backed caches miss committed Works or Tags. Canonical database inspection finds the rows; integrity and foreign-key teardown checks passed.",
+    "Metadata snapshots document explicit owner invalidation. These are acceptance failures for the stronger multi-owner target, not evidence that the documented snapshot contract promised automatic freshness.",
+    "The isolated 12-client run returned HTTP 503 during permission denials. HTTP response reservations are 24 MiB each against a 64 MiB aggregate budget; this is capacity rejection, not evidence of authority bypass.",
+    "The initial 12-client, 8-round HTTP cell exhausted its 300-second overall budget while other cells ran. Its partial execution is not a pass or proof of deadlock.",
+    "An existing process-recovery test exceeded its 15-second subprocess timeout during parallel work, then passed unchanged in isolation.",
+    "The runner was separately checked against a stuck test (killed at 60 seconds with a thread dump) and a skipped test (non-passing result)."
+  ],
+  "not_established": [
+    "full stress matrix",
+    "native Windows execution",
+    "PostgreSQL",
+    "concurrent writers in independent processes",
+    "per-user identity or tenant isolation",
+    "long-duration fairness or resource growth",
+    "power-loss durability",
+    "parallel-write throughput"
+  ]
+}

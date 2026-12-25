@@ -1,8 +1,12 @@
 # LiuXin user documentation
 
-Updated **2026-12-05**. These guides describe installed commands and everyday
-workflows. Start with [web ingest](web-ingest.md) to record files on a website
-without mirroring it, then acquire selected copies when needed.
+Updated **2026-12-19**. These guides describe installed commands and everyday
+workflows. For a first hands-on session, use the
+[public-domain starter library](starter-library.md): eight books, a prepared
+catalogue, repeatable exercises and the known pre-alpha limitations.
+
+Use [web ingest](web-ingest.md) to record files on a website without mirroring
+it, then acquire selected copies when needed.
 
 For local directories and SquashFS collections, see
 [local ingest](local-ingest.md), including disk headroom, WSL host protection,
@@ -63,3 +67,5 @@ The pages are maintained as roff sources alongside these guides. Check option
 spellings against `liuxin ingest web --help`, defaults against the implementation,
 and render edited pages with `groff -man -Tutf8`. Changes to acquisition guarantees
 also need the [developer runbook](../dev-docs/ingest/web_ingest_operations.md).
+
+- [Install the local Ubuntu package](apt-install.md) (pre-alpha; Ubuntu 24.04 amd64)

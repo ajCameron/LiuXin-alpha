@@ -1,10 +1,7 @@
 """
 Check legacy custom-column bootstrap, table registration, and cleanup.
 
-These tests require LIUXIN_ENABLE_LEGACY_CALIBRE_CACHE_TESTS to be truthy and retain
-assumptions about the deprecated Calibre-shaped schema. They skip at module import
-by default under the FRBR-first schema. Enabling the gate does not make the fixture
-schema compatible.
+These tests are required compatibility coverage on the current schema.
 
 Example:
     Run with pytest::
@@ -23,22 +20,8 @@ from typing import Any, Optional
 
 import pytest
 
-import os
 
 
-_ENABLE = os.environ.get("LIUXIN_ENABLE_LEGACY_CALIBRE_CACHE_TESTS", "").strip().lower() in {
-    "1",
-    "true",
-    "yes",
-    "on",
-}
-
-if not _ENABLE:
-    pytest.skip(
-        "Legacy CalibreCache tests are disabled under FRBR-first schema. "
-        "Set LIUXIN_ENABLE_LEGACY_CALIBRE_CACHE_TESTS=1 to run them.",
-        allow_module_level=True,
-    )
 
 # --- Make bundled libs importable (liuxin_dateutil is in utils/libraries) ---
 _PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -488,7 +471,7 @@ def test_initialize_custom_columns_builds_maps_seps_trigger_and_adapters(calibre
 
     # A normalized custom column should cause the TEMP delete trigger to exist
     triggers = _temp_trigger_names(db)
-    assert "custom_books_delete_trg" in triggers
+    assert "custom_expressions_delete_trg" in triggers
 
 
 def test_initialize_tables_registers_custom_columns_with_expected_table_classes(calibre_backend_db):
@@ -563,13 +546,13 @@ def test_initialize_tables_registers_custom_columns_with_expected_table_classes(
     assert isinstance(cache.tables["#ut_notes"], CalibreOneToOneTable)
 
     # Link table naming should be calibre-style for normalized columns
-    assert cache.tables["#ut_tags"].link_table == f"books_custom_column_{num_tags}_link"
-    assert cache.tables["#ut_pub"].link_table == f"books_custom_column_{num_pub}_link"
+    assert cache.tables["#ut_tags"].link_table == f"expressions_custom_column_{num_tags}_link"
+    assert cache.tables["#ut_pub"].link_table == f"expressions_custom_column_{num_pub}_link"
 
     # Series should have an index table
     assert "#ut_series_index" in cache.tables
     assert isinstance(cache.tables["#ut_series_index"], CalibreOneToOneTable)
-    assert cache.tables["#ut_series_index"].metadata["table"] == f"books_custom_column_{num_series}_link"
+    assert cache.tables["#ut_series_index"].metadata["table"] == f"expressions_custom_column_{num_series}_link"
     assert cache.tables["#ut_series_index"].metadata["column"] == "extra"
 
 
@@ -598,7 +581,7 @@ def test_mark_for_delete_drops_tables_deletes_row_and_sets_pref(calibre_backend_
         name="UT To Delete",
     )
 
-    table, link_table = db.custom_table_names(num)
+    table, link_table = db.custom_table_names(num, in_table="expressions")
     assert table in db.all_tables
     assert link_table in db.all_tables
     assert table in db.custom_tables

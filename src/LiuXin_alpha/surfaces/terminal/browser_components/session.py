@@ -306,13 +306,16 @@ class SessionMixin[HostT](BrowserState[HostT]):
         try:
             parse_and_bind = getattr(readline_mod, "parse_and_bind", None)
             if callable(parse_and_bind):
-                parse_and_bind("tab: complete")
+                if getattr(readline_mod, "backend", "readline") == "editline":
+                    parse_and_bind("bind ^I rl_complete")
+                else:
+                    parse_and_bind("tab: complete")
         except Exception:
             pass
         try:
             set_completer_delims = getattr(readline_mod, "set_completer_delims", None)
             if callable(set_completer_delims):
-                set_completer_delims(" \t\n")
+                set_completer_delims("")
         except Exception:
             pass
         try:
@@ -353,7 +356,10 @@ class SessionMixin[HostT](BrowserState[HostT]):
                 except Exception:
                     endidx = len(line_buffer)
             completion = self.command_completion_candidates(line_buffer, cursor=endidx)
-            self._readline_completion_matches = list(completion.candidates)
+            self._readline_completion_matches = [
+                line_buffer[: completion.token_start] + candidate
+                for candidate in completion.candidates
+            ]
         if state < 0 or state >= len(self._readline_completion_matches):
             return None
         return self._readline_completion_matches[state]

@@ -182,6 +182,7 @@ class SurfaceCoreSession:
     client: CoreClientAPI
     runtime: Any | None = None
     owns_runtime: bool = False
+    _close_client: bool = field(default=False, repr=False)
     _closed: bool = field(default=False, init=False, repr=False)
 
     @classmethod
@@ -192,6 +193,7 @@ class SurfaceCoreSession:
         endpoint: str | None = None,
         db_type: str = "SQLite",
         database_metadata: Mapping[str, Any] | None = None,
+        database_provider: str = "python",
         configuration_paths: ConfigurationPaths | None = None,
         durable_job_path: str | Path | None = None,
         create: bool = False,
@@ -205,17 +207,15 @@ class SurfaceCoreSession:
         repair_bootstrap_rows: bool = False,
         timeout_seconds: float = 10.0,
         bearer_token: str | None = None,
+        embedded: bool = False,
     ) -> SurfaceCoreSession:
         """
-        Configure a remote client or compose and own a local Core runtime, requiring exactly one source.
+        Attach to an explicit endpoint or connect/start the local catalogue owner.
 
-        Selection tests None, not truthiness. Remote selection does not connect or
-        probe reachability and ignores local construction options. Local paths have
-        ``~`` expanded without resolving relative paths. For postgres/postgresql/pg
-        selectors, detected case-insensitively after stripping, the connection
-        string is preserved; the forwarded driver selector itself is not stripped.
-        Local construction ignores the remote timeout. Factory failures propagate;
-        this wrapper adds no rollback if a later construction step fails.
+        Exactly one connection source is required. Local persistent sessions use
+        private same-account discovery and release a client lease on close.
+        ``embedded=True`` instead composes an explicitly owned local runtime.
+        Explicit endpoints keep their existing authority and lifetime policy.
 
         Example:
             >>> session = SurfaceCoreSession.open(endpoint="http://127.0.0.1:8080/")
@@ -228,6 +228,7 @@ class SurfaceCoreSession:
         :param endpoint: HTTP(S) Core base URL; selects a non-owned remote client.
         :param db_type: Driver selector for local construction, forwarded as text.
         :param database_metadata: Optional local database connection metadata passed to the factory.
+        :param database_provider: Whole-database factory selector, independent of db_type.
         :param configuration_paths: Core-resolved local settings paths; remote preferences remain server-owned.
         :param create: Whether local database opening requests creation, converted to bool.
         :param backup: Whether local database opening requests driver backup behavior, converted to bool.
@@ -239,6 +240,7 @@ class SurfaceCoreSession:
         :param enable_maintenance: Whether local database opening enables maintenance services.
         :param repair_bootstrap_rows: Whether local database bootstrap may repair required rows.
         :param bearer_token: Optional server-role credential for authenticated HTTP requests.
+        :param embedded: Compose an owned in-process runtime instead of automatic local hosting.
         :param timeout_seconds: Remote request timeout in seconds, converted to float without range checks here.
         :return: Session of the requested class, owning only a runtime it composes locally.
         :raises ValueError: Unless exactly one connection source is supplied, or if downstream configuration is invalid.
@@ -263,7 +265,7 @@ class SurfaceCoreSession:
             "postgresql",
             "pg",
         }
-        runtime = create_core(
+        options = dict(
             database_path=(
                 str(database_path)
                 if server_database
@@ -271,6 +273,7 @@ class SurfaceCoreSession:
             ),
             db_type=str(db_type),
             database_metadata=database_metadata,
+            database_provider=database_provider,
             configuration_paths=configuration_paths,
             durable_job_path=durable_job_path,
             create=bool(create),
@@ -283,10 +286,16 @@ class SurfaceCoreSession:
             enable_maintenance=bool(enable_maintenance),
             repair_bootstrap_rows=bool(repair_bootstrap_rows),
         )
+        if not embedded:
+            from LiuXin_alpha.core.owner_host import connect_or_start
+
+            return cls(
+                client=connect_or_start(timeout_seconds=timeout_seconds, **options),
+                _close_client=True,
+            )
+        runtime = create_core(**options)
         return cls(
-            client=core_client(runtime=runtime),
-            runtime=runtime,
-            owns_runtime=True,
+            client=core_client(runtime=runtime), runtime=runtime, owns_runtime=True
         )
 
     @classmethod
@@ -390,6 +399,8 @@ class SurfaceCoreSession:
         self._closed = True
         if self.owns_runtime and self.runtime is not None:
             self.runtime.shutdown()
+        elif self._close_client:
+            self.client.close()
 
     def __enter__(self) -> SurfaceCoreSession:
         """
@@ -2272,6 +2283,7 @@ def open_surface_core_from_args(
     storage_startup_on_add: bool = False,
     enable_maintenance: bool = False,
     repair_bootstrap_rows: bool = False,
+    embedded: bool = False,
 ) -> SurfaceCoreSession:
     """
     Open a local or remote surface Core session from parsed arguments.
@@ -2308,10 +2320,12 @@ def open_surface_core_from_args(
 
     apply_system_profile(args)
     return SurfaceCoreSession.open(
+        embedded=embedded,
         database_path=getattr(args, "database", None),
         endpoint=getattr(args, "core_endpoint", None),
         db_type=str(getattr(args, "db_type", "SQLite")),
         database_metadata=getattr(args, "database_metadata", None),
+        database_provider=getattr(args, "database_provider", "python"),
         configuration_paths=getattr(args, "configuration_paths", None),
         durable_job_path=getattr(args, "job_ledger", None),
         create=create,

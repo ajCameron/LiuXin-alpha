@@ -24,7 +24,7 @@ from hypothesis import HealthCheck, given, settings  # type: ignore  # noqa: E40
 import hypothesis.strategies as st  # type: ignore  # noqa: E402
 
 from LiuXin_alpha.utils.calibre_compat.calibre_database_emulation import CalibreReader
-from LiuXin_alpha.utils.calibre_compat.calibre_database_emulation import (
+from LiuXin_alpha.utils.calibre_compat.calibre_database_emulation.readers import (
     _coerce_custom_item,
     _dedupe_preserve_order,
     _normalize_datetime,
@@ -409,7 +409,7 @@ def test_e2_fuzz_roundtrip_reader_payloads(provision_calibre_library, data: st.D
 
         expected[added.book_id] = {
             "title": title,
-            "authors": authors,
+            "authors": tuple(dict.fromkeys(authors)),
             "tags": tuple(sorted(set(tags))),
             "languages": tuple(sorted(set(languages))),
             "identifiers": dict(identifiers),

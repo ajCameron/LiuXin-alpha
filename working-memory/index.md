@@ -1,9 +1,55 @@
 # Working Memory Index
 
+CLI help and text-browser entry, **2026-12-22**: see
+[`cli-text-browser-entry-2026-12-22.md`](cli-text-browser-entry-2026-12-22.md).
+Bare `liuxin` now shows useful startup guidance; `liuxin terminal` opens the
+existing interactive browser and forwards its arguments. Host package metadata
+and runtime report version **0.1.0**. Focused pytest collection is blocked by
+the Python 3.12 environment versus the SDK's Python 3.14 syntax.
+
+Local Debian package and PostgreSQL wizard, **2026-12-21**: see
+[`local-deb-and-postgres-wizard-2026-12-21.md`](local-deb-and-postgres-wizard-2026-12-21.md).
+The experimental Ubuntu 24.04 amd64 package recipe, install guide, starter-library
+walkthrough, and review-only PostgreSQL setup wizard are in the host checkout.
+The available Python 3.12 environment cannot collect the wizard tests because
+the sibling SDK requires Python 3.14; installed package and usage checks are
+being started separately under `~/2026-12-21-liuxin-test`.
+
+Published ecosystem runtime testing, **2026-12-17**: see
+[`ecosystem-runtime-testing-2026-12-17.md`](ecosystem-runtime-testing-2026-12-17.md).
+The runner, 124-distribution inventory, pinned/latest lanes and candidate evidence
+checks now live in `LiuXin-alpha-ecosystem-tests`; this host retains its own suites
+and a pinned CI caller. All 42 harness/CI-scope tests pass after extraction;
+the initial published release baseline remains incomplete and external publisher
+enforcement has not been activated.
+
+Whole-database provider hook, **2026-12-16**: see
+[`database-provider-hook-2026-12-16.md`](database-provider-hook-2026-12-16.md).
+The SDK owns the complete facade contract; Python remains the default, drivers
+remain independently selectable, and worker reopening retains the provider.
+The Rust prototype was inspected read-only and is not automatically activated.
+
+Complete SDK extraction, **2026-12-15–16**, implemented and validated: see
+[`plugin-sdk-complete-extraction-2026-12-15.md`](plugin-sdk-complete-extraction-2026-12-15.md).
+Native plugin and cache authoring bases, supporting values and the remaining
+small contracts now belong to the SDK, with compatible host adapters. SDK artifact
+tests (557 at the delivered revision), installed host/SDK tests (11) and full host
+quality checks pass. Broad
+host regressions: 1,388 distinct tests passed, 71 existing skips, zero failures;
+three legacy modules have baseline native-extension collection failures. The
+current inventory has no missing or draft-only host bases; database output remains
+separately planned. The SDK extraction is committed as `b32dc93`, with remote
+release updates retained by `05cebfdd`, pushed and verified on SDK `origin/main`.
+The coordinated host commit on
+`sdk-pure-api-20261214` pins `05cebfdd96d496ac6fb1a7964c758894e3fcc96d` and updates
+the inventory links. Existing README/audit edits, the data-submodule change and
+all six stashes are preserved; see the delivery record above.
+
 Class-by-class SDK extraction inventory, **2026-12-08**: see
 [`plugin-sdk-class-inventory-2026-12-08.md`](plugin-sdk-class-inventory-2026-12-08.md).
-The ledger distinguishes 81 extracted SDK bases, 28 draft-only host bases and
-24 missing host bases. `DBOutputPlugin` is a required planned family, with a
+This historical ledger distinguished 81 extracted SDK bases, 28 draft-only host
+bases and 24 missing host bases; the 15–16 December record above supersedes those
+counts. `DBOutputPlugin` is a required planned family, with a
 SQLite SQL-text export plan. Source drift checks now run in CI; the exporter
 itself is not implemented. SDK pin and publication status are unchanged.
 

@@ -12,6 +12,7 @@ modern Cache facade's lifecycle or transaction/reconciliation boundary.
 from __future__ import division, absolute_import, print_function, unicode_literals, annotations
 
 from LiuXin_alpha.utils.calibre_compat.custom_columns.macros import CustomColumnMacros
+from LiuXin_alpha_plugins.api.database.facade import DatabaseAPI as DatabaseContract
 from LiuXin_alpha.databases.api.database_api import DatabaseAPI
 
 from LiuXin_alpha.databases.database_driver_plugins._macro_state import require_legacy_macros
@@ -46,7 +47,7 @@ def custom_column_macros(host: CatalogAPI | DatabaseAPI) -> CustomColumnMacros:
     Legacy caches pass a Database directly; Catalog callers expose it as ``db``.
     Keep that host selection here instead of adding forwarding APIs to either owner.
     """
-    return CustomColumnMacros(host if isinstance(host, DatabaseAPI) else host.db)
+    return CustomColumnMacros(host if isinstance(host, DatabaseContract) else host.db)
 
 
 # Todo: Writer is, explicitely, doing two jobs. Updating the cache and updatiung the db. These should be different.

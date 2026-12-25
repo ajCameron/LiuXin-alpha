@@ -12,25 +12,31 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from LiuXin_alpha_plugins.api.cache_backends.storage_tables_api.single_table_api import (
+    StorageCacheSingleTableAPI as _RuntimeStorageCacheSingleTableAPI,
+)
+
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.single_table_api import (
+    StorageCacheSingleTableAPI as _DefaultStorageCacheSingleTableAPI,
+)
+
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
 
 from collections.abc import Iterator
 from typing import Any, Iterable, Optional, Sequence, Union
 
+from LiuXin_alpha.caches.api.storage_cache_api.contracts import (
+    FieldBasicInterfaceAPI,
+    StorageCacheBaseTableAPI,
+    StorageCacheSingleTableAPI,
+)
 from LiuXin_alpha.caches.api.storage_cache_api.storage_cache_api import (
     FieldKey,
     StorageCacheCapabilities,
 )
-from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.base_field_api import (
-    FieldBasicInterfaceAPI,
-)
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.base_table_api import (
-    StorageCacheBaseTableAPI,
     TableTypes,
-)
-from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.single_table_api import (
-    StorageCacheSingleTableAPI,
 )
 from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_cache import (
     SchemaBackedStorageCache,
@@ -845,7 +851,11 @@ class DatabaseBackedStorageCache(SchemaBackedStorageCache):
         :return: The API object's table attribute unchanged, otherwise str(name).
         """
 
-        return name.table if isinstance(name, StorageCacheSingleTableAPI) else str(name)
+        return (
+            name.table
+            if isinstance(name, _RuntimeStorageCacheSingleTableAPI)
+            else str(name)
+        )
 
     def _make_field_proxy(self, field_key: str) -> FieldBasicInterfaceAPI[Any]:
         """

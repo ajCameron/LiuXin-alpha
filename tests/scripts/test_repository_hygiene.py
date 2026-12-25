@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
+
+from tests.support.source_snapshot import tracked_files
 
 
 def test_generated_scratch_is_not_tracked() -> None:
     """Ignore rules alone cannot prevent already tracked caches from returning."""
     root = Path(__file__).resolve().parents[2]
-    result = subprocess.run(
-        ["git", "ls-files", "-z", "--", ".tmp"],
-        cwd=root,
-        capture_output=True,
-        check=True,
+    tracked = sorted(
+        name
+        for name in tracked_files(root)
+        if name == ".tmp" or name.startswith(".tmp/")
     )
-    tracked = result.stdout.decode().strip("\0").split("\0") if result.stdout else []
     assert not tracked, f"Generated benchmark scratch is tracked: {tracked}"

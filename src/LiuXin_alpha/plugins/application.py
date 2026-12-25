@@ -16,6 +16,26 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from LiuXin_alpha_plugins.metadata_sources import SourceBase as _SDKSource
+from LiuXin_alpha_plugins.native_families import CatalogPluginBase as _SDKCatalogPlugin
+from LiuXin_alpha_plugins.native_families import EbookStoreBase as _SDKEbookStore
+from LiuXin_alpha_plugins.native_families import (
+    EditBookToolPluginBase as _SDKEditBookToolPlugin,
+)
+from LiuXin_alpha_plugins.native_families import (
+    InterfaceActionBase as _SDKInterfaceAction,
+)
+from LiuXin_alpha_plugins.native_families import (
+    LibraryClosedPluginBase as _SDKLibraryClosedPlugin,
+)
+from LiuXin_alpha_plugins.native_families import (
+    MetadataTransformBase as _SDKMDInputTransform,
+)
+from LiuXin_alpha_plugins.native_families import (
+    PreferencesPluginBase as _SDKPreferencesPlugin,
+)
+from LiuXin_alpha_plugins.native_families import ViewerPluginBase as _SDKViewerPlugin
+
 from LiuXin_alpha.file_formats import plugin_runtime
 from LiuXin_alpha.plugins.archives import get_compressor_plugins
 from LiuXin_alpha.plugins.contracts import (
@@ -357,7 +377,7 @@ def interface_actions() -> Iterator[InterfaceAction]:
     """
     customization = config["plugin_customization"]
     for plugin in initialized_plugins():
-        if isinstance(plugin, InterfaceAction):
+        if isinstance(plugin, _SDKInterfaceAction):
             if not is_disabled(plugin):
                 plugin.site_customization = customization.get(plugin.name, "")
                 yield plugin
@@ -382,7 +402,7 @@ def preferences_plugins() -> Iterator[PreferencesPlugin]:
     """
     customization = config["plugin_customization"]
     for plugin in initialized_plugins():
-        if isinstance(plugin, PreferencesPlugin):
+        if isinstance(plugin, _SDKPreferencesPlugin):
             if not is_disabled(plugin):
                 plugin.site_customization = customization.get(plugin.name, "")
                 yield plugin
@@ -407,7 +427,7 @@ def store_plugins() -> Iterator[Store]:
     """
     customization = config["plugin_customization"]
     for plugin in initialized_plugins():
-        if isinstance(plugin, Store):
+        if isinstance(plugin, _SDKEbookStore):
             plugin.site_customization = customization.get(plugin.name, "")
             yield plugin
 
@@ -636,7 +656,7 @@ def catalog_plugins() -> Iterator[CatalogPlugin]:
     :return: An iterator yielding the normalized values described above.
     """
     for plugin in initialized_plugins():
-        if isinstance(plugin, CatalogPlugin):
+        if isinstance(plugin, _SDKCatalogPlugin):
             yield plugin
 
 
@@ -778,10 +798,8 @@ def all_metadata_plugins() -> Iterator[Plugin]:
     :return: An iterator yielding the normalized values described above.
     """
 
-    from LiuXin_alpha.metadata.web_sources.base import Source
-
     for plugin in initialized_plugins():
-        if isinstance(plugin, Source):
+        if isinstance(plugin, _SDKSource):
             yield plugin
 
 
@@ -803,7 +821,7 @@ def all_viewer_plugins() -> Iterator[ViewerPlugin]:
     :return: An iterator yielding the normalized values described above.
     """
     for plugin in initialized_plugins():
-        if isinstance(plugin, ViewerPlugin):
+        if isinstance(plugin, _SDKViewerPlugin):
             yield plugin
 
 
@@ -825,7 +843,7 @@ def all_edit_book_tool_plugins() -> Iterator[EditBookToolPlugin]:
     :return: An iterator yielding the normalized values described above.
     """
     for plugin in initialized_plugins():
-        if isinstance(plugin, EditBookToolPlugin):
+        if isinstance(plugin, _SDKEditBookToolPlugin):
             yield plugin
 
 
@@ -847,7 +865,7 @@ def available_library_closed_plugins() -> Iterator[LibraryClosedPlugin]:
     """
     customization = config["plugin_customization"]
     for plugin in initialized_plugins():
-        if isinstance(plugin, LibraryClosedPlugin):
+        if isinstance(plugin, _SDKLibraryClosedPlugin):
             if not is_disabled(plugin):
                 plugin.site_customization = customization.get(plugin.name, "")
                 yield plugin
@@ -866,7 +884,7 @@ def has_library_closed_plugins() -> bool:
     :return: True when the documented condition holds; otherwise False.
     """
     for plugin in initialized_plugins():
-        if isinstance(plugin, LibraryClosedPlugin):
+        if isinstance(plugin, _SDKLibraryClosedPlugin):
             if not is_disabled(plugin):
                 return True
     return False
@@ -889,7 +907,7 @@ def all_metadata_synthesis_plugins() -> Iterator[MDInputTransform]:
     :return: An iterator yielding the normalized values described above.
     """
     for plugin in initialized_plugins():
-        if isinstance(plugin, MDInputTransform):
+        if isinstance(plugin, _SDKMDInputTransform):
             yield plugin
 
 
@@ -929,9 +947,15 @@ def initialize_plugin(
         supplied = (
             _preferences_factory(plugin) if _preferences_factory is not None else None
         )
+        from LiuXin_alpha_plugins.application import plugin_services
+
         from LiuXin_alpha.plugins.lifecycle import callback_scope
 
-        with initialization_preferences(supplied), callback_scope():
+        with (
+            initialization_preferences(supplied),
+            callback_scope(),
+            plugin_services(_application_runtime()),
+        ):
             p = plugin(path_to_zip_file)
             p.initialize()
         return p
@@ -996,6 +1020,7 @@ def initialize_plugins(
                 config["plugins"],
                 plugin_dir,
                 perf=perf,
+                runtime=_application_runtime(),
                 preferences=preferences
                 if preferences is not None
                 else _preferences_factory,
@@ -1405,3 +1430,13 @@ def main(args=sys.argv) -> int:
 if __name__ == "__main__":
     sys.exit(main())
 # }}}
+
+
+def _application_runtime():
+    """Compose native services explicitly at the application ownership boundary."""
+    from LiuXin_alpha.file_formats.conversion.plugin import CONVERSION_SERVICES
+    from LiuXin_alpha.metadata.web_sources.base import SOURCE_SERVICES
+    from LiuXin_alpha.plugins.base import _PluginRuntime
+    from LiuXin_alpha.plugins.contracts import FAMILY_SERVICES
+
+    return _PluginRuntime({**CONVERSION_SERVICES, **SOURCE_SERVICES, **FAMILY_SERVICES})

@@ -13,6 +13,8 @@ import json
 
 from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 
+from LiuXin_alpha.surfaces.terminal.job_failure import job_failure
+
 
 @dataclasses.dataclass(frozen=True)
 class _IngestDiskOptions:
@@ -315,7 +317,7 @@ class IngestDiskCommand(TerminalCommandAPI):
         )
         execution = dict((completed or {}).get("execution", {}) or {})
         if not bool(execution.get("ok", False)):
-            raise RuntimeError(str(execution.get("error") or "Ingest job failed."))
+            raise RuntimeError(job_failure(job_id, execution))
         report = dict(execution.get("result", {}) or {})
 
         if options.json_output:
