@@ -5,14 +5,8 @@ and executes physical tables, columns and relationships. No preferred projection
 or sibling expansion participates in a search.
 """
 
-from LiuXin_alpha.databases.db_types.macro_types import LINK_TYPE_UNSET
-from LiuXin_alpha.databases.db_types.query_types import (
-    BooleanMatch,
-    ForeignMatch,
-    LinkedMatch,
-    TextMatch,
-    ValueMatch,
-)
+from LiuXin_alpha_plugins.api.database.macro_types import LINK_TYPE_UNSET
+from LiuXin_alpha_plugins.api.database.query_types import BooleanMatch, ForeignMatch, LinkedMatch, TextMatch, ValueMatch
 
 from .database_search import (
     _AGENT_ROLES,

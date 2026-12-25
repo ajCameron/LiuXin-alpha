@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import time
 
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 
 
 class TelemetryPanelCommand(TerminalCommandAPI):

@@ -6,6 +6,8 @@ from collections.abc import Callable, Iterable, Mapping
 from contextlib import AbstractContextManager
 from typing import Any, Protocol
 
+from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
+
 from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
 from LiuXin_alpha.databases.custom_columns.native_repository import (
     CustomFieldRepository,
@@ -23,7 +25,6 @@ from LiuXin_alpha.databases.custom_columns.native_types import (
     ValueEntry,
     WriteReceipt,
 )
-from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
 
 
 class CustomFieldHost(Protocol):

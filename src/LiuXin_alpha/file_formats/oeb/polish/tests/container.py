@@ -27,7 +27,7 @@ from LiuXin_alpha.file_formats.oeb.polish.container import (
 )
 from LiuXin_alpha.file_formats.oeb.polish.replace import rename_files
 from LiuXin_alpha.file_formats.oeb.polish.split import split, merge
-from LiuXin_alpha.file_formats.oeb.polish.tests.base import (
+from .base import (
     BaseTest,
     get_simple_book,
     get_split_book,

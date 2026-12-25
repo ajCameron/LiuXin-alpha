@@ -31,6 +31,8 @@ from LiuXin_alpha.catalog.retrieval.hydration.read_sources import (
 from LiuXin_alpha.databases.row import Row
 
 if TYPE_CHECKING:
+    from LiuXin_alpha_plugins.api.database.query_types import TextMatch
+
     from LiuXin_alpha.caches.read_cache import ReadCache
     from LiuXin_alpha.catalog.api.common import DatabaseHandle
     from LiuXin_alpha.catalog.api.retrieval.hydration.metadata_read_source_api import (
@@ -38,7 +40,6 @@ if TYPE_CHECKING:
         MetadataRowSequence,
         MetadataSearchTerm,
     )
-    from LiuXin_alpha.databases.db_types.query_types import TextMatch
     from LiuXin_alpha.metadata.api.containers_api.wemi_containers_api.relation_target_api import (
         MetadataRecord,
         SupportsRowMapping,

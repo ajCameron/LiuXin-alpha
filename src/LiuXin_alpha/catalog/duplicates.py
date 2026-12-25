@@ -13,8 +13,8 @@ from typing import Any
 
 from LiuXin_alpha.catalog.api.common import DatabaseHandle
 from LiuXin_alpha.databases.normalized_identities import normalize_identity_value
-from LiuXin_alpha.databases.schema_specs import RelationKind
-from LiuXin_alpha.metadata.value_policies import ColumnNormalizationProfile
+from LiuXin_alpha_plugins.api.database.schema import RelationKind
+from LiuXin_alpha_plugins.api.database.normalization import ColumnNormalizationProfile
 
 DEFAULT_MAX_ROWS = 10_000
 MAX_ROWS = 100_000

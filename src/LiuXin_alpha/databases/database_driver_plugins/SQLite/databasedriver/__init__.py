@@ -24,8 +24,8 @@ import sqlite3
 
 from LiuXin_alpha.databases.search_functions import register_search_functions, validate_search_index_semantics
 from LiuXin_alpha.databases.schema_revision import validate_schema_revision, validate_empty_creation_target
-from LiuXin_alpha.databases.db_types.driver_types import SQLConnection, SQLParameters
-from LiuXin_alpha.databases.api.maintenance_api import MaintenanceCallbackSinkAPI
+from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection, SQLParameters
+from LiuXin_alpha_plugins.api.maintenance.contracts import MaintenanceCallbackSinkAPI
 from LiuXin_alpha.databases.connection_hooks import SQLiteCompletionConnection
 from LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver.sqlite_progress import (
     SQLiteProgressMixin,
@@ -44,7 +44,7 @@ from LiuXin_alpha.databases.database_driver_plugins.SQL.macros import (
     SQLiteDatabaseMacros,
 )
 
-from LiuXin_alpha.errors import DatabaseDriverError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseDriverError
 
 from LiuXin_alpha.utils.language_tools.lx_name_manip import authors_str_to_sort_str
 

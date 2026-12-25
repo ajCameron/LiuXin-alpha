@@ -39,7 +39,6 @@ from LiuXin_alpha.storage.api import (
     ScopedDriverObjectAddressChecker,
     StorageAlreadyExists,
     StorageCharacteristics,
-    StorageDriverAPI,
     StorageError,
     StorageIntegrityError,
     StorageInvalidAddress,
@@ -56,6 +55,7 @@ from LiuXin_alpha.storage.drivers._errors import (
     driver_failure_message,
     translate_os_error,
 )
+from LiuXin_alpha_plugins.storage.driver_bases import StorageDriverBase
 
 
 @dataclasses.dataclass(slots=True, frozen=True)
@@ -475,7 +475,7 @@ class _FilesystemWriteSession:
             self.abort()
 
 
-class FilesystemStorageDriver(StorageDriverAPI[FilesystemObjectAddress]):
+class FilesystemStorageDriver(StorageDriverBase[FilesystemObjectAddress]):
     """
     Store regular files under one resolved directory using scoped keys and staged publication.
 

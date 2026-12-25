@@ -617,11 +617,26 @@ class ContentWorkflowsHandlers(Protocol):
         """
         ...
 
+    def ingest_folder_refresh(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Reconcile committed worker writes before the live UI uses them.
+
+        See :func:`LiuXin_alpha.core.program_services.ingest.ingest_folder_refresh`
+        for the maintained implementation's validation and failure boundaries.
+
+        :param runtime: Runtime whose caches and storage registry follow the worker.
+        :param command: Command with an optional store_uuid to resolve.
+        :return: Reconciliation receipt, with store_id when a Store was requested.
+        """
+        ...
+
     def ingest_disk_start(
         self, runtime: CoreRuntime, command: CoreCommand
     ) -> Mapping[str, object]:
         """
-        Submit an unmanaged-disk ingestion job carrying the current path-backed database identity.
+        Submit disk ingestion, with optional guided folder choices, using the current database identity.
 
         See :func:`LiuXin_alpha.core.program_services.ingest.ingest_disk_start`
         for the maintained implementation's validation and failure boundaries.
@@ -670,7 +685,7 @@ class ContentWorkflowsHandlers(Protocol):
 
         :param runtime: Runtime supplying the metadata API, Catalog and database.
         :param command: Command with plan_path and optional store_id, limit, report_path and books_in_result.
-        :return: Summary, report path, and samples of created and problem books, plus every book when asked.
+        :return: Summary, report and log paths, and samples of created and problem books, plus every book when asked.
         :raises CoreDispatchError: If the plan cannot be read, is for another Store, or limit is not a positive integer.
         """
         ...
@@ -3206,9 +3221,7 @@ class StorageFileHandlers(Protocol):
         """
         ...
 
-    def storage_file_read(
-        self, runtime: CoreRuntime, query: CoreQuery
-    ) -> Mapping[str, object]:
+    def storage_file_read(self, runtime: CoreRuntime, query: CoreQuery) -> object:
         """
         Locate a managed Asset and read at most one MiB of complete content.
 
@@ -3423,9 +3436,7 @@ class BrowseHandlers(Protocol):
         """
         ...
 
-    def acquisition_read(
-        self, runtime: CoreRuntime, query: CoreQuery
-    ) -> Mapping[str, object]:
+    def acquisition_read(self, runtime: CoreRuntime, query: CoreQuery) -> object:
         """
         Resolve one resource and, when marked readable, load its entire content for outer Core wire encoding.
 
@@ -3438,14 +3449,12 @@ class BrowseHandlers(Protocol):
 
         :param runtime: Runtime providing resource resolution and whole-byte acquisition reads.
         :param query: Query with normalized supported kind and required integer id.
-        :return: Resource resolution plus raw bytes content; no byte cap or streaming iterator is supplied here.
+        :return: Resource resolution plus raw bytes content, or that read left for dispatch to finish outside the command lock.
         :raises CoreDispatchError: For missing/unknown resources, unreadable resolution, or exhausted acquisition read paths.
         """
         ...
 
-    def acquisition_read_range(
-        self, runtime: CoreRuntime, query: CoreQuery
-    ) -> Mapping[str, object]:
+    def acquisition_read_range(self, runtime: CoreRuntime, query: CoreQuery) -> object:
         """
         Read one bounded byte range of a resolved acquisition resource.
 
@@ -3516,7 +3525,7 @@ class BrowseHandlers(Protocol):
 
 
         :param runtime: Runtime providing full category/Work reads, relationship counts, and summary projection.
-        :param query: Query with required category (all/newest/authors/tags/series), optional limit/offset/sort, and boolean ascending.
+        :param query: Query with required category (all/newest/authors/tags/series), optional limit/offset/sort, boolean ascending, and optional case-insensitive text label filter.
         :return: Category, paged records, full projected total_count, normalized pagination, and end-of-result complete flag.
         :raises CoreDispatchError: If the stripped/lowercased category token is unknown; conversion/backend failures may also propagate.
         """

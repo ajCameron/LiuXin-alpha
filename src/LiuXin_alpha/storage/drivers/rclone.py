@@ -45,14 +45,12 @@ from LiuXin_alpha.storage.api import (
     StorageAuthenticationFailed,
     StorageAlreadyExists,
     StorageCharacteristics,
-    StorageDriverAPI,
     StorageError,
     StorageIntegrityError,
     StorageInvalidAddress,
     StorageLimitation,
     StorageNotFound,
     StoragePermissionDenied,
-    StoragePreconditionFailed,
     StoragePublicationModel,
     StorageTemporarySpaceRequirement,
     StorageTimeout,
@@ -69,6 +67,7 @@ from LiuXin_alpha.storage.drivers._validation import (
     best_effort_close,
     reject_malformed_unicode,
 )
+from LiuXin_alpha_plugins.storage.driver_bases import StorageDriverBase
 
 
 RcloneJsonRunner = Callable[[Sequence[str]], Any]
@@ -643,7 +642,7 @@ class _RcloneWriteSession:
             self.abort()
 
 
-class RcloneStorageDriver(StorageDriverAPI[RcloneObjectAddress]):
+class RcloneStorageDriver(StorageDriverBase[RcloneObjectAddress]):
     """
     Expose an injected rclone command interface through a read-only raw storage driver.
 

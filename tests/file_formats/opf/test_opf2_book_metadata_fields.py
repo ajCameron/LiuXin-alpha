@@ -175,3 +175,33 @@ def test_conversion_reads_the_book_metadata_from_an_opf2_package() -> None:
     assert values("description") == ["A blurb."]
     assert values("rights") == ["CC-BY"]
     assert values("date")[0].startswith("2001-02-03")
+
+
+def test_publication_date_ignores_invalid_entries_without_reusing_a_value():
+    """
+    Keep the earliest valid date while ignoring invalid text in either position.
+
+    :return: None; the assertions check publication-date selection.
+    """
+    for dates in (
+        ("invalid date", "2020-05-06", "2001-02-03"),
+        ("2020-05-06", "invalid date", "2001-02-03"),
+        ("2001-02-03", "invalid date", "2020-05-06"),
+    ):
+        xml = OPF2_PACKAGE.replace(
+            "<dc:date>2001-02-03</dc:date>",
+            "".join(f"<dc:date>{date}</dc:date>" for date in dates),
+        )
+        opf = OPF(None, preparsed_opf=etree.fromstring(xml.encode()), read_toc=False)
+        assert (opf.pubdate.year, opf.pubdate.month, opf.pubdate.day) == (2001, 2, 3)
+
+
+def test_invalid_publication_dates_produce_no_publication_date():
+    """
+    Return an unknown date when every supplied value is invalid.
+
+    :return: None; no uninitialized value escapes the reader.
+    """
+    xml = OPF2_PACKAGE.replace("2001-02-03", "invalid date")
+    opf = OPF(None, preparsed_opf=etree.fromstring(xml.encode()), read_toc=False)
+    assert opf.pubdate is None

@@ -11,6 +11,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.base_field_api import (
+    FieldBasicInterfaceAPI as _DefaultFieldBasicInterfaceAPI,
+)
+
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
 
@@ -24,10 +28,8 @@ from typing import (
     cast,
 )
 
-from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.base_field_api import (
+from LiuXin_alpha.caches.api.storage_cache_api.contracts import (
     FieldBasicInterfaceAPI,
-)
-from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.single_table_api import (
     StorageCacheSingleTableAPI,
 )
 from LiuXin_alpha.caches.cache_plugins.schema_backed.common import (
@@ -50,7 +52,7 @@ from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.single_table
 T = TypeVar("T")
 
 
-class _SchemaBackedRelationFieldBase(FieldBasicInterfaceAPI[T]):
+class _SchemaBackedRelationFieldBase(_DefaultFieldBasicInterfaceAPI[T]):
     """
     Maintain relation dictionaries and shared endpoint/link mutation helpers.
 

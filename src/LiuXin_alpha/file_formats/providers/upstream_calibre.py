@@ -37,18 +37,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, Self, cast
 
-from LiuXin_alpha.file_formats.conversion.edges import normalize_format_name
-from LiuXin_alpha.file_formats.providers.base import (
-    ProviderAvailability,
-    ProviderContext,
-    provider_id_from_name,
-)
-from LiuXin_alpha.file_formats.providers.metadata import (
-    CalibreFields,
-    CalibreMetadataReader,
-    CoverExtractor,
-    CoverImage,
-    JSONValue,
+from LiuXin_alpha_plugins.formats.base import normalize_format_name
+from LiuXin_alpha_plugins.api.formats.base import ProviderAvailability, ProviderContext
+from LiuXin_alpha_plugins.formats.base import provider_id_from_name
+from LiuXin_alpha_plugins.api.formats.metadata import CalibreFields, CoverImage, JSONValue
+from LiuXin_alpha_plugins.formats.metadata import (
+    CalibreMetadataReaderBase,
+    CoverExtractorBase,
 )
 
 if TYPE_CHECKING:
@@ -307,7 +302,7 @@ def run_calibre_reader(
     return reading_from_result(cast("dict[str, object]", loaded))
 
 
-class UpstreamCalibreReader(CalibreMetadataReader, CoverExtractor):
+class UpstreamCalibreReader(CalibreMetadataReaderBase, CoverExtractorBase):
     """
     Read metadata and the cover with one of an installed calibre's readers.
 

@@ -35,9 +35,7 @@ from LiuXin_alpha.caches.api.cache_api import (
     CacheRecord,
     CacheState,
 )
-from LiuXin_alpha.caches.api.storage_cache_api.storage_cache_api import (
-    StorageCacheAPI,
-)
+from LiuXin_alpha.caches.api.storage_cache_api.contracts import StorageCacheAPI
 from LiuXin_alpha.caches.cache_plugins.registry import create_storage_cache
 from LiuXin_alpha.caches.query import CacheQueryEngine
 from LiuXin_alpha.databases import change_log

@@ -1,0 +1,75 @@
+name: Published Ecosystem
+
+on:
+  workflow_dispatch:
+    inputs:
+      index:
+        type: choice
+        options: [testpypi, pypi]
+        default: testpypi
+  pull_request:
+  push:
+    paths:
+      - 'pyproject.toml'
+      - 'MANIFEST.in'
+      - 'scripts/plugin-sdk-revision.txt'
+      - 'tests/conftest.py'
+      - '.github/workflows/ecosystem.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      upgrade: ${{ steps.scope.outputs.upgrade }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT_NAME" != pull_request ]]; then
+            echo 'upgrade=true' >> "$GITHUB_OUTPUT"
+          else
+            git fetch --depth=1 origin "$BASE_SHA"
+            python - <<'PY'
+          import os, pathlib, subprocess
+          paths = subprocess.check_output(['git', 'diff', '--name-only', os.environ['BASE_SHA'], 'HEAD'], text=True).splitlines()
+          relevant = {'pyproject.toml', 'MANIFEST.in', 'scripts/plugin-sdk-revision.txt', 'tests/conftest.py', '.github/workflows/ecosystem.yml'}
+          with pathlib.Path(os.environ['GITHUB_OUTPUT']).open('a') as output:
+              output.write('upgrade=' + str(bool(relevant.intersection(paths))).lower() + '\n')
+          PY
+          fi
+
+  ecosystem:
+    name: Pinned ecosystem compatibility
+    needs: scope
+    if: needs.scope.outputs.upgrade == 'true'
+    # Keep the workflow implementation and reviewed release inventory on the same commit.
+    uses: ajCameron/LiuXin-alpha-ecosystem-tests/.github/workflows/ecosystem.yml@ddb87779e9b74db916eee934669349bcbe776daa
+    with:
+      ecosystem_ref: ddb87779e9b74db916eee934669349bcbe776daa
+      candidate_repository: ${{ github.repository }}
+      candidate_ref: ${{ github.sha }}
+      candidate_project: pyproject.toml
+      index: ${{ inputs.index || 'testpypi' }}
+
+  ecosystem-passed:
+    name: Published ecosystem gate
+    if: always()
+    needs: [scope, ecosystem]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require the scoped compatibility result
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          UPGRADE: ${{ needs.scope.outputs.upgrade }}
+          ECOSYSTEM_RESULT: ${{ needs.ecosystem.result }}
+        run: |
+          case "$SCOPE_RESULT:$UPGRADE:$ECOSYSTEM_RESULT" in
+            success:true:success|success:false:skipped) exit 0 ;;
+            *) echo 'Required ecosystem compatibility evidence is missing or failed' >&2; exit 1 ;;
+          esac

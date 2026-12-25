@@ -65,7 +65,7 @@ if TYPE_CHECKING:
     from LiuXin_alpha.databases.custom_columns.native_service import CustomFieldService
     from LiuXin_alpha.catalog.custom_fields import CustomFieldEvaluator
     from LiuXin_alpha.databases.db_types.database_types import SrcTableID
-    from LiuXin_alpha.databases.db_types.macro_types import LinkRow
+    from LiuXin_alpha_plugins.api.database.macro_types import LinkRow
 
 
 
@@ -398,7 +398,7 @@ class Catalog:
             return update.write(self.db.macros)
         if not update.values:
             return {}
-        from LiuXin_alpha.databases.db_types.macro_types import LinkValue
+        from LiuXin_alpha_plugins.api.database.macro_types import LinkValue
         from LiuXin_alpha.catalog.api.common import CatalogMutationError
 
         macros = self.db.macros

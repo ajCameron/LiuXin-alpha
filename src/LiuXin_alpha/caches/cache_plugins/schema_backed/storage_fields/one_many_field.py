@@ -10,18 +10,22 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.one_many_field_api import (
+    OneToManyFieldAPI as _DefaultOneToManyFieldAPI,
+)
+
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
 
 from typing import TYPE_CHECKING, Any, Optional, Sequence, Union, cast
 
+from LiuXin_alpha.caches.api.storage_cache_api.contracts import (
+    OneToManyFieldAPI,
+    StorageCacheSingleTableAPI,
+)
 from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.one_many_field_api import (
     IndividualLinkProperties,
     OneManyInTwoTableFieldUpdate,
-    OneToManyFieldAPI,
-)
-from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.single_table_api import (
-    StorageCacheSingleTableAPI,
 )
 from LiuXin_alpha.caches.cache_plugins.schema_backed.common import _ensure_db
 from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_fields.relation_base import (
@@ -37,9 +41,17 @@ if TYPE_CHECKING:
     )
 
 
+if TYPE_CHECKING:
+    _RuntimeDefaultOneToManyFieldAPI = _DefaultOneToManyFieldAPI[Any]
+else:
+    from LiuXin_alpha_plugins.caches.storage_fields_api.one_many_field_api import (
+        OneToManyFieldAPI as _RuntimeDefaultOneToManyFieldAPI,
+    )
+
+
 class SchemaBackedOneManyField(
     _SchemaBackedRelationFieldBase[Any],
-    OneToManyFieldAPI[Any],
+    _DefaultOneToManyFieldAPI[Any],
 ):
     """
     Expose one-to-many destination values and legacy relation updates.
@@ -86,7 +98,7 @@ class SchemaBackedOneManyField(
         """
 
         self._init_relation_field(cache, db)
-        OneToManyFieldAPI.__init__(
+        _RuntimeDefaultOneToManyFieldAPI.__init__(
             self,
             src_table=src_table,
             src_table_id_col=src_table_id_col,

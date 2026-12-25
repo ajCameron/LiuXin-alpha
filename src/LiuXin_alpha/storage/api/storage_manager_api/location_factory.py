@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from LiuXin_alpha.storage.api.models import Location, StoreUUID
+from LiuXin_alpha_plugins.api.storage.models import Location, StoreUUID
 from LiuXin_alpha.storage.api.storage_manager_api.models import (
     DigitalAssetID,
     ReplicaID,

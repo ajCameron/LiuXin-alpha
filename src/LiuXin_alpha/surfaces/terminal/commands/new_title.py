@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 from typing import Optional
 
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 from LiuXin_alpha.metadata.ebook_metadata_tools import to_epoch_ms
 from LiuXin_alpha.metadata.title_names import title_to_title_sort
 

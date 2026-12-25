@@ -8,6 +8,7 @@ from unittest.mock import Mock, PropertyMock
 import pytest
 
 from LiuXin_alpha.caches.api import CacheAPI, CacheState
+from LiuXin_alpha.core.errors import CoreShutdownError
 from LiuXin_alpha.core.runtime import CoreRuntime
 from LiuXin_alpha.core.services import CoreServiceReconciliationError, CoreServices
 
@@ -208,8 +209,10 @@ def test_shutdown_attempts_entire_graph_when_durable_stop_fails(monkeypatch):
     runtime._durable_jobs.stop.side_effect = RuntimeError("durable stop failed")
     close = Mock()
     monkeypatch.setattr(runtime.services, "close", close)
-    with pytest.raises(BaseExceptionGroup):
+    with pytest.raises(CoreShutdownError) as failure:
         runtime.shutdown()
+    assert failure.value.code == "shutdown_failed"
+    assert isinstance(failure.value.__cause__, BaseExceptionGroup)
     close.assert_called_once()
     assert runtime.is_shutdown
 
@@ -225,9 +228,9 @@ def test_shutdown_preserves_service_and_manager_failures(monkeypatch):
     monkeypatch.setattr(
         runtime.services, "close", Mock(side_effect=RuntimeError("services failed"))
     )
-    with pytest.raises(BaseExceptionGroup) as caught:
+    with pytest.raises(CoreShutdownError) as caught:
         runtime.shutdown()
-    assert [str(error) for error in caught.value.exceptions] == [
+    assert [str(error) for error in caught.value.__cause__.exceptions] == [
         "services failed",
         "manager stop failed",
     ]
@@ -242,10 +245,14 @@ def test_factory_failure_stops_new_durable_service_before_closing_graph(
     library = SimpleNamespace(db=SimpleNamespace(uuid="review-library"))
     owner = SimpleNamespace(
         library=library,
-        core_services=SimpleNamespace(database_connection={
-            "database_path": str(tmp_path / "library.sqlite"), "db_type": "SQLite", "database_metadata": {}
-        }),
-        _abort_startup=lambda: calls.append("graph")
+        core_services=SimpleNamespace(
+            database_connection={
+                "database_path": str(tmp_path / "library.sqlite"),
+                "db_type": "SQLite",
+                "database_metadata": {},
+            }
+        ),
+        _abort_startup=lambda: calls.append("graph"),
     )
     durable = Mock()
     durable.stop.side_effect = lambda **kwargs: calls.append("durable")

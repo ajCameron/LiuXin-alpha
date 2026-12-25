@@ -1,10 +1,13 @@
 # Plugin preferences through Core
 
 Decision recorded **2026-11-29**, at the user's request.
-Status: **implemented for review**. Core supplies the API and the neutral SDK,
-Provider profiles and captured worker contexts. Existing application plugins opt
-into the explicit host adapter as their component files are migrated; no automatic
-rewrite of legacy customization or credential files is performed.
+Status: **implemented**, with application composition added **2026-12-04**.
+Core supplies the API and neutral SDK, Provider profiles, captured worker contexts
+and `core.plugin_preferences.open_application_plugins()`. The latter supplies the
+client before real application plugin construction and adopts valid metadata-source
+settings through revision-checked commands while retaining the original files.
+See the [application settings contract](lifecycle-and-availability.md#application-settings-through-core).
+No legacy customization or credential file is rewritten.
 
 ## Decision
 
@@ -118,9 +121,10 @@ Existing `plugins.configuration.*` administration and `plugins.configure` use
 the same canonical ProviderSources owner and selected profile. Provider options retain one
 canonical revision history in `ProviderSources`; adding a central preferences API
 must not create a second authoritative copy in the application INI. Legacy
-customization and metadata-source files retain their existing captured owners
-until explicitly migrated. The mapping adapter described below does not silently
-copy credentials or merge settings from another deployment.
+customization retains its existing captured owner. Metadata-source files remain
+the standalone fallback; explicit Core composition adopts supported values once
+into an unconfigured default profile. The mapping adapter does not silently copy
+credentials or merge settings from another deployment.
 
 ## Lifetimes and workers
 
@@ -137,8 +141,10 @@ submission must reject/retry a detected revision race.
 
 Per-key reads from a captured view can be local and cheap. Live refresh is explicit;
 cached values must retain revision and effective-timing semantics. Durable settings
-changes must not depend on a catalogue being open. Plugin CLI contributions should
-receive this same scoped client in their execution context.
+changes must not depend on a catalogue being open. Plugin CLI contributions receive
+this same scoped client through the opt-in [CLI execution context](cli-execution-context.md).
+Their settings stay with the client-local installation, independently of the Core
+connection they use.
 
 ## Public operations and clients
 
@@ -245,8 +251,9 @@ Validation recorded on **2026-11-29**:
 
 Legacy migration remains explicit per plugin. The API does not add delegated
 remote plugin credentials, automatic component-file migration, a secret vault,
-profile garbage collection, or a new plugin CLI extension system. Future surface
-contributions should receive this same client.
+profile garbage collection, or the separately owned CLI extension system. The
+[CLI execution context](cli-execution-context.md) now supplies this client;
+additional surfaces can follow the same ownership model.
 
 Tracked as PL-05 in [plugin next tasks](next_tasks.md) and CORE-06 in
 [Core next tasks](../core/next_tasks.md).

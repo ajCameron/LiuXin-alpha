@@ -35,7 +35,6 @@ from LiuXin_alpha.file_formats.providers.metadata import (
     MetadataReader,
     MetadataWriter,
     WEMIFields,
-    WEMIMetadataReader,
     WEMIMetadataWriter,
 )
 from LiuXin_alpha.file_formats.providers.registry import (
@@ -43,6 +42,13 @@ from LiuXin_alpha.file_formats.providers.registry import (
     capabilities_of,
 )
 from tests.support.format_providers import Recorded, declare
+from LiuXin_alpha_plugins.formats.metadata import (
+    CalibreMetadataReaderBase,
+    CalibreMetadataWriterBase,
+    CoverExtractorBase,
+    WEMIMetadataReaderBase,
+    WEMIMetadataWriterBase,
+)
 
 READING: dict[str, object] = {
     "title": "EPUB Καλημέρα 世界",
@@ -69,7 +75,7 @@ WEMI_READING: dict[str, object] = {
 }
 
 
-class EpubMetadata(Recorded, CalibreMetadataReader, CoverExtractor):
+class EpubMetadata(Recorded, CalibreMetadataReaderBase, CoverExtractorBase):
     """
     Read calibre metadata and the cover from EPUB, as one provider.
 
@@ -119,7 +125,7 @@ class EpubMetadata(Recorded, CalibreMetadataReader, CoverExtractor):
         return CoverImage(b"\x89", "png")
 
 
-class EpubWEMIMetadata(Recorded, WEMIMetadataReader):
+class EpubWEMIMetadata(Recorded, WEMIMetadataReaderBase):
     """
     Read WEMI-placed metadata from EPUB.
 
@@ -150,7 +156,7 @@ class EpubWEMIMetadata(Recorded, WEMIMetadataReader):
         return WEMIFields(WEMI_READING)
 
 
-class EpubWriters(Recorded, CalibreMetadataWriter, WEMIMetadataWriter):
+class EpubWriters(Recorded, CalibreMetadataWriterBase, WEMIMetadataWriterBase):
     """
     Accept both kinds of EPUB metadata write without doing anything.
 
@@ -406,11 +412,11 @@ def test_a_cover_needs_bytes_and_a_format_name() -> None:
 @pytest.mark.parametrize(
     ("base", "attribute"),
     [
-        (CalibreMetadataReader, "calibre_read_formats"),
-        (WEMIMetadataReader, "wemi_read_formats"),
-        (CalibreMetadataWriter, "calibre_write_formats"),
-        (WEMIMetadataWriter, "wemi_write_formats"),
-        (CoverExtractor, "cover_source_formats"),
+        (CalibreMetadataReaderBase, "calibre_read_formats"),
+        (WEMIMetadataReaderBase, "wemi_read_formats"),
+        (CalibreMetadataWriterBase, "calibre_write_formats"),
+        (WEMIMetadataWriterBase, "wemi_write_formats"),
+        (CoverExtractorBase, "cover_source_formats"),
     ],
 )
 def test_metadata_providers_declare_their_formats(base: type, attribute: str) -> None:
@@ -418,7 +424,7 @@ def test_metadata_providers_declare_their_formats(base: type, attribute: str) ->
     Require each metadata capability to declare normalised formats.
 
     Example:
-        >>> test_metadata_providers_declare_their_formats(CoverExtractor, "cover_source_formats")  # doctest: +SKIP
+        >>> test_metadata_providers_declare_their_formats(CoverExtractorBase, "cover_source_formats")  # doctest: +SKIP
 
 
     :param base: The capability class.
@@ -495,7 +501,7 @@ def test_wemi_readers_come_before_calibre_readers() -> None:
     both = declare(
         "Both",
         EpubWEMIMetadata,
-        CalibreMetadataReader,
+        CalibreMetadataReaderBase,
         provider_id="epub.both",
         calibre_read_formats=frozenset({"epub"}),
         read_calibre_metadata=EpubMetadata.read_calibre_metadata,

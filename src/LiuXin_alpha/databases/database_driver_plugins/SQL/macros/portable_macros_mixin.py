@@ -11,6 +11,11 @@ pruning and canonical table fingerprints.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from LiuXin_alpha.databases.api.database_api import DatabaseAPI
+
 from LiuXin_alpha.databases.database_driver_plugins._macro_state import (
     MacroHostState,
     macro_transaction_state,
@@ -29,52 +34,23 @@ from itertools import groupby
 from typing import Any, TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
-    from LiuXin_alpha.databases.api.driver_api import DatabaseDriverAPI
+    from LiuXin_alpha_plugins.api.database.driver import DatabaseDriverAPI
 
-from LiuXin_alpha.databases.column_metadata import (
-    COLUMN_METADATA_TABLE,
-    ColumnMetadata,
-    infer_column_metadata,
-)
-from LiuXin_alpha.databases.db_types.repair_types import PhysicalReference
-from LiuXin_alpha.databases.db_types.driver_types import (
-    QueryConnection,
-    SQLConnection,
-    SQLRow,
-)
-from LiuXin_alpha.databases.db_types.query_types import RowPredicate
-from LiuXin_alpha.databases.db_types.macro_types import (
-    LINK_TYPE_UNSET,
-    CanonicalIdentity,
-    LinkedTableRow,
-    LinkRow,
-    LinkValue,
-    NormalizedIdentityCollision,
-    NormalizedIdentityMigrationReport,
-    UnreferencedRowsSpec,
-)
-from LiuXin_alpha.databases.normalized_identities import (
-    NORMALIZED_IDENTITIES_TABLE,
-    NormalizedIdentitySpec,
-    NormalizedValuePreparer,
-    default_normalized_identity_spec,
-    iter_normalized_identity_defaults,
-    normalize_identity_value,
-    normalized_identity_db_values,
-    normalized_identity_from_db_values,
-    prepare_normalized_values,
-)
-from LiuXin_alpha.databases.query_indexes import QueryIndexReport
-from LiuXin_alpha.databases.schema_specs import LinkCardinality, StorageLinkSpec
+from LiuXin_alpha.databases.column_metadata import COLUMN_METADATA_TABLE, infer_column_metadata
+from LiuXin_alpha_plugins.api.database.columns import ColumnMetadata
+from LiuXin_alpha_plugins.api.database.repair_types import PhysicalReference
+from LiuXin_alpha_plugins.api.database.driver_types import QueryConnection, SQLConnection, SQLRow
+from LiuXin_alpha_plugins.api.database.query_types import RowPredicate
+from LiuXin_alpha_plugins.api.database.macro_types import LINK_TYPE_UNSET, CanonicalIdentity, LinkedTableRow, LinkRow, LinkValue, NormalizedIdentityCollision, NormalizedIdentityMigrationReport, UnreferencedRowsSpec
+from LiuXin_alpha.databases.normalized_identities import NORMALIZED_IDENTITIES_TABLE, NormalizedValuePreparer, default_normalized_identity_spec, iter_normalized_identity_defaults, normalize_identity_value, normalized_identity_db_values, normalized_identity_from_db_values, prepare_normalized_values
+from LiuXin_alpha_plugins.api.database.identities import NormalizedIdentitySpec
+from LiuXin_alpha_plugins.api.database.indexes import QueryIndexReport
+from LiuXin_alpha_plugins.api.database.schema import LinkCardinality, StorageLinkSpec
 from LiuXin_alpha.databases.table_pages import read_page
 from LiuXin_alpha.databases.transactions import transaction_active, transaction_scope
-from LiuXin_alpha.errors import DatabaseIntegrityError, InputIntegrityError
-from LiuXin_alpha.metadata.value_policies import (
-    ColumnEmptyValuePolicy,
-    ColumnNormalizationProfile,
-    ColumnSemanticRole,
-    ColumnValidationProfile,
-)
+from LiuXin_alpha.errors import InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
+from LiuXin_alpha_plugins.api.database.normalization import ColumnEmptyValuePolicy, ColumnNormalizationProfile, ColumnSemanticRole, ColumnValidationProfile
 
 type FingerprintValue = str | bool | None | Sequence[FingerprintValue]
 
@@ -318,7 +294,7 @@ class SQLPortableMacrosMixin(MacroHostState):
     # ------------------------------------------------------------------------------------------------------------------
     # Infrastructure
 
-    def _macro_driver(self) -> DatabaseDriverAPI:
+    def _macro_driver(self) -> DatabaseDriverAPI[DatabaseAPI]:
         """
         Resolve the attached driver, preferring the facade's direct driver attribute.
 
@@ -346,7 +322,7 @@ class SQLPortableMacrosMixin(MacroHostState):
             raise DatabaseIntegrityError(
                 "Database macros are not attached to a driver."
             )
-        return cast("DatabaseDriverAPI", driver)
+        return cast("DatabaseDriverAPI[DatabaseAPI]", driver)
 
     def current_transaction_connection(self) -> QueryConnection | None:
         """Expose the active thread's borrowed handle without acquiring a connection."""

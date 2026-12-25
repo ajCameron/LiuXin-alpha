@@ -7,7 +7,7 @@ matching notes for an existing link and creates new notes through the catalog AP
 
 from __future__ import annotations
 
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 from LiuXin_alpha.surfaces.terminal.commands.link import _split_row_ref
 
 

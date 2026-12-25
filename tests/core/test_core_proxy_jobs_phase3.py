@@ -14,6 +14,7 @@ import time
 
 from dataclasses import dataclass, field
 from typing import Any
+from uuid import uuid4
 
 import pytest
 
@@ -29,6 +30,11 @@ from LiuXin_alpha.core.proxies import (
 import LiuXin_alpha.core.proxies.remote as remote_proxy_module
 from LiuXin_alpha.utils.jobs import JobRequest
 from LiuXin_alpha.utils.jobs.manager import InMemoryJobManager
+from tests.core.test_core_runtime_jobs_phase2 import (
+    _directories,
+    _runtimes,
+    owned_runtimes as owned_runtimes,
+)
 
 
 @dataclass
@@ -42,7 +48,9 @@ class _FakeDatabase:
     """
 
     metadata: dict[str, str] = field(
-        default_factory=lambda: {"database_path": "/tmp/core_proxy_jobs_phase3.sqlite"}
+        default_factory=lambda: {
+            "database_path": str(_directories[-1] / f"{uuid4().hex}.sqlite")
+        }
     )
     type: str = "SQLite"
 
@@ -87,11 +95,13 @@ def _build_runtime_with_manager(manager: InMemoryJobManager) -> CoreRuntime:
     :param manager: Existing in-memory manager exposed by the runtime's job endpoints.
     :return: Runtime carrying the test-phase3 implementation-version label.
     """
-    return CoreRuntime(
+    runtime = CoreRuntime(
         library=_FakeLibrary(database=_FakeDatabase(), storage=_FakeStorage()),
         core_version="test-phase3",
         job_manager=manager,
     )
+    _runtimes.append(runtime)
+    return runtime
 
 
 def test_local_library_proxy_jobs_list_get_wait() -> None:

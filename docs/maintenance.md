@@ -25,6 +25,7 @@ age, attempts, next retry time, errors, implementation availability and job IDs.
 Once installed, required prompt code must be present when writing that catalogue.
 Open it through LiuXin's Library/runtime. An older application or external SQL
 connection without that implementation will be refused by the capture guards.
+If the code is lost, [uninstall the plugin](#uninstall-a-plugin) to write again.
 
 ## Run bounded work
 
@@ -81,6 +82,7 @@ liuxin maintenance prune --database /path/catalog.sqlite --max-events 128 --yes
 Pause retains new obligations. Resume allows future delivery; retry explicitly
 resets failed/exhausted/cancelled obligations. Then run another drain. Pausing a
 prompt plugin blocks writes that require it, because its effects cannot be skipped.
+To stop using one, [uninstall it](#uninstall-a-plugin).
 An already queued lazy delivery encountered while paused retires with a deferred
 receipt. Its obligation and remaining attempts survive; resume publishes a fresh
 delivery. Pause does not interrupt a handler already inside its transaction.
@@ -160,6 +162,40 @@ and pending-work migration commit together; failure rolls everything back.
 Old jobs cannot apply effects or consume the new version's retry budget. Old
 processes missing required prompt code cannot write affected rows. Status retains
 the latest upgrade receipt for each plugin.
+
+## Uninstall a plugin
+
+A catalogue with a prompt plugin installed refuses writes to that plugin's tables
+whenever the plugin's code is missing or paused. If you can't or don't want to
+restore the code, uninstall the plugin. This doesn't need its code:
+
+```bash
+liuxin maintenance uninstall example.prompt --database /path/catalog.sqlite
+liuxin maintenance uninstall example.prompt --database /path/catalog.sqlite --yes
+```
+
+Without `--yes`, the command reads the catalogue and reports what it would remove.
+To make sure that nothing has changed since you looked, pass the preview's
+`expected_definition` as `--expected-definition`.
+
+Uninstalling permanently deletes these records in one transaction:
+
+- the plugin's registration and table subscriptions
+- its deliveries, including pending work that never ran (`discarded_pending`)
+- its stored projections (`discarded_projections`) and upgrade receipt
+- progress of any rebuild that includes it (`discarded_rebuilds`)
+
+Your books, their metadata and your files are unchanged. Anything the plugin wrote
+to other tables stays too, because LiuXin can't tell what those rows are for.
+Tables that no other plugin watches (`uncaptured_tables`) stop being tracked.
+
+If another installed plugin depends on this one, `blockers` names it. Uninstall
+that plugin first. A job that was already queued for the plugin finishes without
+doing anything.
+
+`liuxin maintenance install` adds LiuXin's own two plugins back if you uninstall
+them. A reinstalled plugin starts empty and doesn't see changes made while it was
+away, so run its rebuild afterwards.
 
 ## Inspect duplicate candidates
 

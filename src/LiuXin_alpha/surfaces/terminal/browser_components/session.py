@@ -165,18 +165,22 @@ class SessionMixin[HostT](BrowserState[HostT]):
         if self._started:
             return
         self._started = True
-        self._load_command_history()
-        core_warning = self.core_runtime_startup_warning()
-        if core_warning:
-            self._write(f"WARNING: {core_warning}")
-        for plugin in self._lifecycle_plugins:
-            plugin_name = getattr(plugin, "name", plugin.__class__.__name__)
-            try:
-                plugin.on_startup(self._extension_host)
-            except Exception as exc:
-                raise RuntimeError(
-                    f"Lifecycle startup plugin {plugin_name!r} failed: {exc}"
-                ) from exc
+        try:
+            self._load_command_history()
+            core_warning = self.core_runtime_startup_warning()
+            if core_warning:
+                self._write(f"WARNING: {core_warning}")
+            for plugin in self._lifecycle_plugins:
+                plugin_name = getattr(plugin, "name", plugin.__class__.__name__)
+                try:
+                    plugin.on_startup(self._extension_host)
+                except Exception as exc:
+                    raise RuntimeError(
+                        f"Lifecycle startup plugin {plugin_name!r} failed: {exc}"
+                    ) from exc
+        except BaseException:
+            self._plugin_registry_attachment.close()
+            raise
 
     def shutdown(self, *, reason: str) -> None:
         """
@@ -196,6 +200,7 @@ class SessionMixin[HostT](BrowserState[HostT]):
         if self._closed:
             return
         self._closed = True
+        self._plugin_registry_attachment.close()
         self._shutdown_reason = str(reason)
         self._save_command_history()
         errors: list[str] = []
@@ -301,13 +306,16 @@ class SessionMixin[HostT](BrowserState[HostT]):
         try:
             parse_and_bind = getattr(readline_mod, "parse_and_bind", None)
             if callable(parse_and_bind):
-                parse_and_bind("tab: complete")
+                if getattr(readline_mod, "backend", "readline") == "editline":
+                    parse_and_bind("bind ^I rl_complete")
+                else:
+                    parse_and_bind("tab: complete")
         except Exception:
             pass
         try:
             set_completer_delims = getattr(readline_mod, "set_completer_delims", None)
             if callable(set_completer_delims):
-                set_completer_delims(" \t\n")
+                set_completer_delims("")
         except Exception:
             pass
         try:
@@ -348,7 +356,10 @@ class SessionMixin[HostT](BrowserState[HostT]):
                 except Exception:
                     endidx = len(line_buffer)
             completion = self.command_completion_candidates(line_buffer, cursor=endidx)
-            self._readline_completion_matches = list(completion.candidates)
+            self._readline_completion_matches = [
+                line_buffer[: completion.token_start] + candidate
+                for candidate in completion.candidates
+            ]
         if state < 0 or state >= len(self._readline_completion_matches):
             return None
         return self._readline_completion_matches[state]

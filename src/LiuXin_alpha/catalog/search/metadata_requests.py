@@ -11,6 +11,12 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING, Literal, cast
 
+from LiuXin_alpha_plugins.api.database.query_types import (
+    BooleanMatch,
+    ComparisonMatch,
+    RowPredicate,
+)
+
 from LiuXin_alpha.caches.api import CacheQuery, CacheSort
 from LiuXin_alpha.catalog.api.metadata_search import (
     MetadataFilterOperator,
@@ -28,11 +34,6 @@ from LiuXin_alpha.catalog.search.database_search import (
     _text,
 )
 from LiuXin_alpha.catalog.search.physical_plan import PhysicalSearchPlan
-from LiuXin_alpha.databases.db_types.query_types import (
-    BooleanMatch,
-    ComparisonMatch,
-    RowPredicate,
-)
 from LiuXin_alpha.utils.search_query_parser import ParseException, Parser
 
 if TYPE_CHECKING:

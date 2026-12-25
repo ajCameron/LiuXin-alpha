@@ -720,6 +720,7 @@ def cmd_init(args: argparse.Namespace) -> int:
         args,
         enable_storage_manager=True,
         create=not database_existed,
+        embedded=True,
     ) as core:
         health = core.query("health", {})
         store_root = layout["store_root"]

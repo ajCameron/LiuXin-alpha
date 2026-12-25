@@ -11,7 +11,9 @@ are not direct tests of the underlying diagnostic target sanitizer.
 
 from __future__ import annotations
 
+import io
 import json
+import stat
 
 from LiuXin_alpha.surfaces.cli import postgres as pg_cli
 from LiuXin_alpha.surfaces.cli.app import main as cli_main
@@ -872,6 +874,46 @@ def test_postgres_setup_sql_can_print_database_section_only(capsys) -> None:
     assert 'create schema if not exists "liuxin" authorization "liuxin_owner";' in output
     assert 'grant select, insert, update, delete on all tables in schema "liuxin" to "liuxin_runtime";' in output
     assert 'alter default privileges for role "liuxin_owner" in schema "liuxin"' in output
+
+
+def test_postgres_wizard_writes_private_separate_setup_scripts(tmp_path, monkeypatch, capsys) -> None:
+    """Generate the server and target-database phases without connecting or storing secrets."""
+    class InteractiveInput(io.StringIO):
+        def isatty(self):
+            return True
+
+    monkeypatch.setattr(pg_cli.sys, "stdin", InteractiveInput(f"\n\n\n\n{tmp_path}\ny\n"))
+    rc = cli_main(["postgres", "wizard"])
+
+    assert rc == 0
+    server = tmp_path / "01-server.sql"
+    database = tmp_path / "02-database.sql"
+    assert 'create database "liuxin" owner "liuxin_owner";' in server.read_text()
+    assert 'create schema if not exists "liuxin" authorization "liuxin_owner";' in database.read_text()
+    assert "password '" not in server.read_text().casefold()
+    assert stat.S_IMODE(server.stat().st_mode) == 0o600
+    assert stat.S_IMODE(database.stat().st_mode) == 0o600
+    output = capsys.readouterr().out
+    assert "sudo apt install postgresql" in output
+    assert "sudo systemctl start postgresql" in output
+    assert "pg_isready" in output
+    assert "sudo -u postgres psql -d postgres" in output
+    assert "liuxin init --wizard" in output
+
+
+def test_postgres_wizard_does_not_replace_existing_setup_scripts(tmp_path, monkeypatch) -> None:
+    """Preserve existing files and report collision before publishing either phase."""
+    class InteractiveInput(io.StringIO):
+        def isatty(self):
+            return True
+
+    existing = tmp_path / "01-server.sql"
+    existing.write_text("keep me")
+    monkeypatch.setattr(pg_cli.sys, "stdin", InteractiveInput(f"\n\n\n\n{tmp_path}\ny\n"))
+    rc = cli_main(["postgres", "wizard"])
+    assert rc == 2
+    assert existing.read_text() == "keep me"
+    assert not (tmp_path / "02-database.sql").exists()
 
 
 def test_postgres_grant_runtime_role_uses_helper(monkeypatch, capsys) -> None:

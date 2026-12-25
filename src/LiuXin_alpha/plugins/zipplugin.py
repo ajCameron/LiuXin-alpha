@@ -12,16 +12,19 @@ Example:
 
         python -m pytest -q tests/plugins/test_plugin_base.py
 """
-from __future__ import unicode_literals, division, absolute_import, print_function
 
-from builtins import map
+from __future__ import absolute_import, division, print_function, unicode_literals
 
-import os
-import zipfile
-import posixpath
+import hashlib
 import importlib
-import threading
+import os
+import posixpath
 import re
+import threading
+import zipfile
+from builtins import map
+from contextlib import contextmanager
+
 try:
     import imp
 except ModuleNotFoundError:
@@ -37,6 +40,7 @@ except ModuleNotFoundError:
 
                 python -m pytest -q tests/plugins/test_plugin_base.py
         """
+
         @staticmethod
         def new_module(name):
             """
@@ -78,8 +82,7 @@ from functools import partial
 from gettext import GNUTranslations
 from io import BytesIO
 from types import ModuleType
-
-from typing import Union, Any, Optional
+from typing import Any, Optional, Union
 
 try:
     from past.builtins import basestring
@@ -87,16 +90,16 @@ except ModuleNotFoundError:
     basestring = str
 
 
-from LiuXin_alpha.plugins.base import Plugin
 from LiuXin_alpha.constants import CALIBRE_NUMERIC_VERSION as numeric_version
 from LiuXin_alpha.errors import InvalidPlugin, PluginNotFound
-from LiuXin_alpha.utils.which_os import iswindows, isosx
+from LiuXin_alpha.plugins.base import Plugin
+from LiuXin_alpha.utils.which_os import isosx, iswindows
 
 platform = "windows" if iswindows else "osx" if isosx else "linux"
 
 
 from LiuXin_alpha.constants import as_unicode
-from LiuXin_alpha.utils.libraries.liuxin_six import six_unicode, dict_itervalues
+from LiuXin_alpha.utils.libraries.liuxin_six import dict_itervalues, six_unicode
 
 __license__ = "GPL v3"
 __copyright__ = "2011, Kovid Goyal <kovid@kovidgoyal.net>"
@@ -108,7 +111,9 @@ __docformat__ = "restructuredtext en"
 # have non ASCII characters
 
 
-def get_resources(zfp: str, name_or_list_of_names: Union[str, list[str]]) -> dict[str, bytes]:
+def get_resources(
+    zfp: str, name_or_list_of_names: Union[str, list[str]]
+) -> dict[str, bytes]:
     """
     Load resources from the plugin zip file
 
@@ -211,14 +216,21 @@ class PluginLoader:
 
         :return: None; validated state is stored on the receiving object.
         """
-        self.loaded_plugins: dict[str, tuple[str, OrderedDict[str, zipfile.ZipInfo | Any]]] = {}
+        self.loaded_plugins: dict[
+            str, tuple[str, OrderedDict[str, zipfile.ZipInfo | Any]]
+        ] = {}
+        self._archive_signatures: dict[str, tuple[str, str]] = {}
+        self._classes: dict[str, type[Plugin]] = {}
+        self._generations: dict[str, object] = {}
         self._lock = threading.RLock()
         self._identifier_pat = re.compile(r"[a-zA-Z][_0-9a-zA-Z]*")
 
         self.get_icons = self.get_icons_dummy
 
     @staticmethod
-    def get_icons_dummy(zfp: str, name_or_list_of_names: Union[str, list[str]]) -> dict[str, Any]:
+    def get_icons_dummy(
+        zfp: str, name_or_list_of_names: Union[str, list[str]]
+    ) -> dict[str, Any]:
         """
         This is intended to allow you to bundle icons for interfaces with your module.
 
@@ -235,7 +247,9 @@ class PluginLoader:
             place.
         """
 
-    def _get_actual_fullname(self, fullname: str) -> tuple[Optional[str], Optional[str]]:
+    def _get_actual_fullname(
+        self, fullname: str
+    ) -> tuple[Optional[str], Optional[str]]:
         """
         Return the name of the root of the plugin and the true name of the plugin.
 
@@ -275,7 +289,9 @@ class PluginLoader:
         actual, plugin_name = self._get_actual_fullname(fullname)
         if actual is None and plugin_name is None:
             return None
-        is_package = actual in ("__init__", "calibre_plugins") or actual.endswith(".__init__")
+        is_package = actual in ("__init__", "calibre_plugins") or actual.endswith(
+            ".__init__"
+        )
         return spec_from_loader(fullname, self, is_package=is_package)
 
     def create_module(self, spec: Any) -> None:
@@ -343,7 +359,9 @@ class PluginLoader:
                 raise ImportError("No plugin named %r loaded" % plugin_name)
             zinfo = names.get(import_name, None)
             if zinfo is None:
-                raise ImportError("Plugin %r has no module named %r" % (plugin_name, import_name))
+                raise ImportError(
+                    "Plugin %r has no module named %r" % (plugin_name, import_name)
+                )
             with zipfile.ZipFile(zfp) as zf:
                 try:
                     code = zf.read(zinfo)
@@ -358,12 +376,69 @@ class PluginLoader:
             )
             mod.__dict__["get_resources"] = partial(get_resources, zfp)
             mod.__dict__["get_icons"] = partial(self.get_icons, zfp)
-            mod.__dict__["load_translations"] = partial(load_translations, mod.__dict__, zfp)
+            mod.__dict__["load_translations"] = partial(
+                load_translations, mod.__dict__, zfp
+            )
             exec(compiled, mod.__dict__)
 
         return mod
 
+    @contextmanager
+    def transaction(self):
+        """Restore the previous ZIP namespace if validation or publication aborts.
+
+        Plugin execution uses the same reentrant lock. This restores loader and
+        module publication, not arbitrary effects performed by trusted plugin code.
+        """
+        with self._lock:
+            modules = {
+                name: module
+                for name, module in sys.modules.items()
+                if name == "calibre_plugins" or name.startswith("calibre_plugins.")
+            }
+            namespaces = {
+                name: dict(module.__dict__) for name, module in modules.items()
+            }
+            loaded = dict(self.loaded_plugins)
+            signatures = dict(self._archive_signatures)
+            classes = dict(self._classes)
+            generations = dict(self._generations)
+            try:
+                yield
+            except BaseException:
+                for name in tuple(sys.modules):
+                    if name == "calibre_plugins" or name.startswith("calibre_plugins."):
+                        sys.modules.pop(name, None)
+                for name, module in modules.items():
+                    module.__dict__.clear()
+                    module.__dict__.update(namespaces[name])
+                sys.modules.update(modules)
+                self.loaded_plugins.clear()
+                self.loaded_plugins.update(loaded)
+                self._archive_signatures = signatures
+                self._classes = classes
+                self._generations = generations
+                raise
+
+    @contextmanager
+    def execution(self, plugin_type: type[Plugin], *, current: bool = True):
+        """Pin a ZIP generation for one synchronous operation, including resources."""
+        with self._lock:
+            declaration = getattr(plugin_type, "__liuxin_zip_generation__", None)
+            if current and declaration is not None:
+                name, generation = declaration
+                if self._generations.get(name) is not generation:
+                    raise RuntimeError(
+                        "ZIP plugin generation was replaced; reopen the plugin."
+                    )
+            yield
+
     def load(self, path_to_zip_file):
+        """Validate and publish an entire ZIP module generation atomically."""
+        with self.transaction():
+            return self._load(path_to_zip_file)
+
+    def _load(self, path_to_zip_file):
         """
         Load a plugin from a zip file.
 
@@ -381,24 +456,47 @@ class PluginLoader:
         if not os.access(path_to_zip_file, os.R_OK):
             raise PluginNotFound("Cannot access %r" % path_to_zip_file)
 
+        path_to_zip_file = os.path.abspath(path_to_zip_file)
+        with open(path_to_zip_file, "rb") as source:
+            signature = (
+                path_to_zip_file,
+                hashlib.file_digest(source, "sha256").hexdigest(),
+            )
+
         with zipfile.ZipFile(path_to_zip_file) as zf:
             plugin_name = self._locate_code(zf, path_to_zip_file)
 
+        if self._archive_signatures.get(plugin_name) == signature and (
+            "calibre_plugins." + plugin_name in sys.modules
+        ):
+            return self._classes[plugin_name]
+
         try:
             plugin_module = "calibre_plugins.%s" % plugin_name
-            m = sys.modules.get(plugin_module, None)
-            if m is not None:
-                imp.reload(m)
-            else:
-                m = importlib.import_module(plugin_module)
+            for name in tuple(sys.modules):
+                if name == plugin_module or name.startswith(plugin_module + "."):
+                    del sys.modules[name]
+            parent = sys.modules.get("calibre_plugins")
+            if parent is not None:
+                parent.__dict__.pop(plugin_name, None)
+            m = importlib.import_module(plugin_module)
             plugin_classes = []
             for obj in dict_itervalues(m.__dict__):
-                if isinstance(obj, type) and issubclass(obj, Plugin) and obj.name != "Trivial Plugin":
+                if (
+                    isinstance(obj, type)
+                    and issubclass(obj, PluginBase)
+                    and obj.name != "Trivial Plugin"
+                ):
                     plugin_classes.append(obj)
             if not plugin_classes:
-                raise InvalidPlugin("No plugin class found in %s:%s" % (as_unicode(path_to_zip_file), plugin_name))
+                raise InvalidPlugin(
+                    "No plugin class found in %s:%s"
+                    % (as_unicode(path_to_zip_file), plugin_name)
+                )
             if len(plugin_classes) > 1:
-                plugin_classes.sort(key=lambda c: (getattr(c, "__module__", None) or "").count("."))
+                plugin_classes.sort(
+                    key=lambda c: (getattr(c, "__module__", None) or "").count(".")
+                )
 
             ans = plugin_classes[0]
 
@@ -412,8 +510,16 @@ class PluginLoader:
                 )
 
             if platform not in ans.supported_platforms:
-                raise InvalidPlugin("The plugin at %s cannot be used on %s" % (as_unicode(path_to_zip_file), platform))
+                raise InvalidPlugin(
+                    "The plugin at %s cannot be used on %s"
+                    % (as_unicode(path_to_zip_file), platform)
+                )
 
+            generation = object()
+            ans.__liuxin_zip_generation__ = (plugin_name, generation)
+            self._generations[plugin_name] = generation
+            self._archive_signatures[plugin_name] = signature
+            self._classes[plugin_name] = ans
             return ans
         except:
             with self._lock:
@@ -455,12 +561,17 @@ class PluginLoader:
         else:
             if self._identifier_pat.match(plugin_name) is None:
                 raise InvalidPlugin(
-                    ("The plugin at %r uses an invalid import name: %r" % (path_to_zip_file, plugin_name))
+                    (
+                        "The plugin at %r uses an invalid import name: %r"
+                        % (path_to_zip_file, plugin_name)
+                    )
                 )
 
         pynames = [_ for _ in names if _.endswith(".py")]
 
-        candidates = [posixpath.dirname(_) for _ in pynames if _.endswith("/__init__.py")]
+        candidates = [
+            posixpath.dirname(_) for _ in pynames if _.endswith("/__init__.py")
+        ]
         candidates.sort(key=lambda x: x.count("/"))
         valid_packages = set()
 
@@ -490,7 +601,11 @@ class PluginLoader:
 
         if "__init__" not in names:
             raise InvalidPlugin(
-                ("The plugin in %r is invalid. It does not " "contain a top-level __init__.py file") % path_to_zip_file
+                (
+                    "The plugin in %r is invalid. It does not "
+                    "contain a top-level __init__.py file"
+                )
+                % path_to_zip_file
             )
 
         with self._lock:
@@ -502,3 +617,5 @@ class PluginLoader:
 loader = PluginLoader()
 # Todo: Really not sure what this is doing, or if it's working as intended
 sys.meta_path.insert(0, loader)
+
+from LiuXin_alpha_plugins.application import PluginBase

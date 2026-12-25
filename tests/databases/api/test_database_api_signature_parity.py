@@ -14,12 +14,12 @@ Example:
 from __future__ import annotations
 
 import ast
+import importlib.util
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import pytest
-
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SRC_ROOT = REPO_ROOT / "src"
@@ -77,8 +77,8 @@ def path_from_module(module: str) -> Path | None:
     """
     Find a source module file before trying its package __init__.py.
 
-    Check existence beneath SRC_ROOT; this helper does not validate module identifiers
-    or import code.
+    Check the installed SDK or SRC_ROOT without importing concrete drivers.
+    This helper does not validate module identifiers.
 
     Example:
         >>> path_from_module('missing_docstring_test_module') is None
@@ -88,7 +88,13 @@ def path_from_module(module: str) -> Path | None:
     :param module: Dotted module name whose components are joined beneath SRC_ROOT.
     :return: First existing candidate Path, or None.
     """
-    module_path = SRC_ROOT.joinpath(*module.split("."))
+    # Resolve the installed dependency, never a sibling source-tree injection.
+    if module.startswith("LiuXin_alpha_plugins."):
+        spec = importlib.util.find_spec("LiuXin_alpha_plugins")
+        assert spec is not None and spec.origin is not None
+        module_path = Path(spec.origin).parent.joinpath(*module.split(".")[1:])
+    else:
+        module_path = SRC_ROOT.joinpath(*module.split("."))
     file_path = module_path.with_suffix(".py")
     if file_path.exists():
         return file_path
@@ -133,7 +139,7 @@ def resolve_relative_module(
     return ".".join([p for p in parts if p])
 
 
-@lru_cache(maxsize=None)
+@cache
 def load_module(module: str) -> ModuleInfo | None:
     """
     Parse and cache top-level classes, imports, and non-star from-import aliases.
@@ -159,7 +165,23 @@ def load_module(module: str) -> ModuleInfo | None:
     imports: dict[str, str] = {}
     from_imports: dict[str, tuple[str, str]] = {}
 
+    nodes = []
     for node in tree.body:
+        if (
+            isinstance(node, ast.If)
+            and isinstance(node.test, ast.Name)
+            and node.test.id == "TYPE_CHECKING"
+        ):
+            nodes.extend(node.orelse)
+        else:
+            nodes.append(node)
+    for node in nodes:
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Name):
+            origin = from_imports.get(node.value.id)
+            if origin is not None:
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        from_imports[target.id] = origin
         if isinstance(node, ast.ClassDef):
             classes[node.name] = node
             continue
@@ -316,7 +338,19 @@ def _normalize_returns(ret: ast.expr | None) -> str | None:
     """
     if ret is None:
         return None
-    s = ast.unparse(ret)
+    # Host backends specialize the shared context parameter with DatabaseAPI.
+    s = ast.unparse(ret).replace("DatabaseContextT", "DatabaseAPI")
+    # Host facade aliases bind the SDK's independent row/helper type parameters.
+    s = s.replace(
+        "DatabaseAPI[RowT, WrapperT, MetadataSQLT, StorageT, MaintenanceT, StorageReportT]",
+        "DatabaseAPI",
+    )
+    for parameter, binding in {
+        "RowT": "RowAPI",
+        "WrapperT": "DatabaseDriverWrapperAPI",
+        "MetadataSQLT": "MetadataSQLAPI",
+    }.items():
+        s = s.replace(parameter, binding)
     # If it's a quoted forward-ref like 'SomeType', normalize to SomeType.
     if (s.startswith("'") and s.endswith("'")) or (
         s.startswith('"') and s.endswith('"')
@@ -423,6 +457,8 @@ def resolve_base(base: ast.expr, module: ModuleInfo) -> ClassRef | None:
     :return: ClassRef identifying the base, or None for an unsupported or unresolved
         expression.
     """
+    if isinstance(base, ast.Subscript):
+        return resolve_base(base.value, module)
     if isinstance(base, ast.Name):
         if base.id in module.classes:
             return ClassRef(module=module.module, class_name=base.id)
@@ -490,6 +526,9 @@ def collect_methods(
 
     cls = module.classes.get(class_name)
     if cls is None:
+        exported = module.from_imports.get(class_name)
+        if exported is not None:
+            return collect_methods(exported[0], exported[1], seen, strict=strict)
         if strict:
             raise AssertionError(
                 f"Class {class_name!r} not found in module {module_name!r}"

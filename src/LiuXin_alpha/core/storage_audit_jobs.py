@@ -12,11 +12,13 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, Any
 
+from LiuXin_alpha_plugins.api.jobs.contracts import JobRunContext
+from LiuXin_alpha_plugins.api.jobs.models import JobProgressUpdate
+from LiuXin_alpha_plugins.jobs import JobHandlerBase
+
 from LiuXin_alpha.configuration import use_preferences
 from LiuXin_alpha.core.program_services.payloads import plain
 from LiuXin_alpha.core.wire import to_wire
-from LiuXin_alpha.jobs.handler_api import JobHandlerAPI, JobRunContext
-from LiuXin_alpha.jobs.models import JobProgressUpdate
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.library_services import LibraryServices
@@ -119,7 +121,7 @@ def _verify_replica(
     return entry
 
 
-class StorageAuditHandler(JobHandlerAPI):
+class StorageAuditHandler(JobHandlerBase):
     """Bind the persisted audit intent to one independently opened library."""
 
     job_kind = AUDIT_JOB_KIND

@@ -10,18 +10,20 @@ Example:
         python -m pytest -q tests/jobs/test_jobs_repository.py
 """
 
-from LiuXin_alpha.jobs.handler_api import (
+from LiuXin_alpha_plugins.api.jobs.contracts import (
     JobCancelled,
     JobHandlerAPI,
-    JobHandlerRegistry,
     JobRunContext,
 )
+from LiuXin_alpha_plugins.api.jobs.errors import JobLeaseLost
+from LiuXin_alpha_plugins.api.jobs.models import JobProgressUpdate
+
+from LiuXin_alpha.jobs.handler_api import JobHandlerRegistry
 from LiuXin_alpha.jobs.models import (
     JobConcurrencyPolicy,
     JobDefinition,
     JobDefinitionState,
     JobEventKind,
-    JobProgressUpdate,
     JobResult,
     JobResultPolicy,
     JobRun,
@@ -30,7 +32,7 @@ from LiuXin_alpha.jobs.models import (
     JobTriggerKind,
     now_ep_k,
 )
-from LiuXin_alpha.jobs.repository import JobLeaseLost, JobRepository, JobRequestConflict
+from LiuXin_alpha.jobs.repository import JobRepository, JobRequestConflict
 from LiuXin_alpha.jobs.scheduler import JobScheduler
 from LiuXin_alpha.jobs.worker import JobWorker
 

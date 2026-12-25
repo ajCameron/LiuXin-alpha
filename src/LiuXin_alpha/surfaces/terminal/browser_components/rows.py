@@ -31,40 +31,9 @@ from LiuXin_alpha.surfaces.terminal.presentation import (
     truncate as _truncate,
 )
 
+from ..row_columns import PREFERRED_ROW_FIELDS as _PREFERRED_ROW_FIELDS
 from .contracts import BrowserState
 from .models import RowRecord
-
-_PREFERRED_ROW_FIELDS = {
-    "works": ("work_title", "work_canonical_title", "work_sort_title"),
-    "stores": ("store_name", "store_kind", "store_root_uri"),
-    "labels": ("label_text", "label", "label_text_norm"),
-    "tags": ("tag", "tag_phash", "label_text", "label"),
-    "notes": ("note", "note_text", "note_body"),
-    "folders": ("folder_name", "folder_relpath"),
-    "files": ("file_name", "file_original_name", "file_storage_key"),
-    "creators": (
-        "creator",
-        "creator_name",
-        "agent_canonical_name",
-        "agent_name",
-    ),
-    "agents": ("agent_canonical_name", "agent_name", "agent_sort_name"),
-    "series": ("series_name", "series_title", "series_sort_title"),
-    "genres": ("genre", "genre_text", "genre_name"),
-    "subjects": ("subject", "subject_text", "subject_name"),
-    "languages": ("language", "language_name", "language_code"),
-    "expressions": (
-        "expression_label",
-        "expression_title_override",
-        "expression_type",
-    ),
-    "manifestations": (
-        "manifestation_label",
-        "manifestation_title",
-        "manifestation_type",
-    ),
-    "items": ("item_source_name", "item_inventory_code", "item_location"),
-}
 
 
 def _lookup_row_value(row: RowRecord, column: str) -> tuple[bool, object]:

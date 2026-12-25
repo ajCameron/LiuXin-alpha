@@ -13,6 +13,7 @@ Example:
 from __future__ import annotations
 
 import importlib
+import multiprocessing
 import os
 import tempfile
 import time
@@ -21,10 +22,19 @@ import types
 from abc import ABC, abstractmethod
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from dataclasses import dataclass, field
-import multiprocessing
+from typing import TYPE_CHECKING, Any, Callable, Iterator, Mapping
+
+from LiuXin_alpha_plugins.api.jobs.backends import (
+    JobBackend as JobBackend,
+)
+from LiuXin_alpha_plugins.api.jobs.backends import (
+    JobExecution as JobExecution,
+)
+from LiuXin_alpha_plugins.api.jobs.backends import (
+    JobRequest as JobRequest,
+)
 
 from LiuXin_alpha.configuration import capture_preferences, use_preferences
-from typing import TYPE_CHECKING, Any, Callable, Iterator, Mapping
 
 if TYPE_CHECKING:
     from multiprocessing.connection import Connection
@@ -34,89 +44,6 @@ if TYPE_CHECKING:
 # whose long-lived server keeps the environment and temporary directory it
 # started with, so later workers miss changes and can lose its socket.
 PROCESS_CONTEXT = multiprocessing.get_context("spawn")
-
-
-@dataclass
-class JobRequest:
-    """
-    Description of a callable to execute.
-
-    Example:
-        Exercise JobRequest through a consuming regression::
-
-            python -m pytest -q tests/utils/jobs/test_jobs_manager.py
-    """
-
-    module_name: str
-    function_name: str
-    args: tuple[Any, ...] = ()
-    kwargs: dict[str, Any] = field(default_factory=dict)
-    module_is_source_code: bool = False
-    cwd: str | None = None
-    env: dict[str, str] | None = None
-
-
-@dataclass
-class JobExecution:
-    """
-    Execution result returned by a backend.
-
-    Example:
-        Exercise JobExecution through a consuming regression::
-
-            python -m pytest -q tests/utils/jobs/test_jobs_manager.py
-    """
-
-    ok: bool
-    result: Any = None
-    traceback: str | None = None
-    log_path: str | None = None
-    timed_out: bool = False
-    aborted: bool = False
-
-
-class JobBackend(ABC):
-    """
-    Backend interface for running a `JobRequest`.
-
-    Example:
-        Exercise JobBackend through a consuming regression::
-
-            python -m pytest -q tests/utils/jobs/test_jobs_manager.py
-    """
-
-    name: str
-
-    @abstractmethod
-    def run(
-        self,
-        request: JobRequest,
-        *,
-        timeout: float,
-        no_output: bool,
-        heartbeat: Callable[[], bool] | None,
-        abort: Any,
-        log_path: str | None = None,
-    ) -> JobExecution:
-        """
-        Perform the run utility operation under explicit compatibility rules.
-
-        Example:
-            Exercise JobBackend.run through a consuming regression::
-
-                python -m pytest -q tests/utils/jobs/test_jobs_manager.py
-
-
-        :param request: Value supplied for request under the utility contract.
-        :param timeout: Maximum wait time before the operation fails.
-        :param no_output: Value supplied for no output under the utility contract.
-        :param heartbeat: Value supplied for heartbeat under the utility contract.
-        :param abort: Value supplied for abort under the utility contract.
-        :param log_path: Value supplied for log path under the utility contract.
-        :return: None; the operation mutates state, writes output or performs cleanup in
-            place.
-        """
-        raise NotImplementedError
 
 
 @contextmanager
@@ -201,7 +128,9 @@ def _load_job_callable(request: JobRequest) -> Callable[..., Any]:
 
     func = getattr(module, request.function_name)
     if not callable(func):
-        raise TypeError(f"Target is not callable: {request.module_name}.{request.function_name}")
+        raise TypeError(
+            f"Target is not callable: {request.module_name}.{request.function_name}"
+        )
     return func
 
 
@@ -246,7 +175,9 @@ def allocate_job_log_path() -> str:
     return path
 
 
-def _execute_with_optional_logging(request: JobRequest, log_path: str | None) -> dict[str, Any]:
+def _execute_with_optional_logging(
+    request: JobRequest, log_path: str | None
+) -> dict[str, Any]:
     """
     Perform the execute with optional logging utility operation under explicit compatibility rules.
 
@@ -269,7 +200,12 @@ def _execute_with_optional_logging(request: JobRequest, log_path: str | None) ->
             return _execute_request_payload(request)
 
 
-def _process_entry(conn: Connection, request: JobRequest, log_path: str | None, preferences: Any | None = None) -> None:
+def _process_entry(
+    conn: Connection,
+    request: JobRequest,
+    log_path: str | None,
+    preferences: Any | None = None,
+) -> None:
     """
     Perform the process entry utility operation under explicit compatibility rules.
 
@@ -304,6 +240,7 @@ class SerialJobBackend(JobBackend):
 
             python -m pytest -q tests/utils/jobs/test_jobs_manager.py
     """
+
     name = "serial"
 
     def run(
@@ -339,9 +276,15 @@ class SerialJobBackend(JobBackend):
         if abort is not None and hasattr(abort, "is_set") and abort.is_set():
             return JobExecution(ok=False, aborted=True)
         if heartbeat is not None and not heartbeat():
-            return JobExecution(ok=False, timed_out=True, traceback="Worker heartbeat reported failure")
+            return JobExecution(
+                ok=False, timed_out=True, traceback="Worker heartbeat reported failure"
+            )
 
-        effective_log_path = None if no_output else (str(log_path).strip() if log_path else allocate_job_log_path())
+        effective_log_path = (
+            None
+            if no_output
+            else (str(log_path).strip() if log_path else allocate_job_log_path())
+        )
         payload = _execute_with_optional_logging(request, effective_log_path)
 
         return JobExecution(
@@ -361,6 +304,7 @@ class ProcessJobBackend(JobBackend):
 
             python -m pytest -q tests/utils/jobs/test_jobs_manager.py
     """
+
     name = "process"
 
     def run(
@@ -391,7 +335,11 @@ class ProcessJobBackend(JobBackend):
         :return: The normalized value, metadata record, path, stream result or collection
             described above.
         """
-        effective_log_path = None if no_output else (str(log_path).strip() if log_path else allocate_job_log_path())
+        effective_log_path = (
+            None
+            if no_output
+            else (str(log_path).strip() if log_path else allocate_job_log_path())
+        )
 
         # Resolve before opening pipes: a malformed default store may fail here.
         selected_preferences = capture_preferences()
@@ -410,7 +358,9 @@ class ProcessJobBackend(JobBackend):
                 if abort is not None and hasattr(abort, "is_set") and abort.is_set():
                     worker.terminate()
                     worker.join(timeout=1.0)
-                    return JobExecution(ok=False, aborted=True, log_path=effective_log_path)
+                    return JobExecution(
+                        ok=False, aborted=True, log_path=effective_log_path
+                    )
 
                 if heartbeat is not None and not heartbeat():
                     worker.terminate()
@@ -425,14 +375,23 @@ class ProcessJobBackend(JobBackend):
                 if timeout >= 0 and (time.monotonic() - started) > timeout:
                     worker.terminate()
                     worker.join(timeout=1.0)
-                    return JobExecution(ok=False, timed_out=True, traceback="Worker timed out", log_path=effective_log_path)
+                    return JobExecution(
+                        ok=False,
+                        timed_out=True,
+                        traceback="Worker timed out",
+                        log_path=effective_log_path,
+                    )
 
                 worker.join(timeout=0.05)
 
             if parent_conn.poll(timeout=0.2):
                 payload = parent_conn.recv()
             else:
-                payload = {"ok": False, "result": None, "tb": "Worker exited without returning a payload"}
+                payload = {
+                    "ok": False,
+                    "result": None,
+                    "tb": "Worker exited without returning a payload",
+                }
 
             return JobExecution(
                 ok=bool(payload.get("ok")),

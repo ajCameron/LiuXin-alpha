@@ -22,12 +22,14 @@ import uuid
 from collections.abc import Iterable, Iterator
 from itertools import islice
 
+from LiuXin_alpha_plugins.api.jobs.errors import JobLeaseLost as JobLeaseLost
+from LiuXin_alpha_plugins.api.jobs.models import JobProgressUpdate
+
 from LiuXin_alpha.jobs.models import (
     JobConcurrencyPolicy,
     JobDefinition,
     JobDefinitionState,
     JobEventKind,
-    JobProgressUpdate,
     JobResultPolicy,
     JobRun,
     JobRunEvent,
@@ -110,10 +112,6 @@ CREATE TABLE IF NOT EXISTS job_requests (
     job_run_id INTEGER NOT NULL REFERENCES job_runs(job_run_id)
 );
 """
-
-
-class JobLeaseLost(RuntimeError):
-    """The caller no longer owns an unexpired claim and must stop reporting effects."""
 
 
 class JobRequestConflict(ValueError):

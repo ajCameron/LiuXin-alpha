@@ -27,6 +27,7 @@ from LiuXin_alpha.file_formats.oeb.reader import OEBReader
 from LiuXin_alpha.utils.logging import default_log
 from tests.support.deterministic_conversion import (
     assert_bytes_deterministic,
+    freeze_package_version,
     freeze_uuid4,
     sha256_hex,
 )
@@ -486,7 +487,10 @@ def test_mobi_output_old_mode_is_deterministic_with_frozen_runtime(
     _install_customize_ui_stub(monkeypatch)
 
     import LiuXin_alpha.file_formats.mobi.writer2.main as writer2_main
+    import LiuXin_alpha.file_formats.oeb.base as oeb_base
+    import LiuXin_alpha.file_formats.oeb.reader as oeb_reader
 
+    freeze_package_version(monkeypatch, oeb_base, oeb_reader)
     monkeypatch.setattr(writer2_main.random, "randint", lambda a, b: 0x12345678)
     monkeypatch.setattr(writer2_main.time, "time", lambda: 946684800.0)  # 2000-01-01T00:00:00Z
     freeze_uuid4(monkeypatch, "11111111-2222-3333-4444-555555555555")

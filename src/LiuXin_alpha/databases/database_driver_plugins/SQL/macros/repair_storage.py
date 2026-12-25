@@ -22,10 +22,9 @@ import re
 import time
 from uuid import uuid4
 
-from LiuXin_alpha.databases.db_types.repair_types import (
-    repair_json_scalar,
-    PhysicalReference,
-)
+from LiuXin_alpha_plugins.api.database.repair_types import PhysicalReference
+from LiuXin_alpha_plugins.databases.repair import repair_json_scalar
+
 from LiuXin_alpha.errors import InputIntegrityError
 
 # These live/provenance references have no declared deletion policy yet (RR05).

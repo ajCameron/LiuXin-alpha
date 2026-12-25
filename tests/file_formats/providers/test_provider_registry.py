@@ -8,6 +8,8 @@ provider package stays passive.
 
 from __future__ import annotations
 
+from tests.support.runtime_imports import application_import_root
+
 import subprocess
 import sys
 import types
@@ -49,15 +51,24 @@ from LiuXin_alpha.file_formats.providers.registry import (
 )
 from LiuXin_alpha.file_formats.providers.stages import HTMLStage, OEBStage
 from tests.support.format_providers import Recorded, declare
+from LiuXin_alpha_plugins.formats.conversion import (
+    ConverterBase,
+    HTMLExporterBase,
+    HTMLImporterBase,
+    HTMLTransformBase,
+    OEBExporterBase,
+    OEBImporterBase,
+    OEBTransformBase,
+)
 
 if TYPE_CHECKING:
     from LiuXin_alpha.file_formats.html.book import HTMLBook
     from LiuXin_alpha.file_formats.oeb.base import OEBBook
 
-SOURCE_ROOT = Path(__file__).resolve().parents[3] / "src"
+SOURCE_ROOT = application_import_root(Path(__file__).resolve().parents[3])
 
 
-class Importing(Recorded, OEBImporter):
+class Importing(Recorded, OEBImporterBase):
     """
     Import EPUB into OEB; subclasses change the id, formats and priority.
 
@@ -88,7 +99,7 @@ class Importing(Recorded, OEBImporter):
         raise NotImplementedError
 
 
-class Exporting(Recorded, OEBExporter):
+class Exporting(Recorded, OEBExporterBase):
     """
     Export OEB to EPUB; subclasses change the id, formats and priority.
 
@@ -120,7 +131,7 @@ class Exporting(Recorded, OEBExporter):
         raise NotImplementedError
 
 
-class Converting(Recorded, Converter):
+class Converting(Recorded, ConverterBase):
     """
     Convert PDF to PDF; subclasses change the id, pairs and priority.
 
@@ -158,7 +169,7 @@ class Converting(Recorded, Converter):
         raise NotImplementedError
 
 
-class OEBTransforming(Recorded, OEBTransform):
+class OEBTransforming(Recorded, OEBTransformBase):
     """
     Pass an OEB book through unchanged; subclasses set the stage and priority.
 
@@ -186,7 +197,7 @@ class OEBTransforming(Recorded, OEBTransform):
         return book
 
 
-class HTMLRoundTrip(Recorded, HTMLImporter, HTMLExporter, HTMLTransform):
+class HTMLRoundTrip(Recorded, HTMLImporterBase, HTMLExporterBase, HTMLTransformBase):
     """
     Offer three HTML capabilities from one class.
 
@@ -314,8 +325,8 @@ def test_registration_rejects_what_cannot_be_a_provider() -> None:
     unfinished = declare(
         "Unfinished",
         Recorded,
-        OEBImporter,
-        OEBExporter,
+        OEBImporterBase,
+        OEBExporterBase,
         oeb_source_formats=frozenset({"epub"}),
         oeb_target_formats=frozenset({"epub"}),
     )
@@ -546,7 +557,7 @@ def test_register_module_takes_finished_providers_in_definition_order() -> None:
     own = {"__module__": module.__name__}
     first = declare("First", Converting, provider_id="pdf.compress.first", **own)
     helper = declare(
-        "Helper", Recorded, OEBImporter, oeb_source_formats=frozenset({"epub"}), **own
+        "Helper", Recorded, OEBImporterBase, oeb_source_formats=frozenset({"epub"}), **own
     )
     second = declare("Second", Importing, provider_id="epub.import.second", **own)
     vars(module).update(
@@ -627,7 +638,7 @@ before = set(sys.modules)
 importlib.import_module("LiuXin_alpha.file_formats.providers.registry")
 importlib.import_module("LiuXin_alpha.file_formats.html.book")
 loaded = {{name.split(".")[0] for name in set(sys.modules) - before}}
-outside = sorted(loaded - set(sys.stdlib_module_names) - {{"LiuXin_alpha"}})
+outside = sorted(loaded - set(sys.stdlib_module_names) - {{"LiuXin_alpha", "LiuXin_alpha_plugins"}})
 assert not outside, outside
 """
     completed = subprocess.run(

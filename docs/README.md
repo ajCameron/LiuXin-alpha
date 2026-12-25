@@ -1,8 +1,12 @@
 # LiuXin user documentation
 
-Updated **2026-10-23**. These guides describe installed commands and everyday
-workflows. Start with [web ingest](web-ingest.md) to record files on a website
-without mirroring it, then acquire selected copies when needed.
+Updated **2026-12-19**. These guides describe installed commands and everyday
+workflows. For a first hands-on session, use the
+[public-domain starter library](starter-library.md): eight books, a prepared
+catalogue, repeatable exercises and the known pre-alpha limitations.
+
+Use [web ingest](web-ingest.md) to record files on a website without mirroring
+it, then acquire selected copies when needed.
 
 For local directories and SquashFS collections, see
 [local ingest](local-ingest.md), including disk headroom, WSL host protection,
@@ -13,7 +17,24 @@ installation, bounded drains and retries. The operational guide also covers
 command families and connection settings. Implementation and ownership notes
 belong in [developer documentation](../dev-docs/README.md).
 
-## Manual pages
+## Extensible offline manual
+
+The CLI includes built-in guides and documentation shipped with installed plugins:
+
+```sh
+liuxin manual
+liuxin manual show plugins.installation
+liuxin manual search rollback
+liuxin manual list --section plugins
+```
+
+Use `--profile` or `--system-root` to select the same deployment as your commands.
+Pages show their package and version. The reader works offline, prints Markdown,
+and keeps documentation readable when commands are disabled. Add `--json` for
+structured output. Plugin authors can contribute pages and extensible chapters
+using the [manual contract](../dev-docs/plugins/extensible-manual.md).
+
+## Unix manual pages
 
 The package installs these pages under its installation prefix's `share/man/man1`:
 
@@ -46,3 +67,5 @@ The pages are maintained as roff sources alongside these guides. Check option
 spellings against `liuxin ingest web --help`, defaults against the implementation,
 and render edited pages with `groff -man -Tutf8`. Changes to acquisition guarantees
 also need the [developer runbook](../dev-docs/ingest/web_ingest_operations.md).
+
+- [Install the local Ubuntu package](apt-install.md) (pre-alpha; Ubuntu 24.04 amd64)

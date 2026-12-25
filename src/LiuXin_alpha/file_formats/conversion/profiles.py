@@ -11,15 +11,20 @@ Example:
 
         python -m pytest -q tests/plugins/test_plugin_base.py
 """
-from __future__ import with_statement
-from __future__ import annotations
+
+from __future__ import annotations, with_statement
 
 import typing as _typing
 
-from LiuXin_alpha.utils.localization import trans as _
-from LiuXin_alpha.plugins.base import Plugin as BasePlugin
-from LiuXin_alpha.utils.libraries.liuxin_six import six_zip as izip
+from LiuXin_alpha_plugins.application import current_plugin_services, plugin_services
+from LiuXin_alpha_plugins.profiles import InputProfileBase as _SDKInputProfileBase
+from LiuXin_alpha_plugins.profiles import IOProfilePluginBase as _SDKIOProfilePluginBase
+from LiuXin_alpha_plugins.profiles import OutputProfileBase as _SDKOutputProfileBase
 
+from LiuXin_alpha.plugins.base import Plugin as BasePlugin
+from LiuXin_alpha.plugins.base import _PluginRuntime
+from LiuXin_alpha.utils.libraries.liuxin_six import six_zip as izip
+from LiuXin_alpha.utils.localization import trans as _
 
 __license__ = "GPL 3"
 __copyright__ = "2009, Kovid Goyal <kovid@kovidgoyal.net>"
@@ -38,66 +43,19 @@ FONT_SIZES = [
 ]
 
 
-class IOProfilePluginBase(BasePlugin):
-    """
-    Base plugin for all file format Inputs and Outputs.
-
-    Example:
-        Exercise IOProfilePluginBase through a consuming regression::
-
-            python -m pytest -q tests/plugins/test_plugin_base.py
-    """
-
-    fbase = 12  # Base font size.
-    fsizes = [5, 7, 9, 12, 13.5, 17, 20, 22, 24]
-    screen_size = (1600, 1200)
-    dpi = 100
+class IOProfilePluginBase(_SDKIOProfilePluginBase, BasePlugin):
+    """Compatibility adapter for the SDK-owned IOProfilePluginBase."""
 
     def __init__(self: _typing.Self, *args: _typing.Any, **kwargs: _typing.Any) -> None:
-        """
-        Initialize and validate the ioprofilepluginbase state.
-
-        Example:
-            Exercise IOProfilePluginBase.  init   through a consuming regression::
-
-                python -m pytest -q tests/plugins/test_plugin_base.py
-
-
-        :param args: Positional values forwarded to the compatibility implementation.
-        :param kwargs: Keyword values forwarded to the compatibility implementation.
-        :return: None; validated state is stored on the receiving object.
-        """
-        BasePlugin.__init__(self, *args, **kwargs)
-        self.width, self.height = self.screen_size
-        fsizes = list(self.fsizes)
-        self.fkey = list(self.fsizes)
-        self.fsizes = []
-        for (name, num), size in izip(FONT_SIZES, fsizes):
-            self.fsizes.append((name, num, float(size)))
-        self.fnames = dict((name, sz) for name, _, sz in self.fsizes if name)
-        self.fnums = dict((num, sz) for _, num, sz in self.fsizes if num)
-        self.width_pts = self.width * 72.0 / self.dpi
-        self.height_pts = self.height * 72.0 / self.dpi
+        with plugin_services(current_plugin_services() or _PluginRuntime()):
+            super().__init__(*args, **kwargs)
 
 
 # Input profiles {{{
-class InputProfile(IOProfilePluginBase):
-    """
-    Default options for Input Profiles - used when converting ebooks to OEB as part of the conversion pipeline.
+class InputProfile(_SDKInputProfileBase, IOProfilePluginBase):
+    """Host profile adapter retaining localized declarations."""
 
-    Example:
-        Exercise InputProfile through a consuming regression::
-
-            python -m pytest -q tests/plugins/test_plugin_base.py
-    """
-
-    author = "Kovid Goyal"
-    supported_platforms = {"windows", "osx", "linux"}
-    can_be_disabled = False
     type = _("Input profile")
-
-    name = "Default Input Profile"
-    short_name = "default"  # Used in the CLI so don't use spaces etc. in it
     description = _(
         "This profile tries to provide sane defaults and is useful if you know nothing about the input document."
     )
@@ -116,7 +74,9 @@ class SonyReaderInput(InputProfile):
 
     name = "Sony Reader"
     short_name = "sony"
-    description = _("This profile is intended for the SONY PRS line. " "The 500/505/600/700 etc.")
+    description = _(
+        "This profile is intended for the SONY PRS line. The 500/505/600/700 etc."
+    )
 
     screen_size = (584, 754)
     dpi = 168.451
@@ -414,56 +374,13 @@ sorted(input_profiles, key=lambda x: x.name.lower())
 # }}}
 
 
-class OutputProfile(IOProfilePluginBase):
-    """
-    Output Profiles are for when you're producing documents for a specific device.
+class OutputProfile(_SDKOutputProfileBase, IOProfilePluginBase):
+    """Host profile adapter retaining localized declarations."""
 
-    Example:
-        Exercise OutputProfile through a consuming regression::
-
-            python -m pytest -q tests/plugins/test_plugin_base.py
-    """
-
-    author = "Kovid Goyal"
-    supported_platforms = {"windows", "osx", "linux"}
-    can_be_disabled = False
     type = _("Output profile")
-
-    name = "Default Output Profile"
-    short_name = "default"  # Used in the CLI so dont use spaces etc. in it
     description = _(
-        "This profile tries to provide sane defaults and is useful "
-        "if you want to produce a document intended to be read at a "
-        "computer or on a range of devices."
+        "This profile tries to provide sane defaults and is useful if you want to produce a document intended to be read at a computer or on a range of devices."
     )
-
-    #: The image size for comics
-    comic_screen_size = (584, 754)
-
-    #: If True the MOBI renderer on the device supports MOBI indexing
-    supports_mobi_indexing = False
-
-    #: If True output should be optimized for a touchscreen interface
-    touchscreen = False
-    touchscreen_news_css = ""
-    #: A list of extra (beyond CSS 2.1) modules supported by the device
-    #: Format is a cssutils profile dictionary (see iPad for example)
-    extra_css_modules = []
-    #: If True, the date is appended to the title of downloaded news
-    periodical_date_in_title = True
-
-    #: Characters used in jackets and catalogs
-    ratings_char = "*"
-    empty_ratings_char = " "
-
-    #: Unsupported unicode characters to be replaced during preprocessing
-    unsupported_unicode_chars = []
-
-    #: Number of ems that the left margin of a blockquote is rendered as
-    mobi_ems_per_blockquote = 1.0
-
-    #: Special periodical formatting needed in EPUB
-    epub_periodical_format = None
 
 
 class iPadOutput(OutputProfile):
@@ -478,7 +395,9 @@ class iPadOutput(OutputProfile):
 
     name = "iPad"
     short_name = "ipad"
-    description = _("Intended for the iPad and similar devices with a resolution of 768x1024")
+    description = _(
+        "Intended for the iPad and similar devices with a resolution of 768x1024"
+    )
     screen_size = (768, 1024)
     comic_screen_size = (768, 1024)
     dpi = 132.0
@@ -649,7 +568,9 @@ class iPad3Output(iPadOutput):
     dpi = 264.0
     name = "iPad 3"
     short_name = "ipacd3"
-    description = _("Intended for the iPad 3 and similar devices with a resolution of 1536x2048")
+    description = _(
+        "Intended for the iPad 3 and similar devices with a resolution of 1536x2048"
+    )
 
 
 class TabletOutput(iPadOutput):
@@ -682,7 +603,9 @@ class SamsungGalaxy(TabletOutput):
 
     name = "Samsung Galaxy"
     short_name = "galaxy"
-    description = _("Intended for the Samsung Galaxy and similar tablet devices with a resolution of 600x1280")
+    description = _(
+        "Intended for the Samsung Galaxy and similar tablet devices with a resolution of 600x1280"
+    )
     screen_size = comic_screen_size = (600, 1280)
 
 
@@ -698,7 +621,9 @@ class NookHD(TabletOutput):
 
     name = "Nook HD+"
     short_name = "nook_hd_plus"
-    description = _("Intended for the Nook HD+ and similar tablet devices with a resolution of 1280x1920")
+    description = _(
+        "Intended for the Nook HD+ and similar tablet devices with a resolution of 1280x1920"
+    )
     screen_size = comic_screen_size = (1280, 1920)
 
 
@@ -714,7 +639,9 @@ class SonyReaderOutput(OutputProfile):
 
     name = "Sony Reader"
     short_name = "sony"
-    description = _("This profile is intended for the SONY PRS line. " "The 500/505/600/700 etc.")
+    description = _(
+        "This profile is intended for the SONY PRS line. The 500/505/600/700 etc."
+    )
 
     screen_size = (590, 775)
     dpi = 168.451
@@ -1261,7 +1188,9 @@ class PocketBook900Output(OutputProfile):
     author = "Chris Lockfort"
     name = "PocketBook Pro 900"
     short_name = "pocketbook_900"
-    description = _("This profile is intended for the PocketBook Pro 900 series of devices.")
+    description = _(
+        "This profile is intended for the PocketBook Pro 900 series of devices."
+    )
 
     screen_size = (810, 1180)
     dpi = 150.0
@@ -1281,7 +1210,9 @@ class PocketBookPro912Output(OutputProfile):
     author = "Daniele Pizzolli"
     name = "PocketBook Pro 912"
     short_name = "pocketbook_pro_912"
-    description = _("This profile is intended for the PocketBook Pro 912 series of devices.")
+    description = _(
+        "This profile is intended for the PocketBook Pro 912 series of devices."
+    )
 
     # According to http://download.pocketbook-int.com/user-guides/E_Ink/912/User_Guide_PocketBook_912(EN).pdf
     screen_size = (825, 1200)

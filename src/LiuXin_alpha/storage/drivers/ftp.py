@@ -38,7 +38,6 @@ from LiuXin_alpha.storage.api import (
     ScopedDriverObjectAddressChecker,
     StorageAuthenticationFailed,
     StorageCharacteristics,
-    StorageDriverAPI,
     StorageError,
     StorageInvalidAddress,
     StorageNotFound,
@@ -58,6 +57,7 @@ from LiuXin_alpha.storage.drivers._validation import (
     reject_malformed_percent_escapes,
     reject_malformed_unicode,
 )
+from LiuXin_alpha_plugins.storage.driver_bases import StorageDriverBase
 
 
 @dataclasses.dataclass(slots=True)
@@ -134,7 +134,7 @@ class FtpObjectAddress(DriverObjectAddress):
     """
 
 
-class FtpStorageDriver(StorageDriverAPI[FtpObjectAddress]):
+class FtpStorageDriver(StorageDriverBase[FtpObjectAddress]):
     """
     Inspect and retrieve files under an FTP-family root using per-operation clients.
 

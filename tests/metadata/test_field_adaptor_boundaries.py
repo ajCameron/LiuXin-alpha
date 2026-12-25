@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.support.runtime_imports import application_import_root
+
 import subprocess
 import sys
 from pathlib import Path
@@ -25,7 +27,7 @@ from LiuXin_alpha.utils.adaptors import adapt_number, multiple_text, single_text
 )
 def test_adaptors_import_without_loading_their_consumers(module: str) -> None:
     """Utilities must not load metadata; neither adapter owner may load writers."""
-    source = Path(__file__).resolve().parents[2] / "src"
+    source = application_import_root(Path(__file__).resolve().parents[2])
     script = """
 import importlib
 import importlib.abc

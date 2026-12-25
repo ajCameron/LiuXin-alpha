@@ -1,16 +1,5 @@
-"""
-Provide the shared default chunk size for streamed storage operations.
+"""Compatibility exports; definitions are owned by the plugin SDK."""
 
-DEFAULT_STORAGE_CHUNK_SIZE is one mebibyte per requested read chunk. It does not
-bound total object size or total memory use, and individual callers may override it.
-
-Example:
-    >>> DEFAULT_STORAGE_CHUNK_SIZE
-    1048576
-"""
-
-DEFAULT_STORAGE_CHUNK_SIZE = 1024 * 1024
-"""Default number of bytes transferred per streamed utility operation."""
-
+from LiuXin_alpha_plugins.storage.constants import DEFAULT_STORAGE_CHUNK_SIZE as DEFAULT_STORAGE_CHUNK_SIZE
 
 __all__ = ["DEFAULT_STORAGE_CHUNK_SIZE"]

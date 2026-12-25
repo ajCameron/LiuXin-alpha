@@ -1,5 +1,104 @@
 # Working Memory Index
 
+CLI help and text-browser entry, **2026-12-22**: see
+[`cli-text-browser-entry-2026-12-22.md`](cli-text-browser-entry-2026-12-22.md).
+Bare `liuxin` now shows useful startup guidance; `liuxin terminal` opens the
+existing interactive browser and forwards its arguments. Host package metadata
+and runtime report version **0.1.0**. Focused pytest collection is blocked by
+the Python 3.12 environment versus the SDK's Python 3.14 syntax.
+
+Local Debian package and PostgreSQL wizard, **2026-12-21**: see
+[`local-deb-and-postgres-wizard-2026-12-21.md`](local-deb-and-postgres-wizard-2026-12-21.md).
+The experimental Ubuntu 24.04 amd64 package recipe, install guide, starter-library
+walkthrough, and review-only PostgreSQL setup wizard are in the host checkout.
+The available Python 3.12 environment cannot collect the wizard tests because
+the sibling SDK requires Python 3.14; installed package and usage checks are
+being started separately under `~/2026-12-21-liuxin-test`.
+
+Published ecosystem runtime testing, **2026-12-17**: see
+[`ecosystem-runtime-testing-2026-12-17.md`](ecosystem-runtime-testing-2026-12-17.md).
+The runner, 124-distribution inventory, pinned/latest lanes and candidate evidence
+checks now live in `LiuXin-alpha-ecosystem-tests`; this host retains its own suites
+and a pinned CI caller. All 42 harness/CI-scope tests pass after extraction;
+the initial published release baseline remains incomplete and external publisher
+enforcement has not been activated.
+
+Whole-database provider hook, **2026-12-16**: see
+[`database-provider-hook-2026-12-16.md`](database-provider-hook-2026-12-16.md).
+The SDK owns the complete facade contract; Python remains the default, drivers
+remain independently selectable, and worker reopening retains the provider.
+The Rust prototype was inspected read-only and is not automatically activated.
+
+Complete SDK extraction, **2026-12-15–16**, implemented and validated: see
+[`plugin-sdk-complete-extraction-2026-12-15.md`](plugin-sdk-complete-extraction-2026-12-15.md).
+Native plugin and cache authoring bases, supporting values and the remaining
+small contracts now belong to the SDK, with compatible host adapters. SDK artifact
+tests (557 at the delivered revision), installed host/SDK tests (11) and full host
+quality checks pass. Broad
+host regressions: 1,388 distinct tests passed, 71 existing skips, zero failures;
+three legacy modules have baseline native-extension collection failures. The
+current inventory has no missing or draft-only host bases; database output remains
+separately planned. The SDK extraction is committed as `b32dc93`, with remote
+release updates retained by `05cebfdd`, pushed and verified on SDK `origin/main`.
+The coordinated host commit on
+`sdk-pure-api-20261214` pins `05cebfdd96d496ac6fb1a7964c758894e3fcc96d` and updates
+the inventory links. Existing README/audit edits, the data-submodule change and
+all six stashes are preserved; see the delivery record above.
+
+Class-by-class SDK extraction inventory, **2026-12-08**: see
+[`plugin-sdk-class-inventory-2026-12-08.md`](plugin-sdk-class-inventory-2026-12-08.md).
+This historical ledger distinguished 81 extracted SDK bases, 28 draft-only host
+bases and 24 missing host bases; the 15–16 December record above supersedes those
+counts. `DBOutputPlugin` is a required planned family, with a
+SQLite SQL-text export plan. Source drift checks now run in CI; the exporter
+itself is not implemented. SDK pin and publication status are unchanged.
+
+SDK reStructuredText docstrings, **2026-12-08**: see
+[`plugin-sdk-rst-docstrings-2026-12-08.md`](plugin-sdk-rst-docstrings-2026-12-08.md).
+SDK `8511962` aligns docstring markup and quote placement with LiuXin-alpha,
+adds draft parameter/result/attribute fields and checks packaged RST in CI.
+Installed artifact suite: 242 passed; SDK/example runtime ASTs are unchanged.
+
+Draft API documentation and examples, **2026-12-08**: see
+[`plugin-sdk-draft-documentation-2026-12-08.md`](plugin-sdk-draft-documentation-2026-12-08.md).
+SDK `d7ca7f3` documents all 57 draft classes and 210 methods/properties, adds
+12 focused guides and runnable cases/recipes for all 24 families. Installed
+artifact checks: 230 passed; SDK runtime code and signatures are unchanged.
+
+Remaining plugin-family drafts, **2026-12-07**: see
+[`plugin-sdk-drafts-2026-12-07.md`](plugin-sdk-drafts-2026-12-07.md).
+SDK `d2f10b7` adds `api.drafts`, coverage for 24 families, source audits,
+standalone examples and explicit promotion gates. Drafts are not host support;
+retired/unavailable families remain inactive. Publication remains deferred.
+
+Public plugin authoring API, **2026-12-07**: see
+[`plugin-sdk-public-api-2026-12-07.md`](plugin-sdk-public-api-2026-12-07.md).
+SDK commit `425aef5` adds the domain APIs, independent examples and compatibility
+contracts. Host registries and execution remain application-owned; no new
+automatic discovery was added. Version **0.2.0 remains unreleased**, with
+production and TestPyPI publication held. Existing user edits are preserved.
+
+Plugin SDK namespace rename, **2026-12-06**: see
+[`plugin-sdk-namespace-rename-2026-12-06.md`](plugin-sdk-namespace-rename-2026-12-06.md).
+Current imports are `LiuXin_alpha_plugins` and the SDK is **0.2.0, unreleased**;
+consumer requirements and the CI pin move together. Distribution naming remains
+`liuxin-alpha-plugins`. Historical TestPyPI 0.1.0 uses lowercase imports.
+Production publication remains deferred. The user's SDK docstring edit is preserved.
+
+Plugin SDK TestPyPI release, **2026-12-06**: see
+[`plugin-sdk-pypi-release-2026-12-06.md`](plugin-sdk-pypi-release-2026-12-06.md)
+for pre-alpha warnings, artifact verification and the publication decision.
+TestPyPI 0.1.0 passed all 154 SDK tests, eight host compatibility tests and
+standalone plugin checks. **Production PyPI publication is explicitly deferred
+by the maintainer; do not retry it without a new decision.** Local SDK wheels
+remain the application setup route. This is separate from the earlier extraction.
+
+Plugin SDK extraction, **2026-12-06**: see
+[`plugin-sdk-extraction-2026-12-06.md`](plugin-sdk-extraction-2026-12-06.md) for
+the independent SDK repository, compatibility imports, coordinated wheel builds,
+CI revision pin and verification evidence. The canonical guide is
+[`SDK development`](../dev-docs/plugins/sdk-extraction.md).
+
 Core recovery completion and focused review, **2026-11-25**: see
 [`core-recovery-implementation-2026-11-25.md`](core-recovery-implementation-2026-11-25.md)
 for durable command outcomes, workflow delivery, guarded recovery, bounded Core

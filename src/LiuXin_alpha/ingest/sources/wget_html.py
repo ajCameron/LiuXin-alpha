@@ -12,12 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, Sequence
 
-from LiuXin_alpha.ingest.sources.api import (
-    DiscoveredUrlCallback,
-    DiscoverySourceAPI,
-    LogLineCallback,
-    ObservedUrlCallback,
-)
+from LiuXin_alpha_plugins.api.discovery import DiscoveredUrlCallback, LogLineCallback, ObservedUrlCallback
 from LiuXin_alpha.ingest.sources.crawler_defaults import (
     CRAWLER_HTTP_MAX_REQUESTS_PER_HOUR_DEFAULT,
     CRAWLER_HTTP_MAX_REQUESTS_PER_HOUR_PREF_KEY,
@@ -34,6 +29,7 @@ from LiuXin_alpha.ingest.sources.wget_utils import (
     run_wget,
 )
 from LiuXin_alpha.utils.logging.event_logs.in_memory_list import InMemoryEventLog
+from LiuXin_alpha_plugins.discovery import DiscoverySourceBase
 
 WGET_HTTP_MAX_REQUESTS_PER_HOUR_DEFAULT = CRAWLER_HTTP_MAX_REQUESTS_PER_HOUR_DEFAULT
 WGET_HTTP_MAX_REQUESTS_PER_HOUR_PREF_KEY = CRAWLER_HTTP_MAX_REQUESTS_PER_HOUR_PREF_KEY
@@ -128,7 +124,7 @@ class WgetBackendOptions:
             raise ValueError("max_output_chars must be positive.")
 
 
-class WgetHtmlDiscoverySource(DiscoverySourceAPI):
+class WgetHtmlDiscoverySource(DiscoverySourceBase):
     """
     Filter wget spider observations and cache the accepted file-like URL list.
 

@@ -14,8 +14,8 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
-from LiuXin_alpha.storage.api.models import Digest, Location
-from LiuXin_alpha.storage.api.placement_hints_api import StoragePlacementHints
+from LiuXin_alpha_plugins.api.storage.models import Digest, Location
+from LiuXin_alpha_plugins.api.storage.placement_hints_api import StoragePlacementHints
 from LiuXin_alpha.storage.api.storage_manager_api.models.asset_identity import (
     DigitalAssetRecord,
     validate_unique_digests,
@@ -24,31 +24,10 @@ from LiuXin_alpha.storage.api.storage_manager_api.models.composites import (
     CompositeDigitalAssetMembership,
     CompositeDigitalAssetRecord,
 )
-from LiuXin_alpha.storage.api.storage_manager_api.models.identifiers import (
-    DigitalAssetID,
-    ReplicaID,
-)
+from LiuXin_alpha_plugins.api.storage.identifiers import DigitalAssetID, ReplicaID
 
 
-class ReplicaMode(StrEnum):
-    """
-    Name the operational purpose of a concrete Asset copy.
-
-    Active, backup, archive, cache, transient, and unmanaged are string-valued policy labels.
-    Choosing a mode does not itself establish availability, verification, placement eligibility, or
-    lifecycle behavior.
-
-    Example:
-        >>> ReplicaMode.BACKUP.value
-        'backup'
-    """
-
-    ACTIVE = "active"
-    BACKUP = "backup"
-    ARCHIVE = "archive"
-    CACHE = "cache"
-    TRANSIENT = "transient"
-    UNMANAGED = "unmanaged"
+from LiuXin_alpha_plugins.api.storage.replica_mode import ReplicaMode as ReplicaMode
 
 
 class ReplicaState(StrEnum):

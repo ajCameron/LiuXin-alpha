@@ -17,7 +17,8 @@ from typing import TYPE_CHECKING, Optional, Union, Any, Literal, Iterable, overl
 
 from LiuXin_alpha.databases.row import Row
 
-from LiuXin_alpha.errors import DatabaseIntegrityError, InputIntegrityError
+from LiuXin_alpha.errors import InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 
 from LiuXin_alpha.utils.logging import default_log
 

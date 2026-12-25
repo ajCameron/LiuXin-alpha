@@ -8,7 +8,7 @@ evidence to review alongside the implementation's revision and failure boundarie
 
 import abc
 
-from LiuXin_alpha.storage.api.models import StoreUUID
+from LiuXin_alpha_plugins.api.storage.models import StoreUUID
 from LiuXin_alpha.storage.api.storage_manager_api.models import (
     StoreReconciliationPlan,
     StoreReconciliationReport,

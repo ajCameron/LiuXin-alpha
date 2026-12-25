@@ -14,12 +14,16 @@ not automatically raised here.
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID
 
 from LiuXin_alpha.core.payloads import boolean, integer_value
+
+if TYPE_CHECKING:
+    from LiuXin_alpha.core.library_services import LibraryServices
 
 
 def _open_library_services(
@@ -27,29 +31,63 @@ def _open_library_services(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     create: bool = False,
     storage_startup_on_add: bool = False,
-):
+) -> AbstractContextManager[LibraryServices]:
     """Open a one-shot library through Core's sole lifecycle owner."""
 
-    from LiuXin_alpha.core.library_services import LibraryServices
     from LiuXin_alpha.core.workflow_context import checkpoint, expected_library_uuid
 
     checkpoint()
-    lifecycle = LibraryServices.open(
+    from LiuXin_alpha.core.ownership import find_owner, owned_worker_library
+
+    owner = find_owner(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
-        create=create,
-        backup=False,
-        storage_startup_on_add=storage_startup_on_add,
-        enable_maintenance=False,
+        database_provider=database_provider,
     )
-    expected = expected_library_uuid()
-    if expected is not None and str(lifecycle.library.db.uuid) != expected:
-        lifecycle.close()
-        raise ValueError("Workflow target catalogue identity changed")
-    return lifecycle
+    if owner is not None:
+        return owned_worker_library(
+            owner,
+            database_path=database_path,
+            db_type=db_type,
+            database_metadata=database_metadata,
+            database_provider=database_provider,
+            create=False,
+            backup=False,
+            repair_bootstrap_rows=False,
+            storage_startup_on_add=storage_startup_on_add,
+            enable_maintenance=False,
+        )
+    from contextlib import contextmanager
+
+    from LiuXin_alpha.core.factory import create_core
+
+    @contextmanager
+    def standalone() -> Iterator[LibraryServices]:
+        # Standalone workers must also acquire catalogue ownership. They cannot
+        # silently bypass an owner in another process through a raw database open.
+        with create_core(
+            database_path=database_path,
+            db_type=db_type,
+            database_metadata=database_metadata,
+            database_provider=database_provider,
+            create=create,
+            backup=False,
+            start_jobs=False,
+            storage_startup_on_add=storage_startup_on_add,
+            enable_maintenance=False,
+        ) as runtime:
+            expected = expected_library_uuid()
+            if expected is not None and str(runtime.database.uuid) != expected:
+                raise ValueError("Workflow target catalogue identity changed")
+            services = runtime._library_services
+            assert services is not None  # The factory opened this graph itself.
+            yield services
+
+    return standalone()
 
 
 def run_application_operation_job(**kwargs: Any) -> dict[str, Any]:
@@ -127,6 +165,7 @@ def run_ingest_disk_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     disk_path: str,
     store_name: str | None = None,
     ebook_extensions: list[str] | None = None,
@@ -135,13 +174,15 @@ def run_ingest_disk_job(
     follow_symlinks: bool = False,
     attach_store_links: bool = True,
     refresh_storage_manager: bool = True,
+    folder_options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """
     Open an existing library, register an unmanaged disk inventory, and unpack its report.
 
     Scanning, hashing, database writes, and optional storage refresh belong to
-    the library operation. This wrapper neither copies the books nor introduces
-    a rollback boundary. Report conversion happens before the library closes;
+    the library operation. Optional folder choices add verified managed copies
+    or a counts-only preview; no rollback boundary is introduced. Report conversion
+    happens before the library closes;
     the top-level dictionary check happens afterward.
 
     Example:
@@ -152,6 +193,7 @@ def run_ingest_disk_job(
 
     :param database_path: Existing database location understood by the selected driver.
     :param database_metadata: Captured target/schema and backend connection options.
+    :param database_provider: Whole-database factory selector, independent of db_type.
     :param db_type: Library database driver selector.
     :param disk_path: Local directory to register and scan for ebook candidates.
     :param store_name: Requested store name, or ``None`` for the registration helper's default.
@@ -165,20 +207,40 @@ def run_ingest_disk_job(
     :raises TypeError: If the completed report does not convert to a dictionary.
     """
 
+    import time
+
+    last_progress = 0.0
+
+    def progress(event, report, details):
+        nonlocal last_progress
+        now = time.monotonic()
+        if event == "file" and now - last_progress >= 0.5:
+            last_progress = now
+            print(
+                f"Folder import: scanned {report.scanned_files}; ebooks {report.ebook_candidates}; "
+                f"copied {details.get('copied_assets', 0)}; reused {details.get('reused_copies', 0)}",
+                flush=True,
+            )
+
     plain: Any = None
     with _open_library_services(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
         create=False,
     ) as lifecycle:
         library = lifecycle.library
         from LiuXin_alpha.core.workflow_context import checkpoint
+        from LiuXin_alpha.ingest.folder import import_folder
         from LiuXin_alpha.ingest.native_disk import register_native_disk
 
-        report = register_native_disk(
+        operation = register_native_disk if folder_options is None else import_folder
+        extra = {} if folder_options is None else {"folder_options": folder_options}
+        report = operation(
             library,
             checkpoint=checkpoint,
+            progress_callback=progress,
             disk_path=disk_path,
             store_name=store_name,
             ebook_extensions=ebook_extensions,
@@ -187,6 +249,7 @@ def run_ingest_disk_job(
             follow_symlinks=follow_symlinks,
             attach_store_links=attach_store_links,
             refresh_storage_manager=refresh_storage_manager,
+            **extra,
         )
         plain = _plain(report)
     if not isinstance(plain, dict):
@@ -199,6 +262,7 @@ def run_sync_store_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     mode: str,
     store_root_uri: str,
     store_name: str | None,
@@ -240,6 +304,7 @@ def run_sync_store_job(
 
     :param database_path: Existing database location passed to the selected reconciler.
     :param database_metadata: Captured target/schema and backend connection options.
+    :param database_provider: Whole-database factory selector, independent of db_type.
     :param db_type: Database driver selector for the reconciler's library handle.
     :param mode: ``local``, ``rclone``, ``wget``, or ``native`` dispatch token.
     :param store_root_uri: Local disk path or remote root URL, according to mode.
@@ -335,6 +400,7 @@ def run_sync_store_job(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
     ) as lifecycle:
         library = lifecycle.library
         if normalized == "rclone":
@@ -425,6 +491,7 @@ def run_ingest_remote_html_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     kind: str,
     options: Mapping[str, Any],
 ) -> dict[str, Any]:
@@ -444,6 +511,7 @@ def run_ingest_remote_html_job(
 
     :param database_path: Existing database location used to open a temporary library handle.
     :param database_metadata: Captured target/schema and backend connection options.
+    :param database_provider: Whole-database factory selector, independent of db_type.
     :param db_type: Library database driver selector.
     :param kind: Wget/native HTML registration token, with hyphenated spellings accepted.
     :param options: Keyword arguments shallow-copied into the chosen registration call.
@@ -465,6 +533,7 @@ def run_ingest_remote_html_job(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
         create=False,
     ) as lifecycle:
         library = lifecycle.library
@@ -481,6 +550,7 @@ def run_ingest_web_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     options: Mapping[str, Any] | None = None,
     resume: str | None = None,
 ) -> dict[str, Any]:
@@ -495,6 +565,7 @@ def run_ingest_web_job(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
         create=False,
     ) as lifecycle:
         if resume:
@@ -524,6 +595,7 @@ def run_ingest_metadata_plan_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     store_id: int,
     extensions: list[str] | None = None,
     limit: int | None = None,
@@ -540,10 +612,12 @@ def run_ingest_metadata_plan_job(
     Plan, without writing, the books a Store's unattached files would add.
 
     The worker opens its own read handle, reads each file through the Store,
-    matches against the catalogue and writes the full plan as JSON. The returned
-    result carries the summary, the plan's path, the last folder read and a
-    small sample. Progress lines go to stdout for the job log. A stream calls it
-    once per batch of whole folders.
+    matches against the catalogue and writes the full plan as JSON. Beside the
+    plan, a ``.log.jsonl`` run log records each file as it is read: its outcome,
+    how long it took and what the readers logged. The returned result carries
+    the summary, the plan's and log's paths, the last folder read and a small
+    sample. Progress lines go to stdout for the job log. A stream calls it once
+    per batch of whole folders.
 
     Example:
         >>> result = run_ingest_metadata_plan_job(  # doctest: +SKIP
@@ -554,6 +628,7 @@ def run_ingest_metadata_plan_job(
     :param database_path: Existing catalogue location.
     :param db_type: Database driver selector.
     :param database_metadata: Captured target/schema and backend connection options.
+    :param database_provider: Whole-database factory selector, independent of db_type.
     :param store_id: Store whose files are read.
     :param extensions: Optional extensions to read; None reads every readable one.
     :param limit: Optional maximum number of files to read.
@@ -565,11 +640,13 @@ def run_ingest_metadata_plan_job(
     :param first_index: Index of the first planned book.
     :param stream: Optional stream name; without report_path its batches go under ``ingest-plans/<stream>/``.
     :param batch: The stream's batch number, from 1.
-    :return: Summary, plan path, last folder, and samples of books and failures.
+    :return: Summary, plan and log paths, last folder, and samples of books and failures.
     """
     from LiuXin_alpha.ingest.embedded_metadata import (
         DEFAULT_MAX_BYTES,
+        RunLog,
         default_plan_path,
+        log_path_for,
         plan_result,
         plan_store_metadata,
         stream_batch_path,
@@ -593,12 +670,22 @@ def run_ingest_metadata_plan_job(
         if done == total or done % every == 0:
             print(f"metadata plan: read {done}/{total} files", flush=True)
 
-    with _open_library_services(
-        database_path=database_path,
-        db_type=db_type,
-        database_metadata=database_metadata,
-        create=False,
-    ) as lifecycle:
+    if report_path:
+        target = Path(report_path)
+    elif stream:
+        target = stream_batch_path(database_path, stream, int(batch or 1))
+    else:
+        target = default_plan_path(database_path, int(store_id))
+    with (
+        RunLog(log_path_for(target)) as log,
+        _open_library_services(
+            database_path=database_path,
+            db_type=db_type,
+            database_metadata=database_metadata,
+            database_provider=database_provider,
+            create=False,
+        ) as lifecycle,
+    ):
         plan = plan_store_metadata(
             database=lifecycle.database,
             library=lifecycle.library,
@@ -610,14 +697,9 @@ def run_ingest_metadata_plan_job(
             progress=progress if progress_output else None,
             after_folder=after_folder,
             first_index=int(first_index),
+            log=log,
         )
-    if report_path:
-        target = Path(report_path)
-    elif stream:
-        target = stream_batch_path(database_path, stream, int(batch or 1))
-    else:
-        target = default_plan_path(database_path, int(store_id))
-    return plan_result(plan, write_plan(plan, target))
+    return plan_result(plan, write_plan(plan, target), run_log_path=log.path)
 
 
 def run_conversion_job(
@@ -818,6 +900,7 @@ def run_squashfs_backup_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     workflow_spec: Mapping[str, Any],
     verify_after_build: bool = True,
     cleanup_staging_after_success: bool = False,
@@ -840,6 +923,7 @@ def run_squashfs_backup_job(
 
     :param database_path: Existing database location used for the storage-enabled library handle.
     :param database_metadata: Captured target/schema and backend connection options.
+    :param database_provider: Whole-database factory selector, independent of db_type.
     :param db_type: Library database driver selector.
     :param workflow_spec: Mapping decoded into a backup declaration before opening the library.
     :param verify_after_build: Effective verification flag, overriding the declaration after truth conversion.
@@ -872,6 +956,7 @@ def run_squashfs_backup_job(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
         create=False,
     ) as lifecycle:
         library = lifecycle.library
@@ -891,6 +976,7 @@ def run_publish_open_squashfs_store_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     store_id: int,
     output_archive: str | None = None,
     compression: str = "zstd",
@@ -916,6 +1002,7 @@ def run_publish_open_squashfs_store_job(
 
     :param database_path: Existing database location containing the store and its designations.
     :param database_metadata: Captured target/schema and backend connection options.
+    :param database_provider: Whole-database factory selector, independent of db_type.
     :param db_type: Library database driver selector.
     :param store_id: Store row ID converted to an integer for publication.
     :param output_archive: Optional output path override; ``None`` lets publication use the store root.
@@ -934,6 +1021,7 @@ def run_publish_open_squashfs_store_job(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
         create=False,
     ) as lifecycle:
         library = lifecycle.library
@@ -958,6 +1046,7 @@ def run_publish_squashfs_files_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     file_ids: list[int],
     archive: str,
     store_name: str | None = None,
@@ -983,6 +1072,7 @@ def run_publish_squashfs_files_job(
 
     :param database_path: Existing database location holding the source file rows.
     :param database_metadata: Captured target/schema and backend connection options.
+    :param database_provider: Whole-database factory selector, independent of db_type.
     :param db_type: Library database driver selector.
     :param file_ids: Ordered file row identifiers converted to integers for designation.
     :param archive: Archive path stringified for the library publication helper.
@@ -1001,6 +1091,7 @@ def run_publish_squashfs_files_job(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
         create=False,
     ) as lifecycle:
         library = lifecycle.library
@@ -1025,6 +1116,7 @@ def run_persisted_backup_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     workflow_id: int,
 ) -> dict[str, Any]:
     """
@@ -1047,6 +1139,7 @@ def run_persisted_backup_job(
 
     :param database_path: Existing database containing the durable workflow/checkpoint records.
     :param database_metadata: Captured target/schema and backend connection options.
+    :param database_provider: Whole-database factory selector, independent of db_type.
     :param db_type: Library database driver selector.
     :param workflow_id: Workflow row ID, integer-coerced for repository and registration calls.
     :return: Workflow ID, unpacked last checkpoint state, and optional registered-output dictionary.
@@ -1065,6 +1158,7 @@ def run_persisted_backup_job(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
         create=False,
     ) as lifecycle:
         library = lifecycle.library

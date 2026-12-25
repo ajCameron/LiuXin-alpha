@@ -5,13 +5,13 @@ from __future__ import annotations
 import threading
 from typing import TYPE_CHECKING, Literal, Protocol, cast, overload
 
-from LiuXin_alpha.errors import DatabaseDriverError, DatabaseIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseDriverError, DatabaseIntegrityError
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api import DatabaseAPI
-    from LiuXin_alpha.databases.api.macros_api import MacrosAPI
-    from LiuXin_alpha.databases.api.portable_macros_api import DatabaseMacrosAPI
-    from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
+    from LiuXin_alpha_plugins.api.database.macros_api import MacrosAPI
+    from LiuXin_alpha_plugins.api.database.portable_macros_api import DatabaseMacrosAPI
+    from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
 
 
 class MacroHostState:
@@ -64,9 +64,9 @@ def macro_transaction_state(
     return cast("MacroTransactionState | None", state)
 
 
-def macro_operations(host: object) -> DatabaseMacrosAPI:
+def macro_operations(host: object) -> DatabaseMacrosAPI[DatabaseAPI]:
     """Resolve sibling methods against the canonical composed macro contract."""
-    return cast("DatabaseMacrosAPI", host)
+    return cast("DatabaseMacrosAPI[DatabaseAPI]", host)
 
 
 class _MacroConnectionHost(Protocol):
@@ -88,14 +88,14 @@ def macro_database(host: object) -> DatabaseAPI:
     return database
 
 
-def require_legacy_macros(provider: DatabaseMacrosAPI) -> MacrosAPI:
+def require_legacy_macros(provider: DatabaseMacrosAPI[DatabaseAPI]) -> MacrosAPI[DatabaseAPI]:
     """Require the explicitly declared legacy SQLite compatibility capability.
 
     Generic drivers expose only DatabaseMacrosAPI. A legacy caller must narrow
     its provider before issuing custom-column/cache SQL. Reject unsupported
     backends before executing any legacy statement or probing __getattr__.
     """
-    from LiuXin_alpha.databases.api.macros_api import MacrosAPI
+    from LiuXin_alpha_plugins.api.database.macros_api import MacrosAPI
 
     if not isinstance(provider, MacrosAPI):
         raise DatabaseDriverError(

@@ -22,7 +22,7 @@ from LiuXin_alpha.utils.libraries.liuxin_six import six_unicode
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.row_api import RowAPI
-    from LiuXin_alpha.databases.db_types.query_types import SearchIndex
+    from LiuXin_alpha_plugins.api.database.query_types import SearchIndex
 
 
 class DatabaseSearchMixin(DatabaseMixinState):

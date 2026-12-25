@@ -16,7 +16,7 @@ from LiuXin_alpha.surfaces.metadata_facets import (
     tag_row_text,
     tag_search_column_and_value,
 )
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 
 
 def _clean_optional(value: str) -> Optional[str]:

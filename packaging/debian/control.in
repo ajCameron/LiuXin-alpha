@@ -1,0 +1,12 @@
+Package: liuxin-alpha
+Version: @VERSION@
+Section: misc
+Priority: optional
+Architecture: amd64
+Depends: libc6 (>= 2.39), libstdc++6, zlib1g
+Maintainer: LiuXin alpha maintainers
+Description: Pre-alpha book library and plugin ecosystem
+ LiuXin-alpha and its plugin SDK, compression adapters, standard providers,
+ optional host integrations, and Rust acceleration are bundled with a private
+ CPython 3.14 runtime. This is an experimental pre-alpha build for Ubuntu 24.04
+ amd64; data and configuration remain outside the package payload.

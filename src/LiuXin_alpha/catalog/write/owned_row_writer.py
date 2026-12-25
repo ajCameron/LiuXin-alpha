@@ -18,12 +18,8 @@ from LiuXin_alpha.catalog.write.base_writer import CatalogValueWriter
 from LiuXin_alpha.catalog.write.host_api import CatalogWriterHostAPI
 from LiuXin_alpha.catalog.write.owned_row_update import CatalogOwnedRowUpdate
 from LiuXin_alpha.databases.db_types.database_types import SrcTableID
-from LiuXin_alpha.databases.db_types.macro_types import LinkRow
-from LiuXin_alpha.databases.schema_specs import (
-    StorageColumnSpec,
-    StorageLinkSpec,
-    StorageTableSpec,
-)
+from LiuXin_alpha_plugins.api.database.macro_types import LinkRow
+from LiuXin_alpha_plugins.api.database.schema import StorageColumnSpec, StorageLinkSpec, StorageTableSpec
 
 
 class CatalogOwnedRowOneToOneWriter[RawValueT, ValueT](

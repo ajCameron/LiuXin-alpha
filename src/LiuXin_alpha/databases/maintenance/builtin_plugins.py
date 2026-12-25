@@ -9,12 +9,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from LiuXin_alpha.databases.maintenance.events import MaintenanceEvent
-from LiuXin_alpha.databases.maintenance.plugins import (
-    MaintenancePluginBase,
-    MaintenancePluginContext,
-    MaintenancePluginResult,
-)
+from LiuXin_alpha_plugins.api.maintenance.events import MaintenanceEvent
+from LiuXin_alpha_plugins.api.maintenance.plugins import MaintenancePluginContext, MaintenancePluginResult
+from LiuXin_alpha_plugins.maintenance import MaintenancePluginBase
 
 # Todo: Thinking more about this system, it makes sense that there are a number of classes of plugin -
 # prompt - plugins which MUST run after any update - not sure what these could possibly be

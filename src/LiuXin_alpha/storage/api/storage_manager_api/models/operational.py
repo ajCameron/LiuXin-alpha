@@ -13,11 +13,8 @@ from enum import StrEnum
 from typing import cast
 from uuid import UUID
 
-from LiuXin_alpha.storage.api.models import StoreUUID
-from LiuXin_alpha.storage.api.storage_manager_api.models.identifiers import (
-    DigitalAssetID,
-    ReplicaID,
-)
+from LiuXin_alpha_plugins.api.storage.models import StoreUUID
+from LiuXin_alpha_plugins.api.storage.identifiers import DigitalAssetID, ReplicaID
 from LiuXin_alpha.storage.api.storage_manager_api.models.stores import (
     StoreStatusObservation,
 )

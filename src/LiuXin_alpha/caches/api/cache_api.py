@@ -16,10 +16,9 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Generic, Optional, TypeVar
 
-from LiuXin_alpha.caches.api.storage_cache_api.storage_cache_api import (
-    StorageCacheAPI,
-)
-from LiuXin_alpha.databases.db_types.query_types import RowPredicate
+from LiuXin_alpha_plugins.api.database.query_types import RowPredicate
+
+from LiuXin_alpha.caches.api.storage_cache_api.contracts import StorageCacheAPI
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI

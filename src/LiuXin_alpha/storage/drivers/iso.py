@@ -39,7 +39,6 @@ from LiuXin_alpha.storage.api import (
     DriverStatus,
     EnumerationCompleteness,
     ScopedDriverObjectAddressChecker,
-    StorageDriverAPI,
     StorageCharacteristics,
     StorageIntegrityError,
     StorageInvalidAddress,
@@ -57,6 +56,7 @@ from LiuXin_alpha.storage.drivers._errors import (
     translate_os_error,
 )
 from LiuXin_alpha.storage.drivers.archive_common import OwnedArchiveMemberReader
+from LiuXin_alpha_plugins.storage.driver_bases import StorageDriverBase
 
 
 ISO_DESCRIPTOR_SECTOR_SIZE = 2048
@@ -601,7 +601,7 @@ class _IsoExtentReader(io.RawIOBase):
             super().close()
 
 
-class IsoStorageDriver(StorageDriverAPI[IsoObjectAddress]):
+class IsoStorageDriver(StorageDriverBase[IsoObjectAddress]):
     """
     Expose a regular-file projection of a local ISO image, with optional UDF support.
 

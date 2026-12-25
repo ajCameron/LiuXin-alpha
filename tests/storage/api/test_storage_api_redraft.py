@@ -12,6 +12,8 @@ Example:
 
 from __future__ import annotations
 
+from tests.support.runtime_imports import application_import_root
+
 import subprocess
 import sys
 from pathlib import Path
@@ -144,7 +146,7 @@ def _check_storage_imports(source: str) -> None:
     :param source: Python statements containing the import contract assertions.
     :return: None after the child exits successfully within the timeout.
     """
-    source_root = Path(__file__).resolve().parents[3] / "src"
+    source_root = application_import_root(Path(__file__).resolve().parents[3])
     setup = f"import sys\nsys.path.insert(0, {str(source_root)!r})\n"
     completed = subprocess.run(
         [sys.executable, "-I", "-c", setup + source],

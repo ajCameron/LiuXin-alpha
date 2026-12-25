@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from LiuXin_alpha.core.errors import CoreDispatchError
+from LiuXin_alpha.core.errors import CoreDispatchError, CoreShutdownError
+from LiuXin_alpha.core.job_waits import WAIT_SLICE_S, wait_for_job
 from LiuXin_alpha.core.payloads import number_value
 from LiuXin_alpha.core.program_services.payloads import (
     _optional_int,
@@ -110,6 +111,11 @@ def jobs_result(runtime: CoreRuntime, query: CoreQuery) -> dict[str, Any]:
     timeout_raw = payload.get("timeout_s")
     timeout = None if timeout_raw is None else number_value(timeout_raw, "timeout_s")
     try:
+        if timeout is None or timeout > WAIT_SLICE_S:
+            job = wait_for_job(runtime, job_id, timeout)
+            if not job.done and runtime.is_shutdown:
+                raise CoreShutdownError("Core closed before the job finished.")
+            timeout = 0.0
         execution = runtime.job_manager.result(
             job_id,
             timeout=timeout,

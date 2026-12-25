@@ -22,7 +22,7 @@ from collections.abc import Set
 from LiuXin_alpha.utils.logging import default_log
 
 if TYPE_CHECKING:
-    from LiuXin_alpha.databases.api.maintenance_api import MaintenanceCallbackSinkAPI
+    from LiuXin_alpha_plugins.api.maintenance.contracts import MaintenanceCallbackSinkAPI
 
 
 class WriteTelemetryEvent(TypedDict):

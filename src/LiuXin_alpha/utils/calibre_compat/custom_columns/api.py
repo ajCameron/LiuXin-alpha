@@ -24,9 +24,10 @@ from typing import (
 )
 
 if TYPE_CHECKING:
+    from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
+
     from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
     from LiuXin_alpha.databases.db_types.database_types import MainTableName
-    from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
 
 type CustomColumnMetadata = MutableMapping[str, Any]
 type CustomColumnDataAdapter = Callable[[Any, Mapping[str, Any]], Any]

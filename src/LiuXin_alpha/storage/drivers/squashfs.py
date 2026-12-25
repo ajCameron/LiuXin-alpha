@@ -37,7 +37,6 @@ from LiuXin_alpha.storage.api import (
     EnumerationCompleteness,
     ScopedDriverObjectAddressChecker,
     StorageCharacteristics,
-    StorageDriverAPI,
     StorageIntegrityError,
     StorageInvalidAddress,
     StorageNotFound,
@@ -62,6 +61,7 @@ from LiuXin_alpha.storage.drivers.archive_common import (
     archive_version,
     canonical_archive_key,
 )
+from LiuXin_alpha_plugins.storage.driver_bases import StorageDriverBase
 
 
 DEFAULT_MAX_SQUASHFS_MEMBER_BYTES = 4 * 1024 * 1024 * 1024
@@ -281,7 +281,7 @@ class _SquashfsProcessReader(io.RawIOBase):
             super().close()
 
 
-class SquashfsStorageDriver(StorageDriverAPI[SquashfsObjectAddress]):
+class SquashfsStorageDriver(StorageDriverBase[SquashfsObjectAddress]):
     """
     Index regular members through unsquashfs and serve ranges from completed temporary spools.
 

@@ -223,13 +223,13 @@ def find_categories(field_metadata):
         #
         # Standard categories/fields (non user/search)
         if cat["is_category"] and cat["kind"] not in {"user", "search"}:
-            if cat.get("kind") == "field" and cat.get("in_table", "books") != "books":
+            if cat.get("kind") == "field" and cat.get("in_table", "books") not in ("books", "expressions"):
                 continue
             yield (category, cat["is_multiple"].get("cache_to_list", None), False)
 
         # Composite columns use display.make_category instead of is_category
         elif cat["datatype"] == "composite" and cat["display"].get("make_category", False):
-            if cat.get("in_table", "books") != "books":
+            if cat.get("in_table", "books") not in ("books", "expressions"):
                 continue
             yield (category, cat["is_multiple"].get("cache_to_list", None), True)
 

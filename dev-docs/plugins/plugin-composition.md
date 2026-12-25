@@ -9,8 +9,9 @@ ownership and shared startup policy. The package was consolidated under
 
 Status: **standalone containment and application startup boundaries implemented;
 metadata cycles and unsupported application providers remain**.
-[Next tasks](next_tasks.md) owns the provider/lifetime follow-up. Historical test
-counts below retain their original dates; this review does not rerun that campaign.
+[Lifecycle and availability](lifecycle-and-availability.md) adds the implemented
+2026-12-04 lifetime, ZIP upgrade, preferences and availability contract.
+Historical test counts below retain their original dates.
 
 This is the shared contract for application and standalone file-plugin hosts.
 Conversion and metadata I/O can select and execute file plugins without importing
@@ -65,8 +66,8 @@ application-only families instead of independently assembling the file providers
 The application binds its exact instances into the file runtime. Both paths then
 share plugin objects, persisted settings and metadata context flags. A shared
 startup lock prevents concurrent first lookups from creating duplicate registries.
-Reentrant format lookups during startup see an empty fleet; reentrant application
-lookups see the previous host snapshot, or an empty snapshot on first startup.
+Both format and application lookups during refresh see the previous fleet;
+reentrant lookups on first startup see an empty snapshot.
 An aborted refresh restores the preceding binding and leaves startup retryable.
 Rebinding rebuilds hook and metadata indexes, including clearing removed writers.
 These guarantees cover registry publication, not concurrent conversions or reversal
@@ -80,8 +81,8 @@ Plugin mechanics and application composition now share `plugins`.
 Module-level dependency rules keep neutral leaves below application assembly and
 prevent standalone formats from importing application families. Package and
 application API imports are passive. Both `customize` and `plugin_system` are
-retired namespaces, with no forwarding modules or aliases. Retained cache/folder-driver modules move
-with their callers but still need their own retirement decisions. Database,
+retired namespaces, with no forwarding modules or aliases. Legacy interface status
+is recorded in the [lifecycle inventory](lifecycle-and-availability.md#passive-availability-and-legacy-families). Database,
 storage and terminal plugin registries remain separate domain owners.
 
 ## Import migration
@@ -106,7 +107,8 @@ for example `from LiuXin_alpha.plugins.base import Plugin`. Importing
 | `customize.zipplugin` | `plugins.zipplugin` |
 | `customize.builtins.conversion`, `customize.builtins.on_import` | `file_formats.conversion.builtins`, `file_formats.import_plugins` |
 | `customize.builtins.metadata_readers`, `customize.builtins.metadata_writers` | `metadata.file_sources.builtin_readers`, `metadata.file_sources.builtin_writers` |
-| Other retained `customize` modules (`api`, `archives`, `builtins`, `cache`, driver/trigger modules) | Same relative modules under `plugins` |
+| Other retained `customize` modules (`api`, `archives`, `builtins`, driver/trigger modules) | Same relative modules under `plugins`; consult legacy support status before new use |
+| `customize.cache`, later `plugins.cache` | `utils.calibre_compat.caches.base` |
 
 Repository callers, test-area selectors and ZIP-plugin examples use these owners.
 `library.comments` and `surfaces.gui2` retain their separate compatibility exports.

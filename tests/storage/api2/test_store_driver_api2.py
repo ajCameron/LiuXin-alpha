@@ -26,6 +26,11 @@ import pytest
 
 import LiuXin_alpha.storage.api as api
 import LiuXin_alpha.storage.utils.driver as storage_utils
+from LiuXin_alpha_plugins.storage.driver_bases import (
+    StorageDriverBase,
+    StorageDriverObjectAddressBase,
+)
+from LiuXin_alpha_plugins.storage.store_bases import StoreBase
 
 
 MEMORY_STORE_UUID = UUID("00000000-0000-0000-0000-000000000001")
@@ -202,7 +207,7 @@ class _MemoryDriverWriteSession:
             self.abort()
 
 
-class _MemoryDriver(api.StorageDriverAPI[_MemoryDriverObjectAddress]):
+class _MemoryDriver(StorageDriverBase[_MemoryDriverObjectAddress]):
     """
     Supply a dictionary-backed readable/writable driver for boundary contract tests.
 
@@ -854,7 +859,7 @@ def test_driver_package_has_small_core_and_independent_capabilities() -> None:
         .annotation
         == "DriverFileIdentifier[DriverObjectAddressT]"
     )
-    assert api.StorageDriverAPI.__abstractmethods__ == {
+    assert StorageDriverBase.__abstractmethods__ == {
         "capabilities",
         "object_address_checker",
         "open_read",
@@ -905,7 +910,7 @@ def test_object_address_api_preserves_direct_subclass_defaults() -> None:
     """
 
     class _LegacyAddressDriver(
-        api.StorageDriverObjectAddressAPI[_MemoryDriverObjectAddress]
+        StorageDriverObjectAddressBase[_MemoryDriverObjectAddress]
     ):
         def __init__(self) -> None:
             self._checker = api.ScopedDriverObjectAddressChecker(
@@ -986,7 +991,7 @@ def test_store_facade_exposes_concrete_convenience_writes() -> None:
         "store_bytes",
         "store_stream",
         "store_file",
-    }.isdisjoint(api.StoreAPI.__abstractmethods__)
+    }.isdisjoint(StoreBase.__abstractmethods__)
 
 
 def test_driver_object_addresses_do_not_leak_through_store_boundary() -> None:
@@ -1759,7 +1764,7 @@ def test_readable_core_does_not_require_listing_or_mutation_protocols() -> None:
     :return: None after the stated regression assertions pass.
     """
 
-    class ReadOnlyDriver(api.StorageDriverAPI[_MemoryDriverObjectAddress]):
+    class ReadOnlyDriver(StorageDriverBase[_MemoryDriverObjectAddress]):
         """
         Implement only the minimal readable core, serving one constant payload for any accepted
         address.

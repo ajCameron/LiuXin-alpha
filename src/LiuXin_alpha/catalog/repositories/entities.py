@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import ClassVar
 
-from LiuXin_alpha.databases.db_types.macro_types import LinkValue
+from LiuXin_alpha_plugins.api.database.macro_types import LinkValue
 from LiuXin_alpha.metadata.ratings import normalise_rating_pair
 
 from ..api.common import CatalogMutationError, EntityId, MetadataCandidate, RowInput, RowMapping, WemiLevel

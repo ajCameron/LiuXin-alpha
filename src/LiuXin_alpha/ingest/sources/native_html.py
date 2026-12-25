@@ -22,12 +22,7 @@ from typing import Any
 from urllib.parse import urljoin, urlparse
 from urllib.robotparser import RobotFileParser
 
-from LiuXin_alpha.ingest.sources.api import (
-    DiscoveredUrlCallback,
-    DiscoverySourceAPI,
-    LogLineCallback,
-    ObservedUrlCallback,
-)
+from LiuXin_alpha_plugins.api.discovery import DiscoveredUrlCallback, LogLineCallback, ObservedUrlCallback
 from LiuXin_alpha.ingest.sources.crawler_defaults import (
     CRAWLER_HTTP_MAX_REQUESTS_PER_HOUR_DEFAULT,
     CRAWLER_HTTP_MAX_REQUESTS_PER_HOUR_PREF_KEY,
@@ -41,6 +36,7 @@ from LiuXin_alpha.ingest.sources.html_common import (
     normalize_http_url,
 )
 from LiuXin_alpha.utils.logging.event_logs.in_memory_list import InMemoryEventLog
+from LiuXin_alpha_plugins.discovery import DiscoverySourceBase
 
 NATIVE_HTML_MAX_REQUESTS_PER_HOUR_DEFAULT = CRAWLER_HTTP_MAX_REQUESTS_PER_HOUR_DEFAULT
 NATIVE_HTML_MAX_REQUESTS_PER_HOUR_PREF_KEY = CRAWLER_HTTP_MAX_REQUESTS_PER_HOUR_PREF_KEY
@@ -229,7 +225,7 @@ class _LinkExtractor(HTMLParser):
             self.links.append(urljoin(self._base_url, value))
 
 
-class NativeHtmlDiscoverySource(DiscoverySourceAPI):
+class NativeHtmlDiscoverySource(DiscoverySourceBase):
     """
     Cache accepted file-like URLs discovered by breadth-first HTTP page traversal.
 

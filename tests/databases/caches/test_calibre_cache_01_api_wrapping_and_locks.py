@@ -1,10 +1,7 @@
 """
-Check opt-in legacy cache wrapper aliases, read/write lock counters, and safe read acquisition.
+Check legacy cache wrapper aliases, read/write lock counters, and safe read acquisition.
 
-These tests require LIUXIN_ENABLE_LEGACY_CALIBRE_CACHE_TESTS to be truthy and retain
-assumptions about the deprecated Calibre-shaped schema. They skip at module import
-by default under the FRBR-first schema. Enabling the gate does not make the fixture
-schema compatible.
+These tests are required compatibility coverage on the current schema.
 
 Example:
     Run with pytest::
@@ -23,22 +20,8 @@ from typing import Any, Tuple
 
 import pytest
 
-import os
 
 
-_ENABLE = os.environ.get("LIUXIN_ENABLE_LEGACY_CALIBRE_CACHE_TESTS", "").strip().lower() in {
-    "1",
-    "true",
-    "yes",
-    "on",
-}
-
-if not _ENABLE:
-    pytest.skip(
-        "Legacy CalibreCache tests are disabled under FRBR-first schema. "
-        "Set LIUXIN_ENABLE_LEGACY_CALIBRE_CACHE_TESTS=1 to run them.",
-        allow_module_level=True,
-    )
 
 # --- Make bundled libs importable (liuxin_dateutil is in utils/libraries) ---
 _PROJECT_ROOT = Path(__file__).resolve().parents[3]

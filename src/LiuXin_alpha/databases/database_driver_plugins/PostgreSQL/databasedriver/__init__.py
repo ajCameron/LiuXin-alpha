@@ -20,17 +20,11 @@ from os import PathLike
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api import DatabaseAPI
-    from LiuXin_alpha.databases.db_types.driver_types import (
-        SQLExecuteOperation, SQLExecuteManyOperation, SQLGetOperation, SQLConnection,
-        SQLCursor, SQLParameters, SQLRow,
-    )
+    from LiuXin_alpha_plugins.api.database.driver_types import SQLExecuteOperation, SQLExecuteManyOperation, SQLGetOperation, SQLConnection, SQLCursor, SQLParameters, SQLRow
 
-from LiuXin_alpha.databases.api.portable_macros_api import DatabaseMacrosAPI
-from LiuXin_alpha.databases.column_metadata import (
-    COLUMN_METADATA_TABLE,
-    ColumnMetadata,
-    infer_column_metadata,
-)
+from LiuXin_alpha_plugins.api.database.portable_macros_api import DatabaseMacrosAPI
+from LiuXin_alpha.databases.column_metadata import COLUMN_METADATA_TABLE, infer_column_metadata
+from LiuXin_alpha_plugins.api.database.columns import ColumnMetadata
 from LiuXin_alpha.databases.database_driver_plugins.macros_base import MacrosBase
 from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.config import (
     DEFAULT_POSTGRES_SCHEMA,
@@ -73,26 +67,23 @@ from LiuXin_alpha.databases.normalized_identities import (
     NormalizedValuePreparer,
     prepare_normalized_values,
 )
-from LiuXin_alpha.errors import (
-    DatabaseDriverError,
-    DatabaseIntegrityError,
-    InputIntegrityError,
-)
+from LiuXin_alpha.errors import InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseDriverError, DatabaseIntegrityError
 from LiuXin_alpha.utils.language_tools.pluralizers import plural_singular_mapper
 from LiuXin_alpha.utils.logging import default_log
 
 DEFAULT_SCHEMA = DEFAULT_POSTGRES_SCHEMA
 
-from LiuXin_alpha.databases.db_types.backend_capabilities import BackendCapabilities
-from LiuXin_alpha.databases.db_types.driver_types import QueryConnection
+from LiuXin_alpha_plugins.api.database.backend_capabilities import BackendCapabilities
+from LiuXin_alpha_plugins.api.database.driver_types import QueryConnection
 from LiuXin_alpha.databases.schema_readers import schema_connection
-from LiuXin_alpha.databases.schema_specs import PhysicalTableSpec
+from LiuXin_alpha_plugins.api.database.schema import PhysicalTableSpec
 
 
 class PostgresDatabaseMacros(
     MacrosBase,
     SQLPortableMacrosMixin,
-    DatabaseMacrosAPI,
+    DatabaseMacrosAPI["DatabaseAPI"],
 ):
     """
     Combine portable macros with native PostgreSQL column updates.

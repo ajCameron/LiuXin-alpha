@@ -4,6 +4,11 @@ Updated **2026-10-23**. Local ingest registers source files and archive members
 in place. Nested archives can require copies in the configured materialization
 cache. It does not yet create bibliographic Works, Expressions or Manifestations.
 
+For a small disposable corpus and a prepared eight-book catalogue, start with
+the [public-domain starter library](starter-library.md). It explains the separate
+registration, bibliographic import and managed-copy steps, and includes repeatable
+checks before trying a larger collection.
+
 ## Preflight and run
 
 With an initialized system root, preflight the same protected source path that

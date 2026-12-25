@@ -7,6 +7,27 @@ effect analysis, or proof that a method classified as a query cannot write.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class OutsideLock:
+    """
+    Let a query handler finish slow I/O after dispatch releases the command lock.
+
+    The handler first resolves whatever it needs from the shared service graph, then
+    returns the remaining work. That work must not touch the shared database, caches
+    or services. Teardown still waits for it, and its errors are classified like the
+    handler's own.
+
+    Example:
+        >>> OutsideLock(lambda: "bytes").work()
+        'bytes'
+    """
+
+    work: Callable[[], object]
+
 
 WRITE_PREFIXES = (
     "add",
@@ -62,6 +83,7 @@ def looks_like_write_method(method_name: str) -> bool:
 
 
 __all__ = [
+    "OutsideLock",
     "WRITE_EXACT",
     "WRITE_PREFIXES",
     "looks_like_write_method",

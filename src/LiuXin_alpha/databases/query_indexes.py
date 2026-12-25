@@ -8,24 +8,29 @@ transaction; an incompatible same-name index is reported, never silently adopted
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from contextlib import closing
 import os
 import sqlite3
+from contextlib import closing
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
+from LiuXin_alpha_plugins.api.database.indexes import (
+    QueryIndexReport as QueryIndexReport,
+)
+
 if TYPE_CHECKING:
+    from LiuXin_alpha_plugins.api.database.driver_types import RowSQLConnection
+
     from LiuXin_alpha.databases.database_driver_plugins.SQL.macros.portable_macros_mixin import (
         SQLPortableMacrosMixin,
     )
-    from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection
 
 from LiuXin_alpha.databases.search_functions import (
     IDENTIFIER_KEY_FUNCTION,
     TEXT_KEY_FUNCTION,
     record_search_index_semantics,
 )
-from LiuXin_alpha.errors import DatabaseIntegrityError
 from LiuXin_alpha.databases.sqlite_uri import sqlite_file_uri
 
 
@@ -129,9 +134,10 @@ def rebuild_sqlite_search_indexes(path: str | os.PathLike[str]) -> None:
     commit together; failure leaves the old indexes and stamp in place.
     """
     from pathlib import Path
+
+    from LiuXin_alpha.databases.schema_revision import validate_schema_revision
     from LiuXin_alpha.databases.search_functions import register_search_functions
     from LiuXin_alpha.databases.transactions import transaction_scope
-    from LiuXin_alpha.databases.schema_revision import validate_schema_revision
 
     uri = sqlite_file_uri(Path(path).resolve(), mode="rw")
     with closing(sqlite3.connect(uri, uri=True)) as connection:
@@ -166,19 +172,6 @@ def _required_indexes(macros: SQLPortableMacrosMixin) -> tuple[QueryIndex, ...]:
     return (*QUERY_INDEXES, *extra)
 
 
-@dataclass(frozen=True, slots=True)
-class QueryIndexReport:
-    """Installed, missing and conflicting indexes from one schema inspection."""
-
-    present: tuple[str, ...] = ()
-    missing: tuple[str, ...] = ()
-    conflicts: tuple[str, ...] = ()
-    created: tuple[str, ...] = ()
-
-    @property
-    def clean(self) -> bool:
-        """Whether every required index exists without a conflicting physical definition."""
-        return not self.missing and not self.conflicts
 
 
 def _index_matches(macros: SQLPortableMacrosMixin, index: QueryIndex) -> bool | None:

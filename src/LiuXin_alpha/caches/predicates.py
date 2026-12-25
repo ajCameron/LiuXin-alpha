@@ -9,10 +9,8 @@ import re
 from collections.abc import Mapping
 from typing import Any, cast
 
-from LiuXin_alpha.caches.query_contracts import PredicateReadEngine
-from LiuXin_alpha.databases.api import RowAPI
-from LiuXin_alpha.databases.db_types.macro_types import LINK_TYPE_UNSET
-from LiuXin_alpha.databases.db_types.query_types import (
+from LiuXin_alpha_plugins.api.database.macro_types import LINK_TYPE_UNSET
+from LiuXin_alpha_plugins.api.database.query_types import (
     BooleanMatch,
     ComparisonMatch,
     CountMatch,
@@ -25,6 +23,9 @@ from LiuXin_alpha.databases.db_types.query_types import (
     TextMatch,
     ValueMatch,
 )
+
+from LiuXin_alpha.caches.query_contracts import PredicateReadEngine
+from LiuXin_alpha.databases.api import RowAPI
 from LiuXin_alpha.databases.search_functions import (
     identifier_key,
     normalized_identifier_key,
