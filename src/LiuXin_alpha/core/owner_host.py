@@ -25,6 +25,14 @@ _LEASE_SECONDS = 30.0
 _HEARTBEAT_SECONDS = 10.0
 _RECOVERY_SECONDS = 1.0
 _MAX_RECOVERY_SECONDS = 10.0
+# Things an owner either has or lacks. One which has more serves a client needing less.
+_FACILITIES = (
+    "enable_storage_manager",
+    "strict_storage_manager_bootstrap",
+    "storage_startup_on_add",
+    "enable_maintenance",
+    "repair_bootstrap_rows",
+)
 
 
 def _private_directory(path):
@@ -149,15 +157,35 @@ def _json_value(value):
     return value
 
 
+def _facilities(options):
+    """Name what these options turn on: a client's needs, or what an owner provides."""
+    names = {name for name in _FACILITIES if options.get(name)}
+    if options.get("cache_type") is not None:
+        names.add(f"cache_type={options['cache_type']}")
+    return names
+
+
 def _fingerprint(options):
+    """Identify the options on which a client and its owner must agree exactly."""
+    from LiuXin_alpha.configuration import ConfigurationPaths
+
     # Creation is an action, not a lasting host option. The discovery name already
     # identifies the catalogue; driver aliases share the same physical owner.
-    ignored = {"create", "backup", "database_path", "db_type", "database_metadata"}
-    return hashlib.sha256(
-        json.dumps(
-            {k: v for k, v in options.items() if k not in ignored}, sort_keys=True
-        ).encode()
-    ).hexdigest()
+    # Facilities are compared separately, because an owner may have more of them.
+    ignored = {
+        "create",
+        "backup",
+        "database_path",
+        "db_type",
+        "database_metadata",
+        "cache_type",
+        *_FACILITIES,
+    }
+    agreed = {k: v for k, v in options.items() if k not in ignored}
+    if agreed.get("configuration_paths") is None:
+        # Omitted paths mean the default ones, which another client may spell out.
+        agreed["configuration_paths"] = _json_value(ConfigurationPaths.resolve())
+    return hashlib.sha256(json.dumps(agreed, sort_keys=True).encode()).hexdigest()
 
 
 class LeasedCoreClient(RemoteCoreClient):
@@ -319,7 +347,11 @@ def child_environment():
 
 
 def connect_or_start(*, timeout_seconds=10, startup_timeout=60, **options):
-    """Attach locally or start one detached owner; never replay user commands."""
+    """Attach locally or start one detached owner; never replay user commands.
+
+    A running owner is used when it provides everything these options turn on. One
+    which does not is replaced if it is idle, and otherwise reported as a conflict.
+    """
     connection = resolve_database_connection(
         database_path=options.get("database_path"),
         db_type=options.get("db_type", "SQLite"),
@@ -331,8 +363,9 @@ def connect_or_start(*, timeout_seconds=10, startup_timeout=60, **options):
     path = discovery_path(connection)
     if not is_sqlite(connection["db_type"]) and options.get("durable_job_path") is None:
         options["durable_job_path"] = str(path.with_suffix(".jobs.sqlite"))
-    fingerprint = _fingerprint(options)
+    fingerprint, needs = _fingerprint(options), _facilities(options)
     deadline = time.monotonic() + startup_timeout
+    retired = None
     child = None
     spawned_at = 0.0
     last_error = None
@@ -344,30 +377,40 @@ def connect_or_start(*, timeout_seconds=10, startup_timeout=60, **options):
                 raise ValueError(
                     "Core discovery protocol or catalogue identity mismatch"
                 )
-            if record.get("fingerprint") != fingerprint:
-                # Verify liveness before treating a stale record as an option conflict.
+            missing = needs - set(record.get("provides", ()))
+            agreed = record.get("fingerprint") == fingerprint
+            if options.get("create") or missing or not agreed:
+                # Verify liveness before treating a stale record as a conflict.
                 probe = RemoteCoreClient(
                     endpoint=record["endpoint"],
                     bearer_token=record["token"],
                     timeout_seconds=2,
                 )
-                if probe.query("owner.info")["instance"] == record["instance"]:
-                    raise ValueError(
-                        "Existing Core uses different ownership-time options; close it or use its configured endpoint"
-                    )
-            if options.get("create"):
-                probe = RemoteCoreClient(
-                    endpoint=record["endpoint"],
-                    bearer_token=record["token"],
-                    timeout_seconds=2,
-                )
-                if (
-                    probe.query("owner.info")["instance"] == record["instance"]
-                    and child is None
-                ):
+                live = probe.query("owner.info")["instance"] == record["instance"]
+                if live and options.get("create") and child is None:
                     raise FileExistsError(
                         "Catalogue already has an owner; creation was not performed"
                     )
+                if live and (missing or not agreed):
+                    if record["instance"] != retired:
+                        answer = probe.command(
+                            "owner.session",
+                            {
+                                "action": "retire",
+                                "lease": secrets.token_hex(16),
+                                "instance": record["instance"],
+                            },
+                        )
+                        if not answer["retired"]:
+                            lacking = ", ".join(sorted(missing)) or "other settings"
+                            raise ValueError(
+                                "Existing Core is in use with different ownership-time "
+                                f"options ({lacking}); close it or use its configured endpoint"
+                            )
+                        retired = record["instance"]
+                    # It removes this record once it has released the catalogue.
+                    time.sleep(0.1)
+                    continue
             return LeasedCoreClient(
                 record, fingerprint, timeout_seconds=timeout_seconds
             )
@@ -392,6 +435,8 @@ def connect_or_start(*, timeout_seconds=10, startup_timeout=60, **options):
                     "Use create=True to create one."
                 )
             spawned_at = time.monotonic()
+            # Clients differ in whether they need storage, and share this owner.
+            hosted = {**options, "enable_storage_manager": True}
             flags = {}
             if os.name == "nt":
                 flags["creationflags"] = (
@@ -412,12 +457,16 @@ def connect_or_start(*, timeout_seconds=10, startup_timeout=60, **options):
                 )
             try:
                 child.stdin.write(
-                    json.dumps({"options": options, "discovery": str(path)}).encode()
+                    json.dumps({"options": hosted, "discovery": str(path)}).encode()
                 )
                 child.stdin.close()
             except BrokenPipeError:
                 pass
-        elif child.poll() is not None and child.returncode != 0:
+        elif child.poll() == 0:
+            # It served, then stopped before this client could attach.
+            options["create"] = False
+            child = None
+        elif child.returncode is not None:
             # A racing starter may have lost to the owner now publishing readiness.
             # Other startup failures are kept in the private log without exposing DSNs.
             if child.returncode != 73:
@@ -441,6 +490,7 @@ class OwnerSessions:
         idle_seconds=_IDLE_SECONDS,
         clock=time.monotonic,
         shutdown_status=None,
+        busy=lambda: False,
     ):
         self.instance, self.fingerprint = instance, fingerprint
         self.idle_seconds, self.clock = idle_seconds, clock
@@ -449,6 +499,7 @@ class OwnerSessions:
         self.closing = False
         self._lock = threading.RLock()
         self._shutdown_status = shutdown_status
+        self._busy = busy
 
     def info(self):
         with self._lock:
@@ -499,6 +550,13 @@ class OwnerSessions:
             self.leases[lease] = self.clock() + _LEASE_SECONDS
         elif action == "detach":
             self.leases.pop(lease, None)
+        elif action == "retire":
+            # Stop early for a client this owner cannot serve, but only when idle.
+            now = self.clock()
+            in_use = any(expiry > now for expiry in self.leases.values())
+            if not in_use and not self._busy():
+                self.closing = True
+            return {**self.info(), "retired": self.closing}
         else:
             raise ValueError("Unknown client lease action")
         self.idle_since = None
@@ -599,7 +657,10 @@ def main():
     except CatalogueOwnedError:
         return 73
     state = OwnerSessions(
-        instance, fingerprint, shutdown_status=runtime.shutdown_status
+        instance,
+        fingerprint,
+        shutdown_status=runtime.shutdown_status,
+        busy=lambda: _busy(runtime),
     )
     daemon = CoreHttpDaemon(
         runtime,
@@ -621,6 +682,7 @@ def main():
         daemon.start()
         record = {
             **state.info(),
+            "provides": sorted(_facilities(options)),
             "key": path.stem,
             "endpoint": daemon.base_url,
             "token": token,

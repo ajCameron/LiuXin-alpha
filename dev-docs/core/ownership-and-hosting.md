@@ -68,8 +68,20 @@ Readiness records are published atomically after the Core and HTTP listener are 
 
 Records carry catalogue identity, protocol version, a random owner-instance ID, a loopback endpoint
 and a bearer token. Attachment verifies the instance and ownership-time option fingerprint.
-Conflicting cache, storage, maintenance or configuration options are rejected. PostgreSQL owners
-without an explicit job ledger use a private ledger beside their discovery record.
+PostgreSQL owners without an explicit job ledger use a private ledger beside their discovery record.
+
+Clients of one catalogue need different things, so options are compared in two ways:
+
+- **Facilities** are storage, storage startup, strict storage bootstrap, maintenance, bootstrap-row
+  repair and a cache type. The record lists what the owner provides, and a client may attach when
+  that covers what it asked for. It can therefore meet an owner with more: one which asked for no
+  cache may be answered from a coherent cache. Detached owners always start with storage.
+- **Everything else** must match: settings paths, job ledger, database provider and cache fallback.
+  Omitted settings paths equal the default ones spelled out.
+
+When a running owner does not fit, the client asks it to retire. An owner with a live lease, an
+admitted request, or running or runnable work refuses, and the client reports the conflict. An idle one drains
+and releases the catalogue, and the client starts a replacement. Creation never replaces an owner.
 
 Client leases renew every ten seconds and expire after thirty seconds. Expired leases recover only
 against the same verified instance and configuration. Lifecycle/session controls have independent
@@ -115,7 +127,7 @@ clients independent adapters/listeners attached to the same owner. Separate-proc
 attachment is exercised by `test_core_ownership.py`, including native Windows execution.
 Live PostgreSQL tests additionally exercise control-connection loss with an issued handle still
 alive. Tests cover commit cancellation, rollback, cache and Store publication, worker draining,
-option conflicts, leases, crash release and bounded HTTP responses.
+option conflicts, shared and replaced owners, leases, crash release and bounded HTTP responses.
 
 Raw database users outside Core's ownership protocol are not coordinated by this mechanism. No
 legacy catalogue conversion is added. See the [working-memory resolution note](../../working-memory/core-concurrency-resolution-2026-12-24.md) for exact commands,

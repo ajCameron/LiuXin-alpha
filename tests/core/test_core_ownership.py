@@ -6,12 +6,13 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from shutil import copyfile
 from types import SimpleNamespace
 
 import pytest
 
-from LiuXin_alpha.core import CoreRuntime
+from LiuXin_alpha.core import CoreRuntime, owner_host
 from LiuXin_alpha.core.connections import resolve_database_connection
 from LiuXin_alpha.core.factory import create_core
 from LiuXin_alpha.core.owner_host import (
@@ -25,6 +26,7 @@ from LiuXin_alpha.core.ownership import (
     CatalogueOwnership,
     owned_worker_library,
 )
+from LiuXin_alpha.core.proxies.remote import RemoteProxyError
 from tests.core.test_native_metadata_completion import result
 from tests.databases.caches.test_metadata_api import (
     metadata_template as metadata_template,
@@ -231,9 +233,11 @@ finally:
         assert answer == {"instance": first.query("owner.info")["instance"], "count": 1}
         first.close()
         assert second.query("metadata.search", {})["total_count"] == 1
-        with pytest.raises(ValueError, match="different ownership-time options"):
+        with pytest.raises(ValueError, match="in use.*other settings"):
             connect_or_start(
-                **{**options(catalogue), "cache_type": None}, startup_timeout=5
+                **options(catalogue),
+                cache_allow_database_fallback=False,
+                startup_timeout=5,
             )
         second.command("shutdown", {})
     finally:
@@ -349,3 +353,114 @@ def test_worker_store_configuration_is_visible_before_job_finishes(catalogue, tm
             stable = runtime.library.storage.get_store(configured.store_uuid)
             services.database.macros.insert_row("works", {"work_title": "Next unit"})
             assert runtime.library.storage.get_store(configured.store_uuid) is stable
+
+
+@pytest.fixture
+def discovery(tmp_path, monkeypatch):
+    monkeypatch.setenv("LIUXIN_CORE_RUNTIME_DIR", str(tmp_path / "discovery"))
+
+
+@contextmanager
+def attached(path, **changes):
+    client = connect_or_start(**{**options(path), "cache_type": None, **changes})
+    try:
+        yield client
+    finally:
+        client.close()
+
+
+def instance(client):
+    return client.query("owner.info")["instance"]
+
+
+def stop(client):
+    try:
+        client.command("shutdown", {})
+    except RemoteProxyError:
+        pass
+
+
+def test_clients_needing_different_facilities_share_one_owner(catalogue, discovery):
+    # What `liuxin catalogue` followed by a storage command asks for.
+    with attached(catalogue) as plain:
+        owner = instance(plain)
+        with attached(catalogue, enable_storage_manager=True) as storing:
+            assert instance(storing) == owner
+            assert storing.query("storage.stores.list", {})["stores"] == []
+    with attached(catalogue, enable_storage_manager=True) as later:
+        assert instance(later) == owner
+        stop(later)
+
+
+def test_idle_owner_is_replaced_by_one_which_provides_more(catalogue, discovery):
+    with attached(catalogue) as plain:
+        owner = instance(plain)
+        result(plain, "metadata.create", data={"title": "Kept"})
+        with pytest.raises(ValueError, match="in use.*cache_type=schema_backed"):
+            connect_or_start(**options(catalogue))
+        assert instance(plain) == owner
+    with attached(catalogue, cache_type="schema_backed") as cached:
+        replacement = instance(cached)
+        assert replacement != owner
+        assert cached.query("metadata.search", {})["total_count"] == 1
+        with attached(catalogue) as plain:
+            assert instance(plain) == replacement
+        stop(cached)
+
+
+def test_owner_retires_only_while_idle():
+    now, busy = [0.0], [True]
+    state = OwnerSessions(
+        "owner", "options", clock=lambda: now[0], busy=lambda: busy[0]
+    )
+    lease = {
+        "action": "attach",
+        "lease": "a" * 32,
+        "instance": "owner",
+        "fingerprint": "options",
+        "protocol": 1,
+    }
+    retire = {"action": "retire", "lease": "b" * 32, "instance": "owner"}
+    assert not state.session(retire)["retired"]
+    busy[0] = False
+    state.session(lease)
+    assert not state.session(retire)["retired"]
+    assert not state.should_stop(busy=False)
+    now[0] = 31  # The client vanished without detaching.
+    answer = state.session(retire)
+    assert answer["retired"] and answer["state"] == "DRAINING"
+    assert state.should_stop(busy=False)
+    with pytest.raises(ValueError, match="stopping"):
+        state.session(lease)
+
+
+def test_default_settings_paths_match_whether_or_not_they_are_spelled_out():
+    from LiuXin_alpha.configuration import ConfigurationPaths
+
+    default = owner_host._json_value(ConfigurationPaths.resolve())
+    omitted = owner_host._fingerprint({"configuration_paths": None})
+    assert owner_host._fingerprint({"configuration_paths": default}) == omitted
+    other = {**default, "preferences": "/elsewhere"}
+    assert owner_host._fingerprint({"configuration_paths": other}) != omitted
+
+
+def test_owner_which_stopped_before_attachment_is_started_again(
+    catalogue, discovery, monkeypatch
+):
+    popen, started = subprocess.Popen, []
+
+    def start(command, **settings):
+        if started:
+            child = popen(command, **settings)
+        else:
+            child = popen(
+                [sys.executable, "-c", "import sys; sys.stdin.read()"], **settings
+            )
+        started.append(child)
+        return child
+
+    monkeypatch.setattr(owner_host.subprocess, "Popen", start)
+    with attached(catalogue, create=True) as client:
+        assert len(started) == 2
+        assert client.query("metadata.search", {})["total_count"] == 0
+        stop(client)
