@@ -482,6 +482,8 @@ def connect_or_start(*, timeout_seconds=10, startup_timeout=60, **options):
 
 
 class OwnerSessions:
+    """Track client leases and decide when an unused owner may stop."""
+
     def __init__(
         self,
         instance,

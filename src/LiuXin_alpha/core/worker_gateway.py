@@ -44,6 +44,8 @@ def digest(value: Any) -> str:
 
 @dataclass(frozen=True)
 class WorkerClaim:
+    """Identify the leased durable run on whose behalf a worker submits."""
+
     library_uuid: str
     ledger_uuid: str
     run_id: int
@@ -53,6 +55,8 @@ class WorkerClaim:
 
 @dataclass(frozen=True)
 class MetadataBookBatch:
+    """One book of an approved metadata plan, keyed so a retry is recognised."""
+
     application_id: str
     plan_digest: str
     position: int

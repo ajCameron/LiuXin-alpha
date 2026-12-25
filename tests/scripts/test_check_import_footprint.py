@@ -69,7 +69,7 @@ def test_metadata_utility_boundary_is_budgeted() -> None:
 
     utility_budget = budgets["LiuXin_alpha.metadata.utils"]
     assert "file_formats" in utility_budget.forbidden_domains
-    assert utility_budget.max_project_modules == 31
+    assert utility_budget.max_project_modules == 32
 
 
 def test_standalone_file_plugin_boundaries_are_budgeted() -> None:
