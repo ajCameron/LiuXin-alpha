@@ -1,8 +1,8 @@
 # External record Providers
 
-Implemented **2026-11-28**. Public contracts live in
-`LiuXin_alpha.providers.api`; the source-neutral implementation lives in
-`providers.snapshot`. This domain is separate from file-format capability
+Implemented **2026-11-28**. Public contracts live in the plugin SDK, in
+`LiuXin_alpha_plugins.providers.api`; the source-neutral implementation lives in
+`providers.snapshot`. `LiuXin_alpha.providers` re-exports both. This domain is separate from file-format capability
 providers and the legacy metadata Source interface. For a walkthrough of how the
 pieces fit together, start with [How Providers work](how-providers-work.md).
 
@@ -60,7 +60,8 @@ External packages and ZIP adapters share the factory contract described below.
 The host owns their contexts and passes borrowed instances into Core. Recompose a
 runtime to change its configured instance set.
 
-Core serializes named calls through its normal handler lock. Direct access via
+Core serializes named calls to each configured instance, but not across instances,
+and does not hold its command lock while a source is read. Direct access via
 `core.providers` bypasses transport authority and shares the provider instance;
 callers must observe the adapter's own concurrency contract. The synchronous API
 requires adapters to bound their own I/O and close resources on every failure

@@ -1,7 +1,8 @@
 # How Providers work
 
 A walkthrough of the Provider system, from a foreign source to Core's queries
-and jobs. Written 2026-12-03, against `main` at `814a59c5`. The
+and jobs. Written 2026-12-03; updated 2026-12-25 for the plugin SDK, promotion and
+Core's locking. The
 [Provider guide](README.md) is the reference for each contract, and the
 [standard providers guide](standard-providers.md) covers the shipped sources and
 recoverable operations.
@@ -42,9 +43,10 @@ flowchart TD
 
 ## 1. The contract: `providers.api`
 
-Everything else is built on [`providers.api`](../../src/LiuXin_alpha/providers/api/__init__.py).
-It depends on no other LiuXin package, so a Provider can be built and tested in
-its own package.
+Everything else is built on [`providers.api`](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/src/LiuXin_alpha_plugins/providers/api/__init__.py).
+It is part of the plugin SDK, `LiuXin_alpha_plugins.providers`, with the toolkit
+and registry below, so a Provider can be built and tested without the application.
+`LiuXin_alpha.providers` re-exports the same names for existing callers.
 
 - **References.** `ProviderRecordRef(provider_id, kind, external_id)` identifies
   one thing in one configured source. `provider_id` names a configured instance;
@@ -84,9 +86,9 @@ Adapters rarely implement the contract from scratch. There are four base shapes:
 
 | Base | Use | Used by |
 | --- | --- | --- |
-| [`SnapshotProvider`](../../src/LiuXin_alpha/providers/snapshot.py) | An in-memory, immutable record set; the reference implementation | Tests, small fixed sources |
-| [`build_index` and `IndexedProvider`](../../src/LiuXin_alpha/providers/index.py) | A read-only SQLite snapshot, rebuilt atomically; its snapshot ID is a digest of the content | local-files, Gutenberg, calibre |
-| [`RemoteProvider`](../../src/LiuXin_alpha/providers/remote.py) and [`HttpClient`](../../src/LiuXin_alpha/providers/http.py) | Live services: the adapter writes `load` and `search_page`, and the base handles offsets, cursors, pages and opening files | Open Library, Google Books, Internet Archive, Wikidata |
+| [`SnapshotProvider`](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/src/LiuXin_alpha_plugins/providers/snapshot.py) | An in-memory, immutable record set; the reference implementation | Tests, small fixed sources |
+| [`build_index` and `IndexedProvider`](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/src/LiuXin_alpha_plugins/providers/index.py) | A read-only SQLite snapshot, rebuilt atomically; its snapshot ID is a digest of the content | local-files, Gutenberg, calibre |
+| [`RemoteProvider`](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/src/LiuXin_alpha_plugins/providers/remote.py) and [`HttpClient`](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/src/LiuXin_alpha_plugins/providers/http.py) | Live services: the adapter writes `load` and `search_page`, and the base handles offsets, cursors, pages and opening files | Open Library, Google Books, Internet Archive, Wikidata |
 | [`OPDSProvider`](../../src/LiuXin_alpha/providers/opds.py) | Walks a feed one page at a time, keeping state in a small SQLite file | opds |
 
 `HttpClient` only contacts configured origins. It uses finite timeouts and a
@@ -116,7 +118,7 @@ metapackage installs them together.
   - a plugin's optional `refresh` hook builds a new snapshot, which the host
     activates.
 - **Plugin management.** When given an admission callback, the hosts wrap each
-  instance in [`GuardedProvider`](../../src/LiuXin_alpha/providers/guarded.py).
+  instance in [`GuardedProvider`](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/src/LiuXin_alpha_plugins/providers/guarded.py).
   Disabling a plugin then refuses new calls on instances that are already open,
   while a stream that is already open finishes.
 
@@ -126,7 +128,7 @@ metapackage installs them together.
   instances. Core never discovers, configures or closes them; recompose the
   runtime to change the set.
 - **The registry.** Core puts them in a
-  [`ProviderRegistry`](../../src/LiuXin_alpha/providers/registry.py), which checks
+  [`ProviderRegistry`](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/main/src/LiuXin_alpha_plugins/providers/registry.py), which checks
   every call:
   - the limit and admission;
   - the advertised capability;
@@ -136,12 +138,19 @@ metapackage installs them together.
 
   Unexpected adapter exceptions become `provider_unavailable`; their raw text is
   never forwarded. File streams are wrapped to enforce the advertised length.
+- **Locking.** Source reads run outside Core's command lock, so a slow source delays
+  only its own callers. Each configured instance has a lock of its own, so an
+  adapter never sees Core overlap two calls.
 - **Queries.** `providers.list` and `providers.describe` need `admin` authority;
   `providers.get_record`, `providers.search`, `providers.lookup`,
   `providers.enumerate`, `providers.assets` and `providers.browse` need
   `execute`. All are read-only. There is deliberately no wire query that streams
   bytes. Handlers live in
   [`core/program_services/providers.py`](../../src/LiuXin_alpha/core/program_services/providers.py).
+- **Promotion.** `providers.promote.preview` says what a record would become, and
+  `providers.promote` creates one Work and Expression from it, once. Core reads the
+  record outside its lock, then takes the lock to match names and write. See
+  [Promoting a Provider record](promotion.md).
 - **Jobs.** Two commands are durable workflows, in
   [`core/provider_workflows.py`](../../src/LiuXin_alpha/core/provider_workflows.py):
   - `providers.acquire.start` streams one selected file into a Store. The worker
@@ -157,13 +166,13 @@ metapackage installs them together.
 1. A client sends `providers.search` with `provider_id`, `query` and `limit`.
 2. Core's handler calls `ProviderRegistry.search`.
 3. The registry checks the limit, admission, capability and cursor, then calls the
-   adapter.
+   adapter. Core's command lock is not held while it does.
 4. The adapter returns a `ProviderPage`, which the registry checks.
 5. Core returns the page to the client as plain JSON values.
 
 ## What is deliberately missing
 
-Nothing turns a Provider record into a catalogue Work, merges an ISBN match or
+Nothing merges a record into an existing Work, creates editions from it, or
 attaches an acquired file to a book. That bridge is what the
 [metadata enrichment service](metadata-enrichment-service.md) design note
 proposes: reviewable proposals, applied through Core.
