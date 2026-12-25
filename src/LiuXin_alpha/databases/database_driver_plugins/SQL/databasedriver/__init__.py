@@ -43,6 +43,7 @@ if TYPE_CHECKING:
 from LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver._state import (
     SQLDriverMixinState,
     driver_operations,
+    drop_schema_caches,
 )
 
 
@@ -160,8 +161,7 @@ class SQLBaseDriver(SQLDriverMixinState):
                 schema_changed = True
 
         if schema_changed:
-            self.tables = None
-            self.tables_and_columns = None
+            drop_schema_caches(self)
             self.categorized_tables = None
             self.all_column_names = set()
 
@@ -604,7 +604,7 @@ class SQLBaseDriver(SQLDriverMixinState):
         :return: ``None``.
         """
         self._zero_prop_cache()
-        self.tables_and_columns = None
+        drop_schema_caches(self)
 
     #
     # ----------------------------------------------------------------------------------------------------------------------
