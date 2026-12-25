@@ -15,6 +15,23 @@ from LiuXin_alpha.utils.jobs.manager import JobManagerAPI
 from ..browser_components.models import BrowseWindow, CommandCompletion
 
 
+class ConsoleGeometry(Protocol):
+    """Report where the workspace places its console pane."""
+
+    def console_geometry(self) -> tuple[int, int, int, int]: ...
+
+
+class WorkspaceSession(Protocol):
+    """Describe the workspace operations the terminal driver relies on."""
+
+    @property
+    def display(self) -> ConsoleGeometry: ...
+
+    def render(self) -> None: ...
+
+    def read_command(self, prompt: str) -> str: ...
+
+
 class CursesWindow(Protocol):
     """
     Describe the curses window operations used for input and pane rendering.

@@ -297,7 +297,7 @@ def probe(module: str) -> dict[str, Any]:
     """Import one module and report newly loaded project modules."""
 
     source = str(SOURCE_ROOT)
-    if source not in sys.path:
+    if (REPO_ROOT / ".git").exists() and source not in sys.path:
         sys.path.insert(0, source)
     before = set(sys.modules)
     importlib.import_module(module)

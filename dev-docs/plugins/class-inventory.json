@@ -5587,6 +5587,7 @@
         "database_telemetry",
         "database_vacuum",
         "ingest_disk_start",
+        "ingest_folder_refresh",
         "ingest_formats",
         "ingest_metadata_apply",
         "ingest_metadata_plan_start",
@@ -5764,6 +5765,7 @@
         "conversion_options",
         "conversion_start",
         "ingest_disk_start",
+        "ingest_folder_refresh",
         "ingest_formats",
         "ingest_metadata_apply",
         "ingest_metadata_plan_start",
@@ -36276,6 +36278,38 @@
     },
     {
       "repository": "host",
+      "source": "src/LiuXin_alpha/surfaces/terminal/commands/import_folder.py",
+      "name": "ImportFolderCommand",
+      "variants": 1,
+      "bases": [
+        "TerminalCommandAPI"
+      ],
+      "methods": [
+        "execute"
+      ],
+      "attributes": [
+        "aliases",
+        "expose_direct",
+        "group",
+        "group_aliases",
+        "name",
+        "summary",
+        "usage"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.surfaces.terminal.commands.import_folder.ImportFolderCommand",
+      "family": "Surface host internals",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Concrete presentation/session composition or a borrowed host-service port; terminal extension bases are SDK-owned.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/surfaces/terminal/commands/import_folder.py"
+      ]
+    },
+    {
+      "repository": "host",
       "source": "src/LiuXin_alpha/surfaces/terminal/commands/ingest.py",
       "name": "IngestDiskCommand",
       "variants": 1,
@@ -36582,6 +36616,36 @@
       "sdk_targets": [],
       "evidence": [
         "host:src/LiuXin_alpha/surfaces/terminal/commands/link.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/surfaces/terminal/commands/list_rows.py",
+      "name": "ListCommand",
+      "variants": 1,
+      "bases": [
+        "TerminalCommandAPI"
+      ],
+      "methods": [
+        "display",
+        "execute"
+      ],
+      "attributes": [
+        "help_text",
+        "name",
+        "summary",
+        "usage"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.surfaces.terminal.commands.list_rows.ListCommand",
+      "family": "Surface host internals",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Concrete presentation/session composition or a borrowed host-service port; terminal extension bases are SDK-owned.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/surfaces/terminal/commands/list_rows.py"
       ]
     },
     {
@@ -38043,6 +38107,7 @@
         "_complete_current_input",
         "_format_completion_hint",
         "_reset_completion",
+        "_select_completion",
         "_shared_prefix"
       ],
       "attributes": [],
@@ -38105,7 +38170,11 @@
         "_clamp_scroll_offset",
         "_complete_current_input",
         "_console_visible_log_rows",
+        "_current_input",
+        "_current_input.setter",
         "_format_error",
+        "_input_cursor",
+        "_input_cursor.setter",
         "_job_output_visible_rows",
         "_rebuild_windows",
         "_render",
@@ -38132,8 +38201,8 @@
         "_completion_token_start",
         "_console_scroll_offset",
         "_console_win",
-        "_current_input",
         "_current_prompt",
+        "_editor",
         "_history",
         "_history_cursor",
         "_job_output_error",
@@ -38153,6 +38222,7 @@
         "_telemetry_started_at",
         "_telemetry_tables",
         "_telemetry_win",
+        "_workspace",
         "browser",
         "config",
         "core",
@@ -38181,11 +38251,19 @@
       "methods": [
         "_accept_current_input",
         "_active_scroll_target",
+        "_current_input",
+        "_current_input.setter",
         "_cycle_scroll_focus",
+        "_end_input",
         "_focus_toggle_key",
         "_handle_buffer_key",
+        "_handle_history_key",
+        "_handle_kill_key",
         "_handle_navigation_key",
         "_handle_scroll_key",
+        "_input_cursor",
+        "_input_cursor.setter",
+        "_insert_input",
         "_next_history_entry",
         "_previous_history_entry",
         "_read_key_with_refresh",
@@ -38279,6 +38357,30 @@
     {
       "repository": "host",
       "source": "src/LiuXin_alpha/surfaces/terminal/windowed_components/models.py",
+      "name": "ConsoleGeometry",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "console_geometry"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.surfaces.terminal.windowed_components.models.ConsoleGeometry",
+      "family": "Surface host internals",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Concrete presentation/session composition or a borrowed host-service port; terminal extension bases are SDK-owned.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/surfaces/terminal/windowed_components/models.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/surfaces/terminal/windowed_components/models.py",
       "name": "CursesWindow",
       "variants": 1,
       "bases": [
@@ -38331,6 +38433,32 @@
       "attributes": [],
       "host_aliases": [],
       "id": "LiuXin_alpha.surfaces.terminal.windowed_components.models.WindowedBrowser",
+      "family": "Surface host internals",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Concrete presentation/session composition or a borrowed host-service port; terminal extension bases are SDK-owned.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/surfaces/terminal/windowed_components/models.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/surfaces/terminal/windowed_components/models.py",
+      "name": "WorkspaceSession",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "display",
+        "read_command",
+        "render"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.surfaces.terminal.windowed_components.models.WorkspaceSession",
       "family": "Surface host internals",
       "role": "internal",
       "status": "host-owned",
@@ -38481,9 +38609,14 @@
         "clear_output",
         "detach_job_output_panel",
         "detach_telemetry_panel",
+        "format_rows_as_table",
         "get_terminal_width",
         "prompt_text",
         "prompt_yes_no",
+        "render_detail_sections",
+        "render_table",
+        "shutdown",
+        "start_folder_activity",
         "supports_job_output_panel",
         "supports_telemetry_panel"
       ],
@@ -38897,6 +39030,35 @@
       "sdk_targets": [],
       "evidence": [
         "host:src/LiuXin_alpha/utils/calibre_compat/caches/calibre/cache.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/utils/calibre_compat/caches/calibre/library_backend.py",
+      "name": "CalibreLibraryBackend",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__enter__",
+        "__exit__",
+        "__init__",
+        "_initialize",
+        "close",
+        "initialize_cache_columns",
+        "initialize_prefs",
+        "read_cache_books"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.utils.calibre_compat.caches.calibre.library_backend.CalibreLibraryBackend",
+      "family": "Calibre compatibility internals",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Host compatibility cache, field or formatting implementation; not a new external plugin family.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/utils/calibre_compat/caches/calibre/library_backend.py"
       ]
     },
     {
@@ -55701,6 +55863,7 @@
       ],
       "host_aliases": [
         "LiuXin_alpha.core.storage_policy_mutations.ReplicaMode",
+        "LiuXin_alpha.ingest.folder.ReplicaMode",
         "LiuXin_alpha.ingest.native_disk.ReplicaMode",
         "LiuXin_alpha.ingest.stores.ReplicaMode",
         "LiuXin_alpha.library.library.ReplicaMode",
@@ -56490,10 +56653,12 @@
         "LiuXin_alpha.surfaces.terminal.commands.clear.TerminalCommandAPI",
         "LiuXin_alpha.surfaces.terminal.commands.core.TerminalCommandAPI",
         "LiuXin_alpha.surfaces.terminal.commands.db.TerminalCommandAPI",
+        "LiuXin_alpha.surfaces.terminal.commands.import_folder.TerminalCommandAPI",
         "LiuXin_alpha.surfaces.terminal.commands.ingest.TerminalCommandAPI",
         "LiuXin_alpha.surfaces.terminal.commands.ingest_metadata.TerminalCommandAPI",
         "LiuXin_alpha.surfaces.terminal.commands.jobs.TerminalCommandAPI",
         "LiuXin_alpha.surfaces.terminal.commands.link.TerminalCommandAPI",
+        "LiuXin_alpha.surfaces.terminal.commands.list_rows.TerminalCommandAPI",
         "LiuXin_alpha.surfaces.terminal.commands.mutate.TerminalCommandAPI",
         "LiuXin_alpha.surfaces.terminal.commands.new_creator.TerminalCommandAPI",
         "LiuXin_alpha.surfaces.terminal.commands.new_expression.TerminalCommandAPI",

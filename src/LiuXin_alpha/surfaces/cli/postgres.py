@@ -13,11 +13,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import shlex
 import sys
-
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from LiuXin_alpha.core.settings import (
+    SYSTEM_MANIFEST_FORMAT,
+    SYSTEM_MANIFEST_NAME,
+    SYSTEM_MANIFEST_VERSION,
+)
 from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.checker import (
     format_postgres_self_test,
     run_postgres_self_test,
@@ -47,11 +52,6 @@ from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.schema import (
     create_postgres_schema,
 )
 from LiuXin_alpha.surfaces.cli.common import emit_bytes, json_bytes
-from LiuXin_alpha.core.settings import (
-    SYSTEM_MANIFEST_FORMAT,
-    SYSTEM_MANIFEST_NAME,
-    SYSTEM_MANIFEST_VERSION,
-)
 
 
 def _metadata_from_args(args: argparse.Namespace) -> dict[str, object]:
@@ -389,6 +389,147 @@ def cmd_postgres_setup_sql(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_postgres_wizard(args: argparse.Namespace) -> int:
+    """
+    Guide an operator through generating the two PostgreSQL bootstrap SQL files.
+
+    Ask for conservative database, role, schema, and output values; show the
+    exact resulting setup plan and require confirmation before publishing files.
+    Server-level statements and target-database statements are kept separate
+    because PostgreSQL cannot create a database inside a transaction or while
+    connected to that same database. This command does not connect to PostgreSQL,
+    create server objects, set role passwords, or initialize LiuXin tables.
+
+    Example:
+        >>> cmd_postgres_wizard(parsed_wizard_args)  # doctest: +SKIP
+
+
+    :param args: Optional preselected database, owner_role, runtime_role, schema,
+        and output_dir values; missing values are collected interactively.
+    :return: Zero after confirmed SQL files are written, or one when declined.
+    :raises ValueError: The command is not attached to an interactive terminal, or
+        a setup identifier fails the shared SQL-builder validation.
+    """
+    if not sys.stdin.isatty():
+        raise ValueError("The PostgreSQL setup wizard requires an interactive terminal.")
+
+    defaults = {
+        "database": getattr(args, "database", None) or "liuxin",
+        "owner_role": getattr(args, "owner_role", None) or "liuxin_owner",
+        "runtime_role": getattr(args, "runtime_role", None) or "liuxin_runtime",
+        "schema": getattr(args, "schema", None) or "liuxin",
+        "output_dir": getattr(args, "output_dir", None) or "./liuxin-postgres-setup",
+    }
+    values = {
+        key: _postgres_wizard_text(label, default=default)
+        for key, (label, default) in {
+            "database": ("Database name", defaults["database"]),
+            "owner_role": ("Owner login role", defaults["owner_role"]),
+            "runtime_role": ("Runtime login role", defaults["runtime_role"]),
+            "schema": ("LiuXin schema", defaults["schema"]),
+            "output_dir": ("Directory for generated SQL", defaults["output_dir"]),
+        }.items()
+    }
+    statements = {
+        section: build_postgres_setup_statements(
+            database=values["database"],
+            owner_role=values["owner_role"],
+            runtime_role=values["runtime_role"],
+            schema=values["schema"],
+            section=section,
+        )
+        for section in ("server", "database")
+    }
+    output_dir = Path(values["output_dir"]).expanduser().resolve(strict=False)
+    targets = {
+        "server": output_dir / "01-server.sql",
+        "database": output_dir / "02-database.sql",
+    }
+    print("\nPostgreSQL setup plan")
+    for label, value in (
+        ("database", values["database"]),
+        ("owner role", values["owner_role"]),
+        ("runtime role", values["runtime_role"]),
+        ("schema", values["schema"]),
+        ("server SQL", targets["server"]),
+        ("database SQL", targets["database"]),
+        ("passwords", "not generated or stored"),
+        ("database changes", "not applied by this wizard"),
+    ):
+        print(f"  {label}: {value}")
+    print("\nBefore applying the SQL, make sure a PostgreSQL server is running.")
+    print("Ubuntu/Debian suggestions (run only the commands your system needs):")
+    print("  Install if missing: sudo apt update && sudo apt install postgresql")
+    print("  Start if installed but stopped: sudo systemctl start postgresql")
+    print("  Check readiness: pg_isready")
+    print("Review both SQL files before applying them with psql as a PostgreSQL administrator.")
+    if not _postgres_wizard_confirm("Generate these setup files?", default=False):
+        return 1
+    if any(path.exists() for path in targets.values()):
+        raise FileExistsError(
+            f"A PostgreSQL setup SQL file already exists in {output_dir}; move it or choose another directory."
+        )
+    output_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    for section, path in targets.items():
+        rendered = [
+            statement if statement.startswith("--") else statement.rstrip(";") + ";"
+            for statement in statements[section]
+        ]
+        content = "\n".join(rendered) + "\n"
+        emit_bytes(content.encode("utf-8"), output=path, mode=0o600)
+    print("Generated PostgreSQL setup SQL:")
+    print(f"  sudo -u postgres psql -d postgres -f {shlex.quote(str(targets['server']))}")
+    print(
+        f"  sudo -u postgres psql -d {values['database']} -f "
+        f"{shlex.quote(str(targets['database']))}"
+    )
+    print("Set role passwords separately with psql \\password, then run `liuxin init --wizard`.")
+    return 0
+
+
+def _postgres_wizard_text(label: str, *, default: str) -> str:
+    """Read one setup value, using its displayed default when input is blank.
+
+    :param label: Prompt label shown to the operator.
+    :param default: Nonempty value returned for blank input.
+    :return: Stripped operator input or the supplied default.
+    :raises ValueError: Input is interrupted or reaches EOF.
+    """
+    while True:
+        try:
+            answer = input(f"{label} [{default}]: ").strip()
+        except (EOFError, KeyboardInterrupt) as error:
+            raise ValueError("PostgreSQL setup wizard cancelled.") from error
+        if answer:
+            return answer
+        if default:
+            return default
+        print("Enter a value.")
+
+
+def _postgres_wizard_confirm(label: str, *, default: bool) -> bool:
+    """Read a yes/no response and return the supplied default for blank input.
+
+    :param label: Confirmation question shown to the operator.
+    :param default: Boolean result for blank input.
+    :return: The interpreted operator response.
+    :raises ValueError: Input is interrupted or reaches EOF.
+    """
+    while True:
+        choice = "Y/n" if default else "y/N"
+        try:
+            answer = input(f"{label} [{choice}]: ").strip().casefold()
+        except (EOFError, KeyboardInterrupt) as error:
+            raise ValueError("PostgreSQL setup wizard cancelled.") from error
+        if not answer:
+            return default
+        if answer in {"y", "yes"}:
+            return True
+        if answer in {"n", "no"}:
+            return False
+        print("Answer yes or no.")
+
+
 def _print_sql_statement(statement: str) -> None:
     """
     Print a SQL fragment with one terminator, except exact leading comment markers.
@@ -574,6 +715,17 @@ def build_postgres_parser(
     )
     setup_sql.set_defaults(handler=cmd_postgres_setup_sql)
 
+    wizard = postgres_subparsers.add_parser(
+        "wizard",
+        help="Guide PostgreSQL role/database setup and write reviewed SQL files.",
+    )
+    wizard.add_argument("--database", help="Preselect the target database name.")
+    wizard.add_argument("--owner-role", help="Preselect the owner login role.")
+    wizard.add_argument("--runtime-role", help="Preselect the runtime login role.")
+    wizard.add_argument("--schema", help="Preselect the LiuXin schema name.")
+    wizard.add_argument("--output-dir", help="Directory for generated SQL files.")
+    wizard.set_defaults(handler=cmd_postgres_wizard)
+
     grant_role = postgres_subparsers.add_parser(
         "grant-runtime-role",
         help="Connect and grant LiuXin runtime privileges to a PostgreSQL role.",
@@ -637,6 +789,7 @@ __all__ = [
     "cmd_postgres_init",
     "cmd_postgres_schema_sql",
     "cmd_postgres_setup_sql",
+    "cmd_postgres_wizard",
     "cmd_postgres_write_env",
     "POSTGRES_DRIVER_INSTALL_HINT",
     "configured_postgres_schema",

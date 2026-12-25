@@ -7,6 +7,9 @@ from LiuXin_alpha_plugins import availability
 
 
 def test_import_failure_is_visible_without_initializing_provider(manager, monkeypatch):
+    from LiuXin_alpha.file_formats import plugin_runtime
+
+    monkeypatch.setattr(plugin_runtime, "_initialized_plugins", [])
     monkeypatch.setattr(availability, "_observations", {})
     availability.import_failed(
         "LiuXin_alpha.metadata.web_sources.amazon.Amazon",

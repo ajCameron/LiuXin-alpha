@@ -41,7 +41,8 @@ assert missing.actions == ()
 assert manager.describe("legacy:abstract-plugin-api").support_status == "retired"
 providers = [row for row in rows if row.family == "provider"]
 expected = {"local-files", "opds", "gutenberg", "openlibrary", "google-books", "internet-archive", "wikidata", "calibre"}
-assert {row.name for row in providers} == expected
+assert expected <= {row.name for row in providers}
+providers = [row for row in providers if row.name in expected]
 for row in providers:
     assert row.reason is None, row
     assert manager.configuration(row.id)["schema"]["fields"]

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.support.runtime_imports import application_import_root
+
 from LiuXin_alpha.core.authorization import CoreTransportPolicy
 
 import argparse
@@ -69,7 +71,7 @@ def test_imports_share_paths_without_loading_or_executing_settings(tmp_path, fir
     (component / "tweaks.py").write_text(
         "raise RuntimeError('settings executed during import')\n"
     )
-    source = Path(__file__).resolve().parents[2] / "src"
+    source = application_import_root(Path(__file__).resolve().parents[2])
     env = {
         **os.environ,
         "PYTHONPATH": str(source),

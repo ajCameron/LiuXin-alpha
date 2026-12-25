@@ -16,15 +16,20 @@ from pathlib import Path
 from typing import Any
 
 from .browser import TextDatabaseBrowser
+from .browser_components.models import RowRecord
+from .presentation import shorten_column_headers
+from .row_columns import compact_row_columns, row_cells
 from .windowed_components.completion import CompletionMixin
 from .windowed_components.console import ConsoleMixin
 from .windowed_components.input import InputMixin
 from .windowed_components.job_output import JobOutputMixin
 from .windowed_components.layout import LayoutMixin
 from .windowed_components.models import WindowedBrowser, WindowedUiConfig
+from .windowed_components.output import DetailSnapshot, ReflowableOutput, TableSnapshot
 from .windowed_components.presentation import PresentationMixin
 from .windowed_components.status import StatusMixin
 from .windowed_components.telemetry import TelemetryMixin
+from .windowed_components.workspace import Workspace
 
 
 class _CursesUiDriver(
@@ -71,6 +76,8 @@ class _CursesUiDriver(
         :return: None after state initialization, before a browser is bound or any curses windows exist.
         """
         self.core = core
+        self._workspace = None
+        self._output_capture = None
         self.config = config
         self.history_file = Path(history_file).expanduser() if history_file else None
 
@@ -125,9 +132,8 @@ class _WindowedTextDatabaseBrowser(TextDatabaseBrowser):
     """
     Reuse the text browser's commands/lifecycle while routing prompts, output, width, and panels through a curses driver.
 
-    Driver binding follows base-browser construction. An empty command response
-    remains empty rather than receiving a newline, so the inherited loop treats
-    both an accepted blank command and empty-buffer Ctrl-D as EOF.
+    Driver binding follows base-browser construction. The workspace distinguishes
+    accepted blank commands from EOF and leaves nested prompts modal.
 
     Example:
         >>> browser = _WindowedTextDatabaseBrowser(core, ui_driver=driver)  # doctest: +SKIP
@@ -172,11 +178,10 @@ class _WindowedTextDatabaseBrowser(TextDatabaseBrowser):
 
     def _read_command_line(self) -> str:
         """
-        Read a driver command and add a newline only when its response is nonempty.
+        Read a workspace command, retaining the legacy adapter before workspace setup.
 
-        Unlike the ordinary readline adapter, an accepted blank line is
-        indistinguishable from EOF to the inherited browser loop. Input interrupts
-        and rendering errors propagate.
+        Workspace blank Enter returns a newline; empty-buffer Ctrl-D returns EOF.
+        Input interrupts and rendering errors propagate.
 
         Example:
             >>> line = browser._read_command_line()  # doctest: +SKIP
@@ -184,6 +189,8 @@ class _WindowedTextDatabaseBrowser(TextDatabaseBrowser):
 
         :return: Empty string for a blank/EOF response, otherwise the driver's text plus one newline.
         """
+        if self._ui_driver._workspace is not None:
+            return self._ui_driver._workspace.read_command(self.prompt)
         line = self._ui_driver.read_line(self.prompt)
         if line == "":
             return ""
@@ -257,15 +264,86 @@ class _WindowedTextDatabaseBrowser(TextDatabaseBrowser):
 
     def get_terminal_width(self) -> int:
         """
-        Expose the driver's current width, including its pre-window fallback and lower bound.
+        Expose the console's usable width, excluding pane borders.
 
         Example:
             >>> width = browser.get_terminal_width()  # doctest: +SKIP
 
 
-        :return: Driver terminal_width value without an additional adapter clamp or probe.
+        :return: Console content width, with the driver's fallback before windows exist.
         """
-        return self._ui_driver.terminal_width
+        return self._ui_driver._console_content_width()
+
+    def render_table(
+        self,
+        headers: Sequence[object],
+        rows: Sequence[Sequence[object]],
+        *,
+        max_cell_width: int = 60,
+    ) -> str:
+        """Snapshot cells so existing command output can reflow without rerunning queries."""
+        return ReflowableOutput(
+            [TableSnapshot.capture(headers, rows, max_cell_width)],
+            self.get_terminal_width(),
+        )
+
+    def format_rows_as_table(
+        self, table: str, rows: Sequence[RowRecord], *, max_cell_width: int = 60
+    ) -> str:
+        """Show compact identities in lists; keep full fields in row-detail commands."""
+        all_columns = self.get_table_columns(table)
+        columns = compact_row_columns(
+            table, all_columns, self.get_table_id_column(table)
+        )
+        headers = shorten_column_headers(columns, table_name=table)
+        parts = [
+            self.render_table(
+                headers, row_cells(rows, columns), max_cell_width=max_cell_width
+            )
+        ]
+        if columns != all_columns:
+            parts.append(f"Full record: row {table}:<id>")
+        return ReflowableOutput(parts, self.get_terminal_width())
+
+    def render_detail_sections(
+        self,
+        sections: Sequence[tuple[str, Sequence[tuple[object, object]]]],
+        *,
+        key_header: str = "field",
+        value_header: str = "value",
+        max_cell_width: int = 120,
+    ) -> str:
+        """Render indented detail cards with section/label styling and resize support."""
+        parts: list[str | TableSnapshot] = []
+        for title, rows in sections:
+            values = list(rows)
+            if not values:
+                continue
+            if parts:
+                parts.append("")
+            parts.append(DetailSnapshot.capture_section(title, values, max_cell_width))
+        return ReflowableOutput(parts, self.get_terminal_width())
+
+    def start_folder_activity(
+        self, source: Path, options: dict[str, Any], metadata: Any
+    ) -> None:
+        from .folder_activity import FolderActivity
+
+        current = getattr(self, "folder_activity", None)
+        if current is not None and current.active:
+            raise ValueError(
+                "A folder import is already running; use import folder status or cancel"
+            )
+        self.folder_activity = FolderActivity(self, source, options, metadata)
+        self.emit(
+            "Import running in the activity panel. You can continue using the library."
+        )
+
+    def shutdown(self, *, reason: str) -> None:
+        activity = getattr(self, "folder_activity", None)
+        if activity is not None and activity.active:
+            activity.close()
+        super().shutdown(reason=reason)
 
     def supports_job_output_panel(self) -> bool:
         """
@@ -399,6 +477,7 @@ def run_windowed_browser(
             history_file=history_file,
             ui_driver=ui,
         )
+        ui._workspace = Workspace(ui)
         return shell.run()
 
     return ui.run_with_curses(_runner)

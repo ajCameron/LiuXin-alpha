@@ -4,8 +4,8 @@ Launch packaged HTTP surfaces through a shared, loopback-guarded CLI facade.
 Application modules are imported only after bind validation and argument
 translation. They own server startup, shutdown, and further validation. The
 unsafe-bind override supplies neither authentication nor TLS; Core RPC serving
-is a separate command family. This facade forwards explicit database/endpoint
-selectors, not system-root/profile selectors.
+is a separate command family. Explicit system-root/profile selectors are
+forwarded so a selected catalogue is preserved across the surface handoff.
 """
 
 from __future__ import annotations
@@ -54,8 +54,8 @@ def cmd_serve(args: argparse.Namespace) -> int:
     """
     Validate a surface bind and delegate to that application's CLI entrypoint.
 
-    A truthy database takes precedence over the endpoint. System-root/profile
-    selectors are neither resolved nor forwarded here. The original host is
+    A truthy database takes precedence over the endpoint. Explicit system-root
+    and profile selectors are forwarded to the application. The original host is
     forwarded even though bind classification uses a normalized spelling.
     Database-path exposure applies only to web, web-write, and calibre; cache
     options omit web-write; the OPDS grouping limit applies only to opds/calibre.
@@ -85,8 +85,12 @@ def cmd_serve(args: argparse.Namespace) -> int:
     argv: list[str] = []
     if args.database:
         argv.extend(("--database", args.database))
-    else:
+    elif args.core_endpoint:
         argv.extend(("--core-endpoint", args.core_endpoint))
+    for name in ("system_root", "profile"):
+        value = getattr(args, name, None)
+        if value:
+            argv.extend(("--" + name.replace("_", "-"), str(value)))
     argv.extend(("--core-timeout", str(args.core_timeout)))
     argv.extend(("--db-type", args.db_type))
     argv.extend(("--host", args.host))

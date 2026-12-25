@@ -32,6 +32,7 @@ class NativeDiskReport:
     inserted_replicas: int = 0
     reused_replicas: int = 0
     skipped_files: int = 0
+    candidate_bytes: int = 0
     duration_seconds: float = 0.0
     errors: list[str] = dataclasses.field(default_factory=list)
 
@@ -50,6 +51,7 @@ def register_native_disk(
     follow_symlinks: bool = False,
     attach_store_links: bool = True,
     refresh_storage_manager: bool = True,
+    preview_only: bool = False,
     checkpoint: Callable[[], None] = lambda: None,
     progress_callback: Callable[[str, NativeDiskReport, dict[str, object]], None]
     | None = None,
@@ -60,6 +62,8 @@ def register_native_disk(
     location is independently durable. Repeating a scan reuses the same Asset and
     Replica; changed bytes at a claimed location require explicit reconciliation.
     Symlinks never escape the root and directory cycles are skipped.
+    Preview counts candidates and bytes without registering Stores or reading file
+    contents. A registered progress event includes the Asset and Replica IDs.
     """
     started = time.monotonic()
     if not compute_hash or not attach_store_links:
@@ -73,7 +77,7 @@ def register_native_disk(
     manager = library.storage
     matching = [
         store
-        for store in manager.iter_stores()
+        for store in (() if preview_only else manager.iter_stores())
         if manager.get_store_configuration(store.store_ref).store_root_uri
         in (str(root), root.as_uri())
     ]
@@ -81,7 +85,9 @@ def register_native_disk(
         raise ValueError(
             "Multiple Stores name this disk root; reconcile their identities first"
         )
-    if matching:
+    if preview_only:
+        store_ref = None
+    elif matching:
         store_ref = matching[0].store_ref
     else:
         configuration = manager.add_store(
@@ -93,16 +99,24 @@ def register_native_disk(
         )
         store_ref = configuration.store_uuid
     report = NativeDiskReport(
-        str(store_ref),
+        str(store_ref) if store_ref is not None else "",
         root.as_uri(),
-        manager.get_store_configuration(store_ref).store_name,
+        manager.get_store_configuration(store_ref).store_name
+        if store_ref
+        else root.name,
     )
     extensions = {
         str(value).strip().lower().lstrip(".")
         for value in (BOOK_EXTENSIONS if ebook_extensions is None else ebook_extensions)
     }
     visited = set()
-    for directory, directories, files in os.walk(root, followlinks=follow_symlinks):
+
+    def scan_error(error: OSError) -> None:
+        report.errors.append(f"Scan failed: {error}")
+
+    for directory, directories, files in os.walk(
+        root, followlinks=follow_symlinks, onerror=scan_error
+    ):
         checkpoint()
         directory_path = Path(directory)
         resolved = directory_path.resolve()
@@ -130,6 +144,11 @@ def register_native_disk(
             try:
                 if not path.resolve(strict=True).is_relative_to(root):
                     raise ValueError("File resolves outside the declared disk root")
+                if not path.is_file():
+                    raise ValueError("Candidate is not a regular file")
+                report.candidate_bytes += path.stat().st_size
+                if preview_only:
+                    continue
                 result = manager.adopt_location(
                     Location(UUID(str(store_ref)), path.relative_to(root).as_posix()),
                     metadata=DigitalAssetMetadata(
@@ -140,6 +159,16 @@ def register_native_disk(
                 report.inserted_assets += int(result.asset_created)
                 report.inserted_replicas += int(result.replica_created)
                 report.reused_replicas += int(not result.replica_created)
+                if progress_callback is not None:
+                    progress_callback(
+                        "registered",
+                        report,
+                        {
+                            "path": str(path),
+                            "asset_id": result.asset_record.digital_asset_id,
+                            "replica_id": result.replica_record.replica_id,
+                        },
+                    )
             except Exception as exc:
                 report.errors.append(
                     f"{path.relative_to(root)}: {type(exc).__name__}: {exc}"

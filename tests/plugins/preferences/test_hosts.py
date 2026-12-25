@@ -1,5 +1,7 @@
 """Preference injection precedes initialization and captured workers never retarget."""
 
+from tests.support.runtime_imports import application_import_root
+
 import os
 import subprocess
 import sys
@@ -132,7 +134,7 @@ assert "LiuXin_alpha.core.runtime" not in sys.modules
 """
     env = dict(
         os.environ,
-        PYTHONPATH=str(Path(__file__).resolve().parents[3] / "src"),
+        PYTHONPATH=str(application_import_root(Path(__file__).resolve().parents[3])),
         LIUXIN_CONFIG_DIR=str(tmp_path / "components"),
         LIUXIN_PREFS_DIR=str(tmp_path / "preferences"),
     )

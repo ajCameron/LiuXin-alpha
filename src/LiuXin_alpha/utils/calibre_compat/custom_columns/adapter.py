@@ -140,6 +140,8 @@ class CustomColumnAdapter[ConnectionT: QueryConnection]:
         available = db.main_tables.union(db.interlink_tables).union(
             db.intralink_tables or ()
         )
+        if "expressions" in available and in_table in ("books", "titles"):
+            return "expressions" if in_table == "books" else "works"
         if in_table in available:
             return in_table
         if in_table == "books":

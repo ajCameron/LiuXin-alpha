@@ -16,10 +16,12 @@ import time
 from collections.abc import Mapping
 from typing import Any
 
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
+
 from LiuXin_alpha.core.workflow_jobs import (
     run_sync_store_job as _core_run_sync_store_job,
 )
-from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
+from LiuXin_alpha.surfaces.terminal.job_failure import job_failure
 
 
 @dataclasses.dataclass(frozen=True)
@@ -596,7 +598,7 @@ def _wait_for_job(browser, job_id: str) -> dict[str, Any]:
     )
     execution = dict((completed or {}).get("execution", {}) or {})
     if not bool(execution.get("ok", False)):
-        raise RuntimeError(str(execution.get("traceback") or "Store sync job failed."))
+        raise RuntimeError(job_failure(job_id, execution))
     report = execution.get("result")
     if not isinstance(report, Mapping):
         raise RuntimeError("Store sync job did not return a report.")

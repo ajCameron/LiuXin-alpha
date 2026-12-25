@@ -26,7 +26,6 @@ try:
 except ImportError:
     pass
 
-import os
 import unittest
 
 
@@ -43,7 +42,12 @@ def find_tests() -> _typing.Any:
     :return: The normalized value, metadata record, path, stream result or collection
         described above.
     """
-    return unittest.defaultTestLoader.discover(os.path.dirname(os.path.abspath(__file__)), pattern="*.py")
+    from . import base, container, parsing
+
+    loader = unittest.TestLoader()
+    return unittest.TestSuite(
+        loader.loadTestsFromModule(module) for module in (base, container, parsing)
+    )
 
 
 # Todo: Fix

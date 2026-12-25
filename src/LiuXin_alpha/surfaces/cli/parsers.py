@@ -34,6 +34,7 @@ from LiuXin_alpha.surfaces.cli.postgres import build_postgres_parser
 from LiuXin_alpha.surfaces.cli.serve import build_serve_parser
 from LiuXin_alpha.surfaces.cli.squashfs_parsers import build_squashfs_parser
 from LiuXin_alpha.surfaces.cli.storage_commands.parsers import build_storage_parser
+from LiuXin_alpha.surfaces.cli.terminal import build_terminal_parser
 from LiuXin_alpha.surfaces.cli.workflows import (
     build_backup_parser,
     build_conversion_parser,
@@ -66,7 +67,16 @@ def create_parser(
     """
     parser = argparse.ArgumentParser(
         prog="liuxin",
-        description="LiuXin operational command-line surfaces",
+        description=(
+            "LiuXin operational command-line surfaces.\n\n"
+            "Getting started:\n"
+            "  liuxin init --wizard  Set up a catalogue and optional first Store\n"
+            "  liuxin terminal       Open the interactive text browser\n"
+            "  liuxin manual         Browse the installed command guide\n"
+            "  liuxin status         Check an existing selected system\n\n"
+            "For details on any command, run `liuxin COMMAND --help`."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "--version",
@@ -83,7 +93,7 @@ def create_parser(
         dest="global_profile",
         help="Use a named or path-based LiuXin deployment profile.",
     )
-    subparsers = parser.add_subparsers(dest="surface", required=True)
+    subparsers = parser.add_subparsers(dest="surface")
     build_init_parser(subparsers)
     build_connection_parsers(subparsers)
     build_config_parser(subparsers)
@@ -103,6 +113,7 @@ def create_parser(
     build_serve_parser(subparsers)
     build_squashfs_parser(subparsers)
     build_postgres_parser(subparsers)
+    build_terminal_parser(subparsers)
     build_plugins_parser(subparsers)
     build_manual_parser(subparsers)
     if extensions is not None:

@@ -138,13 +138,15 @@ def run_ingest_disk_job(
     follow_symlinks: bool = False,
     attach_store_links: bool = True,
     refresh_storage_manager: bool = True,
+    folder_options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """
     Open an existing library, register an unmanaged disk inventory, and unpack its report.
 
     Scanning, hashing, database writes, and optional storage refresh belong to
-    the library operation. This wrapper neither copies the books nor introduces
-    a rollback boundary. Report conversion happens before the library closes;
+    the library operation. Optional folder choices add verified managed copies
+    or a counts-only preview; no rollback boundary is introduced. Report conversion
+    happens before the library closes;
     the top-level dictionary check happens afterward.
 
     Example:
@@ -169,6 +171,21 @@ def run_ingest_disk_job(
     :raises TypeError: If the completed report does not convert to a dictionary.
     """
 
+    import time
+
+    last_progress = 0.0
+
+    def progress(event, report, details):
+        nonlocal last_progress
+        now = time.monotonic()
+        if event == "file" and now - last_progress >= 0.5:
+            last_progress = now
+            print(
+                f"Folder import: scanned {report.scanned_files}; ebooks {report.ebook_candidates}; "
+                f"copied {details.get('copied_assets', 0)}; reused {details.get('reused_copies', 0)}",
+                flush=True,
+            )
+
     plain: Any = None
     with _open_library_services(
         database_path=database_path,
@@ -179,11 +196,15 @@ def run_ingest_disk_job(
     ) as lifecycle:
         library = lifecycle.library
         from LiuXin_alpha.core.workflow_context import checkpoint
+        from LiuXin_alpha.ingest.folder import import_folder
         from LiuXin_alpha.ingest.native_disk import register_native_disk
 
-        report = register_native_disk(
+        operation = register_native_disk if folder_options is None else import_folder
+        extra = {} if folder_options is None else {"folder_options": folder_options}
+        report = operation(
             library,
             checkpoint=checkpoint,
+            progress_callback=progress,
             disk_path=disk_path,
             store_name=store_name,
             ebook_extensions=ebook_extensions,
@@ -192,6 +213,7 @@ def run_ingest_disk_job(
             follow_symlinks=follow_symlinks,
             attach_store_links=attach_store_links,
             refresh_storage_manager=refresh_storage_manager,
+            **extra,
         )
         plain = _plain(report)
     if not isinstance(plain, dict):

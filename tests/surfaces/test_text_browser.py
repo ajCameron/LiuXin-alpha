@@ -2168,9 +2168,9 @@ def test_text_browser_readline_mode_configures_command_completion(monkeypatch, d
     assert line == "help add st\n"
     assert prompts == ["liuxin-db> "]
     assert fake_readline.binds == ["tab: complete"]
-    assert fake_readline.delims == [" \t\n"]
+    assert fake_readline.delims == [""]
     assert fake_readline.completer is not None
-    assert fake_readline.completer("st", 0) == "store"
+    assert fake_readline.completer("st", 0) == "help add store"
     assert fake_readline.completer("st", 1) is None
 
 
@@ -5191,7 +5191,7 @@ def test_text_browser_list_alias_shows_rows(driver_spec, tmp_path: Path) -> None
         assert shell.execute_line("list stores 1")
 
     rendered = output.getvalue()
-    assert "Top stores rows" in rendered
+    assert "List stores: rows 1..1 of 1" in rendered
     assert "list-store" in rendered
 
 

@@ -27,6 +27,7 @@ from LiuXin_alpha.core import CoreClientAPI
 from LiuXin_alpha.surfaces.terminal import app, browser
 from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
 from LiuXin_alpha.surfaces.terminal.plugins.base import TerminalLifecyclePluginAPI
+from tests.support.runtime_imports import application_import_root
 
 ROOT = Path(__file__).resolve().parents[2]
 PREFIX = "LiuXin_alpha.surfaces.terminal"
@@ -73,7 +74,7 @@ def test_cold_owner_imports_do_not_load_startup_or_curses(owner: str) -> None:
     result = subprocess.run(
         [sys.executable, "-c", script],
         cwd=ROOT,
-        env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+        env={**os.environ, "PYTHONPATH": str(application_import_root(ROOT))},
         capture_output=True,
         text=True,
         timeout=180,
@@ -118,7 +119,7 @@ assert '{PREFIX}.windowed_ui' not in sys.modules
     result = subprocess.run(
         [sys.executable, "-c", script],
         cwd=ROOT,
-        env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+        env={**os.environ, "PYTHONPATH": str(application_import_root(ROOT))},
         capture_output=True,
         text=True,
         timeout=180,

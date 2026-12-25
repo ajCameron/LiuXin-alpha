@@ -10,6 +10,7 @@ from types import ModuleType, SimpleNamespace
 import pytest
 
 from LiuXin_alpha.databases import providers
+from tests.support.runtime_imports import application_import_root
 
 
 @pytest.fixture
@@ -284,12 +285,12 @@ def test_entry_point_survives_a_fresh_process(tmp_path):
     distribution.mkdir()
     (distribution / "METADATA").write_text("Name: native-provider\nVersion: 1.0\n")
     (distribution / "entry_points.txt").write_text(
-        "[liuxin.database_providers]\nrust = worker_native_factory:open_database\n"
+        "[liuxin.database_providers]\nworker-fixture = worker_native_factory:open_database\n"
     )
     (tmp_path / "worker_native_factory.py").write_text(
         "def open_database(**options):\n    return options['db_type']\n"
     )
-    source = Path(__file__).resolve().parents[2] / "src"
+    source = application_import_root(Path(__file__).resolve().parents[2])
     env = {**os.environ, "PYTHONPATH": os.pathsep.join((str(tmp_path), str(source)))}
     result = subprocess.run(
         [
@@ -298,10 +299,10 @@ def test_entry_point_survives_a_fresh_process(tmp_path):
             """
 import sys
 from LiuXin_alpha.databases.providers import get_registered_database_provider_names, open_database
-assert 'rust' in get_registered_database_provider_names()
+assert 'worker-fixture' in get_registered_database_provider_names()
 assert 'worker_native_factory' not in sys.modules
 assert 'LiuXin_alpha.databases.database' not in sys.modules
-assert open_database(database_provider='rust', db_type='other-driver') == 'other-driver'
+assert open_database(database_provider='worker-fixture', db_type='other-driver') == 'other-driver'
 assert 'LiuXin_alpha.databases.database' not in sys.modules
 """,
         ],

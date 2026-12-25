@@ -13,6 +13,7 @@ from LiuXin_alpha.core.factory import create_core
 from tests.databases.caches.test_metadata_api import (
     metadata_template as metadata_template,
 )
+from tests.support.runtime_imports import application_import_root
 
 WORKER = r"""
 import json, os, sys, time
@@ -59,7 +60,9 @@ def launch(path, backend, mode, tmp_path, number):
         stderr=subprocess.STDOUT,
         env={
             **os.environ,
-            "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src"),
+            "PYTHONPATH": str(
+                application_import_root(Path(__file__).resolve().parents[2])
+            ),
         },
     )
     log.close()

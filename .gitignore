@@ -254,3 +254,6 @@ LiuXin_scratch/*
 
 # SDK checkout used by CI
 /.plugin-sdk/
+
+# Generated immutable release archive provenance.
+/source-provenance.json

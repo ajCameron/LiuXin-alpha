@@ -1,5 +1,20 @@
 # Working Memory Index
 
+CLI help and text-browser entry, **2026-12-22**: see
+[`cli-text-browser-entry-2026-12-22.md`](cli-text-browser-entry-2026-12-22.md).
+Bare `liuxin` now shows useful startup guidance; `liuxin terminal` opens the
+existing interactive browser and forwards its arguments. Host package metadata
+and runtime report version **0.1.0**. Focused pytest collection is blocked by
+the Python 3.12 environment versus the SDK's Python 3.14 syntax.
+
+Local Debian package and PostgreSQL wizard, **2026-12-21**: see
+[`local-deb-and-postgres-wizard-2026-12-21.md`](local-deb-and-postgres-wizard-2026-12-21.md).
+The experimental Ubuntu 24.04 amd64 package recipe, install guide, starter-library
+walkthrough, and review-only PostgreSQL setup wizard are in the host checkout.
+The available Python 3.12 environment cannot collect the wizard tests because
+the sibling SDK requires Python 3.14; installed package and usage checks are
+being started separately under `~/2026-12-21-liuxin-test`.
+
 Published ecosystem runtime testing, **2026-12-17**: see
 [`ecosystem-runtime-testing-2026-12-17.md`](ecosystem-runtime-testing-2026-12-17.md).
 The runner, 124-distribution inventory, pinned/latest lanes and candidate evidence

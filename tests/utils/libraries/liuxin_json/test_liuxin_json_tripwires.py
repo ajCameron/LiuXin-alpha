@@ -12,6 +12,8 @@ Example:
 
 from __future__ import annotations
 
+from tests.support.runtime_imports import application_import_root
+
 import os
 import subprocess
 import sys
@@ -91,7 +93,7 @@ def test_tripwire_pytest_cacheprovider_corrupt_lastfailed_does_not_crash(
 
     root = _project_root()
     env = os.environ.copy()
-    env["PYTHONPATH"] = str(root / "src") + os.pathsep + env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = str(application_import_root(root)) + os.pathsep + env.get("PYTHONPATH", "")
 
     # Avoid third-party plugin noise while keeping pytest core plugins enabled.
     env.setdefault("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")

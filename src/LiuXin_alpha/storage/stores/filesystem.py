@@ -11,7 +11,8 @@ from __future__ import annotations
 import os
 
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import urlparse
+from urllib.request import url2pathname
 from uuid import UUID, uuid4
 
 from LiuXin_alpha.storage.api import (
@@ -246,7 +247,7 @@ def _filesystem_path(value: str | os.PathLike[str]) -> Path:
     if parsed.scheme == "file":
         if parsed.netloc not in ("", "localhost"):
             raise ValueError("file Store URLs must refer to the local host.")
-        return Path(unquote(parsed.path)).expanduser()
+        return Path(url2pathname(parsed.path)).expanduser()
     if parsed.scheme:
         raise ValueError(f"filesystem Store requires a path or file URI: {value!r}")
     return Path(value).expanduser()

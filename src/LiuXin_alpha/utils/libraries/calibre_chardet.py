@@ -374,24 +374,8 @@ def detect(*args, **kwargs):
         described above.
     """
 
-    if args:
-        sample = args[0]
-        if isinstance(sample, (bytes, bytearray, memoryview)):
-            try:
-                from charset_normalizer import from_bytes
-
-                best = from_bytes(_to_bytes(sample)).best()
-                if best is not None:
-                    # charset-normalizer doesn't expose a chardet-style
-                    # confidence score; percent_chaos is a reasonable proxy.
-                    chaos = getattr(best, "percent_chaos", None)
-                    conf = 1.0
-                    if isinstance(chaos, (int, float)):
-                        conf = max(0.0, min(1.0, 1.0 - (float(chaos) / 100.0)))
-                    return {"encoding": best.encoding, "confidence": conf}
-            except Exception:
-                pass
-
+    # The compatibility API promises chardet's confidence and keyword semantics.
+    # Installing an unrelated optional detector must not switch this behavior.
     from chardet import detect as _detect
 
     return _detect(*args, **kwargs)

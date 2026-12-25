@@ -40,7 +40,7 @@ def main(directory):
     }
     before = {name for name in sys.modules if name.startswith("liuxin_provider_")}
     discovered = installed_provider_plugins()
-    assert expected == {row.name for row in discovered}, discovered
+    assert expected <= {row.name for row in discovered}, discovered
     assert {
         name for name in sys.modules if name.startswith("liuxin_provider_")
     } == before

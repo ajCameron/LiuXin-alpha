@@ -1996,7 +1996,7 @@ class BaseManyToManyField(BaseField[T]):
             contract.
         :return: None; validated state is stored on the receiving object.
         """
-        BaseField.__init__(self, name=name, table=table, bools_are_tristate=bools_are_tristate)
+        super().__init__(name=name, table=table, bools_are_tristate=bools_are_tristate)
 
     def for_book(self, book_id: SrcTableID, default_value: Optional[T] = None) -> Optional[tuple[T, ...]]:
         """
