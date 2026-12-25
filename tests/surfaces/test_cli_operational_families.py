@@ -767,6 +767,25 @@ def test_plugin_upgrade_cli_inspects_before_apply(fake_core, capsys):
     assert fake_core.commands[-1][1]["expected_definition"] == "reviewed"
 
 
+def test_plugin_uninstall_cli_inspects_before_apply(fake_core, capsys):
+    argv = ["maintenance", "uninstall", *_connection(), "example.prompt"]
+    payload = {
+        "action": "uninstall",
+        "plugin_id": "example.prompt",
+        "expected_definition": None,
+        "dry_run": True,
+    }
+    assert cli_main(argv) == 0
+    capsys.readouterr()
+    assert fake_core.commands[-1] == ("maintenance.run", payload)
+    assert cli_main([*argv, "--expected-definition", "reviewed", "--yes"]) == 0
+    capsys.readouterr()
+    assert fake_core.commands[-1] == (
+        "maintenance.run",
+        {**payload, "expected_definition": "reviewed", "dry_run": False},
+    )
+
+
 def test_plugins_probe_public_capabilities_without_generic_dispatch(
     fake_core: _Core,
     capsys: pytest.CaptureFixture[str],

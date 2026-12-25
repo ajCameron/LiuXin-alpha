@@ -17,6 +17,7 @@ import json
 import math
 import secrets
 import threading
+import time
 import urllib.parse
 import uuid
 from collections.abc import Callable
@@ -377,38 +378,69 @@ class CoreHttpDaemon:
                 :param payload: Dictionary serializable by the standard JSON encoder.
                 :return: ``None`` after writing and flushing the UTF-8 response bytes.
                 """
-                # Reserve conversion and both JSON string/byte buffers together.
-                # Hold the reservation until the response is sent or fails.
-                try:
-                    with daemon._buffers.reserve(24 * 1024 * 1024):
+                from LiuXin_alpha.core.transport.bounds import BufferCapacityError
+                from LiuXin_alpha.core.transport.encoding import encoded_response
+                from LiuXin_alpha.core.wire import CoreWireError
+
+                # Encode before headers. Slow clients retain one small scratch
+                # buffer, rather than a maximum-sized response reservation.
+                with ExitStack() as response:
+                    try:
                         try:
-                            payload = to_wire(payload)
-                        except Exception as exc:
+                            output, size = response.enter_context(
+                                encoded_response(payload, daemon._buffers)
+                            )
+                        except CoreWireError:
                             status = HTTPStatus.INTERNAL_SERVER_ERROR
-                            payload = {
-                                "ok": False,
-                                "error_code": "response_limit",
-                                "error": str(exc),
-                                "command_id": payload.get("command_id"),
-                            }
-                        data = json.dumps(
-                            payload, ensure_ascii=True, sort_keys=True, allow_nan=False
-                        ).encode("utf-8")
-                        self.connection.settimeout(30.0)
-                        self.send_response(int(status))
+                            # The command may have committed. Its ID lets the
+                            # client resolve the outcome instead of guessing.
+                            command_id = payload.get("command_id")
+                            if not isinstance(command_id, str) or len(command_id) > 256:
+                                command_id = None
+                            output, size = response.enter_context(
+                                encoded_response(
+                                    {
+                                        "ok": False,
+                                        "error_code": "response_limit",
+                                        "error": "Core response exceeds wire limits.",
+                                        "command_id": command_id,
+                                    },
+                                    daemon._buffers,
+                                )
+                            )
+                    except BufferCapacityError, OSError:
+                        data = (
+                            b'{"ok": false, "error_code": "capacity_exhausted", '
+                            b'"error": "Response buffer budget exhausted; retry later."}'
+                        )
+                        self.connection.settimeout(1.0)
+                        self.send_response(HTTPStatus.SERVICE_UNAVAILABLE)
                         self.send_header(
                             "Content-Type", "application/json; charset=utf-8"
                         )
                         self.send_header("Content-Length", str(len(data)))
                         self.send_header("Connection", "close")
+                        self.send_header("Retry-After", "1")
                         self.end_headers()
                         self.wfile.write(data)
                         self.wfile.flush()
-                except ValueError:
-                    self.send_error(
-                        HTTPStatus.SERVICE_UNAVAILABLE,
-                        "Response buffer budget exhausted",
-                    )
+                        return
+                    deadline = time.monotonic() + 30.0
+                    self.connection.settimeout(30.0)
+                    self.send_response(int(status))
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.send_header("Content-Length", str(size))
+                    self.send_header("Connection", "close")
+                    if status == HTTPStatus.SERVICE_UNAVAILABLE:
+                        self.send_header("Retry-After", "1")
+                    self.end_headers()
+                    while chunk := output.read(16 * 1024):
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0:
+                            raise TimeoutError("Core HTTP response deadline exceeded")
+                        self.connection.settimeout(remaining)
+                        self.wfile.write(chunk)
+                    self.wfile.flush()
 
             def _send_core_error(
                 self,

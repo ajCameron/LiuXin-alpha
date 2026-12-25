@@ -905,6 +905,20 @@ def cmd_maintenance_upgrade(args: argparse.Namespace) -> int:
     )
 
 
+def cmd_maintenance_uninstall(args: argparse.Namespace) -> int:
+    """Inspect what removing a plugin discards, or remove it after confirmation."""
+    return _command(
+        args,
+        "maintenance.run",
+        {
+            "action": "uninstall",
+            "plugin_id": args.plugin_id,
+            "expected_definition": args.expected_definition,
+            "dry_run": not args.yes,
+        },
+    )
+
+
 def cmd_maintenance_clean(args: argparse.Namespace) -> int:
     """Preview guarded Catalog disposal; apply only a reviewed state token."""
     if args.yes and not args.expected_state:
@@ -1324,6 +1338,17 @@ def build_maintenance_parser(
     )
     upgrade.add_argument("--yes", action="store_true")
     upgrade.set_defaults(handler=cmd_maintenance_upgrade)
+    uninstall = commands.add_parser(
+        "uninstall",
+        help="Preview or remove an installed plugin, even if its code is missing.",
+    )
+    _core_json(uninstall)
+    uninstall.add_argument("plugin_id")
+    uninstall.add_argument(
+        "--expected-definition", help="Declaration fingerprint from a previous preview."
+    )
+    uninstall.add_argument("--yes", action="store_true")
+    uninstall.set_defaults(handler=cmd_maintenance_uninstall)
     for operation in (
         "install",
         "drain",
