@@ -13,8 +13,10 @@ not comprehensively sanitized by these handlers.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import stat
+import sys
 
 from pathlib import Path
 from typing import Any
@@ -30,7 +32,9 @@ from LiuXin_alpha.surfaces.cli.common import (
 from LiuXin_alpha.core.settings import (
     PROFILE_POINTER_FORMAT,
     PROFILE_POINTER_VERSION,
+    SYSTEM_MANIFEST_FORMAT,
     SYSTEM_MANIFEST_NAME,
+    SYSTEM_MANIFEST_VERSION,
     active_connection_path,
     clear_persisted_connection,
     default_named_profile_path,
@@ -41,6 +45,7 @@ from LiuXin_alpha.core.settings import (
     persisted_manifest_path,
     redacted_manifest,
     selected_manifest_path,
+    user_configuration_directory,
 )
 
 
@@ -486,15 +491,252 @@ def cmd_config_profiles_remove(args: argparse.Namespace) -> int:
     return 0 if removed else 1
 
 
+def _connection_listing_data() -> dict[str, Any]:
+    """Collect saved profiles, cwd SQLite files, and current selection state."""
+    profiles: list[dict[str, Any]] = []
+    for path in iter_named_profile_paths():
+        entry: dict[str, Any] = {
+            "name": path.stem,
+            "profile": str(path),
+            "valid": False,
+        }
+        try:
+            resolved = load_system_profile(
+                profile=str(path),
+                use_environment=False,
+                use_persisted=False,
+                required=True,
+            )
+        except Exception as error:
+            entry["error"] = str(error) or type(error).__name__
+        else:
+            assert resolved is not None
+            entry.update(
+                {
+                    "valid": True,
+                    "manifest": str(resolved.path),
+                    "system_root": str(resolved.system_root),
+                    "db_type": str(resolved.values.get("db_type") or "SQLite"),
+                    "transport": (
+                        "core_endpoint"
+                        if resolved.values.get("core_endpoint")
+                        else "database"
+                    ),
+                    "target": redacted_manifest(
+                        {
+                            "database": resolved.values.get("database"),
+                            "core_endpoint": resolved.values.get("core_endpoint"),
+                        }
+                    ),
+                }
+            )
+        profiles.append(entry)
+    databases: list[dict[str, Any]] = []
+    for path in sorted(Path.cwd().iterdir(), key=lambda item: item.name.casefold()):
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            with path.open("rb") as stream:
+                signature = stream.read(16)
+            size = path.stat().st_size
+        except OSError:
+            continue
+        if signature == b"SQLite format 3\x00":
+            databases.append(
+                {
+                    "name": path.name,
+                    "path": str(path.resolve()),
+                    "db_type": "SQLite",
+                    "size_bytes": size,
+                }
+            )
+    persisted = persisted_manifest_path()
+    effective, source = selected_manifest_path(
+        use_environment=True,
+        use_persisted=True,
+    )
+    return {
+        "available_profiles": profiles,
+        "count": len(profiles),
+        "available_databases": databases,
+        "database_count": len(databases),
+        "connection_file": str(active_connection_path()),
+        "persisted_manifest": None if persisted is None else str(persisted),
+        "persisted_manifest_exists": bool(
+            persisted is not None and persisted.is_file()
+        ),
+        "effective_manifest": None if effective is None else str(effective),
+        "effective_source": source,
+    }
+
+
+def _connection_choices(listing: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """Use the same selectable ordering for menus and command-line indices."""
+    choices = [
+        ("profile", entry)
+        for entry in listing["available_profiles"]
+        if entry["valid"]
+    ]
+    choices.extend(("database", entry) for entry in listing["available_databases"])
+    for index, (_, entry) in enumerate(choices, start=1):
+        entry["index"] = index
+    return choices
+
+
+def _connection_listing(args: argparse.Namespace) -> int:
+    """Publish profiles and SQLite files in the current directory."""
+    listing = _connection_listing_data()
+    _connection_choices(listing)
+    listing["next"] = (
+        "Open a surface with `liuxin connect NUMBER text`, or connect with "
+        "`liuxin connect --profile NAME` or "
+        "`liuxin connect SYSTEM_ROOT`."
+    )
+    emit_json(listing, args)
+    return 0
+
+
+def _connect_menu(args: argparse.Namespace) -> int:
+    """Display a numbered terminal menu and connect the selected target."""
+    listing = _connection_listing_data()
+    choices = _connection_choices(listing)
+    print("Available LiuXin connections")
+    print("=" * 29)
+    if listing["available_profiles"]:
+        print("Saved profiles")
+        for entry in listing["available_profiles"]:
+            if not entry["valid"]:
+                print("  ! {} (invalid: {})".format(entry["name"], entry["error"]))
+                continue
+            target = entry["target"].get("database") or entry["target"].get(
+                "core_endpoint", ""
+            )
+            print(
+                "  {:>2}) {}  [{}]  {}".format(
+                    entry["index"],
+                    entry["name"],
+                    entry["db_type"],
+                    target,
+                )
+            )
+    if listing["available_databases"]:
+        print("SQLite files in {}".format(Path.cwd()))
+        for entry in listing["available_databases"]:
+            print(
+                "  {:>2}) {}  ({:,} bytes)".format(
+                    entry["index"],
+                    entry["name"],
+                    entry["size_bytes"],
+                )
+            )
+    if not choices:
+        print("No saved profiles or SQLite databases were found.")
+        print("Create a system with `liuxin init --wizard` or use `liuxin connect SYSTEM_ROOT`.")
+        return 1
+    print("  0) Cancel")
+    print(
+        "Shortcut: liuxin connect NUMBER text "
+        "(or windowed, web, web-write, api, opds, calibre)"
+    )
+    while True:
+        try:
+            answer = input("Connect to which entry? ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("Connection cancelled.")
+            return 1
+        if answer == "0":
+            print("Connection cancelled.")
+            return 0
+        try:
+            selected_index = int(answer) - 1
+        except ValueError:
+            selected_index = -1
+        if 0 <= selected_index < len(choices):
+            break
+        print("Enter a listed number, or 0 to cancel.")
+
+    kind, selected = choices[selected_index]
+    return _connect_choice(args, kind, selected)
+
+
+def _connect_choice(
+    args: argparse.Namespace, kind: str, selected: dict[str, Any]
+) -> int:
+    """Connect a saved profile or generate a private profile for a SQLite file."""
+    if kind == "profile":
+        profile = selected["profile"]
+    else:
+        database = Path(selected["path"]).resolve()
+        digest = hashlib.sha256(os.fsencode(database)).hexdigest()[:20]
+        directory = user_configuration_directory() / "connections"
+        directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        manifest_path = directory / ("discovered-{}.json".format(digest))
+        manifest = {
+            "format": SYSTEM_MANIFEST_FORMAT,
+            "version": SYSTEM_MANIFEST_VERSION,
+            "db_type": "SQLite",
+            "database": str(database),
+        }
+        emit_bytes(
+            json_bytes(manifest),
+            output=manifest_path,
+            replace=True,
+            mode=0o600,
+        )
+        profile = str(manifest_path)
+    print(
+        "Connecting to {}...".format(selected.get("name", "selected profile")),
+        file=sys.stderr,
+        flush=True,
+    )
+    selected_args = argparse.Namespace(**vars(args))
+    selected_args.connection_system_root = None
+    selected_args.system_root = None
+    selected_args.profile = profile
+    return cmd_connect(selected_args)
+
+
+_CONNECTION_SURFACES = (
+    "text", "terminal", "windowed", "web", "web-write", "api", "opds", "calibre"
+)
+
+
+def _open_connection_surface(surface: str, profile: Path) -> int:
+    """Launch an existing surface with the explicitly selected manifest."""
+    if surface in {"text", "terminal", "windowed"}:
+        from LiuXin_alpha.surfaces.cli.terminal import cmd_terminal
+
+        return cmd_terminal(
+            argparse.Namespace(
+                profile=str(profile),
+                system_root=None,
+                terminal_args=[
+                    "--ui-mode", "windowed" if surface == "windowed" else "plain"
+                ],
+            )
+        )
+    from LiuXin_alpha.surfaces.cli.serve import build_serve_parser
+
+    parser = argparse.ArgumentParser()
+    build_serve_parser(parser.add_subparsers())
+    surface_args = parser.parse_args(["serve", surface, "--profile", str(profile)])
+    return int(surface_args.handler(surface_args))
+
+
 def cmd_connect(args: argparse.Namespace) -> int:
     """
-    Inspect the default connection or persist a newly selected manifest pointer.
+    List named profiles, inspect the default, or persist a selected manifest pointer.
 
-    Exact positional 'status', or no explicit selector, takes the inspection path.
-    Status conflicts with option selectors; other positional roots cannot be mixed
-    with them either. Status reports both persisted and environment-effective paths,
-    but its exit code reflects only the persisted manifest's file existence, not
-    effective selection validity, manifest contents, or Core health.
+    On a terminal, no selector opens a numbered menu of named profiles and
+    signature-matched SQLite files in the current directory; selecting a database
+    creates a private manifest before connecting. Without a terminal, omission
+    or exact positional 'list' publishes the choices as JSON. Exact positional
+    'status' reports persisted and environment-effective paths. Status/list
+    conflict with option selectors; other positional roots cannot be mixed with
+    them either. Status exit code reflects only persisted manifest file existence.
+    A numeric selector uses the menu ordering without prompting. An optional
+    surface opens after persistence using the selected manifest explicitly;
+    surface exit status is returned. List/status cannot launch surfaces.
 
     For a new choice, load with environment/persisted fallback disabled. Unless
     no_health_check is true, query health in a storage-enabled session; a returned
@@ -509,15 +751,27 @@ def cmd_connect(args: argparse.Namespace) -> int:
 
     :param args: Optional connection_system_root/system_root/profile, no_health_check
         for new choices, and JSON output controls.
-    :return: For status, zero if the persisted manifest is a file, else one;
-        for a new selection, zero after persistence and output.
+    :return: Listing status zero; status zero/one based on persisted file existence;
+        or zero after a new choice is persisted and published.
     :raises ValueError: Explicit selection forms conflict or profile loading fails.
     """
 
     positional_root = getattr(args, "connection_system_root", None)
     option_root = getattr(args, "system_root", None)
     profile = getattr(args, "profile", None)
+    surface = getattr(args, "connection_surface", None)
+    if positional_root in _CONNECTION_SURFACES and surface is None:
+        surface = positional_root
+        positional_root = None
+        args.connection_surface = surface
     status_requested = positional_root == "status"
+    list_requested = positional_root == "list"
+    if surface and (status_requested or list_requested):
+        raise ValueError("A surface requires a connection selection, not list or status.")
+    if list_requested and (option_root or profile):
+        raise ValueError(
+            "`liuxin connect list` cannot be combined with a system/profile selector."
+        )
     if status_requested and (option_root or profile):
         raise ValueError(
             "`liuxin connect status` cannot be combined with a system/profile "
@@ -528,8 +782,31 @@ def cmd_connect(args: argparse.Namespace) -> int:
             "Provide the system root positionally, with --system-root, or with "
             "--profile; do not combine them."
         )
+    if positional_root and positional_root.lstrip("-").isdecimal():
+        choices = _connection_choices(_connection_listing_data())
+        selected_index = int(positional_root) - 1
+        if not 0 <= selected_index < len(choices):
+            raise ValueError(
+                "Connection number is not listed; run `liuxin connect` "
+                "or `liuxin connect list`."
+            )
+        kind, selected = choices[selected_index]
+        return _connect_choice(args, kind, selected)
     system_root = (None if status_requested else positional_root) or option_root
-    if status_requested or (not system_root and not profile):
+    if list_requested:
+        return _connection_listing(args)
+    if not status_requested and not system_root and not profile:
+        try:
+            interactive = bool(sys.stdin.isatty())
+        except Exception:
+            interactive = False
+        if surface and not interactive:
+            raise ValueError(
+                "Choose a connection number or profile when opening a surface "
+                "without a terminal."
+            )
+        return _connect_menu(args) if interactive else _connection_listing(args)
+    if status_requested:
         persisted = persisted_manifest_path()
         effective, source = selected_manifest_path(
             use_environment=True,
@@ -574,6 +851,15 @@ def cmd_connect(args: argparse.Namespace) -> int:
     environment_override = bool(
         os.environ.get("LIUXIN_SYSTEM_ROOT") or os.environ.get("LIUXIN_PROFILE")
     )
+    if surface and getattr(args, "output", "-") == "-":
+        print("Opening {} surface...".format(surface), flush=True)
+        if environment_override:
+            print(
+                "This surface uses the selected catalog; environment selectors "
+                "still override the saved default for later commands.",
+                file=sys.stderr,
+            )
+        return _open_connection_surface(surface, resolved.path)
     emit_json(
         {
             "connected": True,
@@ -592,6 +878,8 @@ def cmd_connect(args: argparse.Namespace) -> int:
         },
         args,
     )
+    if surface:
+        return _open_connection_surface(surface, resolved.path)
     return 0
 
 
@@ -631,7 +919,7 @@ def build_connection_parsers(
     subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
 ) -> None:
     """
-    Register connect status/selection and disconnect without touching persisted state.
+    Register connect listing/status/selection and disconnect without touching state.
 
     Positional-selector conflicts are handler checks, not argparse exclusivity.
     A new connection checks health by default; disconnect has no selector argument.
@@ -648,16 +936,23 @@ def build_connection_parsers(
     """
     connect = subparsers.add_parser(
         "connect",
-        help="Persist or inspect the default LiuXin system for later commands.",
+        help="List saved profiles, nearby SQLite files, or select a system.",
     )
     connect.add_argument(
         "connection_system_root",
         nargs="?",
-        metavar="SYSTEM_ROOT|status",
+        metavar="NUMBER|SYSTEM_ROOT|list|status",
         help=(
-            "System root containing liuxin-system.json, or `status` to inspect "
-            "persisted/effective selection; omission remains a status alias."
+            "Menu number, system root containing liuxin-system.json, `list` to show saved "
+            "profiles and current-directory SQLite files, or `status` to inspect "
+            "the current selection."
         ),
+    )
+    connect.add_argument(
+        "connection_surface",
+        nargs="?",
+        choices=_CONNECTION_SURFACES,
+        help="Open this surface after connecting, e.g. `liuxin connect 1 text`.",
     )
     add_profile_selector(connect)
     connect.add_argument(

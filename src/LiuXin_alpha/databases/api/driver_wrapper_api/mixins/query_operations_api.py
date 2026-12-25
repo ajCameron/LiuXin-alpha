@@ -4,13 +4,14 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import Any
 
-from LiuXin_alpha.databases.db_types.backend_capabilities import BackendCapabilities
-from LiuXin_alpha.databases.db_types.driver_types import (
+from LiuXin_alpha_plugins.api.database.backend_capabilities import BackendCapabilities
+from LiuXin_alpha_plugins.api.database.driver_types import (
     QueryConnection,
     RowPage,
     SQLParameters,
     SQLRow,
 )
+
 from LiuXin_alpha.databases.db_types.query_observation import QueryObserver
 
 

@@ -3,7 +3,8 @@
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from LiuXin_alpha.databases.db_types.driver_types import QueryConnection
+from LiuXin_alpha_plugins.api.database.driver_types import QueryConnection
+
 from LiuXin_alpha.databases.schema_readers import quote_identifier
 from LiuXin_alpha.errors import InputIntegrityError
 

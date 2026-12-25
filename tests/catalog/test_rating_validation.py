@@ -288,23 +288,10 @@ def test_rating_container_import_preserves_fractions_and_rejects_late_values(
     assert {table: db.macros.get_rows(table) for table in tables} == before
 
 
-def test_value_reference_validation_keeps_immutable_languages_linkable(
-    write_runtime, request
-):
+def test_value_reference_validation_keeps_immutable_languages_linkable(write_runtime):
     """Checking reused values must not mistake linking a seeded constant for editing it."""
     _runtime, catalog, db = write_runtime
     work = catalog.works.create({"title": "Reference constants"})
-    # PostgreSQL does not yet ship SQLite's language seed dataset.
-    if request.node.callspec.params["write_runtime"] == "PostgreSQL":
-        db.macros.insert_row(
-            "languages",
-            {
-                "language": "English",
-                "language_code": "eng",
-                "language_iso639_2_b": "eng",
-                "language_bcp47_primary": "en",
-            },
-        )
     language = catalog.languages.exact("English").entity_id
     assert language is not None
     before = db.macros.get_rows("languages")

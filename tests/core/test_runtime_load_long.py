@@ -20,12 +20,13 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from LiuXin_alpha_plugins.jobs import JobHandlerBase
 
 from LiuXin_alpha.core import CoreRuntime
 from LiuXin_alpha.core.commands import CoreCommand
 from LiuXin_alpha.core.durable_jobs import DurableJobService
 from LiuXin_alpha.databases.database import Database
-from LiuXin_alpha.jobs.handler_api import JobHandlerAPI, JobHandlerRegistry
+from LiuXin_alpha.jobs.handler_api import JobHandlerRegistry
 from LiuXin_alpha.jobs.models import JobDefinition
 from LiuXin_alpha.jobs.worker import JobWorker
 from tests.core.test_metadata_workflow_boundary import public_client
@@ -77,7 +78,7 @@ class Samples:
         return result
 
 
-class BackgroundRead(JobHandlerAPI):
+class BackgroundRead(JobHandlerBase):
     job_kind = "core.acceptance.background-read"
 
     def __init__(self, path):

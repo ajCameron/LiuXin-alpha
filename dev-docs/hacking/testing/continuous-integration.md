@@ -15,6 +15,7 @@ Push and PR events can still create separate runs for the same commit.
 | File Formats Fast Lane | Yes | Yes |
 | File Formats Heavy Lane | No | Yes |
 | Full Test Suite (PR) | No | Yes |
+| Core Concurrency Torture | Yes | Yes |
 | Tests Passed summary | No | Yes |
 
 The quality job runs the same [maintainability helper](../../architectural_reviews/maintainability-quality-gates.md)
@@ -35,7 +36,7 @@ prevention.
 ## Summary and status-name migration
 
 `Tests Passed` keeps the old summary name, but now requires successful wheel,
-quality, fast-format, heavy-format, and full-suite jobs. Its `always()` condition
+quality, fast-format, heavy-format, full-suite, database-ratchet and Core concurrency jobs. Its `always()` condition
 lets it inspect failed or skipped dependencies; its shell check rejects every
 non-success result and empty input. This follows GitHub's documented
 [job dependency behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-jobs).

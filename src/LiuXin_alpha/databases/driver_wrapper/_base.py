@@ -9,24 +9,26 @@ from typing import TYPE_CHECKING
 from LiuXin_alpha.databases.api.driver_wrapper_api import DatabaseDriverWrapperAPI
 
 if TYPE_CHECKING:
-    from LiuXin_alpha.databases.api.driver_api import DatabaseDriverAPI
+    from LiuXin_alpha_plugins.api.database.driver import DatabaseDriverAPI
+
+    from LiuXin_alpha.databases.api.database_api import DatabaseAPI
 
 
 class DriverWrapperBase(DatabaseDriverWrapperAPI):
     """Keep partial wrapper implementations abstract and cross-mixin calls typed."""
 
-    _driver: DatabaseDriverAPI | None
+    _driver: DatabaseDriverAPI[DatabaseAPI] | None
     lock: RLock | None
 
     @property
-    def driver(self) -> DatabaseDriverAPI:
+    def driver(self) -> DatabaseDriverAPI[DatabaseAPI]:
         """Return the live driver or reject operations after wrapper shutdown."""
         if self._driver is None:
             raise RuntimeError("The driver wrapper is closed")
         return self._driver
 
     @driver.setter
-    def driver(self, driver: DatabaseDriverAPI) -> None:
+    def driver(self, driver: DatabaseDriverAPI[DatabaseAPI]) -> None:
         """Bind wrapper assembly state; facade replacement must use Database.set_driver()."""
         self._driver = driver
 

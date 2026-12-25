@@ -28,7 +28,7 @@ from lxml import etree
 from LiuXin_alpha.file_formats.oeb.base import SVG_NS, XHTML_NS, XLINK_NS, XPath
 from LiuXin_alpha.file_formats.oeb.parse_utils import html5_parse
 from LiuXin_alpha.file_formats.oeb.polish.parsing import parse_html5 as parse
-from LiuXin_alpha.file_formats.oeb.polish.tests.base import BaseTest
+from .base import BaseTest
 from LiuXin_alpha.utils.libraries.liuxin_html5lib.constants import (
     cdataElements,
     rcdataElements,

@@ -11,10 +11,7 @@ from __future__ import annotations
 import dataclasses
 from typing import cast
 
-from LiuXin_alpha.storage.api.storage_manager_api.models.identifiers import (
-    CompositeDigitalAssetID,
-    DigitalAssetID,
-)
+from LiuXin_alpha_plugins.api.storage.identifiers import CompositeDigitalAssetID, DigitalAssetID
 
 
 @dataclasses.dataclass(slots=True, frozen=True)

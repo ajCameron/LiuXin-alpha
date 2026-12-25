@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import ClassVar, Mapping, Sequence
 
-from LiuXin_alpha.databases.db_types.query_types import TextMatch
+from LiuXin_alpha_plugins.api.database.query_types import TextMatch
 
 from ..api.common import EntityId, MatchResult, MetadataCandidate, RowMapping
 from .base import BaseRepository, normalise_text

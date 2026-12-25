@@ -17,15 +17,9 @@ from pathlib import Path
 from typing import BinaryIO
 from uuid import UUID
 
-from LiuXin_alpha.storage.api.errors import StorageIntegrityError
-from LiuXin_alpha.storage.api.models import (
-    Digest,
-    FileInfo,
-    Location,
-    StoreInventoryEntry,
-    StoreUUID,
-)
-from LiuXin_alpha.storage.api.placement_hints_api import StoragePlacementHints
+from LiuXin_alpha_plugins.api.storage.errors import StorageIntegrityError
+from LiuXin_alpha_plugins.api.storage.models import Digest, FileInfo, Location, StoreInventoryEntry, StoreUUID
+from LiuXin_alpha_plugins.api.storage.placement_hints_api import StoragePlacementHints
 from LiuXin_alpha.storage.api.storage_manager_api.models import (
     DigitalAssetID,
     DigitalAssetIngestResult,
@@ -33,11 +27,8 @@ from LiuXin_alpha.storage.api.storage_manager_api.models import (
     ItemID,
     ReplicaMode,
 )
-from LiuXin_alpha.storage.api.store_api.facade_api import StoreAPI
-from LiuXin_alpha.storage.api.store_api.ingest_source_api import (
-    IngestSourceStoreAPI,
-    PreparedIngestObject,
-)
+from LiuXin_alpha_plugins.api.storage.stores.facade_api import StoreAPI
+from LiuXin_alpha_plugins.api.storage.stores.ingest_source_api import IngestSourceStoreAPI, PreparedIngestObject
 
 
 class DigitalAssetIngestAPI(abc.ABC):

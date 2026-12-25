@@ -14,13 +14,9 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from LiuXin_alpha.databases.db_types.macro_types import (
-    LINK_TYPE_UNSET,
-    LinkedTableRow,
-    LinkRow,
-)
+from LiuXin_alpha_plugins.api.database.macro_types import LINK_TYPE_UNSET, LinkedTableRow, LinkRow
 from LiuXin_alpha.databases.normalized_identities import prepare_normalized_values
-from LiuXin_alpha.databases.schema_specs import StorageLinkSpec
+from LiuXin_alpha_plugins.api.database.schema import StorageLinkSpec
 from LiuXin_alpha.metadata.text_identity import normalize_identity_text
 
 from ..api.common import (

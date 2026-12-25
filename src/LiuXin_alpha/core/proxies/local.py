@@ -202,7 +202,7 @@ class LocalCoreClient(CoreAPI):
         """
         return self._runtime.subscribe(callback)
 
-    def shutdown(self) -> int:
+    def shutdown(self, timeout_seconds: float = 30.0) -> int:
         """
         Shut down the borrowed runtime using its ownership and job-manager policy.
 
@@ -218,7 +218,7 @@ class LocalCoreClient(CoreAPI):
 
         :return: Exit code returned by runtime shutdown.
         """
-        return self._runtime.shutdown()
+        return self._runtime.shutdown(timeout_seconds=timeout_seconds)
 
 
 LocalCoreProxy = LocalCoreClient

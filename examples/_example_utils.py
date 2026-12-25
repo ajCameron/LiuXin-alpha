@@ -36,7 +36,7 @@ def bootstrap_src_path() -> Path:
     """
     repo_root = Path(__file__).resolve().parents[1]
     src = repo_root / "src"
-    if src.is_dir():
+    if (repo_root / ".git").exists() and src.is_dir():
         src_text = str(src)
         if src_text not in sys.path:
             sys.path.insert(0, src_text)

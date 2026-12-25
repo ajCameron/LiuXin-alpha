@@ -11,7 +11,7 @@ import abc
 from collections.abc import Iterator
 from enum import StrEnum
 
-from LiuXin_alpha.storage.api.models import Digest
+from LiuXin_alpha_plugins.api.storage.models import Digest
 from LiuXin_alpha.storage.api.storage_manager_api.models import (
     DigitalAssetDeclaration,
     DigitalAssetID,

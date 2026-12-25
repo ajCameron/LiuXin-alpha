@@ -2,19 +2,20 @@
 
 from dataclasses import replace
 
-from LiuXin_alpha.databases.db_types.backend_capabilities import (
+from LiuXin_alpha_plugins.api.database.backend_capabilities import (
     BackendCapabilities,
     BackendFeature,
 )
-from LiuXin_alpha.databases.db_types.driver_types import QueryConnection
-from LiuXin_alpha.databases.schema_readers import quote_identifier, rows
-from LiuXin_alpha.databases.schema_specs import (
+from LiuXin_alpha_plugins.api.database.driver_types import QueryConnection
+from LiuXin_alpha_plugins.api.database.schema import (
     PhysicalTableSpec,
     RelationKind,
     StorageColumnSpec,
     StorageForeignKeySpec,
     StorageIndexSpec,
 )
+
+from LiuXin_alpha.databases.schema_readers import quote_identifier, rows
 
 
 def capabilities(connection: QueryConnection) -> BackendCapabilities:

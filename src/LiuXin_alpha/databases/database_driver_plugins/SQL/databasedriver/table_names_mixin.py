@@ -7,11 +7,8 @@ from copy import deepcopy
 from typing import Literal, Optional
 
 from LiuXin_alpha.constants import VERBOSE_DEBUG
-from LiuXin_alpha.errors import (
-    DatabaseIntegrityError,
-    InputIntegrityError,
-    LogicalError,
-)
+from LiuXin_alpha.errors import InputIntegrityError, LogicalError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 from LiuXin_alpha.utils.language_tools import plural_singular_mapper
 from LiuXin_alpha.utils.libraries.liuxin_six import force_unicode
 from LiuXin_alpha.utils.logging import default_log

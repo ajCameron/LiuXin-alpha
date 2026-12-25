@@ -11,7 +11,7 @@ import abc
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Self, cast
 
-from LiuXin_alpha.storage.api.models import Location
+from LiuXin_alpha_plugins.api.storage.models import Location
 from LiuXin_alpha.storage.api.storage_manager_api.models import (
     DigitalAssetID,
     DigitalAssetIngestResult,

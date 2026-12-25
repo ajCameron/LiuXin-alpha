@@ -26,6 +26,7 @@ import LiuXin_alpha.storage.api as api
 import LiuXin_alpha.storage.utils.store as storage_utils
 from LiuXin_alpha.storage.storage_manager.manager import TransientStorageManager
 from LiuXin_alpha.storage.utils.operational import log_operational_status
+from LiuXin_alpha_plugins.storage.store_bases import StoreBase
 
 
 MEMORY_STORE_UUID = UUID("00000000-0000-0000-0000-000000000001")
@@ -210,7 +211,7 @@ class _MemoryWriteSession:
             self.abort()
 
 
-class _MemoryStore(api.StoreAPI):
+class _MemoryStore(StoreBase):
     """
     Implement Store primitives with dictionaries, synthetic versions, and real hashlib digests.
     Writes stage through the memory session; range reads allocate BytesIO. Mutable
@@ -1464,7 +1465,7 @@ def test_store_api_composes_identity_lifecycle_and_transactional_files() -> None
     assert issubclass(api.StoreAPI, StoreIdentityAPI)
     assert issubclass(api.StoreAPI, StoreLifecycleAPI)
     assert issubclass(api.StoreAPI, StoreFileAPI)
-    assert api.StoreAPI.__abstractmethods__ == {
+    assert StoreBase.__abstractmethods__ == {
         "begin_write",
         "capabilities",
         "close",
@@ -1646,7 +1647,7 @@ def test_free_operations_are_segregated_from_contract_exports() -> None:
     )
     assert storage_utils.try_stat.__module__ == ("LiuXin_alpha.storage.utils.store")
     assert driver.transfer_between_drivers.__module__ == (
-        "LiuXin_alpha.storage.utils.driver"
+        "LiuXin_alpha_plugins.storage.driver"
     )
     assert workflow.normalize_archive_path.__module__ == (
         "LiuXin_alpha.storage.utils.workflow"

@@ -2,14 +2,17 @@
 
 import threading
 
-from LiuXin_alpha.jobs.handler_api import JobHandlerAPI, JobHandlerRegistry
+from LiuXin_alpha_plugins.jobs import JobHandlerBase
+
+from LiuXin_alpha.jobs.handler_api import JobHandlerRegistry
 from LiuXin_alpha.jobs.models import JobDefinition, JobRunState
 from LiuXin_alpha.jobs.recovery import resume_interrupted
 from LiuXin_alpha.jobs.repository import JobRepository
 from LiuXin_alpha.jobs.worker import JobWorker
+from tests.support.runtime_imports import application_import_root
 
 
-class Resumable(JobHandlerAPI):
+class Resumable(JobHandlerBase):
     job_kind = "test.resumable"
     guarded_execution = True
 
@@ -148,7 +151,9 @@ with execution_guard(repo, claim.job_run_id):
         [sys.executable, "-c", worker, str(repository.sqlite_path), str(ready)],
         env={
             **os.environ,
-            "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src"),
+            "PYTHONPATH": str(
+                application_import_root(Path(__file__).resolve().parents[2])
+            ),
         },
     )
     try:

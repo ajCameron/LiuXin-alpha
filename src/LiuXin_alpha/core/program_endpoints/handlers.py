@@ -617,11 +617,26 @@ class ContentWorkflowsHandlers(Protocol):
         """
         ...
 
+    def ingest_folder_refresh(
+        self, runtime: CoreRuntime, command: CoreCommand
+    ) -> Mapping[str, object]:
+        """
+        Reconcile committed worker writes before the live UI uses them.
+
+        See :func:`LiuXin_alpha.core.program_services.ingest.ingest_folder_refresh`
+        for the maintained implementation's validation and failure boundaries.
+
+        :param runtime: Runtime whose caches and storage registry follow the worker.
+        :param command: Command with an optional store_uuid to resolve.
+        :return: Reconciliation receipt, with store_id when a Store was requested.
+        """
+        ...
+
     def ingest_disk_start(
         self, runtime: CoreRuntime, command: CoreCommand
     ) -> Mapping[str, object]:
         """
-        Submit an unmanaged-disk ingestion job carrying the current path-backed database identity.
+        Submit disk ingestion, with optional guided folder choices, using the current database identity.
 
         See :func:`LiuXin_alpha.core.program_services.ingest.ingest_disk_start`
         for the maintained implementation's validation and failure boundaries.
@@ -670,7 +685,7 @@ class ContentWorkflowsHandlers(Protocol):
 
         :param runtime: Runtime supplying the metadata API, Catalog and database.
         :param command: Command with plan_path and optional store_id, limit, report_path and books_in_result.
-        :return: Summary, report path, and samples of created and problem books, plus every book when asked.
+        :return: Summary, report and log paths, and samples of created and problem books, plus every book when asked.
         :raises CoreDispatchError: If the plan cannot be read, is for another Store, or limit is not a positive integer.
         """
         ...

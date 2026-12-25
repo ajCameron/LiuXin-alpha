@@ -2691,6 +2691,7 @@ class OPF(object):  # {{{
             except Exception as e:
                 info_str = "Unable to parse date"
                 default_log.log_exception(info_str, e, "INFO")
+                continue
             if ans is None or val < ans:
                 ans = val
         return ans

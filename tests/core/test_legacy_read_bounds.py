@@ -98,16 +98,18 @@ def test_readiness_reports_unavailable_catalogue_without_driver_secrets():
     def unavailable():
         raise RuntimeError("password=secret database connection failed")
 
-    runtime = SimpleNamespace(
-        catalog=SimpleNamespace(
-            db=SimpleNamespace(macros=SimpleNamespace(read_transaction=unavailable))
-        ),
-        cache=None,
-        core_uuid="test",
-        is_shutdown=False,
-        _events=SimpleNamespace(statistics=lambda: {}),
+    database = SimpleNamespace(
+        macros=SimpleNamespace(read_transaction=unavailable), type=None, metadata={}
     )
-    status = CoreRuntime._handle_readiness_query(None, runtime, None)
+    runtime = CoreRuntime(
+        library=SimpleNamespace(database=database),
+        catalog=SimpleNamespace(db=database),
+        preferences={},
+    )
+    status = runtime.query("health.ready")
+    while status["probe_pending"]:
+        status = runtime.query("health.ready")
     assert status["state"] == "degraded" and status["ready"] is False
     assert status["catalogue"] == "unavailable"
     assert "secret" not in str(status)
+    runtime.shutdown()

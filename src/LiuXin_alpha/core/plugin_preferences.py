@@ -7,15 +7,19 @@ remote requests reach it through admin-authorized Core endpoints.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Mapping
+from contextlib import contextmanager
+from pathlib import Path
 from typing import Any, cast
 from uuid import uuid4
 
+from LiuXin_alpha_plugins.preferences import PreferenceError, PreferenceScope
+from LiuXin_alpha_plugins.preferences.models import literal_copy
+from LiuXin_alpha_plugins.preferences.schema import PreferenceDeclaration
+
 from LiuXin_alpha.configuration import capture_preferences
 from LiuXin_alpha.plugins.management.service import PluginManager
-from LiuXin_alpha.plugins.preferences import PreferenceError, PreferenceScope
-from LiuXin_alpha.plugins.preferences.models import literal_copy
-from LiuXin_alpha.plugins.preferences.schema import PreferenceDeclaration
 from LiuXin_alpha.plugins.preferences.store import PreferenceStore, digest
 
 
@@ -36,11 +40,23 @@ class PluginPreferencesService:
             if declaration.contribution in self._declarations:
                 raise PreferenceError("Duplicate plugin preference declaration.")
             self._declarations[declaration.contribution] = declaration
+        self._explicit_declarations = frozenset(self._declarations)
 
     def declaration(self, scope: PreferenceScope) -> PreferenceDeclaration:
         """Resolve host-approved passive schema data without loading plugin code."""
         if scope.contribution in self._declarations:
             return self._declarations[scope.contribution]
+        if scope.contribution.startswith("extension:"):
+            from LiuXin_alpha_plugins.preferences.extensions import (
+                extension_declaration,
+            )
+
+            row = self.manager.registration(scope.contribution)
+            if row.descriptor_json is None:
+                raise PreferenceError("Extension settings schema is unavailable.")
+            return extension_declaration(
+                scope.contribution, json.loads(row.descriptor_json)
+            )
         if scope.contribution.startswith("provider:"):
             from urllib.parse import unquote
 
@@ -88,7 +104,7 @@ class PluginPreferencesService:
         result = literal_copy(
             {key: source[key] for key in declaration.application_keys if key in source}
         )
-        from LiuXin_alpha.utils.config.secret_references import (
+        from LiuXin_alpha_plugins.secret_references import (
             validate_secret_references,
         )
 
@@ -307,9 +323,85 @@ class PluginPreferencesService:
 
     def client(self, scope: PreferenceScope):
         """Compose a live client before application resources or a catalogue open."""
-        from LiuXin_alpha.plugins.preferences import PluginPreferencesClient
+        from LiuXin_alpha_plugins.preferences import PluginPreferencesClient
 
         return PluginPreferencesClient(self, scope)
+
+    def application_preferences(self, plugin: type):
+        """Supply the central client before an application plugin is constructed.
+
+        A declared legacy component is adopted only into an unconfigured default
+        profile, through the normal revision-checked command owner. Original files
+        remain intact. Unknown fields and literal credentials require review;
+        neither is silently discarded or copied into the new settings store.
+        """
+        from LiuXin_alpha.plugins.management.models import plugin_id
+        from LiuXin_alpha.plugins.preferences.application import declaration_for
+
+        identity = plugin_id("application", plugin.name)
+        if identity not in self._explicit_declarations:
+            declaration = declaration_for(plugin)
+            previous = self._declarations.get(identity)
+            if previous is not None and previous.document() != declaration.document():
+                raise PreferenceError(
+                    "Application plugin schema changed; reopen the Core settings owner before composing it.",
+                    "schema_changed",
+                )
+            self._declarations[identity] = declaration
+        client = self.client(PreferenceScope(identity))
+        if (
+            getattr(plugin, "legacy_preference_component", None) == "metadata_sources"
+            and client.snapshot().revision is None
+            and client.scope.profile == "default"
+        ):
+            name = plugin.name
+            if (
+                not name
+                or name in (".", "..")
+                or any(c in name for c in ("/", "\\", "\x00"))
+            ):
+                raise PreferenceError("Invalid legacy settings component name.")
+            path = self.manager.directory / "metadata_sources" / (name + ".json")
+            if path.exists():
+                try:
+                    with path.open("rb") as stream:
+                        raw = stream.read(65537)
+                    if len(raw) > 65536:
+                        raise ValueError()
+                    values = literal_copy(json.loads(raw))
+                    if not isinstance(values, dict):
+                        raise ValueError()
+                    self.declaration(client.scope).validate(values, client.application)
+                except ValueError, TypeError:
+                    raise PreferenceError(
+                        "Legacy plugin settings need review before adoption; use declared fields and environment references.",
+                        "migration_required",
+                    ) from None
+                client.update(
+                    values, command_id="adopt-application-" + digest([identity, values])
+                )
+                client.refresh()
+        return client
+
+    @contextmanager
+    def open_application_plugins(self):
+        """Own the process application host with this Core preferences service.
+
+        This is explicit composition, never passive discovery. The legacy registry
+        retains one component owner; a second deployment must use another process.
+        """
+        from LiuXin_alpha.plugins import application, configuration
+
+        if (
+            self.manager.directory
+            != Path(configuration.configuration_directory()).resolve()
+        ):
+            raise PreferenceError(
+                "Application plugins belong to another process configuration scope.",
+                "configuration_conflict",
+            )
+        with application.open_plugins(preferences=self.application_preferences):
+            yield tuple(application.initialized_plugins())
 
     def open_provider(self, instance: str):
         """Open a managed source with a live Core client bound before its factory runs.

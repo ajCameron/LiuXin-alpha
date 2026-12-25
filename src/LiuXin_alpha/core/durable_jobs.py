@@ -82,6 +82,9 @@ class DurableJobService:
         self._worker: JobWorker | None = None
         self._thread: threading.Thread | None = None
         self._closed = False
+        # Weak reference to the Core which owns this service, set when it installs
+        # its worker gateway. The service must not keep a dropped Core alive.
+        self.owner: Callable[[], object | None] = lambda: None
 
     @property
     def repository(self) -> JobRepository:
@@ -127,7 +130,9 @@ class DurableJobService:
         registry.register(self._maintenance_handler)
         from LiuXin_alpha.core.workflow_delivery import WorkflowHandler
 
-        registry.register(WorkflowHandler(self.library_uuid))
+        registry.register(
+            WorkflowHandler(self.library_uuid, owner=lambda: self.owner())
+        )
         worker = JobWorker(
             repository=self.repository, handlers=registry, lease_for_s=self._lease_for_s
         )
@@ -515,7 +520,7 @@ class DurableJobService:
                 self._worker.stop()
             thread = self._thread
         if thread is not None and thread is not threading.current_thread():
-            thread.join(timeout=5.0 if wait else 0.25)
+            thread.join(timeout=None if wait else 0.25)
 
 
 class RoutedJobManager(JobManagerAPI):

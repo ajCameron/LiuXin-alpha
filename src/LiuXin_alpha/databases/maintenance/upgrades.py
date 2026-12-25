@@ -8,7 +8,7 @@ from collections.abc import Callable
 from contextlib import closing
 from typing import TYPE_CHECKING, Any
 
-from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
+from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
 from LiuXin_alpha.databases.maintenance.bound_connection import BoundConnection
 from LiuXin_alpha.databases.maintenance.capture import install_capture, remove_capture
 from LiuXin_alpha.databases.maintenance.declarations import (
@@ -18,10 +18,7 @@ from LiuXin_alpha.databases.maintenance.declarations import (
 )
 from LiuXin_alpha.databases.maintenance.errors import MaintenanceFailure
 from LiuXin_alpha.databases.maintenance.journal import inspect_source, now_ms
-from LiuXin_alpha.databases.maintenance.plugins import (
-    MaintenancePluginContext,
-    MaintenancePluginUpgrade,
-)
+from LiuXin_alpha_plugins.api.maintenance.plugins import MaintenancePluginContext, MaintenancePluginUpgrade
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.maintenance.runtime import MaintenanceRuntime

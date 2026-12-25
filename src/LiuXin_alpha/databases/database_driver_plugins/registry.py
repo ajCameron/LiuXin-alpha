@@ -11,37 +11,21 @@ from __future__ import annotations
 import importlib
 import os
 import pathlib
-from dataclasses import dataclass
+from dataclasses import dataclass as dataclass
 from types import ModuleType
 from typing import TYPE_CHECKING, Callable, Union, cast
 
-from LiuXin_alpha.errors import DatabaseDriverError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseDriverError
+from LiuXin_alpha_plugins.api.database.registration import (
+    DriverRegistration as DriverRegistration,
+)
+
 from LiuXin_alpha.utils.libraries.liuxin_six import six_unicode
 
 if TYPE_CHECKING:
-    from LiuXin_alpha.databases.api.driver_api import DatabaseDriverAPI
+    from LiuXin_alpha.databases.api.database_api import DatabaseAPI
+    from LiuXin_alpha_plugins.api.database.driver import DatabaseDriverAPI
 
-
-@dataclass(frozen=True)
-class DriverRegistration:
-    """
-    Immutable import locations for one backend and its optional build/access helpers.
-
-    ``canonical_name`` is the display/cache name; ``driver_module`` and ``driver_attr``
-    locate the driver class. Optional module names identify direct access and building;
-    ``package_dir`` bypasses package import when resolving the backend directory.
-
-    Example:
-        ``DriverRegistration("Custom", "my_backend.driver")`` uses
-        ``DatabaseDriver`` as the driver attribute.
-    """
-
-    canonical_name: str
-    driver_module: str
-    driver_attr: str = "DatabaseDriver"
-    direct_access_module: str | None = None
-    builder_module: str | None = None
-    package_dir: str | None = None
 
 
 _DRIVER_REGISTRY: dict[str, DriverRegistration] = {}
@@ -114,7 +98,7 @@ def _get_registration(db_type: str) -> "DriverRegistration":
         raise DatabaseDriverError(err_str) from exc
 
 
-def load_database_driver(db_type: str) -> type[DatabaseDriverAPI]:
+def load_database_driver(db_type: str) -> type[DatabaseDriverAPI[DatabaseAPI]]:
     """
     Import the registered implementation and return its driver attribute.
 
@@ -132,7 +116,7 @@ def load_database_driver(db_type: str) -> type[DatabaseDriverAPI]:
     module = importlib.import_module(registration.driver_module)
     # Registration is the dynamic plugin boundary; implementations supply the
     # canonical driver constructor and operations. Imports remain lazy.
-    return cast("type[DatabaseDriverAPI]", getattr(module, registration.driver_attr))
+    return cast("type[DatabaseDriverAPI[DatabaseAPI]]", getattr(module, registration.driver_attr))
 
 
 def get_registered_database_driver_names() -> tuple[str, ...]:

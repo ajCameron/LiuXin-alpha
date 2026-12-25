@@ -594,10 +594,10 @@ def test_windowed_ui_tab_completion_cycles_and_surfaces_matches() -> None:
     assert first is True
     assert ui._completion_hint is not None
     assert any("completion:" in line for line in status_lines)
-    assert any("matches: series, store, subject" in line for line in status_lines)
+    assert any("completion: series, store, subject" in line for line in status_lines)
     assert second is True
     assert third is True
-    assert ui._current_input == "add series "
+    assert ui._current_input == "add subject "
 
 
 def test_windowed_ui_telemetry_lines_surface_counts_and_recent_events() -> None:

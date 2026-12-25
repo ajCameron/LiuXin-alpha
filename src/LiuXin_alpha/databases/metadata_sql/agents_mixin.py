@@ -6,14 +6,14 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Protocol, cast
 
 from LiuXin_alpha.databases.connection_hooks import before_statement
-from LiuXin_alpha.databases.db_types.macro_types import LINK_TYPE_UNSET, LinkedTableRow
+from LiuXin_alpha_plugins.api.database.macro_types import LINK_TYPE_UNSET, LinkedTableRow
 from LiuXin_alpha.databases.transactions import transaction_active
 
 from ._relationships import require_link_spec
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api import DatabaseAPI
-    from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection
+    from LiuXin_alpha_plugins.api.database.driver_types import RowSQLConnection
 
 
 class _QualifiedTableDriver(Protocol):

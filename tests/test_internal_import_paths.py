@@ -27,21 +27,7 @@ SRC = Path(__file__).resolve().parents[1] / "src"
 
 #: Missing modules that are still imported, relative to ``LiuXin_alpha``, by reason.
 KNOWN_MISSING: dict[str, frozenset[str]] = {
-    "calibre device drivers, not ported": frozenset(
-        {
-            *(
-                f"devices.{name}.driver"
-                for name in (
-                    "android apple bambook binatone blackberry boeye cybook eb600 edge"
-                    " eslick folder_device hanlin hanvon iliad irexdr iriver jetbook kindle"
-                    " kobo mtp nokia nook nuut2 prs505 prst1 smart_device_app sne teclast"
-                    " user_defined"
-                ).split()
-            ),
-            "devices.interface",
-            "devices.misc",
-        }
-    ),
+    "calibre device drivers, not ported": frozenset({"devices.interface"}),
     "calibre's GUI, server and library-management parts, not ported": frozenset(
         {
             "utils.calibre.gui2.tweak_book.diff.main",

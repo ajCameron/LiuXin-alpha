@@ -8,7 +8,7 @@ from LiuXin_alpha.errors import InputIntegrityError
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api import DatabaseAPI
-    from LiuXin_alpha.databases.schema_specs import StorageLinkSpec
+    from LiuXin_alpha_plugins.api.database.schema import StorageLinkSpec
 
 
 def require_link_spec(

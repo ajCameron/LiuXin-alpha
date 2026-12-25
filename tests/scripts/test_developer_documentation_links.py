@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import subprocess
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -96,14 +95,9 @@ def test_developer_documentation_has_no_absolute_file_links() -> None:
 
 def test_all_developer_documentation_destinations_exist_in_tracked_content() -> None:
     """Catch moves and ignored evidence that an existence-only local check misses."""
-    result = subprocess.run(
-        ["git", "ls-files", "-z"],
-        cwd=REPO_ROOT,
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    tracked = {REPO_ROOT / name for name in result.stdout.split("\0") if name}
+    from tests.support.source_snapshot import tracked_files
+
+    tracked = {REPO_ROOT / name for name in tracked_files(REPO_ROOT)}
     violations = [
         f"{document.relative_to(REPO_ROOT)} -> {target.relative_to(REPO_ROOT)}"
         for document in _documents()

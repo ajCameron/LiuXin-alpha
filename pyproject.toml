@@ -4,28 +4,45 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "liuxin-alpha"
-version = "0.0.0"
+version = "0.16.0"
 description = "LiuXin alpha codebase"
 readme = "README.md"
 license = "GPL-3.0-only"
 license-files = ["LICENSE", "COPYRIGHT", "LICENSES/*.txt"]
 requires-python = ">=3.14"
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.14",
+]
 dependencies = [
+  "liuxin-alpha-plugins>=0.2.0,<0.3",
   "chardet>=5.0",
   "cssselect>=1.2",
   "lxml>=5.0",
   "numpy>=1.26",
   "python-dateutil>=2.8",
+  "prompt-toolkit>=3.0.52,<4",
 ]
+
+[project.urls]
+Repository = "https://github.com/ajCameron/LiuXin-alpha"
+Documentation = "https://github.com/ajCameron/LiuXin-alpha/blob/main/docs/README.md"
+Issues = "https://github.com/ajCameron/LiuXin-alpha/issues"
 
 [project.scripts]
 liuxin = "LiuXin_alpha.surfaces.cli.app:main"
 
 [project.optional-dependencies]
+plugin-install = [
+  "pip>=25,<27",
+  "packaging>=24,<27",
+]
 test = [
   "pytest>=7.4",
   "pytest-json-report>=1.5",
   "pytest-xdist>=3.5",
+  "hypothesis>=6,<7",
   "PyYAML>=6,<7",
   "markdown-it-py>=3,<5",
   "py7zr>=1.1.3,<2",
@@ -99,6 +116,7 @@ exclude = [
 namespaces = true
 
 [tool.setuptools.package-data]
+"LiuXin_alpha.manual" = ["pages/*.md"]
 "LiuXin_alpha.plugins.management" = ["*.json"]
 "LiuXin_alpha.providers" = ["py.typed"]
 "LiuXin_alpha.utils.calibre_compat.caches.search" = ["provenance.json"]
@@ -156,6 +174,26 @@ select = ["E4", "E7", "E9", "F", "I", "UP", "B"]
 # Positive scope: directory entries also protect newly added Python modules.
 # Formatting does not implicitly expand the separate lint or typing ratchets.
 paths = [
+  "src/LiuXin_alpha/databases/providers.py",
+  "tests/databases/test_database_providers.py",
+  "src/LiuXin_alpha/plugins/cli.py",
+  "src/LiuXin_alpha/plugins/preferences/extensions.py",
+  "src/LiuXin_alpha/surfaces/cli/context.py",
+  "tests/surfaces/test_cli_context.py",
+  "examples/plugins/cli-context/src",
+  "src/LiuXin_alpha/manual",
+  "src/LiuXin_alpha/surfaces/cli/manual.py",
+  "tests/plugins/test_manual.py",
+  "tests/surfaces/test_cli_manual.py",
+  "src/LiuXin_alpha/plugins/packages",
+  "tests/plugins/packages",
+  "src/LiuXin_alpha/plugins/registry",
+  "tests/plugins/test_extensions.py",
+  "tests/plugins/test_sdk_compatibility.py",
+  "scripts/build_plugin_wheels.py",
+  "scripts/verify_plugin_sdk.py",
+  "tests/surfaces/test_cli_extensions.py",
+  "src/LiuXin_alpha/surfaces/cli/extensions.py",
   "src/LiuXin_alpha/plugins/provider_host.py",
   "src/LiuXin_alpha/plugins/provider_sources.py",
   "src/LiuXin_alpha/plugins/provider_builtins.py",
@@ -168,7 +206,13 @@ paths = [
   "tests/providers",
   "tests/core/test_providers.py",
   "scripts/run_core_long_tests.py",
+  "scripts/run_core_torture_tests.py",
   "tests/core/test_acquisition_ranges.py",
+  "src/LiuXin_alpha/core/transport/encoding.py",
+  "tests/core/test_concurrency_torture.py",
+  "tests/core/test_shared_core_progress.py",
+  "src/LiuXin_alpha/core/job_waits.py",
+  "tests/core/test_response_encoding.py",
   "tests/core/test_command_recovery.py",
   "tests/core/test_command_recovery_postgres_live.py",
   "tests/core/test_command_recovery_processes.py",
@@ -441,7 +485,19 @@ paths = [
   "tests/databases/test_database_creation_postgres_live.py",
   "src/LiuXin_alpha/plugins/application.py",
   "src/LiuXin_alpha/plugins/loading.py",
+  "src/LiuXin_alpha/plugins/base.py",
+  "src/LiuXin_alpha/plugins/lifecycle.py",
+  "src/LiuXin_alpha/plugins/availability.py",
+  "src/LiuXin_alpha/plugins/installation.py",
+  "src/LiuXin_alpha/plugins/preferences/application.py",
+  "src/LiuXin_alpha/plugins/management",
+  "src/LiuXin_alpha/core/plugin_preferences.py",
   "tests/plugins/test_application_plugins.py",
+  "tests/plugins/test_lifecycle.py",
+  "tests/plugins/test_zip_lifecycle.py",
+  "tests/plugins/test_metadata_worker_lifecycle.py",
+  "tests/plugins/preferences/test_application_host.py",
+  "tests/plugins/management/test_availability.py",
   "tests/plugins/test_package_structure.py",
   "src/LiuXin_alpha/configuration.py",
   "src/LiuXin_alpha/configuration_defaults.py",
@@ -527,6 +583,8 @@ paths = [
   "tests/scripts/test_ci_workflow_contracts.py",
   "tests/scripts/test_developer_documentation_links.py",
   "tests/scripts/test_run_type_checks.py",
+  "scripts/release_checks.py",
+  "tests/scripts/test_release_checks.py",
   "tests/scripts/test_run_format_checks.py",
   "tests/storage/api/test_storage_manager_composition.py",
   "tests/storage/api/test_storage_manager_docstrings.py",
@@ -559,6 +617,9 @@ venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"
 include = [
+  "src/LiuXin_alpha/plugins/cli.py",
+  "src/LiuXin_alpha/plugins/preferences/extensions.py",
+  "src/LiuXin_alpha/surfaces/cli/context.py",
   "src/LiuXin_alpha/plugins/provider_host.py",
   "src/LiuXin_alpha/plugins/provider_sources.py",
   "src/LiuXin_alpha/plugins/provider_builtins.py",
@@ -851,3 +912,9 @@ exclude = [
 [project.entry-points."liuxin.provider_descriptors"]
 opds = "LiuXin_alpha.plugins.management:opds.json"
 local-files = "LiuXin_alpha.plugins.management:local_files.json"
+
+[[tool.mypy.overrides]]
+# The authoring contracts used to be configured source targets. Follow their
+# installed, typed SDK owners so follow_imports=skip cannot erase them to Any.
+module = ["LiuXin_alpha_plugins.*"]
+follow_imports = "normal"

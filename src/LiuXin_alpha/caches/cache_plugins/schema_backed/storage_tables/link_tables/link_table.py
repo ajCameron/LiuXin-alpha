@@ -11,6 +11,19 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_many_tables_api import (
+    StorageCacheManyToManyLinkTable as _DefaultStorageCacheManyToManyLinkTable,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_one_tables_api import (
+    StorageCacheManyToOneLinkTable as _DefaultStorageCacheManyToOneLinkTable,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_many_tables_api import (
+    StorageCacheOneToManyLinkTable as _DefaultStorageCacheOneToManyLinkTable,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_one_tables_api import (
+    StorageCacheOneToOneLinkTable as _DefaultStorageCacheOneToOneLinkTable,
+)
+
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
 
@@ -20,25 +33,29 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from copy import deepcopy
 from typing import Any, cast
 
+from LiuXin_alpha_plugins.api.database.schema import LinkCardinality, StorageLinkSpec
+
+from LiuXin_alpha.caches.api.storage_cache_api.contracts import (
+    StorageCacheManyToManyLinkTable,
+    StorageCacheManyToOneLinkTable,
+    StorageCacheOneToManyLinkTable,
+    StorageCacheOneToOneLinkTable,
+)
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.base_table_api import (
     TableMetadata,
     TableTypes,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_many_tables_api import (
     ManyManyLink,
-    StorageCacheManyToManyLinkTable,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_one_tables_api import (
     ManyOneLink,
-    StorageCacheManyToOneLinkTable,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_many_tables_api import (
     OneManyLink,
-    StorageCacheOneToManyLinkTable,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_one_tables_api import (
     OneOneLink,
-    StorageCacheOneToOneLinkTable,
 )
 from LiuXin_alpha.caches.cache_plugins.schema_backed.common import (
     _CachedLinkRecord,
@@ -49,14 +66,13 @@ from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.single_table
     SchemaBackedMainTableCache,
 )
 from LiuXin_alpha.databases.row import Row
-from LiuXin_alpha.databases.schema_specs import LinkCardinality, StorageLinkSpec
 
 
 class SchemaBackedLinkTable(
-    StorageCacheOneToOneLinkTable[Any],
-    StorageCacheOneToManyLinkTable,
-    StorageCacheManyToOneLinkTable,
-    StorageCacheManyToManyLinkTable,
+    _DefaultStorageCacheOneToOneLinkTable[Any],
+    _DefaultStorageCacheOneToManyLinkTable,
+    _DefaultStorageCacheManyToOneLinkTable,
+    _DefaultStorageCacheManyToManyLinkTable,
 ):
     """
     Expose one directed view of a physical link table through all cardinality APIs.
@@ -686,7 +702,9 @@ class SchemaBackedLinkTable(
             else:
                 sequence = self._next_sequence
                 self._next_sequence += 1
-            record = self._record_from_row(cast(Mapping[str, Any], row.row_dict), sequence)
+            record = self._record_from_row(
+                cast(Mapping[str, Any], row.row_dict), sequence
+            )
             if record is None:
                 continue
             self._index_record(record)

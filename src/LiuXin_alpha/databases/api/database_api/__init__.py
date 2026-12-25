@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
 from LiuXin_alpha.databases.api.database_api.database_generator_api import DatabaseGeneratorAPI
-from LiuXin_alpha.databases.api.driver_api.driver_api import DatabaseDriverAPI
+from LiuXin_alpha_plugins.api.database.driver.driver_api import DatabaseDriverAPI
 from LiuXin_alpha.databases.api.driver_wrapper_api.driver_wrapper_api import DatabaseDriverWrapperAPI
 
 __all__ = [

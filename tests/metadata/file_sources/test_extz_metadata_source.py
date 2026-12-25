@@ -399,7 +399,10 @@ def test_extz_legacy_txtz_expectations(md_test_fixture) -> None:
 
     assert metadata.title == "20,000 Leagues Under the Sea"
     assert _values(metadata.authors) == ["Jules Verne"]
-    assert _values(metadata.tags) == []
+    # All five subjects are present in the verified fixture's metadata.opf.
+    assert _values(metadata.tags) == [
+        "subs", "Adventure", "antique", "Nautical", "Science Fiction"
+    ]
 
 
 def test_extz_reader_plugins_available(md_test_fixture) -> None:

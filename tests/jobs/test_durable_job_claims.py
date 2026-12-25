@@ -11,11 +11,11 @@ from pathlib import Path
 from threading import Event
 
 import pytest
+from LiuXin_alpha_plugins.jobs import JobHandlerBase
 
 from LiuXin_alpha.jobs.api import (
     JobConcurrencyPolicy,
     JobDefinition,
-    JobHandlerAPI,
     JobHandlerRegistry,
     JobLeaseLost,
     JobProgressUpdate,
@@ -115,7 +115,7 @@ def test_unknown_handler_is_a_durable_failure(tmp_path):
     assert "Unknown job kind" in failed.error_text
 
 
-class CountingHandler(JobHandlerAPI):
+class CountingHandler(JobHandlerBase):
     job_kind = "probe"
 
     def __init__(self):

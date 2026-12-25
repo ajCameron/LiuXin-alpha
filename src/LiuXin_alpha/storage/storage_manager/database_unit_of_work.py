@@ -24,6 +24,10 @@ from LiuXin_alpha.storage.storage_manager.database_domain_repositories import (
     DatabaseDigitalAssetRepository,
     DatabaseReplicaRepository,
 )
+from LiuXin_alpha.storage.storage_manager.database_lookups import (
+    AssetRecordMapping,
+    ReplicaRecordMapping,
+)
 from LiuXin_alpha.storage.storage_manager.database_mappings import (
     RepositoryRecordMapping,
 )
@@ -312,11 +316,7 @@ class DatabaseStorageUnitOfWorkFactory(persistence_api.StorageUnitOfWorkFactoryA
             self, serialized=serialized, require_outermost=require_outermost
         )
 
-    def asset_mapping(
-        self,
-    ) -> RepositoryRecordMapping[
-        manager_api.DigitalAssetID, manager_api.DigitalAssetRecord
-    ]:
+    def asset_mapping(self) -> AssetRecordMapping:
         """
         Return a fresh Asset compatibility mapping over lower repository reads/deletes and the
         domain port's complete-record upsert. Assignment checks record.digital_asset_id against the
@@ -327,20 +327,21 @@ class DatabaseStorageUnitOfWorkFactory(persistence_api.StorageUnitOfWorkFactoryA
             >>> mapping = factory.asset_mapping()  # doctest: +SKIP
 
 
-        :return: A new RepositoryRecordMapping bound to the existing Asset persistence adapters.
+        :return: A new AssetRecordMapping bound to the existing Asset persistence adapters.
         """
 
-        return RepositoryRecordMapping(
+        return AssetRecordMapping(
             get_one=self.repository.get_asset,
             load_all=self.repository._load_assets,
             upsert=self.assets.upsert_record,
             remove=self.repository.remove_asset,
             key_of=lambda record: record.digital_asset_id,
+            ids_with_digests=self.repository.lookups.asset_ids_with_digests,
         )
 
     def replica_mapping(
         self,
-    ) -> RepositoryRecordMapping[manager_api.ReplicaID, manager_api.ReplicaRecord]:
+    ) -> ReplicaRecordMapping:
         """
         Return a fresh Replica compatibility mapping over lower repository reads/deletes and the
         domain port's complete-record upsert. Assignment checks record.replica_id against the key,
@@ -351,15 +352,16 @@ class DatabaseStorageUnitOfWorkFactory(persistence_api.StorageUnitOfWorkFactoryA
             >>> mapping = factory.replica_mapping()  # doctest: +SKIP
 
 
-        :return: A new RepositoryRecordMapping bound to the existing Replica persistence adapters.
+        :return: A new ReplicaRecordMapping bound to the existing Replica persistence adapters.
         """
 
-        return RepositoryRecordMapping(
+        return ReplicaRecordMapping(
             get_one=self.repository.get_replica,
             load_all=self.repository._load_replicas,
             upsert=self.replicas.upsert_record,
             remove=self.repository.remove_replica,
             key_of=lambda record: record.replica_id,
+            ids_at_location=self.repository.lookups.replica_ids_at,
         )
 
     def composite_mapping(

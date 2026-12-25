@@ -11,6 +11,8 @@ from __future__ import annotations
 import time
 
 from dataclasses import dataclass, field
+from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
@@ -18,6 +20,23 @@ from LiuXin_alpha.core import CoreCommand, CoreQuery, CoreRuntime
 from LiuXin_alpha.core.errors import CoreHandlerError
 from LiuXin_alpha.utils.jobs import JobRequest
 from LiuXin_alpha.utils.jobs.manager import InMemoryJobManager
+
+
+_directories: list[Path] = []
+_runtimes: list[CoreRuntime] = []
+
+
+@pytest.fixture(autouse=True)
+def owned_runtimes(tmp_path):
+    """Close every runtime a test built, because each one owns its catalogue path."""
+    _directories.append(tmp_path)
+    try:
+        yield
+        while _runtimes:
+            _runtimes.pop().shutdown()
+    finally:
+        _runtimes.clear()
+        _directories.pop()
 
 
 @dataclass
@@ -34,7 +53,9 @@ class _FakeDatabase:
     """
 
     metadata: dict[str, str] = field(
-        default_factory=lambda: {"database_path": "/tmp/jobs_phase2.sqlite"}
+        default_factory=lambda: {
+            "database_path": str(_directories[-1] / f"{uuid4().hex}.sqlite")
+        }
     )
     type: str = "SQLite"
 
@@ -83,7 +104,11 @@ def _build_runtime_with_manager(manager: InMemoryJobManager) -> CoreRuntime:
     :return: Runtime with the fake library and phase-2 implementation-version label.
     """
     library = _FakeLibrary(database=_FakeDatabase(), storage=_FakeStorage())
-    return CoreRuntime(library=library, core_version="test-phase2", job_manager=manager)
+    runtime = CoreRuntime(
+        library=library, core_version="test-phase2", job_manager=manager
+    )
+    _runtimes.append(runtime)
+    return runtime
 
 
 def test_core_runtime_jobs_list_get_wait_queries() -> None:

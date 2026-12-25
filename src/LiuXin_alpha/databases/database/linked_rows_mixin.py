@@ -13,7 +13,8 @@ from LiuXin_alpha.databases.database._state import DatabaseMixinState
 from typing import Any, Iterable, Optional, TYPE_CHECKING
 
 from LiuXin_alpha.databases.row import Row
-from LiuXin_alpha.errors import DatabaseIntegrityError, InputIntegrityError
+from LiuXin_alpha.errors import InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 from LiuXin_alpha.utils.libraries.liuxin_six import six_unicode
 from LiuXin_alpha.utils.logging import default_log
 

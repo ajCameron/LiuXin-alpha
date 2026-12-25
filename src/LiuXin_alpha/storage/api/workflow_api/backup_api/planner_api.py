@@ -12,7 +12,7 @@ import abc
 from collections.abc import Iterable
 from uuid import UUID
 
-from LiuXin_alpha.storage.api.models import StoreUUID
+from LiuXin_alpha_plugins.api.storage.models import StoreUUID
 from LiuXin_alpha.storage.api.workflow_api.backup_api.models import BackupPackPlan
 
 

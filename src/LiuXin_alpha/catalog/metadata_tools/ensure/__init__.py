@@ -16,7 +16,8 @@ from LiuXin_alpha.catalog.api.common import MetadataCandidate
 from LiuXin_alpha.catalog.row_mutations import atomic_write, ensure_value, persist_row, repository_for
 from LiuXin_alpha.databases.row import Row
 
-from LiuXin_alpha.errors import DatabaseIntegrityError, InputIntegrityError
+from LiuXin_alpha.errors import InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 
 from LiuXin_alpha.metadata.standardization import make_creator_phash
 from LiuXin_alpha.metadata.standardization import make_series_phash

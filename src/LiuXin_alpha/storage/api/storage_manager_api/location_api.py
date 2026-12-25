@@ -10,13 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import BinaryIO, Protocol
 
-from LiuXin_alpha.storage.api.models import (
-    Digest,
-    FileInfo,
-    Location,
-    StoreUUID,
-    WriteMode,
-)
+from LiuXin_alpha_plugins.api.storage.models import Digest, FileInfo, Location, StoreUUID, WriteMode
 
 
 class _StorageRouterLike(Protocol):

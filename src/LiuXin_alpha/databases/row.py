@@ -16,12 +16,8 @@ from collections.abc import Collection, KeysView
 
 from typing import Optional, Iterator, Any, Self, ClassVar, TYPE_CHECKING
 
-from LiuXin_alpha.errors import (
-    DatabaseDriverError,
-    DatabaseIntegrityError,
-    InputIntegrityError,
-    RowReadOnlyError,
-)
+from LiuXin_alpha.errors import InputIntegrityError, RowReadOnlyError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseDriverError, DatabaseIntegrityError
 
 from LiuXin_alpha.utils.libraries.liuxin_six import six_unicode
 from LiuXin_alpha.utils.logging import default_log

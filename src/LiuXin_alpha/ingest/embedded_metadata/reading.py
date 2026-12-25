@@ -17,17 +17,37 @@ import re
 import tempfile
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import date, datetime
 from typing import Any, BinaryIO
 
+from LiuXin_alpha.ingest.embedded_metadata.archives import (
+    ARCHIVE_BOOK,
+    ARCHIVE_CONTAINER,
+    REASON_ARCHIVE_CONTAINER,
+    archive_kind,
+    zipped_book_metadata,
+)
+from LiuXin_alpha.ingest.embedded_metadata.integrity import check_integrity
 from LiuXin_alpha.ingest.embedded_metadata.models import (
+    FLAG_FILE_DAMAGED,
     FLAG_NO_AUTHORS,
     FLAG_PARTIAL_DATE,
     FLAG_TITLE_FROM_FILENAME,
     FLAG_UNDEFINED_DATE,
+    ROLE_METADATA_SOURCE,
     FileFacts,
     FileFailure,
+    FileSkip,
     IngestFile,
+)
+from LiuXin_alpha.ingest.embedded_metadata.sidecars import (
+    CALIBRE_SIDECAR_NAME,
+    OPF_BOOK,
+    OPF_CALIBRE_SIDECAR,
+    REASON_METADATA_SIDECAR,
+    classify_opf,
+    in_calibre_library,
 )
 
 DEFAULT_MAX_BYTES = 512 * 1024 * 1024
@@ -173,20 +193,30 @@ def read_file(
     reader: MetadataReader,
     max_bytes: int = DEFAULT_MAX_BYTES,
     today: date | None = None,
-) -> FileFacts | FileFailure:
+    calibre_roots: Collection[str] = (),
+) -> FileFacts | FileFailure | FileSkip:
     """
     Read one file's embedded metadata through its Store and normalise it.
 
     Files recorded as larger than ``max_bytes`` are not opened. Streams that
     cannot seek are copied to a temporary file first, still within the limit.
     Any exception from opening or reading becomes a failure for this file only.
+    A file whose container structure looks cut off or broken still yields its
+    facts, with ``damage`` set and the ``file_damaged`` note. An OPF that holds
+    metadata only describes a book rather than being a format of one. Calibre's
+    ``metadata.opf`` (inside a calibre library, or carrying calibre's markers)
+    is read with the role ``metadata_source``; any other is skipped as a
+    ``metadata_sidecar``. A ``.zip`` that contains standalone books (EPUB,
+    PDF, plain text…) is skipped as an ``archive_container`` (mixed ingest expands it, and its
+    members are planned there); a ``.zip`` that is one book is read, through
+    its main member if the ZIP reader finds nothing it knows.
 
     Example:
         >>> import io
         >>> file = IngestFile(1, "a.epub", "epub", 3)
         >>> facts = read_file(lambda key: io.BytesIO(b"abc"), file, reader=lambda stream, force_type: None)
         >>> facts.title, facts.notes
-        ('a', ('title_from_filename', 'no_authors'))
+        ('a', ('title_from_filename', 'no_authors', 'file_damaged'))
 
 
     :param open_stream: Callable returning a binary stream for a storage key.
@@ -194,7 +224,9 @@ def read_file(
     :param reader: Metadata reader called as ``reader(stream, force_type=extension)``.
     :param max_bytes: Largest file to read.
     :param today: Date used to spot dates whose month and day were filled in; defaults to today.
-    :return: Normalised facts, or the failure that stopped this file.
+    :param calibre_roots: Folders holding calibre's ``metadata.db`` in this Store.
+    :return: Normalised facts, a skip for a metadata sidecar, or the failure
+        that stopped this file.
     """
     if file.size_bytes is not None and file.size_bytes > max_bytes:
         return FileFailure(
@@ -206,12 +238,122 @@ def read_file(
         return FileFailure(file, "open", _describe(exc))
     try:
         with source, _seekable(source, max_bytes) as stream:
-            metadata = reader(stream, force_type=file.extension)
+            skip, role, archive = _file_kind(stream, file, calibre_roots)
+            if skip is not None:
+                return skip
+            metadata = _read_metadata(
+                stream, file, reader, archive=archive, max_bytes=max_bytes
+            )
+            damage = check_integrity(stream, file.extension)
     except _TooLargeError as exc:
         return FileFailure(file, "too_large", str(exc))
     except Exception as exc:  # Readers raise many unrelated error types.
         return FileFailure(file, "read", _describe(exc))
-    return normalise(metadata, file, today=today)
+    facts = normalise(metadata, file, today=today)
+    if role is not None:
+        facts = replace(facts, role=role)
+    if damage is None:
+        return facts
+    # Readers are forgiving, so a cut-off file can still yield metadata.
+    return replace(facts, damage=damage, notes=(*facts.notes, FLAG_FILE_DAMAGED))
+
+
+def _file_kind(
+    stream: BinaryIO, file: IngestFile, calibre_roots: Collection[str]
+) -> tuple[FileSkip | None, str | None, str | None]:
+    """
+    Sort an OPF or ZIP before its metadata is read.
+
+    An OPF may be a book, calibre's ``metadata.opf`` (read with the role
+    ``metadata_source``) or another sidecar (skipped). A ZIP may be one book or
+    a container of books (skipped). Other files are always read as formats.
+
+    Example:
+        >>> import io
+        >>> _file_kind(io.BytesIO(b""), IngestFile(1, "a.epub", "epub"), ())
+        (None, None, None)
+
+
+    :param stream: The file's seekable stream.
+    :param file: The file being read.
+    :param calibre_roots: Calibre library roots in this Store.
+    :return: A skip (or None), the file's role (or None for a format), and
+        the ZIP's verdict (or None for any other file).
+    """
+    if file.extension == "opf":
+        kind = classify_opf(stream)
+        if kind == OPF_BOOK:
+            return None, None, None
+        if not _calibre_sidecar(file, kind, calibre_roots):
+            return FileSkip(file, REASON_METADATA_SIDECAR), None, None
+        return None, ROLE_METADATA_SOURCE, None
+    if file.extension == "zip":
+        archive = archive_kind(stream)
+        if archive == ARCHIVE_CONTAINER:
+            return FileSkip(file, REASON_ARCHIVE_CONTAINER), None, archive
+        return None, None, archive
+    return None, None, None
+
+
+def _read_metadata(
+    stream: BinaryIO,
+    file: IngestFile,
+    reader: MetadataReader,
+    *,
+    archive: str | None,
+    max_bytes: int,
+) -> Any:
+    """
+    Run the metadata reader, falling back to a zipped book's main member.
+
+    The ZIP reader only knows packaged ebooks, so a ZIP judged to be one book
+    is read through its own pages when that reader raises.
+
+    Example:
+        >>> import io
+        >>> _read_metadata(io.BytesIO(b""), IngestFile(1, "a.epub", "epub"), lambda stream, force_type: "m", archive=None, max_bytes=10)
+        'm'
+
+
+    :param stream: The file's seekable stream.
+    :param file: The file being read.
+    :param reader: Metadata reader called as ``reader(stream, force_type=extension)``.
+    :param archive: The ZIP's verdict from :func:`archive_kind`, or None.
+    :param max_bytes: Largest member to read.
+    :return: The reader's metadata, or None when it found nothing.
+    """
+    try:
+        return reader(stream, force_type=file.extension)
+    except Exception:
+        if archive != ARCHIVE_BOOK:
+            raise
+        return zipped_book_metadata(stream, reader, max_bytes=max_bytes)
+
+
+def _calibre_sidecar(
+    file: IngestFile, kind: str, calibre_roots: Collection[str]
+) -> bool:
+    """
+    Report whether a sidecar OPF is calibre's record of the book in its folder.
+
+    It must be named ``metadata.opf``, and either lie inside a calibre library
+    or carry calibre's markers.
+
+    Example:
+        >>> _calibre_sidecar(IngestFile(1, "lib/A/B (1)/metadata.opf", "opf"), "sidecar", {"lib"})
+        True
+        >>> _calibre_sidecar(IngestFile(1, "notes/metadata.opf", "opf"), "sidecar", set())
+        False
+
+
+    :param file: The sidecar.
+    :param kind: Its classification from :func:`classify_opf`.
+    :param calibre_roots: Calibre library roots in this Store.
+    :return: Whether to use it as its folder's metadata source.
+    """
+    if file.storage_key.rpartition("/")[2] != CALIBRE_SIDECAR_NAME:
+        return False
+    return kind == OPF_CALIBRE_SIDECAR or in_calibre_library(file.folder, calibre_roots)
 
 
 def normalise(

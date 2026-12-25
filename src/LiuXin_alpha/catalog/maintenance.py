@@ -9,11 +9,9 @@ from __future__ import annotations
 
 import json
 
-from LiuXin_alpha.databases.db_types.maintenance_types import MaintenanceMode
-from LiuXin_alpha.databases.maintenance.plugins import (
-    MaintenancePluginBase,
-    MaintenancePluginResult,
-)
+from LiuXin_alpha_plugins.api.maintenance.modes import MaintenanceMode
+from LiuXin_alpha_plugins.api.maintenance.plugins import MaintenancePluginResult
+from LiuXin_alpha_plugins.maintenance import MaintenancePluginBase
 from LiuXin_alpha.databases.maintenance.projection_sql import (
     count_work_expressions,
     projection_revision,
@@ -98,6 +96,10 @@ class WorkSummaryPlugin(MaintenancePluginBase):
 
 def catalog_maintenance(database) -> MaintenanceRuntime:
     """Attach domain implementations without migrating, starting threads or writing."""
+    resolve = getattr(database, "get_maintenance_runtime", None)
+    if callable(resolve):
+        return resolve((WorkRevisionPlugin(), WorkSummaryPlugin()))
+    # Legacy callers can supply a manually composed driver/runtime graph.
     existing = vars(database.driver).get("_maintenance_runtime")
     if existing is not None:
         return existing

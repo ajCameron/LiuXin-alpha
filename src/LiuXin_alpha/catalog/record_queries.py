@@ -10,10 +10,11 @@ from collections.abc import Iterable, Mapping
 from math import isfinite
 from typing import TYPE_CHECKING, Literal, cast
 
+from LiuXin_alpha_plugins.api.database.query_types import TextMatch
+
 from LiuXin_alpha.catalog.matching.agent_matcher import AgentMatcher
 from LiuXin_alpha.catalog.matching.entity_specs import EXACT_ENTITY_SPEC_BY_TABLE
 from LiuXin_alpha.catalog.matching.exact_matcher import _normalise_exact_text
-from LiuXin_alpha.databases.db_types.query_types import TextMatch
 from LiuXin_alpha.databases.search_functions import text_key
 
 if TYPE_CHECKING:

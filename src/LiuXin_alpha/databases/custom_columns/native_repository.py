@@ -8,6 +8,8 @@ from collections.abc import Iterable
 from dataclasses import asdict
 from typing import Any, cast
 
+from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
+
 from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
 from LiuXin_alpha.databases.custom_columns.native_types import (
     CollectionMode,
@@ -20,7 +22,6 @@ from LiuXin_alpha.databases.custom_columns.native_types import (
     ValueEntry,
 )
 from LiuXin_alpha.databases.custom_columns.native_values import decode, encode, identity
-from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
 from LiuXin_alpha.databases.schema_readers import quote_identifier as q
 from LiuXin_alpha.databases.schema_readers import rows
 from LiuXin_alpha.utils.language_tools import plural_singular_mapper

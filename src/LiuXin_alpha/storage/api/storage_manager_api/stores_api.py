@@ -14,8 +14,8 @@ from collections.abc import Iterable, Iterator, Mapping
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from LiuXin_alpha.storage.api.errors import StoreUnavailable
-from LiuXin_alpha.storage.api.models import Location, StoreStatus, StoreUUID
+from LiuXin_alpha_plugins.api.storage.errors import StoreUnavailable
+from LiuXin_alpha_plugins.api.storage.models import Location, StoreStatus, StoreUUID
 from LiuXin_alpha.storage.api.storage_manager_api.models import (
     BackupPolicyID,
     BackupPolicyRecord,
@@ -31,7 +31,7 @@ from LiuXin_alpha.storage.api.storage_manager_api.models import (
 )
 
 if TYPE_CHECKING:
-    from LiuXin_alpha.storage.api.store_api import StoreAPI
+    from LiuXin_alpha_plugins.api.storage.stores import StoreAPI
 
 
 class StoreAdministrationAPI(abc.ABC):

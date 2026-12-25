@@ -6,18 +6,19 @@ from dataclasses import dataclass
 from inspect import getattr_static, iscoroutinefunction
 from typing import Any
 
-from LiuXin_alpha.databases.db_types.backend_capabilities import BackendCapabilities
-from LiuXin_alpha.databases.db_types.driver_types import (
+from LiuXin_alpha_plugins.api.database.backend_capabilities import BackendCapabilities
+from LiuXin_alpha_plugins.api.database.driver_types import (
     QueryConnection,
     RowPage,
     SQLParameters,
     SQLRow,
 )
+from LiuXin_alpha_plugins.api.database.schema import RelationKind
+
 from LiuXin_alpha.databases.db_types.query_observation import QueryObserver
 from LiuXin_alpha.databases.driver_wrapper._base import DriverWrapperBase
 from LiuXin_alpha.databases.driver_wrapper.diagnostics import observed
 from LiuXin_alpha.databases.schema_readers import quote_identifier
-from LiuXin_alpha.databases.schema_specs import RelationKind
 from LiuXin_alpha.databases.table_pages import read_page
 from LiuXin_alpha.errors import InputIntegrityError
 

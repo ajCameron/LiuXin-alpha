@@ -8,9 +8,9 @@ import json
 import math
 from collections.abc import Iterable
 
-from LiuXin_alpha.databases.db_types.maintenance_types import MaintenanceMode
+from LiuXin_alpha_plugins.api.maintenance.modes import MaintenanceMode
 from LiuXin_alpha.databases.maintenance.errors import MaintenanceFailure
-from LiuXin_alpha.databases.maintenance.plugins import MaintenancePluginUpgrade
+from LiuXin_alpha_plugins.api.maintenance.plugins import MaintenancePluginUpgrade
 from LiuXin_alpha.databases.maintenance.schema import TABLES
 
 

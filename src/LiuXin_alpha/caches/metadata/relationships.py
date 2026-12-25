@@ -6,6 +6,8 @@ from collections.abc import Mapping, Sequence
 from math import isfinite
 from typing import TYPE_CHECKING, Literal, cast, overload
 
+from LiuXin_alpha_plugins.api.database.schema import StorageLinkSpec
+
 from LiuXin_alpha.caches.metadata.read_operations import complete_read
 from LiuXin_alpha.caches.metadata.reads import MetadataReadSource
 from LiuXin_alpha.caches.metadata.record_reads import SharedMetadataReader
@@ -17,7 +19,6 @@ from LiuXin_alpha.catalog.api.metadata_relationships import (
 from LiuXin_alpha.catalog.api.metadata_revisions import MetadataRevision
 from LiuXin_alpha.catalog.api.metadata_search import MetadataReference
 from LiuXin_alpha.catalog.repositories.base import WEMI_TABLES, BaseRepository
-from LiuXin_alpha.databases.schema_specs import StorageLinkSpec
 
 if TYPE_CHECKING:
     from LiuXin_alpha.caches.metadata.service import MetadataAPI

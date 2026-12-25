@@ -11,14 +11,15 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+from LiuXin_alpha_plugins.providers.api import ProviderAssetRef, ProviderUnavailable
+from LiuXin_alpha_plugins.providers.registry import ProviderRegistry
+
 from LiuXin_alpha.core.workflow_context import checkpoint
 from LiuXin_alpha.plugins.provider_sources import (
     ProviderSources,
     atomic_json,
     read_json,
 )
-from LiuXin_alpha.providers.api import ProviderAssetRef, ProviderUnavailable
-from LiuXin_alpha.providers.registry import ProviderRegistry
 from LiuXin_alpha.storage.api import WriteMode
 
 
@@ -119,7 +120,7 @@ def acquire(
         "max_bytes": max_bytes,
     }
     if plugin_preferences is not None:
-        from LiuXin_alpha.plugins.preferences import PreferenceSnapshot
+        from LiuXin_alpha_plugins.preferences import PreferenceSnapshot
 
         identity["settings_revision"] = PreferenceSnapshot(
             plugin_preferences
@@ -295,6 +296,7 @@ def run_acquire(
     database_path: str,
     db_type: str,
     database_metadata: dict[str, Any] | None = None,
+    database_provider: str = "python",
     store_uuid: str,
     **kwargs: Any,
 ) -> dict[str, Any]:
@@ -304,6 +306,7 @@ def run_acquire(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
         storage_startup_on_add=True,
     ) as services:
         store = services.library.storage.get_store(UUID(store_uuid))
@@ -315,6 +318,7 @@ def run_refresh(
     database_path: str,
     db_type: str,
     database_metadata: dict[str, Any] | None = None,
+    database_provider: str = "python",
     source_directory: str,
     workflow_id: str,
     provider_id: str,
@@ -327,6 +331,7 @@ def run_refresh(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
     ):
         checkpoint()
         result = ProviderSources(Path(source_directory)).refresh(

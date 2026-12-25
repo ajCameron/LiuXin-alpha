@@ -7,14 +7,8 @@ established public import path without keeping implementation-heavy helpers at
 the storage package root.
 """
 
-from LiuXin_alpha.storage.utils.backend_registry import (
-    DEFAULT_BACKEND_REGISTRY,
-    BackendBuilder,
-    StorageBackendDescriptor,
-    StorageBackendRegistry,
-    StoreConstructionContext,
-    normalize_backend_kind,
-)
+from LiuXin_alpha.storage.utils.backend_registry import DEFAULT_BACKEND_REGISTRY, StorageBackendRegistry, normalize_backend_kind
+from LiuXin_alpha_plugins.api.storage.backends import BackendBuilder, StorageBackendDescriptor, StoreConstructionContext
 
 __all__ = [
     "BackendBuilder",

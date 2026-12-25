@@ -12,9 +12,9 @@ from collections.abc import Mapping
 from copy import deepcopy
 from typing import Any
 
-from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.base_field_api import (
-    FieldBasicInterfaceAPI,
-)
+from LiuXin_alpha_plugins.api.database.schema import StorageTableSpec
+
+from LiuXin_alpha.caches.api.storage_cache_api.contracts import FieldBasicInterfaceAPI
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.base_table_api import (
     TableTypes,
 )
@@ -38,7 +38,6 @@ from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.single_table
     SchemaBackedMainTableCache,
 )
 from LiuXin_alpha.databases.api import DatabaseAPI
-from LiuXin_alpha.databases.schema_specs import StorageTableSpec
 
 
 def _converted_row(
@@ -189,11 +188,24 @@ class DatabaseQueryView(SchemaBackedStorageCache):
             if column not in main.column_headings or column == main.id_column:
                 raise KeyError(key)
             link = self.get_link_table(source, target)
-            field_type = {
+            field_type: (
+                type[SchemaBackedTwoTableOneOneField]
+                | type[SchemaBackedOneManyField]
+                | type[SchemaBackedManyOneField]
+                | type[SchemaBackedManyManyField]
+            )
+            field_types: dict[
+                TableTypes,
+                type[SchemaBackedTwoTableOneOneField]
+                | type[SchemaBackedOneManyField]
+                | type[SchemaBackedManyOneField]
+                | type[SchemaBackedManyManyField],
+            ] = {
                 TableTypes.ONE_ONE: SchemaBackedTwoTableOneOneField,
                 TableTypes.ONE_MANY: SchemaBackedOneManyField,
                 TableTypes.MANY_ONE: SchemaBackedManyOneField,
-            }.get(link.table_type, SchemaBackedManyManyField)
+            }
+            field_type = field_types.get(link.table_type, SchemaBackedManyManyField)
             field = field_type(
                 self, source, self.get_main_table(source).id_column, target, column, db
             )

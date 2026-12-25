@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Iterable
 
-from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection
+from LiuXin_alpha_plugins.api.database.driver_types import RowSQLConnection
 from LiuXin_alpha.databases.maintenance.schema import TABLES, quote, table_sql
 
 

@@ -24,9 +24,10 @@ from LiuXin_alpha.core.wire import to_wire
 from LiuXin_alpha.databases import command_journal as journal
 
 if TYPE_CHECKING:
+    from LiuXin_alpha_plugins.api.database.driver_types import RowSQLConnection
+
     from LiuXin_alpha.core.queries import CoreQuery
     from LiuXin_alpha.core.runtime import CoreRuntime
-    from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection
 
 
 _command: ContextVar[CoreCommand | None] = ContextVar(
@@ -454,11 +455,11 @@ def install(runtime: CoreRuntime) -> None:
                 else None
             ),
         )
-    from LiuXin_alpha.databases.database import Database
+    from LiuXin_alpha_plugins.api.database.facade import DatabaseAPI
 
     # Registration must remain passive: job-only inspection must not construct
     # Catalog or load metadata defaults just to classify database-backed routes.
-    if isinstance(runtime.database, Database):
+    if isinstance(runtime.database, DatabaseAPI):
         for name, registration in tuple(runtime._command_handlers.items()):
             if (
                 registration.description.recovery == "none"

@@ -1,24 +1,21 @@
 """
-Register the built-in database output plugin.
+Reserve the authoring base for database dumps in multiple output formats.
 
-The module keeps compatibility policy, normalization and resource ownership explicit
-for callers.
-
-Example:
-    Exercise db output through a consuming regression::
-
-        python -m pytest -q tests/plugins/test_plugin_base.py
+This family is intended for database structure/data export, distinct from a
+book catalogue exporter. The current class is a placeholder, not a registered
+or executable exporter. The first proposed implementation emits SQLite SQL text;
+see ``dev-docs/plugins/database-output-plan.md`` for its ownership and test plan.
 """
 
 
 class DBOutputPlugin:
     """
-    Base class for the DB output plugin - which takes an entry on the database and outputs something.
+    Represent the planned database dump/export extension point.
 
-    Example:
-        Exercise DBOutputPlugin through a consuming regression::
-
-            python -m pytest -q tests/plugins/test_plugin_base.py
+    Implementations will generate database dumps in declared output formats.
+    Source snapshots, borrowed connection lifetime and final output publication
+    require a host contract before this placeholder can become usable. This
+    class is intentionally retained for implementation, rather than retired.
     """
 
     pass

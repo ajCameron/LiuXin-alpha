@@ -188,6 +188,7 @@ def cmd_core_serve(args: argparse.Namespace) -> int:
     with redirect_stdout(sys.stderr):
         session = open_surface_core_from_args(
             args,
+            embedded=True,
             enable_storage_manager=True,
             enable_maintenance=bool(args.enable_maintenance),
         )

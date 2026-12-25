@@ -33,25 +33,20 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
 
-from LiuXin_alpha.file_formats.conversion.edges import normalize_format_name
-from LiuXin_alpha.file_formats.providers.base import (
-    ProviderContext,
-    provider_id_from_name,
-)
+from LiuXin_alpha_plugins.formats.base import normalize_format_name
+from LiuXin_alpha_plugins.api.formats.base import ProviderContext
+from LiuXin_alpha_plugins.formats.base import provider_id_from_name
 from LiuXin_alpha.file_formats.providers.legacy_conversion import (
     LEGACY_LICENCE,
     LEGACY_PRIORITY,
 )
-from LiuXin_alpha.file_formats.providers.metadata import (
-    CalibreFields,
-    CalibreMetadataReader,
-    CoverExtractor,
-    CoverImage,
-    JSONValue,
-    WEMIFields,
-    WEMIMetadataReader,
-)
+from LiuXin_alpha_plugins.api.formats.metadata import CalibreFields, CoverImage, JSONValue, WEMIFields
 from LiuXin_alpha.file_formats.providers.wemi_mapping import wemi_from_calibre
+from LiuXin_alpha_plugins.formats.metadata import (
+    CalibreMetadataReaderBase,
+    CoverExtractorBase,
+    WEMIMetadataReaderBase,
+)
 
 if TYPE_CHECKING:
     from LiuXin_alpha.file_formats.providers.registry import ProviderRegistry
@@ -303,7 +298,7 @@ def reading_key(
     )
 
 
-class ForkCalibreReader(CalibreMetadataReader, CoverExtractor):
+class ForkCalibreReader(CalibreMetadataReaderBase, CoverExtractorBase):
     """
     Read metadata and the cover with the fork's calibre path for a format.
 
@@ -444,7 +439,7 @@ class ForkCalibreReader(CalibreMetadataReader, CoverExtractor):
             return plugin.get_metadata(stream, source_format)
 
 
-class LiuXinReader(WEMIMetadataReader, CoverExtractor):
+class LiuXinReader(WEMIMetadataReaderBase, CoverExtractorBase):
     """
     Read metadata and the cover as the application does today, placed by WEMI level.
 

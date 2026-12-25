@@ -31,35 +31,66 @@ from typing import (
     cast,
 )
 
+from LiuXin_alpha_plugins.api.cache_backends.storage_tables_api.single_table_api import (
+    StorageCacheSingleTableAPI as _RuntimeStorageCacheSingleTableAPI,
+)
+from LiuXin_alpha_plugins.api.database.schema import StorageColumnSpec, StorageTableSpec
+
+from LiuXin_alpha.caches.api.storage_cache_api.contracts import (
+    CacheOneOneInSameTableFieldAPI,
+    CacheOneOneInTwoTableFieldAPI,
+    FieldBasicInterfaceAPI,
+    ManyToManyFieldAPI,
+    ManyToOneFieldAPI,
+    OneToManyFieldAPI,
+    StorageCacheAPI,
+    StorageCacheManyToManyLinkTable,
+    StorageCacheManyToOneLinkTable,
+    StorageCacheOneToManyLinkTable,
+    StorageCacheOneToOneLinkTable,
+    StorageCacheSingleTableAPI,
+)
 from LiuXin_alpha.caches.api.storage_cache_api.storage_cache_api import (
     FieldKey,
-    StorageCacheAPI,
     StorageCacheCapabilities,
 )
+from LiuXin_alpha.caches.api.storage_cache_api.storage_cache_api import (
+    StorageCacheAPI as _DefaultStorageCacheAPI,
+)
 from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.base_field_api import (
-    FieldBasicInterfaceAPI,
+    FieldBasicInterfaceAPI as _DefaultFieldBasicInterfaceAPI,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.many_many_field_api import (
     ManyManyInTwoTableFieldUpdate,
-    ManyToManyFieldAPI,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.many_many_field_api import (
+    ManyToManyFieldAPI as _DefaultManyToManyFieldAPI,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.many_one_field_api import (
     IndividualLinkProperties as ManyOneIndividualLinkProperties,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.many_one_field_api import (
     ManyOneInTwoTableFieldUpdate,
-    ManyToOneFieldAPI,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.many_one_field_api import (
+    ManyToOneFieldAPI as _DefaultManyToOneFieldAPI,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.one_many_field_api import (
     IndividualLinkProperties as OneManyIndividualLinkProperties,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.one_many_field_api import (
     OneManyInTwoTableFieldUpdate,
-    OneToManyFieldAPI,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.one_many_field_api import (
+    OneToManyFieldAPI as _DefaultOneToManyFieldAPI,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.one_one_field_api import (
-    CacheOneOneInSameTableFieldAPI,
-    CacheOneOneInTwoTableFieldAPI,
+    CacheOneOneInSameTableFieldAPI as _DefaultCacheOneOneInSameTableFieldAPI,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.one_one_field_api import (
+    CacheOneOneInTwoTableFieldAPI as _DefaultCacheOneOneInTwoTableFieldAPI,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.one_one_field_api import (
     OneOneInOneTableFieldUpdate,
     OneOneInTwoTableFieldUpdate,
 )
@@ -70,29 +101,13 @@ from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.base_table_api
     TableMetadata,
     TableTypes,
 )
-from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_many_tables_api import (
-    StorageCacheManyToManyLinkTable,
-)
-from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_one_tables_api import (
-    StorageCacheManyToOneLinkTable,
-)
-from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_many_tables_api import (
-    StorageCacheOneToManyLinkTable,
-)
-from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_one_tables_api import (
-    StorageCacheOneToOneLinkTable,
-)
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.single_table_api import (
-    StorageCacheSingleTableAPI,
+    StorageCacheSingleTableAPI as _DefaultStorageCacheSingleTableAPI,
 )
 from LiuXin_alpha.caches.cache_plugins.numpy_vectorized.link_table import (
     NumpyVectorizedLinkTable,
 )
 from LiuXin_alpha.databases.row import Row
-from LiuXin_alpha.databases.schema_specs import (
-    StorageColumnSpec,
-    StorageTableSpec,
-)
 
 try:
     import numpy as _numpy
@@ -102,8 +117,31 @@ except Exception:  # pragma: no cover - availability is environment-specific
     _np = None
 
 if TYPE_CHECKING:
+    from LiuXin_alpha_plugins.api.database.schema import StorageSchemaSpec
+
     from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
-    from LiuXin_alpha.databases.schema_specs import StorageSchemaSpec
+
+
+if TYPE_CHECKING:
+    _RuntimeDefaultManyToManyFieldAPI = _DefaultManyToManyFieldAPI[Any]
+    _RuntimeDefaultManyToOneFieldAPI = _DefaultManyToOneFieldAPI[Any]
+    _RuntimeDefaultOneToManyFieldAPI = _DefaultOneToManyFieldAPI[Any]
+    _RuntimeDefaultCacheOneOneInTwoTableFieldAPI = (
+        _DefaultCacheOneOneInTwoTableFieldAPI[Any]
+    )
+else:
+    from LiuXin_alpha_plugins.caches.storage_fields_api.many_many_field_api import (
+        ManyToManyFieldAPI as _RuntimeDefaultManyToManyFieldAPI,
+    )
+    from LiuXin_alpha_plugins.caches.storage_fields_api.many_one_field_api import (
+        ManyToOneFieldAPI as _RuntimeDefaultManyToOneFieldAPI,
+    )
+    from LiuXin_alpha_plugins.caches.storage_fields_api.one_many_field_api import (
+        OneToManyFieldAPI as _RuntimeDefaultOneToManyFieldAPI,
+    )
+    from LiuXin_alpha_plugins.caches.storage_fields_api.one_one_field_api import (
+        CacheOneOneInTwoTableFieldAPI as _RuntimeDefaultCacheOneOneInTwoTableFieldAPI,
+    )
 
 
 def _ensure_db(
@@ -361,7 +399,7 @@ def _array_values(
     return [_normalize_numpy_scalar(value) for value in slice_obj]
 
 
-class NumpyVectorizedMainTableCache(StorageCacheSingleTableAPI):
+class NumpyVectorizedMainTableCache(_DefaultStorageCacheSingleTableAPI):
     """
     Cache one main table as ordered column arrays and exact value indexes.
 
@@ -1191,7 +1229,7 @@ class NumpyVectorizedMainTableCache(StorageCacheSingleTableAPI):
             db.driver_wrapper.delete_by_id(self.table, ids)
 
 
-class NumpyVectorizedSameTableField(CacheOneOneInSameTableFieldAPI[Any]):
+class NumpyVectorizedSameTableField(_DefaultCacheOneOneInSameTableFieldAPI[Any]):
     """
     Expose a scalar column using a main table and bound array/index references.
 
@@ -1631,7 +1669,7 @@ class NumpyVectorizedSameTableField(CacheOneOneInSameTableFieldAPI[Any]):
         self.read(_ensure_db(self._db))
 
 
-class _NumpyVectorizedRelationFieldBase(FieldBasicInterfaceAPI[Any]):
+class _NumpyVectorizedRelationFieldBase(_DefaultFieldBasicInterfaceAPI[Any]):
     """
     Share packed relation projections and legacy write helpers across cardinalities.
 
@@ -3015,7 +3053,7 @@ class _NumpyVectorizedRelationFieldBase(FieldBasicInterfaceAPI[Any]):
 
 class NumpyVectorizedTwoTableOneOneField(
     _NumpyVectorizedRelationFieldBase,
-    CacheOneOneInTwoTableFieldAPI[Any],
+    _DefaultCacheOneOneInTwoTableFieldAPI[Any],
 ):
     """
     Project destination values for a one-to-one relation through bound topology.
@@ -3063,7 +3101,7 @@ class NumpyVectorizedTwoTableOneOneField(
         """
 
         self._init_relation_field(cache, db)
-        CacheOneOneInTwoTableFieldAPI.__init__(
+        _RuntimeDefaultCacheOneOneInTwoTableFieldAPI.__init__(
             self,
             src_table=src_table,
             src_table_id_col=src_table_id_col,
@@ -3397,7 +3435,7 @@ class NumpyVectorizedTwoTableOneOneField(
 
 class NumpyVectorizedManyOneField(
     _NumpyVectorizedRelationFieldBase,
-    ManyToOneFieldAPI[Any],
+    _DefaultManyToOneFieldAPI[Any],
 ):
     """
     Project destination values for a many-to-one relation through bound topology.
@@ -3445,7 +3483,7 @@ class NumpyVectorizedManyOneField(
         """
 
         self._init_relation_field(cache, db)
-        ManyToOneFieldAPI.__init__(
+        _RuntimeDefaultManyToOneFieldAPI.__init__(
             self,
             src_table=src_table,
             src_table_id_col=src_table_id_col,
@@ -3840,7 +3878,7 @@ class NumpyVectorizedManyOneField(
 
 class NumpyVectorizedOneManyField(
     _NumpyVectorizedRelationFieldBase,
-    OneToManyFieldAPI[Any],
+    _DefaultOneToManyFieldAPI[Any],
 ):
     """
     Project destination values for a one-to-many relation through bound topology.
@@ -3887,7 +3925,7 @@ class NumpyVectorizedOneManyField(
         """
 
         self._init_relation_field(cache, db)
-        OneToManyFieldAPI.__init__(
+        _RuntimeDefaultOneToManyFieldAPI.__init__(
             self,
             src_table=src_table,
             src_table_id_col=src_table_id_col,
@@ -4279,7 +4317,7 @@ class NumpyVectorizedOneManyField(
 
 class NumpyVectorizedManyManyField(
     _NumpyVectorizedRelationFieldBase,
-    ManyToManyFieldAPI[Any],
+    _DefaultManyToManyFieldAPI[Any],
 ):
     """
     Project destination values for a many-to-many relation through bound topology.
@@ -4326,7 +4364,7 @@ class NumpyVectorizedManyManyField(
         """
 
         self._init_relation_field(cache, db)
-        ManyToManyFieldAPI.__init__(
+        _RuntimeDefaultManyToManyFieldAPI.__init__(
             self,
             src_table=src_table,
             src_table_id_col=src_table_id_col,
@@ -4719,7 +4757,7 @@ class NumpyVectorizedManyManyField(
             self.read(_ensure_db(self._db))
 
 
-class NumpyVectorizedStorageCache(StorageCacheAPI):
+class NumpyVectorizedStorageCache(_DefaultStorageCacheAPI):
     """
     Own snapshot arrays, directed links and field projections independently of schema-backed storage.
 
@@ -5396,7 +5434,9 @@ class NumpyVectorizedStorageCache(StorageCacheAPI):
         """
 
         table_name = (
-            name.table if isinstance(name, StorageCacheSingleTableAPI) else str(name)
+            name.table
+            if isinstance(name, _RuntimeStorageCacheSingleTableAPI)
+            else str(name)
         )
         self._ensure_main_table_fresh(table_name)
         return self._main_tables[table_name]
@@ -5771,7 +5811,9 @@ class NumpyVectorizedStorageCache(StorageCacheAPI):
         """
 
         table_name = (
-            name.table if isinstance(name, StorageCacheSingleTableAPI) else str(name)
+            name.table
+            if isinstance(name, _RuntimeStorageCacheSingleTableAPI)
+            else str(name)
         )
         table = self._main_tables[table_name]
         table.reload(self._require_db(db))
@@ -5827,12 +5869,12 @@ class NumpyVectorizedStorageCache(StorageCacheAPI):
 
         src_name = (
             src_table.table
-            if isinstance(src_table, StorageCacheSingleTableAPI)
+            if isinstance(src_table, _RuntimeStorageCacheSingleTableAPI)
             else str(src_table)
         )
         dst_name = (
             dst_table.table
-            if isinstance(dst_table, StorageCacheSingleTableAPI)
+            if isinstance(dst_table, _RuntimeStorageCacheSingleTableAPI)
             else str(dst_table)
         )
         table = self._link_tables[(src_name, dst_name)]

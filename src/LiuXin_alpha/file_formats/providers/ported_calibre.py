@@ -33,24 +33,20 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
 
-from LiuXin_alpha.file_formats.providers.base import (
-    ProviderAvailability,
-    ProviderContext,
-    provider_id_from_name,
-)
+from LiuXin_alpha_plugins.api.formats.base import ProviderAvailability, ProviderContext
+from LiuXin_alpha_plugins.formats.base import provider_id_from_name
 from LiuXin_alpha.file_formats.providers.fork_metadata import (
     reading_key,
     remember_reading,
     serialised_calibre,
 )
-from LiuXin_alpha.file_formats.providers.metadata import (
-    CalibreFields,
-    CalibreMetadataReader,
-    CoverExtractor,
-    CoverImage,
-)
+from LiuXin_alpha_plugins.api.formats.metadata import CalibreFields, CoverImage
 from LiuXin_alpha.file_formats.providers.upstream_calibre import (
     UPSTREAM_CALIBRE_VERSION,
+)
+from LiuXin_alpha_plugins.formats.metadata import (
+    CalibreMetadataReaderBase,
+    CoverExtractorBase,
 )
 
 if TYPE_CHECKING:
@@ -419,7 +415,7 @@ def named_by_its_bytes(cover: CoverImage | None) -> CoverImage | None:
     return CoverImage(cover.data, found)
 
 
-class PortedCalibreReader(CalibreMetadataReader, CoverExtractor):
+class PortedCalibreReader(CalibreMetadataReaderBase, CoverExtractorBase):
     """
     Read metadata and the cover with a reader ported from upstream calibre.
 
@@ -650,7 +646,7 @@ class PortedChmReader(PortedCalibreReader):
         return ProviderAvailability.ready()
 
 
-class PortedPdfReaderWithoutPoppler(CalibreMetadataReader):
+class PortedPdfReaderWithoutPoppler(CalibreMetadataReaderBase):
     """
     Run calibre's PDF reader on fields read by LiuXin's own object reader, so no poppler is needed.
 

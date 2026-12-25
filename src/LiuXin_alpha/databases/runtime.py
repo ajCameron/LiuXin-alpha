@@ -24,7 +24,7 @@ from LiuXin_alpha.utils.logging import default_log
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.database import Database
     from LiuXin_alpha.databases.database.dirtied_mixin import DatabaseWriteTelemetry
-    from LiuXin_alpha.databases.api.maintenance_api import MaintenanceCallbackSinkAPI
+    from LiuXin_alpha_plugins.api.maintenance.contracts import MaintenanceCallbackSinkAPI
 
 
 def initialise_database_runtime(

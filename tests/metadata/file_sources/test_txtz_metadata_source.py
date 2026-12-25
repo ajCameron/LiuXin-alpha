@@ -197,7 +197,10 @@ def test_txtz_get_metadata_fixture_legacy_expectations(md_test_fixture) -> None:
     md = get_metadata(fixture)
     assert md.title == "20,000 Leagues Under the Sea"
     assert _values(md.authors) == ["Jules Verne"]
-    assert _values(md.tags) == []
+    # All five subjects are present in the verified fixture's metadata.opf.
+    assert _values(md.tags) == [
+        "subs", "Adventure", "antique", "Nautical", "Science Fiction"
+    ]
 
 
 def test_txtz_falls_back_to_embedded_txt_when_opf_missing(tmp_path: Path) -> None:

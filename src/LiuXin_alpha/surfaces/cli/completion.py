@@ -210,7 +210,12 @@ def cmd_completion(args: argparse.Namespace) -> int:
     :return: Zero after successful script generation and output publication.
     """
 
-    tree = _command_tree(create_parser(register_completion=build_completion_parser))
+    tree = _command_tree(
+        create_parser(
+            register_completion=build_completion_parser,
+            extensions=getattr(args, "_cli_extensions", None),
+        )
+    )
     script = {
         "bash": _bash,
         "zsh": _zsh,

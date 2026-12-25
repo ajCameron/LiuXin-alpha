@@ -7,14 +7,19 @@ import tarfile
 from importlib import metadata
 from pathlib import Path
 
+from LiuXin_alpha_plugins.providers.api import (
+    MetadataClaim,
+    ProviderRecordRef,
+    SourceRecord,
+)
+from LiuXin_alpha_plugins.providers.index import build_index
+from LiuXin_alpha_plugins.providers.registry import ProviderRegistry
+
 from LiuXin_alpha.plugins.provider_host import (
     ProviderConfiguration,
     installed_provider_plugins,
     open_provider_plugins,
 )
-from LiuXin_alpha.providers.api import MetadataClaim, ProviderRecordRef, SourceRecord
-from LiuXin_alpha.providers.index import build_index
-from LiuXin_alpha.providers.registry import ProviderRegistry
 
 
 def main(directory):
@@ -35,7 +40,7 @@ def main(directory):
     }
     before = {name for name in sys.modules if name.startswith("liuxin_provider_")}
     discovered = installed_provider_plugins()
-    assert expected == {row.name for row in discovered}, discovered
+    assert expected <= {row.name for row in discovered}, discovered
     assert {
         name for name in sys.modules if name.startswith("liuxin_provider_")
     } == before

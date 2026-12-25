@@ -1,5 +1,7 @@
 """Process death, without context cleanup, across provider publication boundaries."""
 
+from tests.support.runtime_imports import application_import_root
+
 import hashlib
 import json
 import os
@@ -8,12 +10,12 @@ import sys
 from pathlib import Path
 
 import pytest
+from LiuXin_alpha_plugins.providers.api import ProviderRecordRef, SourceRecord
+from LiuXin_alpha_plugins.providers.index import build_index
 
 from LiuXin_alpha.core.provider_workflows import configuration_fingerprint
 from LiuXin_alpha.metadata.providers.files import file_asset
 from LiuXin_alpha.plugins.provider_sources import ProviderSources
-from LiuXin_alpha.providers.api import ProviderRecordRef, SourceRecord
-from LiuXin_alpha.providers.index import build_index
 from LiuXin_alpha.storage.stores.filesystem import FilesystemStore
 
 
@@ -58,7 +60,10 @@ def test_process_death_replays_with_one_verified_destination(tmp_path, phase):
         config_path = tmp_path / "operation.json"
         config_path.write_text(json.dumps(options))
         script = Path(__file__).with_name("acquisition_process.py")
-        env = {**os.environ, "PYTHONPATH": str(Path(__file__).parents[2] / "src")}
+        env = {
+            **os.environ,
+            "PYTHONPATH": str(application_import_root(Path(__file__).parents[2])),
+        }
         killed = subprocess.run(
             [sys.executable, str(script), str(config_path), phase],
             env=env,

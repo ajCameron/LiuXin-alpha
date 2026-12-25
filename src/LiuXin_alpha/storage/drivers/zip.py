@@ -40,7 +40,6 @@ from LiuXin_alpha.storage.api import (
     ScopedDriverObjectAddressChecker,
     StorageAlreadyExists,
     StorageCharacteristics,
-    StorageDriverAPI,
     StorageIntegrityError,
     StorageInvalidAddress,
     StorageLimitation,
@@ -76,6 +75,7 @@ from LiuXin_alpha.storage.drivers.archive_common import (
     probe_archive_parent_writable,
     safe_archive_name,
 )
+from LiuXin_alpha_plugins.storage.driver_bases import StorageDriverBase
 
 
 MAX_ZIP_MEMBER_NAME_BYTES = 65_535
@@ -107,7 +107,7 @@ class ZipObjectAddress(ArchiveObjectAddress):
     """
 
 
-class ZipStorageDriver(StorageDriverAPI[ZipObjectAddress]):
+class ZipStorageDriver(StorageDriverBase[ZipObjectAddress]):
     """
     Expose a bounded regular-file view of an existing local ZIP archive.
 

@@ -19,7 +19,7 @@ import re
 
 from lxml import etree
 
-from LiuXin_alpha.file_formats.conversion.report import ConversionLossSample
+from LiuXin_alpha_plugins.api.formats.report import ConversionLossSample
 from LiuXin_alpha.file_formats.pdb.ereader import image_name
 from LiuXin_alpha.file_formats.pml import unipmlcode
 

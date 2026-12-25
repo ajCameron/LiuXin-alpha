@@ -9,16 +9,18 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
-from LiuXin_alpha.core.commands import CoreCommand
-from LiuXin_alpha.core.errors import CoreDispatchError
-from LiuXin_alpha.core.queries import CoreQuery
-from LiuXin_alpha.plugins.management.models import PluginManagementError
-from LiuXin_alpha.providers.api import (
+from LiuXin_alpha_plugins.providers.api import (
     ExternalIdentifier,
     ProviderCursor,
     ProviderError,
     ProviderRecordRef,
 )
+
+from LiuXin_alpha.core.commands import CoreCommand
+from LiuXin_alpha.core.dispatch import OutsideLock
+from LiuXin_alpha.core.errors import CoreDispatchError
+from LiuXin_alpha.core.queries import CoreQuery
+from LiuXin_alpha.plugins.management.models import PluginManagementError
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.runtime import CoreRuntime
@@ -35,6 +37,8 @@ def providers_start(runtime: CoreRuntime, command: CoreCommand) -> object:
     from pathlib import Path
     from uuid import UUID
 
+    from LiuXin_alpha_plugins.providers.api import ProviderAssetRef
+
     from LiuXin_alpha.core.payloads import integer_value
     from LiuXin_alpha.core.program_services.payloads import (
         _database_connection,
@@ -42,7 +46,6 @@ def providers_start(runtime: CoreRuntime, command: CoreCommand) -> object:
     )
     from LiuXin_alpha.core.provider_workflows import configuration_fingerprint
     from LiuXin_alpha.plugins.provider_sources import ProviderSources
-    from LiuXin_alpha.providers.api import ProviderAssetRef
 
     directory = runtime.provider_sources_directory
     if directory is None:
@@ -196,6 +199,31 @@ def providers_query(runtime: CoreRuntime, query: CoreQuery) -> object:
             return {"providers": registry.descriptions()}
         if name == "providers.describe":
             return registry.describe(payload["provider_id"])
+        # Source I/O can take as long as a remote service does, so finish it outside
+        # the command lock. Adapters still see one call at a time, as they expect.
+        source = (
+            _object(payload, "ref").get("provider_id")
+            if name in ("providers.get_record", "providers.assets")
+            else payload["provider_id"]
+        )
+        turn = runtime.provider_turn(source)
+
+        def read() -> object:
+            with turn:
+                return _provider_read(registry, name, payload)
+
+        return OutsideLock(read)
+    except (ProviderError, PluginManagementError) as exc:
+        raise CoreDispatchError(str(exc), code=exc.code) from exc
+    except (TypeError, ValueError, KeyError) as exc:
+        raise CoreDispatchError(
+            "Invalid Provider request.", code="invalid_payload"
+        ) from exc
+
+
+def _provider_read(registry: Any, name: str, payload: Mapping[str, Any]) -> object:
+    """Call one source and keep its stable domain error codes."""
+    try:
         if name == "providers.get_record":
             return registry.get_record(ProviderRecordRef(**_object(payload, "ref")))
         return _provider_page(registry, name, payload)

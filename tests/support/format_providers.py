@@ -18,9 +18,10 @@ import types
 from typing import ClassVar
 
 from LiuXin_alpha.file_formats.providers.base import Provider
+from LiuXin_alpha_plugins.formats.base import ProviderBase
 
 
-class Recorded(Provider):
+class Recorded(ProviderBase):
     """
     Carry a well-formed shared record for test providers to inherit.
 

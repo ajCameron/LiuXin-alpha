@@ -1,0 +1,155 @@
+{
+  "date": "2026-12-24",
+  "host_base": "ab1fbbecf9e8aa052c08c227e47a7dce0cc7d978",
+  "status": "local uncommitted implementation; selected acceptance runs pass",
+  "runs": [
+    {
+      "junit": "/tmp/core-response-final-20261224.xml",
+      "sha256": "af5c26e9ac4699f558a08ddfaca9121d433dc40213b1a7092e8d40f16ffa58a8",
+      "counts": {
+        "tests": 21,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "seconds": 2.53
+    },
+    {
+      "junit": "/tmp/core-owner-accepted-20261224.xml",
+      "sha256": "adf0ded82e7ad97f9af795665016a5bc4764d0607ce4d530002584132bc19659",
+      "counts": {
+        "tests": 13,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "seconds": 226.74
+    },
+    {
+      "junit": "/tmp/core-init-accepted-20261224.xml",
+      "sha256": "6e32d947f794b8a23ceda06d2cd9a1819f9604eeba416341c96dc8b086c9f6b3",
+      "counts": {
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "seconds": 69.818
+    },
+    {
+      "junit": "/mnt/c/dev/LiuXin-alpha-rust/target/core-owner-windows-accepted-20261224.xml",
+      "sha256": "90c74796ce1ccbfabcccf3b74d2932cf1672bb10cafbb5436f0a471cb4da7ef4",
+      "counts": {
+        "tests": 25,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "seconds": 158.38
+    },
+    {
+      "junit": "/tmp/core-owner-torture-accepted-20261224/SQLite-schema_backed-http-independent-seed17.xml",
+      "sha256": "bf752c70f194e846f0f667489c0642670cff54a411d1fb8d7f56a2f9181fcb85",
+      "counts": {
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "seconds": 100.534
+    },
+    {
+      "junit": "/tmp/core-owner-torture-accepted-20261224/SQLite-schema_backed-local-independent-seed17.xml",
+      "sha256": "810061c4215bb3ca617a3cfccd83774b2d2a4f8bbdbf82cb9101336a7936b156",
+      "counts": {
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "seconds": 105.722
+    },
+    {
+      "junit": "/tmp/core-owner-torture-accepted-20261224/SQLite_apsw-schema_backed-http-independent-seed17.xml",
+      "sha256": "18f4fb34399c84b25159df4281583ae5c915b6cd93a34b65d0f6be88818b5f3e",
+      "counts": {
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "seconds": 73.094
+    },
+    {
+      "junit": "/tmp/core-owner-torture-accepted-20261224/SQLite_apsw-schema_backed-local-independent-seed17.xml",
+      "sha256": "21e4ab53721789a0e7a9ffc20c81505c18c6960b16a4b1a2a6e3c3ac9d6d97a8",
+      "counts": {
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "seconds": 80.026
+    }
+  ],
+  "matrix": {
+    "clients": 12,
+    "rounds": 3,
+    "seed": 17,
+    "cache": "schema_backed",
+    "backends": [
+      "SQLite",
+      "SQLite_apsw"
+    ],
+    "transports": [
+      "local",
+      "http"
+    ],
+    "topology": "independent adapters attached to one owner; second Core rejected",
+    "artifacts": "/tmp/core-owner-torture-accepted-20261224"
+  },
+  "source_sha256": {
+    "scripts/run_core_torture_tests.py": "252fd63b80af3a8e613bd30defae72dbb199b2fec200e5c0d49b0ad27480426a",
+    "src/LiuXin_alpha/core/durable_jobs.py": "cbbafb7c2b291b7cadd4d8e8865b60fb716ee16c2021c53d94265896abb60d0d",
+    "src/LiuXin_alpha/core/factory.py": "5f013f4fb6ebd82ce60b601a5ecf08cd6d8e1942a60732e96c0d791f58bd15c0",
+    "src/LiuXin_alpha/core/library_services.py": "df8a28bae05010beba6266e579a6515b8419f05170f79c15e9e827386215af80",
+    "src/LiuXin_alpha/core/owner_host.py": "a4168aac3ec4394d0ad73a0e66ca1e60721bb1d96779e5525e35eeb5b8d3c5dc",
+    "src/LiuXin_alpha/core/ownership.py": "bc6bec0fdfbaf0690c8a2177c54c76eb64bfce8742f551eb47efc6d0acacdd8f",
+    "src/LiuXin_alpha/core/runtime.py": "0984b788e6974f9991734e43364eadcb02ee8a19f22ca60821b0d56fa85d5920",
+    "src/LiuXin_alpha/core/transport/bounds.py": "c46cc884c53158fae426cae302b6c045c699e55bd2f5f019c8d7ac1bb025e7d9",
+    "src/LiuXin_alpha/core/transport/encoding.py": "df279b5c667e0be7706e63e34e44530dfadd1b0a654382baa488393b609e793f",
+    "src/LiuXin_alpha/core/transport/http.py": "0d5837a5498792ce16b907b2b3cc1cb22bc4669b64dc1e59d0f13717ed9cf780",
+    "src/LiuXin_alpha/core/workflow_context.py": "14724db9a8de151a3b548c3d077e74d914fd17b51b26dff9902f8f6c8fdb0f8b",
+    "src/LiuXin_alpha/core/workflow_jobs.py": "fa66df42949faec7128988056adf659c65f1d9e0c6dfb3c7b34840e65f4c3c8a",
+    "src/LiuXin_alpha/core/workflow_operations.py": "de5d2b52bc308394e9bce7a46c96c3a14cf07aa632e2b9fcdafac802a15f86cd",
+    "src/LiuXin_alpha/databases/connection_hooks.py": "759d4295e8ffa37e72dbaae5dfd4e4ab4c5a55941354c5942dba2e237842fb1f",
+    "src/LiuXin_alpha/databases/database_driver_plugins/PostgreSQL/connection.py": "9187a48e60156537522434eb0082c3fa458e16ea68ea4ca3a832b9c07e6bd077",
+    "src/LiuXin_alpha/databases/transactions.py": "efafa1b15366e5d5acdd292475cb8e44d725cc21ae0fdc15d8e213553bcbcfb8",
+    "src/LiuXin_alpha/jobs/handlers/existing_drive_squashfs_backup.py": "396b21ec7f02c26741e5019f54bd7a76f3ed3ad625196f38526628e43a3d2a3f",
+    "src/LiuXin_alpha/storage/durable_manager.py": "bf2686b73c17ee175ea983d341baecd57ffd57ebb09a465aec7bd7632875cdae",
+    "src/LiuXin_alpha/storage/storage_manager/store_bootstrap.py": "87f2b2c88bbd84cb7f604ce60623be5b794ff59806510d152d13b637e67ab19d",
+    "src/LiuXin_alpha/surfaces/cli/common.py": "471a442627cbe95dcd8539ea174f8a41b72bd21909cc1dcbbe0d1a7fd2622551",
+    "src/LiuXin_alpha/surfaces/cli/core_cli.py": "5451d69309ebf497c8a5a13750020ce3e03ceb550e2e62a1d8984170d0889020",
+    "src/LiuXin_alpha/surfaces/cli/initialize.py": "428f75c4aeade1b040b30e5cc86b5c610cc904f52d3eb478ddc0b6232df75555",
+    "src/LiuXin_alpha/surfaces/cli/storage_audit.py": "951162ae66b5ba9250ebbcf82419250b80889386c3b09ca71541838ce58958ba",
+    "src/LiuXin_alpha/surfaces/cli/storage_commands/ingest_run.py": "db7235d9a8451fba8d5c0a066fad1e2e954913e4b11008d7b168aa32ecff3d7b",
+    "src/LiuXin_alpha/surfaces/core.py": "04cbaf27a3fa4a8a44afc2aa29d8a23b84c88722b936b22b3b0678fc16ba1f50",
+    "tests/core/test_concurrency_torture.py": "77085989ac47ebea0e1957426946799f1f11ac2541cedaf49c63175aca37333b",
+    "tests/core/test_core_ownership.py": "6b144ecead4fed1afe9aae35d6e6ce07c54531de5196bcac1610309c892af6c2",
+    "tests/core/test_core_ownership_postgres_live.py": "68e60c59293508acf631e6213e9bf5f6c8c076f6f9cfa90bc39a23a9d5a89d05",
+    "tests/core/test_response_encoding.py": "926cc2c2692a2e3444d11f8b2643df44a16d7a7c1cd0fdb0a04a2af2f46e18b6",
+    "tests/surfaces/test_surface_core_documentation_contracts.py": "708871c719e0f4bd0b5d8b625cfdfddcfaa395bfadc741b6eab5dcf29e86f7f0"
+  },
+  "rust_companion_sha256": {
+    "python/liuxin_alpha_rust/database_provider.py": "747dbface25d4e1b5a486f5f1ba4dea64ba371de564ea40afb5491a59f0287f4",
+    "python/liuxin_alpha_rust/_provider_transactions.py": "d9df90c78f73957c84e9beaee88c2ca624582da4c9cc3a68e10e6c59794c5427"
+  },
+  "limits": [
+    "Counts overlap across platforms and reruns; do not sum as distinct coverage.",
+    "Private worker connections remain owner-issued; nonblocking snapshots and returned-facts worker APIs are not implemented.",
+    "Legacy offline helpers refuse an active owner; ordinary persistent surface sessions auto-attach.",
+    "Cross-OS Windows/WSL simultaneous file ownership, network file systems, long-duration fairness/resource growth and power-loss recovery were not tested.",
+    "Rust smoke used current Python sources with matching installed native wheel, not the old checkout binary."
+  ],
+  "history": "See working-memory/core-concurrency-resolution-2026-12-24.md; earlier failures and sandbox-blocked runs are retained separately."
+}

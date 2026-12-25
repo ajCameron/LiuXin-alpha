@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.support.runtime_imports import application_import_root
+
 import subprocess
 import sys
 from pathlib import Path
@@ -18,7 +20,7 @@ from LiuXin_alpha.metadata.value_policies import (
 
 def test_policy_import_does_not_load_persistence_or_catalog() -> None:
     """A schema generator can use the vocabulary without loading higher layers."""
-    source = Path(__file__).resolve().parents[2] / "src"
+    source = application_import_root(Path(__file__).resolve().parents[2])
     script = """
 import importlib.abc
 import sys

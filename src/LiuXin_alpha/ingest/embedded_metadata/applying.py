@@ -22,11 +22,16 @@ Each new Item is linked to its file's Asset as the primary payload, inside the
 book's transaction. A book whose ``action`` is ``skip`` in the plan is left alone. What the catalogue
 cannot hold yet (series positions, extra languages, covers) is reported as not
 stored for that book.
+
+The report is written when the run ends. A run log, when given, records each
+book as soon as its transaction has finished, with how long it took, so a run
+that is stopped part way still shows what it created.
 """
 
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -34,12 +39,17 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+from LiuXin_alpha.ingest.embedded_metadata.identifiers import (
+    SortedIdentifiers,
+    sort_identifiers,
+)
 from LiuXin_alpha.ingest.embedded_metadata.models import (
     DECISION_ERROR,
     DECISION_REUSE,
     FLAG_PARTIAL_DATE,
 )
 from LiuXin_alpha.ingest.embedded_metadata.planning import NameResolver
+from LiuXin_alpha.ingest.embedded_metadata.run_log import RunLog, noting_stop
 from LiuXin_alpha.ingest.embedded_metadata.store_files import (
     attach,
     linked_item,
@@ -225,7 +235,7 @@ class ApplyReport:
         }
 
 
-def load_plan(path: str | Path) -> dict[str, Any]:
+def load_plan(path: str | Path, *, max_bytes: int | None = None) -> dict[str, Any]:
     """
     Read a dry-run plan file and check it has the shape the apply step needs.
 
@@ -238,7 +248,11 @@ def load_plan(path: str | Path) -> dict[str, Any]:
     :raises PlanError: If the file is unreadable, not JSON, not a dry-run plan, or a book lacks its files.
     """
     try:
-        plan = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+        with Path(path).expanduser().open("rb") as stream:
+            content = stream.read() if max_bytes is None else stream.read(max_bytes + 1)
+        if max_bytes is not None and len(content) > max_bytes:
+            raise PlanError("Reviewed plan exceeds size limit")
+        plan = json.loads(content)
     except (OSError, ValueError) as exc:
         raise PlanError(f"Cannot read plan {path}: {exc}") from exc
     if not isinstance(plan, dict) or plan.get("dry_run") is not True:
@@ -265,13 +279,15 @@ def apply_plan(
     plan_path: str = "",
     limit: int | None = None,
     progress: Progress | None = None,
+    log: RunLog | None = None,
 ) -> ApplyReport:
     """
     Create the planned books, in plan order, each in its own transaction.
 
     Books after the first ``limit`` created are reported as not attempted, so a
     large plan can be applied in runs; files already attached by an earlier run
-    make their books skip.
+    make their books skip. With ``log``, each attempted book's result and
+    write time is logged as soon as its transaction finishes.
 
     Example:
         >>> report = apply_plan(plan, metadata=services.metadata, catalog=services.catalog, database=db, storage=library.storage)  # doctest: +SKIP
@@ -288,6 +304,7 @@ def apply_plan(
     :param plan_path: Where the plan came from, for the report.
     :param limit: Optional maximum number of books to create.
     :param progress: Optional callback receiving books done and books planned.
+    :param log: Optional run log for each book.
     :return: One result per planned book.
     """
     store = dict(plan["store"])
@@ -301,15 +318,35 @@ def apply_plan(
     report = ApplyReport(store=store, plan_path=plan_path)
     books = list(plan["books"])
     created = 0
-    for position, book in enumerate(books, start=1):
-        if limit is not None and created >= limit:
-            report.books.append(_not_attempted(book))
-        else:
-            result = writer.apply(book)
-            created += result.outcome == OUTCOME_CREATED
-            report.books.append(result)
-        if progress is not None:
-            progress(position, len(books))
+    started = time.perf_counter()
+    if log is not None:
+        log.write(
+            "apply_started",
+            plan_path=plan_path,
+            store_id=store.get("store_id"),
+            books=len(books),
+            limit=limit,
+        )
+    with noting_stop(log, "apply_stopped", lambda: {"after_books": len(report.books)}):
+        for position, book in enumerate(books, start=1):
+            if limit is not None and created >= limit:
+                report.books.append(_not_attempted(book))
+            else:
+                began = time.perf_counter()
+                result = writer.apply(book)
+                created += result.outcome == OUTCOME_CREATED
+                report.books.append(result)
+                if log is not None:
+                    seconds = round(time.perf_counter() - began, 4)
+                    log.write("book", seconds=seconds, **result.to_dict())
+            if progress is not None:
+                progress(position, len(books))
+    if log is not None:
+        log.write(
+            "apply_finished",
+            seconds=round(time.perf_counter() - started, 4),
+            summary=report.summary(),
+        )
     return report
 
 
@@ -354,7 +391,11 @@ def default_report_path(plan_path: str | Path, *, now: datetime | None = None) -
 
 
 def apply_result(
-    report: ApplyReport, report_path: Path, *, include_books: bool = False
+    report: ApplyReport,
+    report_path: Path,
+    *,
+    include_books: bool = False,
+    run_log_path: Path | None = None,
 ) -> dict[str, Any]:
     """
     Build the compact command result: summary, report path and samples.
@@ -364,12 +405,13 @@ def apply_result(
 
     Example:
         >>> sorted(apply_result(ApplyReport(store={}, plan_path="p.json"), Path("r.json")))
-        ['books_sample', 'plan_path', 'problems_sample', 'report_path', 'store', 'summary']
+        ['books_sample', 'plan_path', 'problems_sample', 'report_path', 'run_log_path', 'store', 'summary']
 
 
     :param report: Completed report.
     :param report_path: Where the full report was written.
     :param include_books: Whether to add a ``books`` list with every book's result.
+    :param run_log_path: Where the run log was written, if there is one.
     :return: JSON-ready mapping.
     """
     problems = [
@@ -383,6 +425,7 @@ def apply_result(
         "plan_path": report.plan_path,
         "summary": report.summary(),
         "report_path": str(report_path),
+        "run_log_path": None if run_log_path is None else str(run_log_path),
         "books_sample": [book.to_dict() for book in created[:SAMPLE_SIZE]],
         "problems_sample": [book.to_dict() for book in problems[:SAMPLE_SIZE]],
     }
@@ -492,10 +535,12 @@ class _BookWriter:
         languages = [names.language(item) for item in _list(book, "languages")]
         language_ids = [item for item in languages if item is not None]
         primary = formats[0][0]
+        source = _metadata_source(book)
+        basis = source or primary
         stack = api.mutations.create_wemi_stack(
-            work=_work_payload(book, primary),
+            work=_work_payload(book, basis),
             expression=_expression_payload(language_ids),
-            manifestation=_manifestation_payload(primary),
+            manifestation=_manifestation_payload(_book_dated(primary, source)),
             items=[_item_payload(primary, self._store_name)],
             origin=ORIGIN,
         ).result
@@ -504,15 +549,17 @@ class _BookWriter:
         item_ids = [int(stack.item_ids[0])]
         for facts, _file_id in formats[1:]:
             manifestation_id, item_id = self._add_format(
-                api, int(stack.expression_id), facts
+                api, int(stack.expression_id), _book_dated(facts, source)
             )
             manifestation_ids.append(manifestation_id)
             item_ids.append(item_id)
-        self._attach_work_values(api, work_id, authors, tags, series, primary)
+        self._attach_work_values(api, work_id, authors, tags, series, basis)
         for manifestation_id, (facts, _file_id) in zip(
             manifestation_ids, formats, strict=True
         ):
-            self._attach_manifestation_values(api, manifestation_id, publisher, facts)
+            self._attach_manifestation_values(
+                api, manifestation_id, publisher, facts, source
+            )
         file_ids = [file_id for _facts, file_id in formats]
         for file_id, item_id in zip(file_ids, item_ids, strict=True):
             attach(self._storage, item_id, file_id)
@@ -524,7 +571,22 @@ class _BookWriter:
             item_ids=tuple(item_ids),
             file_ids=tuple(file_ids),
             created=names.created,
-            not_stored=_not_stored(book, primary, languages, names.unknown_languages),
+            not_stored=(
+                *_not_stored(
+                    book,
+                    basis if basis.get("cover") else primary,
+                    languages,
+                    names.unknown_languages,
+                ),
+                *(
+                    note
+                    for facts in (
+                        *(f for f, _id in formats),
+                        *((source,) if source else ()),
+                    )
+                    for note in _format_identifiers(facts).not_stored
+                ),
+            ),
         )
 
     def _checked_formats(
@@ -616,7 +678,7 @@ class _BookWriter:
         :param authors: Agent ids, first author first.
         :param tags: Tag ids.
         :param series: Series id, or None.
-        :param primary: The primary format's facts, for the description.
+        :param primary: The book-level facts (metadata source, else primary format), for the description.
         :return: None.
         """
         if authors:
@@ -642,9 +704,13 @@ class _BookWriter:
         manifestation_id: int,
         publisher: int | None,
         facts: Mapping[str, Any],
+        source: Mapping[str, Any] | None = None,
     ) -> None:
         """
-        Credit the publisher and attach the format's own identifiers to its Manifestation.
+        Credit the publisher and attach the format's identifiers to its Manifestation.
+
+        A metadata source's identifiers (calibre's record of the book) are added
+        to every format's own.
 
         Example:
             >>> writer._attach_manifestation_values(api, 5, None, facts)  # doctest: +SKIP
@@ -654,16 +720,17 @@ class _BookWriter:
         :param manifestation_id: The format's Manifestation.
         :param publisher: Publisher Agent id, or None.
         :param facts: The format's facts.
+        :param source: The book's metadata source facts, or None.
         :return: None.
         """
         data: dict[str, Any] = {}
         if publisher is not None:
             data["agents"] = [{"agent_id": publisher, "role": "pbl"}]
-        identifiers = dict(facts.get("identifiers") or {})
+        identifiers = _format_identifiers(facts, source).stored
         if identifiers:
             data["identifiers"] = [
-                {"scheme": str(scheme), "value": str(value), "source": ORIGIN}
-                for scheme, value in sorted(identifiers.items())
+                {"scheme": scheme, "value": value, "source": ORIGIN}
+                for scheme, value in identifiers
             ]
         if data:
             api.mutations.attach_metadata(
@@ -839,7 +906,7 @@ def _work_payload(
     book: Mapping[str, Any], primary: Mapping[str, Any]
 ) -> dict[str, Any]:
     """
-    Build the Work's fields from the book's title and the primary format's sort strings.
+    Build the Work's fields from the book's title and the book-level facts' sort strings.
 
     Example:
         >>> _work_payload({"title": "The End"}, {"title_sort": "End, The", "author_sort": "Bee, Ann"})
@@ -847,7 +914,7 @@ def _work_payload(
 
 
     :param book: Planned book.
-    :param primary: The primary format's facts.
+    :param primary: The book-level facts: the metadata source, else the primary format.
     :return: Work payload.
     """
     payload: dict[str, Any] = {
@@ -958,6 +1025,96 @@ def _not_stored(
     if isinstance(cover, Mapping):
         values.append(f"cover: {cover.get('format')}, {cover.get('bytes')} bytes")
     return tuple(values)
+
+
+def _format_identifiers(
+    facts: Mapping[str, Any], source: Mapping[str, Any] | None = None
+) -> SortedIdentifiers:
+    """
+    Sort a planned format's identifiers into those its Manifestation can hold and the rest.
+
+    A plan holds identifiers as a mapping of scheme to value; older plans and
+    edited ones may hold ``[scheme, value]`` pairs instead. A metadata source's
+    identifiers follow the format's own; repeats are dropped.
+
+    Example:
+        >>> _format_identifiers({"identifiers": {"goodreads": "1", "isbn": "9780306406157"}}).stored
+        (('isbn', '9780306406157'),)
+
+
+    :param facts: The format's facts from the plan.
+    :param source: The book's metadata source facts, or None.
+    :return: The sorted identifiers.
+    """
+    return sort_identifiers(
+        [*_identifier_pairs(facts), *(_identifier_pairs(source) if source else ())]
+    )
+
+
+def _identifier_pairs(facts: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """
+    Read a plan entry's identifiers as ``(scheme, value)`` pairs.
+
+    Example:
+        >>> _identifier_pairs({"identifiers": {"isbn": "1", "asin": "B"}})
+        [('asin', 'B'), ('isbn', '1')]
+
+
+    :param facts: Facts from the plan.
+    :return: Pairs in scheme order for a mapping, or as listed.
+    """
+    raw = facts.get("identifiers") or {}
+    if isinstance(raw, Mapping):
+        return [(str(scheme), str(value)) for scheme, value in sorted(raw.items())]
+    return [
+        (str(item[0]), str(item[1]))
+        for item in raw
+        if isinstance(item, (list, tuple)) and len(item) == 2
+    ]
+
+
+def _metadata_source(book: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """
+    Return a planned book's metadata source facts, if it has one.
+
+    Example:
+        >>> _metadata_source({"metadata_source": None}) is None
+        True
+
+
+    :param book: Planned book.
+    :return: The calibre ``metadata.opf`` facts, or None.
+    """
+    source = book.get("metadata_source")
+    return source if isinstance(source, Mapping) else None
+
+
+def _book_dated(
+    facts: Mapping[str, Any], source: Mapping[str, Any] | None
+) -> Mapping[str, Any]:
+    """
+    Give a format the metadata source's publication date, when the source has one.
+
+    Calibre's date is the book's, so it is used for every format; a format's
+    own date is kept in the plan for review.
+
+    Example:
+        >>> _book_dated({"pubdate": "2001-01-01", "notes": []}, {"pubdate": "1818-03-11", "notes": []})["pubdate"]
+        '1818-03-11'
+        >>> _book_dated({"pubdate": "2001-01-01"}, None)["pubdate"]
+        '2001-01-01'
+
+
+    :param facts: The format's facts.
+    :param source: The book's metadata source facts, or None.
+    :return: The facts to build the format's Manifestation from.
+    """
+    if source is None or not source.get("pubdate"):
+        return facts
+    notes = [note for note in facts.get("notes") or () if note != FLAG_PARTIAL_DATE]
+    if FLAG_PARTIAL_DATE in (source.get("notes") or ()):
+        notes.append(FLAG_PARTIAL_DATE)
+    return {**facts, "pubdate": source["pubdate"], "notes": notes}
 
 
 def _book_result(book: Mapping[str, Any], outcome: str, **values: Any) -> AppliedBook:

@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from shutil import copyfile
 
@@ -13,6 +14,7 @@ from LiuXin_alpha.core.factory import create_core
 from tests.databases.caches.test_metadata_api import (
     metadata_template as metadata_template,
 )
+from tests.support.runtime_imports import application_import_root
 
 WORKER = r"""
 import json, os, sys, time
@@ -59,7 +61,9 @@ def launch(path, backend, mode, tmp_path, number):
         stderr=subprocess.STDOUT,
         env={
             **os.environ,
-            "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src"),
+            "PYTHONPATH": str(
+                application_import_root(Path(__file__).resolve().parents[2])
+            ),
         },
     )
     log.close()
@@ -73,11 +77,25 @@ def test_process_duplicates_and_crashes(metadata_template, tmp_path, backend, mo
         pytest.importorskip("apsw")
     path = tmp_path / "library.sqlite"
     copyfile(metadata_template, path)
-    (tmp_path / "go").touch()
     children = [launch(path, backend, mode, tmp_path, 1)]
-    if mode == "duplicate":
-        children.append(launch(path, backend, mode, tmp_path, 2))
     try:
+        if mode == "duplicate":
+            # A second process cannot race the owner. It is refused, and the command
+            # ID is resolved by whichever Core owns the catalogue next.
+            deadline = time.monotonic() + 60
+            while not (tmp_path / "ready-1").exists():
+                assert time.monotonic() < deadline and children[0][0].poll() is None
+                time.sleep(0.01)
+            refused, output = launch(path, backend, mode, tmp_path, 2)
+            try:
+                assert refused.wait(timeout=60) == 1
+            finally:
+                if refused.poll() is None:
+                    refused.kill()
+                    refused.wait(timeout=10)
+            assert "CatalogueOwnedError" in (tmp_path / "worker-2.log").read_text()
+            assert not output.exists()
+        (tmp_path / "go").touch()
         for process, _ in children:
             expected = {"before_commit": 43, "after_commit": 42}.get(mode, 0)
             assert process.wait(timeout=60) == expected

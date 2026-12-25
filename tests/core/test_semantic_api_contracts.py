@@ -518,7 +518,7 @@ def test_acquisition_store_hint_does_not_prove_a_read_will_succeed(
     resolved = browse._resolution(runtime, kind="replica", row=row)
     assert resolved["delivery"] == "core" and resolved["readable"] is True
     with pytest.raises(CoreDispatchError) as caught:
-        browse._resource_bytes(runtime, kind="replica", row=row)
+        browse._resource_bytes(runtime, kind="replica", row=row, store=store)
     assert caught.value.code == "acquisition_unavailable"
     reader.assert_called_once()
 

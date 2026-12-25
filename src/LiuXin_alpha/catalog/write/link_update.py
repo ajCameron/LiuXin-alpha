@@ -18,13 +18,8 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
 
 from LiuXin_alpha.databases.db_types.database_types import SrcTableID, DstTableID
-from LiuXin_alpha.databases.db_types.macro_types import (
-    LINK_TYPE_UNSET,
-    LinkRow,
-    LinkValue,
-    UnsetLinkType,
-)
-from LiuXin_alpha.databases.schema_specs import StorageLinkSpec
+from LiuXin_alpha_plugins.api.database.macro_types import LINK_TYPE_UNSET, LinkRow, LinkValue, UnsetLinkType
+from LiuXin_alpha_plugins.api.database.schema import StorageLinkSpec
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api import PortableMacrosAPI

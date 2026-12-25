@@ -1,10 +1,10 @@
 """A broken handler diagnostic must not strand a claim or stop later jobs."""
 
 import pytest
+from LiuXin_alpha_plugins.jobs import JobHandlerBase
 
 from LiuXin_alpha.jobs.api import (
     JobDefinition,
-    JobHandlerAPI,
     JobHandlerRegistry,
     JobRepository,
     JobWorker,
@@ -20,7 +20,7 @@ class BrokenText(Exception):
     "error", [BrokenText(), ValueError("bad\x00text\ud800"), ValueError("x" * 5000)]
 )
 def test_worker_records_bounded_printable_failure_and_continues(tmp_path, error):
-    class Handler(JobHandlerAPI):
+    class Handler(JobHandlerBase):
         job_kind = "diagnostic-test"
 
         def validate_payload(self, payload_json):

@@ -10,7 +10,7 @@ from LiuXin_alpha.utils.calibre_compat.caches.write.base_writer import BaseWrite
 from LiuXin_alpha.catalog.catalog import Catalog
 from LiuXin_alpha.catalog.api.common import MetadataCandidate
 from LiuXin_alpha.utils.calibre_compat.caches.write.utils import UpdateDict
-from LiuXin_alpha.databases.db_types.macro_types import LinkValue
+from LiuXin_alpha_plugins.api.database.macro_types import LinkValue
 from LiuXin_alpha.errors import InvalidUpdate, NotInCache
 from LiuXin_alpha.utils.libraries.liuxin_six import dict_iteritems as iteritems, dict_itervalues as itervalues, \
     basestring

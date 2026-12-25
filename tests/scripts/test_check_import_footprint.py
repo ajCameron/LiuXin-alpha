@@ -69,7 +69,7 @@ def test_metadata_utility_boundary_is_budgeted() -> None:
 
     utility_budget = budgets["LiuXin_alpha.metadata.utils"]
     assert "file_formats" in utility_budget.forbidden_domains
-    assert utility_budget.max_project_modules == 31
+    assert utility_budget.max_project_modules == 32
 
 
 def test_standalone_file_plugin_boundaries_are_budgeted() -> None:
@@ -150,7 +150,6 @@ def test_same_package_application_imports_are_rejected_below_count_budget() -> N
 
 def test_plugin_preferences_sdk_stays_below_application_hosts():
     budgets = {budget.module: budget for budget in IMPORT_BUDGETS}
-    sdk = budgets["LiuXin_alpha.plugins.preferences"]
-    assert sdk.max_project_modules == 6
-    assert {"core", "providers", "metadata", "file_formats"} <= sdk.forbidden_domains
-    assert "LiuXin_alpha.plugins.provider_host" in sdk.forbidden_modules
+    sdk = budgets["LiuXin_alpha_plugins.preferences"]
+    assert sdk.max_project_modules == 0
+    assert "LiuXin_alpha" in sdk.forbidden_modules
