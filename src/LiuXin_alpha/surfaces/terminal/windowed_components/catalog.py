@@ -47,6 +47,8 @@ def detail_lines(value: Any) -> list[str]:
 
 @dataclass
 class CatalogPage:
+    """Cached records, selection and details for one catalogue view."""
+
     text: str = ""
     offset: int = 0
     total: int = 0

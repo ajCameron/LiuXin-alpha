@@ -1671,6 +1671,7 @@ def test_connect_menu_selects_cwd_database_and_persists_private_manifest(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Select a discovered local SQLite file from the numbered terminal menu."""
+
     class _TTYInput(io.StringIO):
         def isatty(self) -> bool:
             return True
@@ -1692,9 +1693,7 @@ def test_connect_menu_selects_cwd_database_and_persists_private_manifest(
     manifest = Path(receipt["manifest"])
     assert manifest.parent == tmp_path / "config" / "liuxin" / "connections"
     assert stat.S_IMODE(manifest.stat().st_mode) == 0o600
-    assert json.loads(manifest.read_text(encoding="utf-8"))["database"] == str(
-        database
-    )
+    assert json.loads(manifest.read_text(encoding="utf-8"))["database"] == str(database)
 
 
 @pytest.mark.parametrize(
@@ -1762,59 +1761,92 @@ def test_connect_surface_selects_saved_profile(tmp_path, monkeypatch, capsys, se
     root = tmp_path / "system"
     root.mkdir()
     manifest = root / "liuxin-system.json"
-    manifest.write_text(json.dumps({
-        "format": config_cli.SYSTEM_MANIFEST_FORMAT,
-        "version": config_cli.SYSTEM_MANIFEST_VERSION,
-        "db_type": "SQLite",
-        "database": str(root / "catalog.sqlite"),
-    }))
+    manifest.write_text(
+        json.dumps(
+            {
+                "format": config_cli.SYSTEM_MANIFEST_FORMAT,
+                "version": config_cli.SYSTEM_MANIFEST_VERSION,
+                "db_type": "SQLite",
+                "database": str(root / "catalog.sqlite"),
+            }
+        )
+    )
     profiles = config_cli.named_profiles_directory()
     profiles.mkdir(parents=True)
     (profiles / "a-broken.json").write_text("broken")
-    (profiles / "home.json").write_text(json.dumps({
-        "format": PROFILE_POINTER_FORMAT,
-        "version": config_cli.PROFILE_POINTER_VERSION,
-        "manifest": str(manifest),
-    }))
+    (profiles / "home.json").write_text(
+        json.dumps(
+            {
+                "format": PROFILE_POINTER_FORMAT,
+                "version": config_cli.PROFILE_POINTER_VERSION,
+                "manifest": str(manifest),
+            }
+        )
+    )
     _sqlite(tmp_path / "loose.sqlite")
     assert cli_main(["connect", "list"]) == 0
     listing = json.loads(capsys.readouterr().out)
     assert listing["available_profiles"][1]["index"] == 1
     assert listing["available_databases"][0]["index"] == 2
     calls = []
-    monkeypatch.setattr(config_cli, "_open_connection_surface", lambda *args: calls.append(args) or 0)
+    monkeypatch.setattr(
+        config_cli, "_open_connection_surface", lambda *args: calls.append(args) or 0
+    )
     selectors = {
         "number": ["1", "text"],
         "profile": ["--profile", "home", "text"],
         "root": [str(root), "text"],
     }
     receipt_path = tmp_path / "receipt.json"
-    assert cli_main([
-        "connect", *selectors[selector], "--no-health-check",
-        "--output", str(receipt_path),
-    ]) == 0
+    assert (
+        cli_main(
+            [
+                "connect",
+                *selectors[selector],
+                "--no-health-check",
+                "--output",
+                str(receipt_path),
+            ]
+        )
+        == 0
+    )
     assert calls == [("text", manifest)]
     assert json.loads(receipt_path.read_text())["manifest"] == str(manifest)
 
 
-@pytest.mark.parametrize("arguments", [
-    ["0", "text"], ["-1", "text"], ["2", "text"],
-    ["list", "text"], ["status", "text"], ["text"],
-])
-def test_connect_surface_rejects_invalid_selection(tmp_path, monkeypatch, capsys, arguments):
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["0", "text"],
+        ["-1", "text"],
+        ["2", "text"],
+        ["list", "text"],
+        ["status", "text"],
+        ["text"],
+    ],
+)
+def test_connect_surface_rejects_invalid_selection(
+    tmp_path, monkeypatch, capsys, arguments
+):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     monkeypatch.delenv("LIUXIN_PROFILE", raising=False)
     monkeypatch.delenv("LIUXIN_SYSTEM_ROOT", raising=False)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(config_cli.sys, "stdin", io.StringIO())
     _sqlite(tmp_path / "catalog.sqlite")
-    monkeypatch.setattr(config_cli, "_open_connection_surface", lambda *args: pytest.fail("Unexpected surface launch"))
+    monkeypatch.setattr(
+        config_cli,
+        "_open_connection_surface",
+        lambda *args: pytest.fail("Unexpected surface launch"),
+    )
     assert cli_main(["connect", *arguments]) == 2
     assert "ERROR:" in capsys.readouterr().err
     assert not config_cli.active_connection_path().exists()
 
 
-def test_connect_surface_does_not_launch_after_health_failure(tmp_path, monkeypatch, capsys):
+def test_connect_surface_does_not_launch_after_health_failure(
+    tmp_path, monkeypatch, capsys
+):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     monkeypatch.delenv("LIUXIN_PROFILE", raising=False)
     monkeypatch.delenv("LIUXIN_SYSTEM_ROOT", raising=False)
@@ -1825,7 +1857,11 @@ def test_connect_surface_does_not_launch_after_health_failure(tmp_path, monkeypa
         raise ValueError("Catalog cannot be opened")
 
     monkeypatch.setattr(config_cli, "open_cli_core", failed_core)
-    monkeypatch.setattr(config_cli, "_open_connection_surface", lambda *args: pytest.fail("Unexpected surface launch"))
+    monkeypatch.setattr(
+        config_cli,
+        "_open_connection_surface",
+        lambda *args: pytest.fail("Unexpected surface launch"),
+    )
     assert cli_main(["connect", "1", "text"]) == 2
     assert "Catalog cannot be opened" in capsys.readouterr().err
     assert not config_cli.active_connection_path().exists()
@@ -1845,7 +1881,8 @@ def test_connect_surface_menu_selection_and_cancel(tmp_path, monkeypatch, answer
     _sqlite(tmp_path / "catalog.sqlite")
     calls = []
     monkeypatch.setattr(
-        config_cli, "_open_connection_surface",
+        config_cli,
+        "_open_connection_surface",
         lambda *args: calls.append(args) or 0,
     )
     assert cli_main(["connect", "text", "--no-health-check"]) == 0

@@ -1,7 +1,5 @@
 """Use separate executors and abrupt exits to exercise catalogue arbitration."""
 
-from tests.support.runtime_imports import application_import_root
-
 import json
 import os
 import subprocess
@@ -16,6 +14,7 @@ from LiuXin_alpha.core.factory import create_core
 from tests.databases.caches.test_metadata_api import (
     metadata_template as metadata_template,
 )
+from tests.support.runtime_imports import application_import_root
 
 WORKER = r"""
 import json, os, sys, time

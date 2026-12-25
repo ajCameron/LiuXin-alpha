@@ -45,7 +45,7 @@ Build and exercise the same contract locally with:
 
 ```bash
 python -m pip wheel --no-deps --wheel-dir dist .
-python scripts/verify_wheel_install.py dist/liuxin_alpha-0.0.0-py3-none-any.whl
+python scripts/verify_wheel_install.py dist/liuxin_alpha-*-py3-none-any.whl
 ```
 
 The verifier checks wheel contents, installs the artifact plus the
@@ -58,6 +58,9 @@ shim's origin and scales an encoded image through the public headless image API.
 This is deliberately stronger than
 importing from `PYTHONPATH=src` or running `--help`. The `Installed Wheel` CI
 job owns this gate.
+
+Publishing to TestPyPI or PyPI reruns this gate against the published plugin
+SDK, before and after upload; see [publishing releases](releases.md).
 
 Warnings and diagnostics belong on stderr. Command receipts and requested data
 belong on stdout; in particular, `--compact` JSON must remain directly

@@ -127,6 +127,26 @@ def _hoist_global_selectors(argv: list[str]) -> list[str]:
     return [*selected, *_normalise_shortcuts(remainder)]
 
 
+def _parse_arguments(
+    parser: argparse.ArgumentParser, normalized: list[str]
+) -> argparse.Namespace:
+    """Parse normalized tokens, handing everything after ``terminal`` to that command."""
+    index = 0
+    while index < len(normalized):
+        token = normalized[index]
+        if token in {"--system-root", "--profile"}:
+            index += 2
+        elif token.startswith(("--system-root=", "--profile=")):
+            index += 1
+        else:
+            break
+    if index < len(normalized) and normalized[index] == "terminal":
+        args = parser.parse_args(normalized[: index + 1])
+        args.terminal_args = normalized[index + 1 :]
+        return args
+    return parser.parse_args(normalized)
+
+
 def main(argv: list[str] | None = None) -> int:
     """
     Normalize selectors/shortcuts, bind CLI extensions, and dispatch the handler.
@@ -158,20 +178,7 @@ def main(argv: list[str] | None = None) -> int:
     from LiuXin_alpha.surfaces.cli.extensions import extend_parser
 
     extend_parser(parser, normalized)
-    terminal_index = 0
-    while terminal_index < len(normalized):
-        token = normalized[terminal_index]
-        if token in {"--system-root", "--profile"}:
-            terminal_index += 2
-        elif token.startswith("--system-root=") or token.startswith("--profile="):
-            terminal_index += 1
-        else:
-            break
-    if terminal_index < len(normalized) and normalized[terminal_index] == "terminal":
-        args = parser.parse_args(normalized[: terminal_index + 1])
-        args.terminal_args = normalized[terminal_index + 1 :]
-    else:
-        args = parser.parse_args(normalized)
+    args = _parse_arguments(parser, normalized)
     global_root = getattr(args, "global_system_root", None)
     global_profile = getattr(args, "global_profile", None)
     if global_root and global_profile:

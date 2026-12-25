@@ -46,7 +46,9 @@ def process(components, script, *arguments):
     if "LIUXIN_PACKAGE_INSTALLED_PYTHON" in os.environ:
         env.pop("PYTHONPATH", None)
     else:
-        env["PYTHONPATH"] = str(application_import_root(Path(__file__).resolve().parents[3]))
+        env["PYTHONPATH"] = str(
+            application_import_root(Path(__file__).resolve().parents[3])
+        )
     return subprocess.run(
         [executable, "-B", "-c", script, str(components), *arguments],
         cwd="/tmp",

@@ -23,6 +23,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW_ROOT = REPO_ROOT / ".github/workflows"
 PRIMARY = "tests-on-push.yml"
+RELEASE = "release.yml"
 MERGE_JOBS = {
     "packaging",
     "quality-modern",
@@ -130,7 +131,12 @@ def test_workflow_preserves_event_selection_and_dependency_extras() -> None:
         place.
     """
     workflow = _workflow()
-    assert set(workflow["on"]) == {"push", "pull_request", "workflow_dispatch"}
+    assert set(workflow["on"]) == {
+        "push",
+        "pull_request",
+        "workflow_dispatch",
+        "workflow_call",
+    }
     jobs = workflow["jobs"]
     assert set(jobs) == MERGE_JOBS | {"smoke", "tests-passed"}
     for name in (
@@ -458,3 +464,75 @@ def test_core_concurrency_gate_covers_both_drivers_and_preserves_evidence():
     upload = job["steps"][-1]
     assert upload["if"] == "always()"
     assert upload["uses"] == "actions/upload-artifact@v4"
+
+
+def test_release_defaults_to_testpypi_and_gates_production() -> None:
+    """
+    Keep TestPyPI the default target and production behind an explicit choice.
+
+    Example:
+        Exercise the release workflow contract::
+
+            python -m pytest -q tests/scripts/test_ci_workflow_contracts.py
+
+
+    :return: None; the operation mutates state, writes output or performs cleanup in
+        place.
+    """
+    workflow = _workflow(RELEASE)
+    assert set(workflow["on"]) == {"workflow_dispatch"}
+    target = workflow["on"]["workflow_dispatch"]["inputs"]["target"]
+    assert target["default"] == "testpypi"
+    assert target["options"] == ["testpypi", "pypi"]
+    jobs = workflow["jobs"]
+    for name in ("pypi", "verify-pypi", "github-release"):
+        assert jobs[name]["if"] == "inputs.target == 'pypi'"
+    for name in ("identity", "validate", "build", "testpypi", "verify-testpypi"):
+        assert "if" not in jobs[name]
+    assert jobs["validate"]["uses"] == f"./.github/workflows/{PRIMARY}"
+    assert jobs["validate"]["needs"] == "identity"
+    assert jobs["pypi"]["needs"] == "verify-testpypi"
+
+
+def test_release_publishes_only_from_publish_jobs_after_sdk_check() -> None:
+    """
+    Grant upload identity only to the two publish jobs, after every check.
+
+    Example:
+        Exercise the release workflow contract::
+
+            python -m pytest -q tests/scripts/test_ci_workflow_contracts.py
+
+
+    :return: None; the operation mutates state, writes output or performs cleanup in
+        place.
+    """
+    workflow = _workflow(RELEASE)
+    assert workflow["permissions"] == {"contents": "read"}
+    jobs = workflow["jobs"]
+    publishers = {
+        name
+        for name, job in jobs.items()
+        if job.get("permissions", {}).get("id-token") == "write"
+    }
+    assert publishers == {"testpypi", "pypi"}
+    assert jobs["testpypi"]["environment"]["name"] == "testpypi"
+    assert jobs["pypi"]["environment"]["name"] == "pypi"
+    identity = [step.get("run", "") for step in jobs["identity"]["steps"]]
+    assert any("release_checks.py guard" in command for command in identity)
+    assert any("release_checks.py dependencies" in command for command in identity)
+    for name in ("build", "verify-testpypi", "verify-pypi"):
+        commands = [step.get("run", "") for step in jobs[name]["steps"]]
+        assert any("verify_wheel_install.py" in command for command in commands)
+        assert any("release_checks.py dependencies" in command for command in commands)
+    for job_id, job in jobs.items():
+        for step in job.get("steps", []):
+            if "run" in step:
+                result = subprocess.run(
+                    ["bash", "-n"],
+                    input=step["run"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                assert result.returncode == 0, (job_id, result.stderr)

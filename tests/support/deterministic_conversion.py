@@ -103,6 +103,22 @@ def freeze_module_date_today(monkeypatch, module, *, year: int, month: int, day:
     monkeypatch.setattr(module, attr_name, _FixedDate)
 
 
+def freeze_package_version(monkeypatch, *modules, version: str = "0.0.8") -> None:
+    """
+    Hold the producer version still, so a release does not change golden bytes.
+
+    :param monkeypatch: Pytest fixture used to isolate dependencies and mutable process
+        state.
+    :param modules: Modules which imported the version by name at load time.
+    :param version: Version recorded in the golden output.
+    :return: None; fixture state is updated in place.
+    """
+    import LiuXin_alpha.constants as constants
+
+    for module in (constants, *modules):
+        monkeypatch.setattr(module, "__version__", version)
+
+
 def assert_bytes_deterministic(
     render_once: Callable[[str], bytes],
     *,

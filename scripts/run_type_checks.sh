@@ -462,6 +462,8 @@ RUFF_CMD=(
     "tests/scripts/test_ci_workflow_contracts.py"
     "tests/scripts/test_developer_documentation_links.py"
     "tests/scripts/test_run_type_checks.py"
+    "scripts/release_checks.py"
+    "tests/scripts/test_release_checks.py"
     "tests/storage/api/test_storage_manager_composition.py"
     "tests/storage/api/test_storage_manager_docstrings.py"
 )

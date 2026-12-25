@@ -5,8 +5,6 @@ Import checks run in isolated child interpreters; other tests use in-memory rows
 and a recording reader, without opening databases or making acquisition requests.
 """
 
-from tests.support.runtime_imports import application_import_root
-
 import subprocess
 import sys
 from collections.abc import Mapping
@@ -17,6 +15,7 @@ import pytest
 
 from LiuXin_alpha.surfaces import acquisition_types, presentation
 from LiuXin_alpha.surfaces.core import CoreRow
+from tests.support.runtime_imports import application_import_root
 
 SOURCE_ROOT = application_import_root(Path(__file__).resolve().parents[2])
 

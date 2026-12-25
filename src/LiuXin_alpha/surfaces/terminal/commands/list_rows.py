@@ -9,6 +9,7 @@ from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 
 from LiuXin_alpha.core.execution_bounds import PAGE_ROWS
 
+from ..row_columns import list_search_columns
 from .list_support import export_page, parse_options, render_related, resolve_column
 
 
@@ -62,6 +63,8 @@ def _selection(args: list[str], page_size: int) -> tuple[str, int, int]:
 
 @dataclass(frozen=True)
 class ListWindow:
+    """Selection and display settings which next and prev reuse."""
+
     table: str
     term: str
     limit: int
@@ -93,6 +96,8 @@ def page_list(browser, args, direction):
 
 
 class ListCommand(TerminalCommandAPI):
+    """List, filter, sort, page and export the records of one table."""
+
     name = "list"
     summary = (
         "Filter names/titles (case-insensitive); ranges are 1-based positions, not IDs."
@@ -152,8 +157,6 @@ class ListCommand(TerminalCommandAPI):
         return True
 
     def display(self, browser, state, *, export=None, paging=False):
-        from ..browser_components.rows import list_search_columns
-
         table, term, limit, offset = state.table, state.term, state.limit, state.offset
         columns = browser.get_table_columns(table)
         fields = list_search_columns(table, columns)

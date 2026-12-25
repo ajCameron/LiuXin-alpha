@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from tests.support.runtime_imports import application_import_root
-
 import importlib.metadata
 import sqlite3
 import sys
@@ -12,6 +10,7 @@ from types import ModuleType, SimpleNamespace
 import pytest
 
 from LiuXin_alpha.databases import providers
+from tests.support.runtime_imports import application_import_root
 
 
 @pytest.fixture

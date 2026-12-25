@@ -4,6 +4,8 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  # The release workflow reruns every merge check on the tag it publishes.
+  workflow_call:
 
 jobs:
   packaging:

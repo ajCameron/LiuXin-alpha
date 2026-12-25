@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from tests.support.runtime_imports import application_import_root
-
 import os
 import subprocess
 import sys
@@ -22,6 +20,7 @@ from LiuXin_alpha.core.queries import CoreQuery
 from LiuXin_alpha.core.runtime import CoreRuntime
 from LiuXin_alpha.core.services import CoreServices
 from LiuXin_alpha.preferences import Preferences, preferences
+from tests.support.runtime_imports import application_import_root
 
 
 def store_at(root: Path) -> Preferences:

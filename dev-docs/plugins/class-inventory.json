@@ -45046,6 +45046,7 @@
         "LiuXin_alpha.databases.db_types.driver_types.SQLConnection",
         "LiuXin_alpha.databases.maintenance.bound_connection.SQLConnection",
         "LiuXin_alpha.databases.maintenance.runtime.SQLConnection",
+        "LiuXin_alpha.databases.maintenance.uninstall.SQLConnection",
         "LiuXin_alpha.databases.maintenance.upgrades.SQLConnection",
         "LiuXin_alpha.utils.calibre_compat.custom_columns.adapter.SQLConnection",
         "LiuXin_alpha.utils.calibre_compat.custom_columns.api.SQLConnection",

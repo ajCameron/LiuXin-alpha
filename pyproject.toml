@@ -10,6 +10,11 @@ readme = "README.md"
 license = "GPL-3.0-only"
 license-files = ["LICENSE", "COPYRIGHT", "LICENSES/*.txt"]
 requires-python = ">=3.14"
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.14",
+]
 dependencies = [
   "liuxin-alpha-plugins>=0.2.0,<0.3",
   "chardet>=5.0",
@@ -19,6 +24,11 @@ dependencies = [
   "python-dateutil>=2.8",
   "prompt-toolkit>=3.0.52,<4",
 ]
+
+[project.urls]
+Repository = "https://github.com/ajCameron/LiuXin-alpha"
+Documentation = "https://github.com/ajCameron/LiuXin-alpha/blob/main/docs/README.md"
+Issues = "https://github.com/ajCameron/LiuXin-alpha/issues"
 
 [project.scripts]
 liuxin = "LiuXin_alpha.surfaces.cli.app:main"
@@ -573,6 +583,8 @@ paths = [
   "tests/scripts/test_ci_workflow_contracts.py",
   "tests/scripts/test_developer_documentation_links.py",
   "tests/scripts/test_run_type_checks.py",
+  "scripts/release_checks.py",
+  "tests/scripts/test_release_checks.py",
   "tests/scripts/test_run_format_checks.py",
   "tests/storage/api/test_storage_manager_composition.py",
   "tests/storage/api/test_storage_manager_docstrings.py",

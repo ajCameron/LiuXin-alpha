@@ -10,7 +10,7 @@ from LiuXin_alpha.core import CoreClientAPI
 from LiuXin_alpha.databases.database import Database
 from LiuXin_alpha.databases.row import Row
 from LiuXin_alpha.surfaces.terminal.browser import TextDatabaseBrowser
-from LiuXin_alpha.surfaces.terminal.browser_components.rows import list_search_columns
+from LiuXin_alpha.surfaces.terminal.row_columns import list_search_columns
 from LiuXin_alpha.surfaces.terminal.commands.list_rows import ListCommand, _selection
 
 

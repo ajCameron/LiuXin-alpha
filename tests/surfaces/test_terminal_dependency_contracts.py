@@ -12,8 +12,6 @@ Example:
 
 from __future__ import annotations
 
-from tests.support.runtime_imports import application_import_root
-
 import importlib
 import io
 import os
@@ -29,6 +27,7 @@ from LiuXin_alpha.core import CoreClientAPI
 from LiuXin_alpha.surfaces.terminal import app, browser
 from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
 from LiuXin_alpha.surfaces.terminal.plugins.base import TerminalLifecyclePluginAPI
+from tests.support.runtime_imports import application_import_root
 
 ROOT = Path(__file__).resolve().parents[2]
 PREFIX = "LiuXin_alpha.surfaces.terminal"
