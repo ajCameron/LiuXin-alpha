@@ -228,10 +228,11 @@ def test_default_reserve_preserves_small_server_configurations(maximum, capacity
 
 
 def test_response_encoding_retains_data_slot_but_not_control_capacity(monkeypatch):
+    # One slot more than in use: a client can read a reply before its slot is freed.
     monkeypatch.setattr(
         http,
         "BoundedHTTPServer",
-        partial(BoundedHTTPServer, max_requests=2, control_reserve=1),
+        partial(BoundedHTTPServer, max_requests=3, control_reserve=2),
     )
     entered = threading.Event()
     release = threading.Event()
