@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import socket
 import threading
 import time
@@ -10,6 +11,10 @@ from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
 from io import BufferedIOBase
 from typing import Any
+
+
+class BufferCapacityError(ValueError):
+    """The shared transport memory budget has no capacity for this operation."""
 
 
 class BufferBudget:
@@ -22,15 +27,38 @@ class BufferBudget:
 
     @contextmanager
     def reserve(self, size: int) -> Iterator[None]:
-        with self._lock:
-            if size < 0 or self.used + size > self.capacity:
-                raise ValueError("Core HTTP buffer budget exhausted; retry later")
-            self.used += size
-        try:
+        with self.growing() as reservation:
+            reservation.grow(size)
             yield
+
+    @contextmanager
+    def growing(self) -> Iterator[_Reservation]:
+        """Account a growing workspace without one context object per allocation."""
+        reservation = _Reservation(self)
+        try:
+            yield reservation
         finally:
             with self._lock:
-                self.used -= size
+                self.used -= reservation.size
+                reservation.closed = True
+
+
+class _Reservation:
+    """One caller's share of a budget; BufferBudget.growing releases it."""
+
+    def __init__(self, budget: BufferBudget) -> None:
+        self.budget, self.size, self.closed = budget, 0, False
+
+    def grow(self, size: int) -> None:
+        with self.budget._lock:
+            if self.closed:
+                raise RuntimeError("Reservation is closed")
+            if size < 0 or self.budget.used + size > self.budget.capacity:
+                raise BufferCapacityError(
+                    "Core HTTP buffer budget exhausted; retry later"
+                )
+            self.budget.used += size
+            self.size += size
 
 
 class DeadlineReader:
@@ -88,7 +116,26 @@ class BoundedHTTPServer(ThreadingHTTPServer):
 
     def __init__(self, *args: Any, max_requests: int = 16, **kwargs: Any) -> None:
         self._admission = threading.BoundedSemaphore(max_requests)
+        self._requests = threading.Condition()
+        self._active_requests = 0
         super().__init__(*args, **kwargs)
+
+    def drain_requests(self, timeout: float = 30.0) -> bool:
+        """After listener shutdown, wait at most timeout seconds for handlers.
+
+        False leaves handlers running. Runtime execution accounting, rather than
+        this transport wait, must protect resources from premature closure.
+        """
+        if not math.isfinite(timeout) or timeout < 0:
+            raise ValueError("timeout must be finite and nonnegative")
+        with self._requests:
+            return self._requests.wait_for(lambda: self._active_requests == 0, timeout)
+
+    def _release_request(self) -> None:
+        with self._requests:
+            self._admission.release()
+            self._active_requests -= 1
+            self._requests.notify_all()
 
     def process_request(
         self, request: socket.socket | tuple[bytes, socket.socket], client_address: Any
@@ -106,10 +153,12 @@ class BoundedHTTPServer(ThreadingHTTPServer):
             finally:
                 self.shutdown_request(request)
             return
+        with self._requests:
+            self._active_requests += 1
         try:
             super().process_request(request, client_address)
         except BaseException:
-            self._admission.release()
+            self._release_request()
             raise
 
     def process_request_thread(
@@ -118,4 +167,4 @@ class BoundedHTTPServer(ThreadingHTTPServer):
         try:
             super().process_request_thread(request, client_address)
         finally:
-            self._admission.release()
+            self._release_request()
