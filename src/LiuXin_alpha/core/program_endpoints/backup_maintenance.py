@@ -222,7 +222,7 @@ def install_commands(
             field("plugin_id", field_type="string"),
             field("restart", field_type="boolean"),
             field("expected_version", field_type="string"),
-            field("expected_definition", field_type="string"),
+            field("expected_definition", field_type="string|null"),
             field("dry_run", field_type="boolean"),
         ),
         tags=("maintenance", "write"),
