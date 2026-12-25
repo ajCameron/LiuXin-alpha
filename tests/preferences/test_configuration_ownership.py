@@ -214,6 +214,7 @@ def test_profile_reaches_real_core_database_and_remote_preferences(
                 create=True,
                 enable_storage_manager=False,
                 enable_maintenance=False,
+                embedded=True,
             )
             sessions.append(session)
             runtime = session.runtime

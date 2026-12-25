@@ -20,12 +20,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urljoin
 
+from LiuXin_alpha.core.acquisition_ranges import shares_reads, store_reader
 from LiuXin_alpha.core.application_api import CoreApplicationAPI
 from LiuXin_alpha.core.description import CorePayloadFieldDescription
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.core.payloads import boolean, integer_value
 from LiuXin_alpha.core.payloads import required_int as _required_int
 from LiuXin_alpha.core.queries import CoreQuery
+from LiuXin_alpha.storage.utils.store_configuration import store_configuration_from_row
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.runtime import CoreRuntime
@@ -1100,20 +1102,50 @@ def _resource_row(
     raise CoreDispatchError(f"Unknown acquisition kind `{kind}`.")
 
 
-def _resource_bytes(
+def _resource_prefix(kind: str) -> str:
+    """Name the column prefix which describes one resource kind's location."""
+    return {"legacy-file": "file", "image": "image"}.get(kind, "asset_replica")
+
+
+def _resource_store(
     runtime: CoreRuntime, *, kind: str, row: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    """Resolve a resource's Store row while the shared catalogue is still held."""
+    return _store_row(runtime, row.get(_resource_prefix(kind) + "_store_id"))
+
+
+def _shares_reads(
+    runtime: CoreRuntime,
+    *,
+    kind: str,
+    row: Mapping[str, Any],
+    store: Mapping[str, Any] | None,
+) -> bool:
+    """Decide whether reading this resource may overlap other Core work.
+
+    A resource without a Store is a plain local file, which each read opens itself.
+    """
+    if store is None:
+        return True
+    try:
+        configuration = store_configuration_from_row(
+            store, fallback_store_id=int(row[_resource_prefix(kind) + "_store_id"])
+        )
+    except KeyError, TypeError, ValueError:
+        return False  # The read reports this resource's own error.
+    return shares_reads(runtime.services.library.storage, configuration.store_uuid)
+
+
+def _resource_bytes(
+    runtime: CoreRuntime,
+    *,
+    kind: str,
+    row: Mapping[str, Any],
+    store: Mapping[str, Any] | None,
 ) -> bytes:
     """Read a small resource; larger transfers require the versioned range API."""
     from LiuXin_alpha.core.acquisition_ranges import read_range
 
-    prefix = (
-        "file"
-        if kind == "legacy-file"
-        else "image"
-        if kind == "image"
-        else "asset_replica"
-    )
-    store = _store_row(runtime, row.get(prefix + "_store_id"))
     result = read_range(runtime, kind=kind, row=row, store=store)
     if not result["complete"]:
         raise CoreDispatchError(
@@ -1326,7 +1358,8 @@ class CoreBrowseAPI:
             works = _all_rows(runtime, "works")
             if text:
                 works = [
-                    row for row in works
+                    row
+                    for row in works
                     if text in _primary_text("works", row).casefold()
                 ]
             if category == "newest" or sort == "recent":
@@ -1390,7 +1423,8 @@ class CoreBrowseAPI:
                     )
             if text:
                 records = [
-                    row for row in records
+                    row
+                    for row in records
                     if text in str(row.get("label") or "").casefold()
                 ]
             if sort == "popularity":
@@ -1610,7 +1644,7 @@ class CoreBrowseAPI:
     def acquisition_read(
         runtime: CoreRuntime,
         query: CoreQuery,
-    ) -> dict[str, Any]:
+    ) -> object:
         """
         Resolve one resource and, when marked readable, load its entire content for outer Core wire encoding.
 
@@ -1625,7 +1659,7 @@ class CoreBrowseAPI:
 
         :param runtime: Runtime providing resource resolution and whole-byte acquisition reads.
         :param query: Query with normalized supported kind and required integer id.
-        :return: Resource resolution plus raw bytes content; no byte cap or streaming iterator is supplied here.
+        :return: Resource resolution plus raw bytes content, or that read left for dispatch to finish outside the command lock.
         :raises CoreDispatchError: For missing/unknown resources, unreadable resolution, or exhausted acquisition read paths.
         """
         payload = _payload(query)
@@ -1644,15 +1678,18 @@ class CoreBrowseAPI:
                 code="acquisition_redirect",
                 details=resolved,
             )
-        return {
-            "resource": resolved,
-            "content": _resource_bytes(runtime, kind=kind, row=row),
-        }
+        store = _resource_store(runtime, kind=kind, row=row)
+        return store_reader(
+            runtime,
+            lambda: {
+                "resource": resolved,
+                "content": _resource_bytes(runtime, kind=kind, row=row, store=store),
+            },
+            shared=_shares_reads(runtime, kind=kind, row=row, store=store),
+        )
 
     @staticmethod
-    def acquisition_read_range(
-        runtime: CoreRuntime, query: CoreQuery
-    ) -> dict[str, Any]:
+    def acquisition_read_range(runtime: CoreRuntime, query: CoreQuery) -> object:
         """Read a bounded resource range; the caller retains version across chunks."""
         from LiuXin_alpha.core.acquisition_ranges import read_range
 
@@ -1672,18 +1709,10 @@ class CoreBrowseAPI:
                 code="acquisition_redirect",
                 details=resolved,
             )
-        prefix = (
-            "file"
-            if kind == "legacy-file"
-            else "image"
-            if kind == "image"
-            else "asset_replica"
-        )
-        store = _store_row(runtime, row.get(prefix + "_store_id"))
-        if not runtime._content_slots.acquire(blocking=False):
-            raise CoreDispatchError("All acquisition readers are busy", code="busy")
-        try:
-            return {
+        store = _resource_store(runtime, kind=kind, row=row)
+        return store_reader(
+            runtime,
+            lambda: {
                 "resource": resolved,
                 **read_range(
                     runtime,
@@ -1694,9 +1723,9 @@ class CoreBrowseAPI:
                     length=payload.get("length", 1024 * 1024),
                     if_version=payload.get("if_version"),
                 ),
-            }
-        finally:
-            runtime._content_slots.release()
+            },
+            shared=_shares_reads(runtime, kind=kind, row=row, store=store),
+        )
 
     @staticmethod
     def acquisition_cover(

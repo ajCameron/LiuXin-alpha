@@ -45,15 +45,21 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="Local SQLite database path (created by default if it does not exist).",
     )
-    parser.add_argument("--disk-root", required=True, help="Mounted storage-drive root to scan.")
-    parser.add_argument("--store-name", default=None, help="Optional name recorded for the drive.")
+    parser.add_argument(
+        "--disk-root", required=True, help="Mounted storage-drive root to scan."
+    )
+    parser.add_argument(
+        "--store-name", default=None, help="Optional name recorded for the drive."
+    )
     parser.add_argument(
         "--no-create-db",
         action="store_false",
         dest="create_db",
         help="Require the SQLite database to exist instead of creating it.",
     )
-    parser.add_argument("--no-hash", action="store_true", help="Skip SHA-256 hashing while scanning.")
+    parser.add_argument(
+        "--no-hash", action="store_true", help="Skip SHA-256 hashing while scanning."
+    )
     parser.add_argument(
         "--follow-symlinks",
         action="store_true",
@@ -88,9 +94,10 @@ def _open_library(**kwargs: object):
     :param kwargs: Opening keywords forwarded to ``LibraryServices.open``.
     :return: Context-managed iterator yielding the owner's non-owning Library facade.
     """
-    from LiuXin_alpha.core.library_services import LibraryServices
+    from LiuXin_alpha.core.factory import create_core
 
-    with LibraryServices.open(
+    with create_core(
+        start_jobs=False,
         **kwargs,
         enable_maintenance=False,
     ) as lifecycle:

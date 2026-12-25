@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from LiuXin_alpha_plugins.api.jobs.contracts import (
@@ -14,6 +15,7 @@ from LiuXin_alpha_plugins.api.jobs.contracts import (
 
 from LiuXin_alpha.configuration import CapturedPreferences, use_preferences
 from LiuXin_alpha.core.wire import to_wire
+from LiuXin_alpha.core.worker_gateway import worker_owner
 from LiuXin_alpha.databases import command_outbox
 from LiuXin_alpha.jobs.models import JobDefinition, JobResultPolicy
 
@@ -25,6 +27,7 @@ FUNCTIONS = frozenset(
     (
         "run_ingest_disk_job",
         "run_ingest_metadata_plan_job",
+        "run_ingest_metadata_apply_job",
         "run_application_operation_job",
         "run_sync_store_job",
         "run_ingest_remote_html_job",
@@ -93,6 +96,8 @@ class WorkflowHandler(JobHandlerAPI):
             )
         if payload["function"] == "run_persisted_backup_job":
             return f"backup:{self.library_uuid}:{payload['kwargs']['workflow_id']}"
+        if payload["function"] == "run_ingest_metadata_apply_job":
+            return f"metadata-apply:{self.library_uuid}:{payload['kwargs']['application_id']}"
         return None
 
     def can_resume(self, payload_json: str) -> bool:
@@ -126,13 +131,21 @@ class WorkflowHandler(JobHandlerAPI):
         # These read or register idempotently, so an interrupted run can rerun;
         # a metadata plan only reads the catalogue and rewrites its plan file.
         return payload["function"] in {
+            "run_ingest_metadata_apply_job",
             "run_ingest_disk_job",
             "run_ingest_metadata_plan_job",
             "run_metadata_identify_job",
             "run_metadata_cover_job",
         }
 
-    def __init__(self, library_uuid: str):
+    def __init__(
+        self,
+        library_uuid: str,
+        *,
+        owner: Callable[[], object | None] = lambda: None,
+    ) -> None:
+        """Bind one library, and the Core whose own worker runs its workflows."""
+        self._owner = owner
         self.library_uuid = library_uuid
 
     def validate_payload(self, payload_json: str) -> None:
@@ -158,11 +171,17 @@ class WorkflowHandler(JobHandlerAPI):
         with (
             use_preferences(preferences),
             workflow_context(run_context, self.library_uuid),
+            worker_owner(self._owner()),
             operation_scope(run_context.raise_if_cancel_requested),
         ):
             kwargs = dict(payload["kwargs"])
             kwargs.pop("plugin_policy_path", None)
-            result = to_wire(getattr(workflow_jobs, payload["function"])(**kwargs))
+            if payload["function"] == "run_ingest_metadata_apply_job":
+                from LiuXin_alpha.core.metadata_apply_workflow import run
+
+                result = to_wire(run(**kwargs))
+            else:
+                result = to_wire(getattr(workflow_jobs, payload["function"])(**kwargs))
         # Providers which use an event-like cancellation API return normally.
         # Acknowledgement belongs to the executor and must retain timeout state.
         if run_context.deadline_exceeded():

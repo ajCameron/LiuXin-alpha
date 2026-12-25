@@ -108,17 +108,67 @@ class DeadlineReader:
 
 
 class BoundedHTTPServer(ThreadingHTTPServer):
-    """Reject excess connections before allocating an unbounded handler thread."""
+    """Bound sockets before parsing and reserve capacity from application handlers.
+
+    By default twelve application handlers share sixteen socket slots. Remaining
+    slots can parse new requests and serve controls after authentication; they do
+    not bypass the socket cap for clients claiming control authority.
+    """
 
     daemon_threads = True
     block_on_close = False
     request_queue_size = 32
 
-    def __init__(self, *args: Any, max_requests: int = 16, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        *args: Any,
+        max_requests: int = 16,
+        control_reserve: int | None = None,
+        **kwargs: Any,
+    ) -> None:
+        if control_reserve is None:
+            control_reserve = min(4, max_requests - 1)
+        if not 0 <= control_reserve < max_requests:
+            raise ValueError(
+                "control_reserve must be between zero and max_requests - 1"
+            )
+        self._max_requests = max_requests
         self._admission = threading.BoundedSemaphore(max_requests)
+        self._data_admission = threading.BoundedSemaphore(
+            max_requests - control_reserve
+        )
+        # Job waits may hold at most half the application slots at once.
+        self._wait_admission = threading.BoundedSemaphore(
+            max(1, (max_requests - control_reserve) // 2)
+        )
+        self._shutdown_admission = threading.BoundedSemaphore(1)
         self._requests = threading.Condition()
         self._active_requests = 0
         super().__init__(*args, **kwargs)
+
+    def admit_data_request(self) -> bool:
+        """Claim application capacity only after authentication and parsing."""
+        return self._data_admission.acquire(blocking=False)
+
+    def release_data_request(self) -> None:
+        """Release application capacity after response handling finishes."""
+        self._data_admission.release()
+
+    def admit_wait_request(self) -> bool:
+        """Claim one bounded place to wait; a refused wait is answered at once."""
+        return self._wait_admission.acquire(blocking=False)
+
+    def release_wait_request(self) -> None:
+        """Release a waiting place after response handling finishes."""
+        self._wait_admission.release()
+
+    def admit_shutdown_request(self) -> bool:
+        """Allow one waiting shutdown RPC without monopolizing control capacity."""
+        return self._shutdown_admission.acquire(blocking=False)
+
+    def release_shutdown_request(self) -> None:
+        """Release the shutdown permit after response handling finishes."""
+        self._shutdown_admission.release()
 
     def drain_requests(self, timeout: float = 30.0) -> bool:
         """After listener shutdown, wait at most timeout seconds for handlers.

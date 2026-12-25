@@ -8,7 +8,7 @@ own facade lifetimes; callers choose transaction, savepoint and cleanup scopes.
 from __future__ import annotations
 
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from uuid import uuid4
 
 from LiuXin_alpha_plugins.api.database.driver_types import QueryConnection
@@ -119,32 +119,36 @@ def transaction_scope[ConnectionT: QueryConnection](
     :raises RuntimeError: Connection state disagrees with the requested
         ownership.
     """
-    if immediate and not owns_transaction:
-        raise ValueError("An immediate unit must own its transaction")
-    if owns_transaction:
-        if transaction_active(connection):
-            raise RuntimeError("An owned unit requires an idle connection")
-        execute_transaction_control(
-            connection, "BEGIN IMMEDIATE" if immediate else "BEGIN"
-        )
+    boundary = getattr(connection, "__dict__", {}).get("_liuxin_core_boundary")
+    with boundary if boundary is not None else nullcontext():
+        if immediate and not owns_transaction:
+            raise ValueError("An immediate unit must own its transaction")
+        if owns_transaction:
+            if transaction_active(connection):
+                raise RuntimeError("An owned unit requires an idle connection")
+            execute_transaction_control(
+                connection, "BEGIN IMMEDIATE" if immediate else "BEGIN"
+            )
+            try:
+                yield connection
+                flush_connection_work(connection)
+                connection.commit()
+            except BaseException:
+                connection.rollback()
+                raise
+            return
+
+        if not transaction_active(connection):
+            raise RuntimeError(
+                "A borrowed or nested unit requires an active transaction"
+            )
+        name = f"liuxin_unit_{uuid4().hex}"
+        execute_transaction_control(connection, f"SAVEPOINT {name}")
         try:
             yield connection
             flush_connection_work(connection)
-            connection.commit()
         except BaseException:
-            connection.rollback()
+            execute_transaction_control(connection, f"ROLLBACK TO SAVEPOINT {name}")
             raise
-        return
-
-    if not transaction_active(connection):
-        raise RuntimeError("A borrowed or nested unit requires an active transaction")
-    name = f"liuxin_unit_{uuid4().hex}"
-    execute_transaction_control(connection, f"SAVEPOINT {name}")
-    try:
-        yield connection
-        flush_connection_work(connection)
-    except BaseException:
-        execute_transaction_control(connection, f"ROLLBACK TO SAVEPOINT {name}")
-        raise
-    finally:
-        execute_transaction_control(connection, f"RELEASE SAVEPOINT {name}")
+        finally:
+            execute_transaction_control(connection, f"RELEASE SAVEPOINT {name}")

@@ -42,10 +42,15 @@ case-folded; registrations are immutable and atomic. Local registration must run
 in every worker process; installed entry points are discoverable in fresh workers.
 
 A native implementation can supply its own rows, SQL helpers and connections.
-It need not inherit Python Database, accept attribute injection or use an identity
+It need not inherit Python Database or use an identity
 wrapper. Explicit `DatabaseAPI.register(NativeDatabase)` supports nominal checks;
 it does not establish semantic compatibility. The full facade, row and driver
-behavior contracts still apply. Existing host API imports re-export the SDK
+behavior contracts still apply. Core serializes its calls, but makes them from
+any thread and closes the database from its own shutdown thread, so a provider's
+connections must not be bound to the thread which opened them. For a durable worker, Core
+replaces `lock` on the database, its `driver` and its `driver_wrapper` with the owner's
+commit boundary: a provider must honour that lock around every database operation. The
+initial value may be `None`. Existing host API imports re-export the SDK
 classes, with static bindings for the host's row and helper types.
 
 Core retains the provider selector with captured connection metadata, including

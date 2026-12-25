@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "liuxin-alpha"
-version = "0.15.0"
+version = "0.16.0"
 description = "LiuXin alpha codebase"
 readme = "README.md"
 license = "GPL-3.0-only"
@@ -210,6 +210,8 @@ paths = [
   "tests/core/test_acquisition_ranges.py",
   "src/LiuXin_alpha/core/transport/encoding.py",
   "tests/core/test_concurrency_torture.py",
+  "tests/core/test_shared_core_progress.py",
+  "src/LiuXin_alpha/core/job_waits.py",
   "tests/core/test_response_encoding.py",
   "tests/core/test_command_recovery.py",
   "tests/core/test_command_recovery_postgres_live.py",

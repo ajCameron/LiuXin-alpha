@@ -56,24 +56,20 @@ def test_cancel_resolves_receipt_before_cancelling_and_waits_for_terminal():
     assert task.stage == "Cancelled"
 
 
-def test_apply_is_one_book_per_tick_and_failure_never_replays_write():
+def test_apply_submits_durable_work_and_failure_never_replays_submission():
     browser, task = activity()
     task.receipt = {}
     task.phase = "apply"
     task.planned = {"report_path": "/tmp/test-plan.json"}
-    browser.execute_core_command.return_value = {
-        "next_book_offset": 1,
-        "plan_digest": "digest",
-        "plan_complete": False,
-        "summary": {"works_created": 1},
-        "books": [],
-    }
+    browser.execute_core_command.return_value = {"command_id": "application"}
     task.poll()
-    assert task.offset == 1
-    assert task.books_created == 1
-    payload = browser.execute_core_command.call_args.kwargs["payload"]
-    assert payload["book_count"] == 1
-    assert payload["book_offset"] == 0
+    assert task.phase == "apply_wait"
+    assert task.books_created == 0
+    assert (
+        browser.execute_core_command.call_args.args[0] == "ingest.metadata.apply.start"
+    )
+    task.phase = "apply"
+    task.receipt = {}
     browser.execute_core_command.side_effect = RuntimeError("response lost")
     task.poll()
     count = browser.execute_core_command.call_count
@@ -121,11 +117,12 @@ def test_finished_batch_advances_folder_cursor_without_replaying_plan():
         "last_folder": "folder-a",
         "summary": {"files_skipped": {"over_limit": 1}},
     }
-    browser.execute_core_command.return_value = {
-        "next_book_offset": 2,
-        "plan_digest": "d",
-        "plan_complete": True,
-    }
+    browser.execute_core_command.return_value = {"job_id": "application"}
+    task.poll()
+    browser.execute_core_query.side_effect = [
+        {"job": {"execution": {"ok": True}}},
+        {"execution": {"ok": True, "result": {"summary": {"works_created": 2}}}},
+    ]
     task.poll()
     assert task.phase == "plan_submit"
     assert task.after_folder == "folder-a"

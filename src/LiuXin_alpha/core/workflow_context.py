@@ -44,3 +44,13 @@ class Cancellation:
 
     def is_set(self) -> bool:
         return self.context is not None and self.context.is_cancel_requested()
+
+
+@contextmanager
+def without_cancellation() -> Iterator[None]:
+    """Publish an already committed result even if cancellation arrives afterward."""
+    token = _current.set(None)
+    try:
+        yield
+    finally:
+        _current.reset(token)

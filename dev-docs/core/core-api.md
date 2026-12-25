@@ -136,7 +136,7 @@ The tables below summarize the required v2 program boundary.
 
 | Family | Stable named operations |
 | --- | --- |
-| Lifecycle | `health`, `api.describe`, `capabilities.list`, `shutdown` |
+| Lifecycle | `health`, `health.live`, `health.ready`, `api.describe`, `capabilities.list`, `shutdown`, `shutdown.status` |
 | Jobs | `jobs.list`, `jobs.get`, `jobs.wait`, `jobs.result`, `jobs.log.read`, durable `jobs.events`, `jobs.cancel`, `jobs.retry` |
 | Database | `database.info`, `database.summary`, `database.telemetry`, `database.backup`, `database.vacuum` |
 | Schema and identity | `schema.tables`, `schema.table`, `schema.column`, `schema.link`, `schema.column.update`, `schema.identities.list`, `schema.identity.get`, `schema.identity.derive`, `schema.identity.resolve`, `schema.identities.audit`, `schema.identities.migrate` |
@@ -332,8 +332,16 @@ acquisition through closed CoreServices is rejected. Database locking precedes
 the service lock. Switching libraries composes a new graph rather than rebinding
 retained readers and semantic services in place.
 
-Shutdown attempts durable-job stop, service cleanup and opted-in manager shutdown
-independently, reporting collected failures as an exception group. Within Core
+Shutdown is one coordinated operation with `RUNNING`, `DRAINING`, `CLOSED` and
+`FAILED` states. `shutdown` accepts optional `timeout_seconds` (default 30) and
+returns zero only after completion. `shutdown_timeout` leaves safe draining in
+progress; `shutdown_failed` retains the original cleanup exception locally and
+reports a sticky failure. Repeated calls wait for or observe the same outcome;
+they do not retry closers. `shutdown.status` reports state, phase and outstanding
+work without catalogue access. Ownership is retained until cleanup succeeds.
+
+Durable workers and admitted application calls drain before service cleanup.
+Eligible closers are attempted independently once that drain is safe. Within Core
 services, storage unbind failure cannot prevent cache close or later cleanup.
 An older owner only detaches its own cache binding, preserving a replacement
 session's binding. Cache status-reporting failures after a write retain the same

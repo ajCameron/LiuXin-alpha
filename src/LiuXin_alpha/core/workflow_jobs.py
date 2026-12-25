@@ -14,12 +14,16 @@ not automatically raised here.
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID
 
 from LiuXin_alpha.core.payloads import boolean, integer_value
+
+if TYPE_CHECKING:
+    from LiuXin_alpha.core.library_services import LibraryServices
 
 
 def _open_library_services(
@@ -30,28 +34,60 @@ def _open_library_services(
     database_provider: str = "python",
     create: bool = False,
     storage_startup_on_add: bool = False,
-):
+) -> AbstractContextManager[LibraryServices]:
     """Open a one-shot library through Core's sole lifecycle owner."""
 
-    from LiuXin_alpha.core.library_services import LibraryServices
     from LiuXin_alpha.core.workflow_context import checkpoint, expected_library_uuid
 
     checkpoint()
-    lifecycle = LibraryServices.open(
+    from LiuXin_alpha.core.ownership import find_owner, owned_worker_library
+
+    owner = find_owner(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
         database_provider=database_provider,
-        create=create,
-        backup=False,
-        storage_startup_on_add=storage_startup_on_add,
-        enable_maintenance=False,
     )
-    expected = expected_library_uuid()
-    if expected is not None and str(lifecycle.library.db.uuid) != expected:
-        lifecycle.close()
-        raise ValueError("Workflow target catalogue identity changed")
-    return lifecycle
+    if owner is not None:
+        return owned_worker_library(
+            owner,
+            database_path=database_path,
+            db_type=db_type,
+            database_metadata=database_metadata,
+            database_provider=database_provider,
+            create=False,
+            backup=False,
+            repair_bootstrap_rows=False,
+            storage_startup_on_add=storage_startup_on_add,
+            enable_maintenance=False,
+        )
+    from contextlib import contextmanager
+
+    from LiuXin_alpha.core.factory import create_core
+
+    @contextmanager
+    def standalone() -> Iterator[LibraryServices]:
+        # Standalone workers must also acquire catalogue ownership. They cannot
+        # silently bypass an owner in another process through a raw database open.
+        with create_core(
+            database_path=database_path,
+            db_type=db_type,
+            database_metadata=database_metadata,
+            database_provider=database_provider,
+            create=create,
+            backup=False,
+            start_jobs=False,
+            storage_startup_on_add=storage_startup_on_add,
+            enable_maintenance=False,
+        ) as runtime:
+            expected = expected_library_uuid()
+            if expected is not None and str(runtime.database.uuid) != expected:
+                raise ValueError("Workflow target catalogue identity changed")
+            services = runtime._library_services
+            assert services is not None  # The factory opened this graph itself.
+            yield services
+
+    return standalone()
 
 
 def run_application_operation_job(**kwargs: Any) -> dict[str, Any]:

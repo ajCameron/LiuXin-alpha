@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pathlib
 from collections.abc import Iterable, Mapping
+from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -35,11 +36,13 @@ from LiuXin_alpha.configuration import (
 )
 from LiuXin_alpha.core.api import CoreClientAPI
 from LiuXin_alpha.core.connections import is_sqlite, resolve_database_connection
+from LiuXin_alpha.core.ownership import owned_factory
 from LiuXin_alpha.core.proxies.local import LocalCoreClient
 from LiuXin_alpha.core.proxies.remote import RemoteCoreClient
 from LiuXin_alpha.core.runtime import CoreRuntime
 
 
+@owned_factory
 def create_core(
     *,
     library: Library | None = None,
@@ -231,10 +234,13 @@ def create_core(
 
                 def open_worker_library(
                     *, storage: bool = enable_storage_manager
-                ) -> LibraryServices:
+                ) -> AbstractContextManager[LibraryServices]:
                     # Each worker owns this graph; no main connection crosses threads.
+                    from LiuXin_alpha.core.ownership import owned_worker_library
+
                     with use_preferences(preferences):
-                        return LibraryServices.open(
+                        return owned_worker_library(
+                            runtime._catalogue_owner,
                             **worker_connection,
                             create=False,
                             backup=False,
@@ -286,7 +292,7 @@ def create_core(
         failures: list[BaseException] = []
         if durable_jobs is not None:
             try:
-                durable_jobs.stop(wait=False)
+                durable_jobs.stop(wait=True)
             except BaseException as error:
                 failures.append(error)
         if library_services is not None:
@@ -295,6 +301,11 @@ def create_core(
             except BaseException as error:
                 failures.append(error)
         if failures:
+            from LiuXin_alpha.core.ownership import current_owner
+
+            owner = current_owner()
+            if owner is not None:
+                owner._cleanup_failed = True
             raise BaseExceptionGroup(
                 "Core factory startup and rollback failed",
                 [startup_error, *failures],

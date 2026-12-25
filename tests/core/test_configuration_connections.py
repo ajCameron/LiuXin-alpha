@@ -193,6 +193,10 @@ def test_sync_submission_keeps_connection_defaults_with_safe_alternate_targets(
     manager = SimpleNamespace(
         submit=lambda request, **options: requests.append(request) or "job"
     )
+    # This checks captured options. Taking real ownership needs a live server.
+    monkeypatch.setattr(
+        "LiuXin_alpha.core.ownership._construction_owner", lambda kwargs: (None, False)
+    )
     core = CoreRuntime(
         library=SimpleNamespace(db=database), preferences={}, job_manager=manager
     )

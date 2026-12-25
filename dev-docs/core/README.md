@@ -1,5 +1,8 @@
 # Core
 
+- [Worker batches and lifecycle decisions](worker-batches-and-lifecycle.md):
+  coordinated shutdown, independent controls and staged worker migration.
+
 Updated **2026-11-28** with explicit external Provider composition.
 
 Core owns application composition, configuration, lifecycle and the command/query
@@ -50,3 +53,5 @@ The [refactor plan](refactor-plan-2026-12-01.md) orders the structural work towa
 that target and maps the 2026-12-01 review TODOs onto it.
 
 Return to the [developer index](../README.md).
+
+- [Catalogue ownership and automatic local hosting](ownership-and-hosting.md) — connection fencing, client leases, worker publication and response capacity.

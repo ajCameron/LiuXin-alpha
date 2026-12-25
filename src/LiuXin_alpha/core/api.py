@@ -215,7 +215,7 @@ class CoreClientAPI(Protocol):
         """
         ...
 
-    def shutdown(self) -> int:
+    def shutdown(self, timeout_seconds: float = 30.0) -> int:
         """
         Request runtime shutdown rather than merely discard a client object.
 
@@ -352,7 +352,7 @@ class CoreAPI(abc.ABC):
         """
 
     @abc.abstractmethod
-    def shutdown(self) -> int:
+    def shutdown(self, timeout_seconds: float = 30.0) -> int:
         """
         Shut down the represented runtime according to its service-ownership policy.
 

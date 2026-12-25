@@ -80,7 +80,7 @@ def clients(metadata_template, tmp_path):
     copyfile(metadata_template, path)
     with ExitStack() as stack:
         runtimes = []
-        for _ in range(2 if TOPOLOGY == "independent" else 1):
+        for _ in range(1):
             database = stack.enter_context(
                 Database(
                     metadata={"database_path": str(path)},
@@ -99,9 +99,14 @@ def clients(metadata_template, tmp_path):
                     )
                 )
             )
+        if TOPOLOGY == "independent":
+            from LiuXin_alpha.core.ownership import CatalogueOwnedError
+
+            with pytest.raises(CatalogueOwnedError):
+                CoreRuntime(library=SimpleNamespace(database=runtimes[0].database))
         endpoints = []
         if TRANSPORT == "http":
-            for runtime in runtimes:
+            for runtime in runtimes * (2 if TOPOLOGY == "independent" else 1):
                 daemon = CoreHttpDaemon(
                     runtime, policy=CoreTransportPolicy.read_write("torture-writer")
                 )
@@ -233,9 +238,8 @@ def test_simultaneous_retries_and_conflicting_command_ids_execute_once(clients):
             saved = client.query("commands.outcome", {"command_id": command.command_id})
             assert saved["effects"] == "committed"
             assert saved["result"]["result"] == outcomes[0]["result"]
-    # A new runtime must recover the outcome without any live Core's cache.
-    for runtime in runtimes:
-        runtime.shutdown()
+    # Release the owner before reopening; two live owners are prohibited.
+    runtimes[0].shutdown()
     with CoreRuntime(
         library=SimpleNamespace(database=runtimes[0].database), cache_type=None
     ) as reopened:

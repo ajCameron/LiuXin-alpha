@@ -452,12 +452,12 @@ def test_core_concurrency_gate_covers_both_drivers_and_preserves_evidence():
     run = next(
         step
         for step in job["steps"]
-        if step.get("name") == "Run concurrent clients against one shared Core"
+        if step.get("name") == "Run concurrent clients against one owning Core"
     )
     command = shlex.split(run["run"])
     assert "scripts/run_core_torture_tests.py" in command
     assert command[command.index("--backend") + 1] == "all"
-    assert command[command.index("--topology") + 1] == "shared"
+    assert command[command.index("--topology") + 1] == "all"
     # Neither a narrower scope nor one transport may satisfy the gate.
     assert "--scope" not in command and "--transport" not in command
     assert int(command[command.index("--clients") + 1]) >= 8

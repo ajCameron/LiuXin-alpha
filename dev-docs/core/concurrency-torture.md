@@ -70,9 +70,9 @@ the new catalogue storms complement them.
 
 The `Core Concurrency Torture` job in the
 [Tests workflow](../../.github/workflows/tests-on-push.yml) runs on every push and
-pull request, and `Tests Passed` requires it. It covers the `shared` topology on
-SQLite and SQLite/APSW, over local and HTTP clients, with eight clients, four rounds
-and two seeds, plus the lifecycle and job group. Its logs, JUnit files and failing
+pull request, and `Tests Passed` requires it. It covers both topologies on
+SQLite and SQLite/APSW, over local and HTTP clients, with eight clients and four
+rounds, plus the lifecycle and job group. Its logs, JUnit files and failing
 catalogues are uploaded even when it fails.
 
 Elsewhere these tests skip themselves, so the full suite does not run them twice.
@@ -80,19 +80,10 @@ Elsewhere these tests skip themselves, so the full suite does not run them twice
 ## What the topologies mean
 
 `shared` gives every client its own adapter to one Core and database connection.
-`independent` gives clients two Core runtimes, each with its own connection and
-cache over the same catalogue file. Both run in one process; this is not an
-independent-process crash or distributed-systems test.
-
-**`independent` currently fails, and is not part of the required check.** It asks
-that a read started after a successful command sees that commit. Metadata caches
-document owner-driven invalidation for writes through another connection, so a
-second Core serves stale results. The committed rows themselves are correct.
-
-The [Core boundary](core-boundary.md) decides this (CB-05): one Core owns a catalogue,
-and a second cannot start. When that is enforced, this topology changes to check the
-refusal and joins the required check. Do not make it pass by adding cache refreshes
-to the test, because ordinary clients do not perform them either.
+`independent` first checks that a second Core over the same catalogue is refused,
+then gives clients separate adapters, or separate HTTP listeners, on the owner. See
+[ownership and hosting](ownership-and-hosting.md). Neither is an independent-process
+crash or distributed-systems test; `test_core_ownership.py` covers separate processes.
 
 HTTP tokens identify deployment roles, not individual people. This suite checks
 authority separation; it does not establish per-user identity, record ownership,
@@ -111,12 +102,16 @@ Real exhaustion still returns a structured 503 `capacity_exhausted` with
 `Retry-After`. A result over the wire limits returns `response_limit` with its
 `command_id`, because the command may have committed.
 
+## Progress and shutdown
+
+The runner's lifecycle group includes `test_shared_core_progress.py`: job waiters during
+shutdown, abandoned HTTP waits, more callers than dispatch slots, slow providers and Stores,
+nested calls while draining, and worker publication.
+
 ## Not covered yet
 
-- Clients waiting on jobs, slow handlers, running durable workers, and more callers
-  than Core admits at once.
-- PostgreSQL, native Windows, separate processes, long-duration fairness and resource
-  growth, and power-loss recovery.
+PostgreSQL, native Windows, separate processes, long-duration fairness and resource growth,
+and power-loss recovery.
 
 Keep the existing large-catalogue load and soak suite for capacity and latency
 measurements.

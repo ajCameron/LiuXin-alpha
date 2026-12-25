@@ -5525,6 +5525,37 @@
     },
     {
       "repository": "host",
+      "source": "src/LiuXin_alpha/core/owner_host.py",
+      "name": "LeasedCoreClient",
+      "variants": 1,
+      "bases": [
+        "RemoteCoreClient"
+      ],
+      "methods": [
+        "__init__",
+        "_check_session",
+        "_fail_lease",
+        "_renew",
+        "_verify_owner",
+        "close",
+        "execute_command",
+        "execute_query"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.core.owner_host.LeasedCoreClient",
+      "family": "Core application services",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Application assembly, persistence or client/service boundary; not a plugin superclass.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/core/owner_host.py"
+      ]
+    },
+    {
+      "repository": "host",
       "source": "src/LiuXin_alpha/core/program_api.py",
       "name": "CoreProgramAPI",
       "variants": 1,
@@ -6192,7 +6223,9 @@
       ],
       "methods": [
         "__init__",
+        "_check_session",
         "_identity_value",
+        "_send_query",
         "api_version",
         "command",
         "command_outcome",
@@ -6420,6 +6453,8 @@
         "__exit__",
         "__init__",
         "_cancel_job_by_id",
+        "_check_catalogue_ownership",
+        "_cleanup_runtime",
         "_describe_parameter",
         "_describe_target",
         "_describe_target_method",
@@ -6427,6 +6462,7 @@
         "_execute_metadata_field_replace",
         "_execute_metadata_write",
         "_extract_invoke_payload",
+        "_finish_shutdown",
         "_handle_api_describe_query",
         "_handle_health_query",
         "_handle_invoke_command",
@@ -6457,6 +6493,8 @@
         "_normalize_target_filter",
         "_normalize_wait_timeout",
         "_preview_value",
+        "_probe_readiness",
+        "_refresh_readiness",
         "_resolve_library_database_path",
         "_resolve_library_db_type",
         "_resolve_target",
@@ -6482,12 +6520,14 @@
         "is_shutdown",
         "job_manager",
         "library",
+        "provider_turn",
         "providers",
         "read_source",
         "register_command_handler",
         "register_query_handler",
         "services",
         "shutdown",
+        "shutdown_status",
         "subscribe",
         "unsubscribe",
         "wait_for_events"
@@ -32671,6 +32711,7 @@
         "reload_stores",
         "remove_store",
         "retry_ingest_operation",
+        "synchronize_configurations",
         "update_store"
       ],
       "attributes": [],

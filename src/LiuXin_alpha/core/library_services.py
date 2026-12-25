@@ -144,13 +144,15 @@ class LibraryServices:
         No library graph may be using the target. Opening the replacement is a
         separate operation; a failed later bootstrap does not remove its backup.
         """
+        from LiuXin_alpha.core.ownership import CatalogueOwnership
         from LiuXin_alpha.databases.database import Database
 
-        return Database.replace_database(
-            {"database_path": str(pathlib.Path(database_path).expanduser())},
-            backup_path=backup_path,
-            db_type=db_type,
-        )
+        with CatalogueOwnership(database_path=database_path, db_type=db_type):
+            return Database.replace_database(
+                {"database_path": str(pathlib.Path(database_path).expanduser())},
+                backup_path=backup_path,
+                db_type=db_type,
+            )
 
     @staticmethod
     def recover_sqlite_database(
@@ -193,6 +195,80 @@ class LibraryServices:
         finally:
             conn.close()
 
+    @staticmethod
+    def _bootstrap_storage(
+        database: Any, storage: Any, *, startup: bool, strict: bool
+    ) -> None:
+        """Load and optionally start every configured Store, then record the report."""
+        from LiuXin_alpha.storage.api import StorageManagementError
+        from LiuXin_alpha.storage.durable_manager import (
+            StorageBootstrapIssue,
+            StorageBootstrapReport,
+        )
+        from LiuXin_alpha.utils.logging import default_log
+
+        try:
+            report = storage.load_from_database(
+                database,
+                include_offline=False,
+                clear_existing=True,
+                startup=startup,
+            )
+        except Exception as error:
+            if strict:
+                raise
+            default_log.log_exception(
+                "Storage manager bootstrap failed.",
+                error,
+                "WARNING",
+                (
+                    "database_path",
+                    (
+                        metadata.get("database_path")
+                        if (metadata := getattr(database, "metadata", None))
+                        else None
+                    ),
+                ),
+            )
+            report = StorageBootstrapReport(
+                discovered_configurations=1,
+                loaded_stores=0,
+                skipped_configurations=0,
+                failed_configurations=1,
+                issues=(
+                    StorageBootstrapIssue(
+                        None,
+                        None,
+                        str(error) or type(error).__name__,
+                    ),
+                ),
+            )
+        database.storage_bootstrap_report = report
+        if strict and not report.ok:
+            details = "; ".join(
+                f"{issue.store_name or issue.store_ref or 'unknown Store'}: "
+                f"{issue.reason}"
+                for issue in report.issues
+            )
+            suffix = f" ({details})" if details else ""
+            raise StorageManagementError(
+                "Storage manager bootstrap failed for "
+                f"{report.failed_configurations} of "
+                f"{report.discovered_configurations} configured Stores{suffix}."
+            )
+
+    def bootstrap_storage(self, *, startup: bool, strict: bool) -> None:
+        """
+        Finish a graph opened with ``defer_storage_bootstrap=True``.
+
+        Starting Stores can wait on slow or unreachable services, so an owner defers
+        it until the graph no longer holds the shared command lock.
+        """
+        if self.storage is not None:
+            self._bootstrap_storage(
+                self.database, self.storage, startup=startup, strict=strict
+            )
+
     @classmethod
     def open(
         cls,
@@ -207,6 +283,7 @@ class LibraryServices:
         enable_storage_manager: bool = True,
         strict_storage_manager_bootstrap: bool = False,
         storage_startup_on_add: bool = False,
+        defer_storage_bootstrap: bool = False,
         repair_bootstrap_rows: bool = True,
         enable_maintenance: bool = True,
         catalog: Catalog | None = None,
@@ -225,6 +302,8 @@ class LibraryServices:
         ``create=False`` requires an existing catalogue. ``create=True`` requires
         an absent file or empty server schema. Replacement
         is a separate offline operation with a mandatory recovery backup.
+        ``defer_storage_bootstrap=True`` attaches an empty storage manager; the caller
+        must then use :meth:`bootstrap_storage` before relying on any Store.
 
         Capture a concrete application store and resolve connection metadata before
         opening resources. Construction and rollback bind that store. The returned
@@ -304,63 +383,19 @@ class LibraryServices:
                         "storage",
                         lambda: _close_owned_storage(database, storage),
                     )
-                    try:
-                        report = storage.load_from_database(
+                    if not defer_storage_bootstrap:
+                        cls._bootstrap_storage(
                             database,
-                            include_offline=False,
-                            clear_existing=True,
+                            storage,
                             startup=storage_startup_on_add,
-                        )
-                    except Exception as error:
-                        if strict_storage_manager_bootstrap:
-                            raise
-                        default_log.log_exception(
-                            "Storage manager bootstrap failed.",
-                            error,
-                            "WARNING",
-                            (
-                                "database_path",
-                                (
-                                    metadata.get("database_path")
-                                    if (metadata := getattr(database, "metadata", None))
-                                    else None
-                                ),
-                            ),
-                        )
-                        report = StorageBootstrapReport(
-                            discovered_configurations=1,
-                            loaded_stores=0,
-                            skipped_configurations=0,
-                            failed_configurations=1,
-                            issues=(
-                                StorageBootstrapIssue(
-                                    None,
-                                    None,
-                                    str(error) or type(error).__name__,
-                                ),
-                            ),
-                        )
-                    database.storage_bootstrap_report = report
-                    if strict_storage_manager_bootstrap and not report.ok:
-                        details = "; ".join(
-                            f"{issue.store_name or issue.store_ref or 'unknown Store'}: "
-                            f"{issue.reason}"
-                            for issue in report.issues
-                        )
-                        suffix = f" ({details})" if details else ""
-                        raise StorageManagementError(
-                            "Storage manager bootstrap failed for "
-                            f"{report.failed_configurations} of "
-                            f"{report.discovered_configurations} configured Stores{suffix}."
+                            strict=strict_storage_manager_bootstrap,
                         )
 
                 active_maintenance = maintenance
                 if active_maintenance is None:
                     active_maintenance = getattr(database, "maintenance", None)
                 if enable_maintenance and active_maintenance is None:
-                    initialise = getattr(
-                        database, "configure_maintenance", None
-                    )
+                    initialise = getattr(database, "configure_maintenance", None)
                     if not callable(initialise):
                         raise TypeError(
                             "The database cannot attach an owned maintenance service."

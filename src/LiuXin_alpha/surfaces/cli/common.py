@@ -85,6 +85,7 @@ def open_cli_core(
     enable_storage_manager: bool = True,
     enable_maintenance: bool = False,
     create: bool = False,
+    embedded: bool = False,
 ) -> Generator[Any]:
     """
     Compose a surface session with redirected construction output and yield its client.
@@ -102,6 +103,7 @@ def open_cli_core(
     :param args: Parsed source/profile/transport namespace passed to the surface factory.
     :param enable_storage_manager: Request storage composition for a local session.
     :param enable_maintenance: Request maintenance composition for a local session.
+    :param embedded: Run one-shot local setup in this process and release ownership on exit.
     :param create: Forward catalogue-creation permission to the session factory.
     :return: Context manager yielding the composed session's Core client.
     """
@@ -112,6 +114,7 @@ def open_cli_core(
             enable_storage_manager=enable_storage_manager,
             enable_maintenance=enable_maintenance,
             create=create,
+            **({"embedded": True} if embedded else {}),
         )
     with session:
         yield session.client
