@@ -381,6 +381,16 @@ def connect_or_start(*, timeout_seconds=10, startup_timeout=60, **options):
                 raise
             last_error = exc
         if child is None:
+            if (
+                is_sqlite(connection["db_type"])
+                and not options.get("create")
+                and not Path(connection["database_path"]).exists()
+            ):
+                # Say so here; a child could only report it through its private log.
+                raise FileNotFoundError(
+                    f"Catalogue does not exist: {connection['database_path']!r}. "
+                    "Use create=True to create one."
+                )
             spawned_at = time.monotonic()
             flags = {}
             if os.name == "nt":
