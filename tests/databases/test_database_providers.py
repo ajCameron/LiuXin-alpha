@@ -43,7 +43,10 @@ def independent(registry, monkeypatch):
             self.storage = self.maintenance = None
             self.preferences = options["application_preferences"]
             self.uuid = "independent-library"
-            self.conn = sqlite3.connect(self.metadata["database_path"])
+            # Core calls and closes a database from threads other than this one.
+            self.conn = sqlite3.connect(
+                self.metadata["database_path"], check_same_thread=False
+            )
             self.closed = 0
             opened.append((self, options))
 

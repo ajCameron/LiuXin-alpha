@@ -45,7 +45,9 @@ A native implementation can supply its own rows, SQL helpers and connections.
 It need not inherit Python Database, accept attribute injection or use an identity
 wrapper. Explicit `DatabaseAPI.register(NativeDatabase)` supports nominal checks;
 it does not establish semantic compatibility. The full facade, row and driver
-behavior contracts still apply. Existing host API imports re-export the SDK
+behavior contracts still apply. Core serializes its calls, but makes them from
+any thread and closes the database from its own shutdown thread, so a provider's
+connections must not be bound to the thread which opened them. Existing host API imports re-export the SDK
 classes, with static bindings for the host's row and helper types.
 
 Core retains the provider selector with captured connection metadata, including
