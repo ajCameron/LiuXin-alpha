@@ -25,6 +25,9 @@ def independent(registry, monkeypatch):
     """Use a slotted stand-in for a native object, with its own SQLite handle."""
     opened = []
 
+    class Part(SimpleNamespace):
+        """Allow the weak references Core takes to a driver."""
+
     class IndependentDatabase:
         __slots__ = (
             "metadata",
@@ -35,6 +38,9 @@ def independent(registry, monkeypatch):
             "conn",
             "closed",
             "uuid",
+            "lock",
+            "driver",
+            "driver_wrapper",
         )
 
         def __init__(self, **options):
@@ -47,6 +53,9 @@ def independent(registry, monkeypatch):
             self.conn = sqlite3.connect(
                 self.metadata["database_path"], check_same_thread=False
             )
+            self.lock = None
+            self.driver = Part(conn=None, lock=None, get_connection=lambda: None)
+            self.driver_wrapper = Part(lock=None)
             self.closed = 0
             opened.append((self, options))
 
@@ -359,6 +368,12 @@ def test_core_durable_worker_factory_keeps_native_provider(independent, tmp_path
         with core._durable_jobs._open_library() as worker:
             assert type(worker.database) is native_type
             assert worker.database is not core.database
+            # Its work must pass the owner's commit boundary by every route.
+            assert worker.database.lock.owner is core._catalogue_owner
+            assert worker.database.driver.lock is worker.database.lock
+            assert worker.database.driver_wrapper.lock is worker.database.lock
+            with worker.database.lock:
+                pass
             assert (
                 worker.core_services.database_connection["database_provider"]
                 == "native"

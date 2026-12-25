@@ -646,7 +646,10 @@ def _owned_worker_library(owner, **options):
             services = LibraryServices.open(**options, defer_storage_bootstrap=defer)
             try:
                 _admit_database(owner, services.database)
-                boundary = _WorkerBoundary(owner, services.database.lock)
+                # The facade contract lets a provider leave its lock unset.
+                boundary = _WorkerBoundary(
+                    owner, services.database.lock or threading.RLock()
+                )
                 services.database.lock = boundary
                 # Some providers expose the wrapper lock through a read-only
                 # property backed by the driver. Keep all public lock aliases
