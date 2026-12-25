@@ -15,22 +15,33 @@ ASSET_LIMIT = 128 * 1024
 SERVICES = {"openlibrary", "google_books", "internet_archive", "wikidata", "opds"}
 
 
-def run(directory: Path) -> dict:
+def selected_service() -> str:
+    """Return the one opted-in service, refusing without both explicit switches."""
     if os.environ.get("LIUXIN_RUN_LIVE_PROVIDER_TESTS") != "1":
         raise RuntimeError("Live provider tests require explicit opt-in.")
     service = os.environ.get("LIUXIN_LIVE_PROVIDER", "")
     if service not in SERVICES:
         raise RuntimeError("Select exactly one supported live provider.")
+    return service
+
+
+def request_budget(limit: int) -> list:
+    """Refuse any non-GET request and any request past ``limit`` in this process."""
     requests = []
 
     def audit(event, args):
         if event == "urllib.Request":
             url, data, headers, method = args
-            if data is not None or method != "GET" or len(requests) >= REQUEST_LIMIT:
+            if data is not None or method != "GET" or len(requests) >= limit:
                 raise RuntimeError("Live request budget exceeded.")
             requests.append(True)  # Never record credential-bearing URLs or headers.
 
     sys.addaudithook(audit)
+    return requests
+
+
+def open_live_provider(service: str, directory: Path):
+    """Build the selected adapter as provider ``live`` with short metadata limits."""
     options = {}
     if service == "google_books":
         key = os.environ.get("LIUXIN_LIVE_GOOGLE_BOOKS_KEY")
@@ -47,11 +58,24 @@ def run(directory: Path) -> dict:
             "live", {"url": url, "state_path": str(directory / "opds.sqlite")}
         )
     else:
-        provider = importlib.import_module(
-            "liuxin_provider_" + service + ".provider"
-        ).Provider("live", options)
+        module = "liuxin_provider_" + service + ".provider"
+        try:
+            adapter = importlib.import_module(module)
+        except ModuleNotFoundError:
+            # Uninstalled checkout: use the bundled adapter source.
+            root = Path(__file__).resolve().parents[2]
+            sys.path.insert(0, str(root / "external_plugins" / service / "src"))
+            adapter = importlib.import_module(module)
+        provider = adapter.Provider("live", options)
     provider.client.timeout = 8
     provider.client.max_bytes = METADATA_LIMIT
+    return provider
+
+
+def run(directory: Path) -> dict:
+    service = selected_service()
+    requests = request_budget(REQUEST_LIMIT)
+    provider = open_live_provider(service, directory)
     registry = ProviderRegistry([provider])
     try:
         page = (

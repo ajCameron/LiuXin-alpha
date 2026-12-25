@@ -14,19 +14,27 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class OutsideLock:
     """
-    Let a query handler finish slow I/O after dispatch releases the command lock.
+    Let a handler do slow I/O after dispatch releases the command lock.
 
     The handler first resolves whatever it needs from the shared service graph, then
     returns the remaining work. That work must not touch the shared database, caches
     or services. Teardown still waits for it, and its errors are classified like the
     handler's own.
 
+    With ``finish``, dispatch takes the lock again and passes it the work's result, so
+    an operation can fetch from a slow source and then use the catalogue. Other calls
+    may run in between, so check the catalogue in ``finish``, not before. A command
+    must defer before its first effect, and cannot when its journal is transactional.
+    Its identity is already reserved, so a repeat sent meanwhile is told to inspect
+    the outcome rather than waiting for it.
+
     Example:
         >>> OutsideLock(lambda: "bytes").work()
         'bytes'
     """
 
-    work: Callable[[], object]
+    work: Callable[[], Any]
+    finish: Callable[[Any], object] | None = None
 
 
 WRITE_PREFIXES = (

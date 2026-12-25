@@ -76,7 +76,7 @@ class ItemRepository(BaseRepository):
         """
 
         self._require_table_row("manifestations", manifestation_id)
-        rows = self.db.metadata_sql.get_items_for_manifestations([manifestation_id])[
+        rows = self._metadata_sql().get_items_for_manifestations([manifestation_id])[
             manifestation_id
         ]
         return tuple(self._as_mapping(row) for row in rows)

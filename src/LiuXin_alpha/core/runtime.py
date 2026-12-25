@@ -19,6 +19,7 @@ import threading
 import uuid
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import AbstractContextManager, ExitStack, nullcontext
+from functools import partial
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
@@ -75,12 +76,12 @@ if TYPE_CHECKING:
     from LiuXin_alpha.caches.field_metadata import FieldMetadata
     from LiuXin_alpha.catalog.api.retrieval.hydration import MetadataReadSourceAPI
     from LiuXin_alpha.catalog.catalog import Catalog
+    from LiuXin_alpha.core.collaborators import CoreLibrary
     from LiuXin_alpha.core.durable_jobs import DurableJobService
     from LiuXin_alpha.core.library_services import LibraryServices
+    from LiuXin_alpha.databases.api.database_api import DatabaseAPI
     from LiuXin_alpha.databases.api.maintenance_api import DatabaseMaintainerAPI
-    from LiuXin_alpha.databases.database import Database
     from LiuXin_alpha.databases.dbprefs import DBPrefs
-    from LiuXin_alpha.library import Library
     from LiuXin_alpha.plugins.management.service import PluginManager
 
 
@@ -128,7 +129,7 @@ class CoreRuntime(CoreAPI):
     def __init__(
         self,
         *,
-        library: Library,
+        library: CoreLibrary,
         database_provider: str | None = None,
         core_uuid: str | None = None,
         core_version: str = "2.0.0",
@@ -664,23 +665,14 @@ class CoreRuntime(CoreAPI):
             remote_capabilities=("admin",),
             serialized=False,
         )
-        from LiuXin_alpha.core.application_api import install_application_api
+        from LiuXin_alpha.core.program_services.native_metadata import (
+            install as install_native_metadata,
+        )
 
-        self._application_api = install_application_api(self)
+        install_native_metadata(self)
         from LiuXin_alpha.core.program_api import install_program_api
 
         self._program_api = install_program_api(self)
-        from LiuXin_alpha.core.storage_graph_api import install_storage_graph_api
-
-        self._storage_graph_api = install_storage_graph_api(self)
-        from LiuXin_alpha.core.browse_api import install_browse_api
-
-        self._browse_api = install_browse_api(self)
-        from LiuXin_alpha.core.database_semantics_api import (
-            install_database_semantics_api,
-        )
-
-        self._database_semantics_api = install_database_semantics_api(self)
         from LiuXin_alpha.core.command_recovery import install as install_recovery
 
         install_recovery(self)
@@ -728,7 +720,7 @@ class CoreRuntime(CoreAPI):
         return self._api_version
 
     @property
-    def library(self) -> Library:
+    def library(self) -> CoreLibrary:
         """
         Expose the hosted library reference directly to in-process callers.
 
@@ -776,7 +768,7 @@ class CoreRuntime(CoreAPI):
         return self._providers
 
     @property
-    def database(self) -> Database:
+    def database(self) -> DatabaseAPI:
         """
         Return the canonical database selected by CoreServices, which may be borrowed rather than owned.
 
@@ -1292,6 +1284,8 @@ class CoreRuntime(CoreAPI):
                         registration.description.remote_capabilities,
                     ),
                 ):
+                    # The journal's reservation and outcome surround the whole handler.
+                    handler = partial(self._run_deferring, registration, token)
                     if registration.description.recovery == "transactional":
                         result = command_recovery.execute(
                             self,
@@ -1303,11 +1297,11 @@ class CoreRuntime(CoreAPI):
                         result = command_recovery.observe(
                             self,
                             command,
-                            registration.handler,
+                            handler,
                             registration.description.remote_capabilities,
                         )
                     else:
-                        result = registration.handler(self, command)
+                        result = handler(self, command)
             except Exception as exc:
                 error_code, error_details = core_error_details(exc)
                 self.emit_event(
@@ -1361,6 +1355,61 @@ class CoreRuntime(CoreAPI):
             result=result,
             correlation_id=command.correlation_id,
         )
+
+    def _run_deferring(
+        self,
+        registration: _CommandRegistration,
+        token: str,
+        runtime: CoreRuntime,
+        command: CoreCommand,
+    ) -> object:
+        """
+        Run a command handler, including any slow work it deferred.
+
+        Example:
+            >>> runtime._run_deferring(registration, "cache.refresh", runtime, command)  # doctest: +SKIP
+
+
+        :param registration: The captured handler and whether it holds the command lock.
+        :param token: Normalized route.
+        :param runtime: This runtime, passed on to the handler.
+        :param command: The command being run.
+        :return: The handler's final result, with the command lock held again.
+        """
+        result = registration.handler(runtime, command)
+        if isinstance(result, OutsideLock):
+            return self._resume(result, registration.serialized, token)
+        return result
+
+    def _resume(self, deferred: OutsideLock, serialized: bool, token: str) -> object:
+        """
+        Do deferred work with the command lock released, then finish holding it.
+
+        A nested call still runs under its caller's hold on the lock.
+
+        Example:
+            >>> runtime._resume(OutsideLock(lambda: 2, str), True, "route")  # doctest: +SKIP
+            '2'
+
+
+        :param deferred: The slow work, and the step which uses its result.
+        :param serialized: Whether this call holds the command lock.
+        :param token: Normalized route, rechecked before the shared graph is used.
+        :return: The finished result, or the work's own when nothing is left to do.
+        :raises CoreShutdownError: If shutdown began while the lock was released.
+        """
+        if serialized:
+            self._command_lock.release()
+        try:
+            value = deferred.work()
+        finally:
+            if serialized:
+                self._command_lock.acquire()
+        if deferred.finish is None:
+            return value
+        self._lifecycle.check_admission(token)
+        self._check_catalogue_ownership(token)
+        return deferred.finish(value)
 
     def _write_completed_payload(
         self, token: str, command: CoreCommand
@@ -1487,6 +1536,8 @@ class CoreRuntime(CoreAPI):
 
                 with use_preferences(preferences), authority_scope(capabilities):
                     result = registration.handler(self, query)
+                    if isinstance(result, OutsideLock) and result.finish is not None:
+                        result = self._resume(result, registration.serialized, token)
                 if isinstance(result, OutsideLock):
                     # The handler resolved everything it needs from the shared
                     # graph. Its remaining I/O must not make other clients wait.
