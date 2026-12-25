@@ -53,6 +53,9 @@ from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.schema import (
 from LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver import (
     SQLBaseDriver,
 )
+from LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver._state import (
+    guards_schema_caches,
+)
 from LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver.table_names_mixin import (
     TableNamesMixin,
 )
@@ -997,6 +1000,7 @@ class DatabaseDriver(
         finally:
             conn.close()
 
+    @guards_schema_caches
     def _invalidate_schema_caches(self) -> None:
         """
         Clear table, column and declared-type caches and discard the cached fingerprint.
@@ -1017,6 +1021,7 @@ class DatabaseDriver(
         except Exception:
             pass
 
+    @guards_schema_caches
     def direct_get_tables(self, force_refresh: bool = False) -> list[str]:
         """
         List sorted base-table/view names with fingerprint-aware caching.
@@ -1060,6 +1065,7 @@ class DatabaseDriver(
         finally:
             conn.close()
 
+    @guards_schema_caches
     def direct_get_tables_and_columns(self, force_refresh: bool = False) -> dict[str, list[str]]:
         """
         Read ordered column headings per relation, reusing a matching schema cache.
