@@ -12,6 +12,8 @@ from .workspace_display import WorkspaceDisplay
 
 
 class Workspace:
+    """Own workspace focus, modes and polling for one curses session."""
+
     def __init__(self, driver: Any) -> None:
         self.driver = driver
         self.catalog = Catalog(driver.browser)

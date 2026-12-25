@@ -22,6 +22,11 @@ class InputMixin(WindowedState):
 
     @property
     def _current_input(self) -> str:
+        """
+        Expose the editable console text; assignment moves the cursor to its end.
+
+        :return: Text held by the shared editor.
+        """
         return self._editor.text
 
     @_current_input.setter
@@ -32,6 +37,11 @@ class InputMixin(WindowedState):
 
     @property
     def _input_cursor(self) -> int:
+        """
+        Expose the cursor offset in the console text; assignment clamps it to the text.
+
+        :return: Zero-based character offset held by the shared editor.
+        """
         return self._editor.cursor_position
 
     @_input_cursor.setter
@@ -142,20 +152,22 @@ class InputMixin(WindowedState):
             if self._handle_buffer_key(ch) or self._handle_navigation_key(ch):
                 continue
             if ch == "\x04":  # Ctrl-D
-                if not self._current_input:
-                    self._current_prompt = ""
-                    self._current_input = ""
-                    self._history_cursor = None
-                    self._reset_completion()
-                    self._render(force_status=True)
-                    return ""
-                continue
+                # The buffer handler takes Ctrl-D whenever there is text to delete.
+                return self._end_input()
 
             if ch == "\x03":  # Ctrl-C
                 raise KeyboardInterrupt
 
             if isinstance(ch, str) and ch.isprintable():
                 self._insert_input(ch)
+
+    def _end_input(self) -> str:
+        """Clear the empty prompt, redraw, and report end of input."""
+        self._current_prompt = ""
+        self._history_cursor = None
+        self._reset_completion()
+        self._render(force_status=True)
+        return ""
 
     def _accept_current_input(self) -> str:
         """
@@ -278,7 +290,14 @@ class InputMixin(WindowedState):
             self._input_cursor = len(self._current_input)
         elif ch == curses.KEY_DC or (ch == "\x04" and self._current_input):
             self._editor.delete()
-        elif ch == "\x17":
+        elif not self._handle_kill_key(ch):
+            return self._handle_history_key(ch)
+        self._reset_completion()
+        return True
+
+    def _handle_kill_key(self, ch: str | int) -> bool:
+        """Cut a word or either side of the cursor, or paste the last cut."""
+        if ch == "\x17":
             count = -(self._editor.document.find_start_of_previous_word(WORD=True) or 0)
             self._killed_input = self._editor.delete_before_cursor(count)
         elif ch == "\x15":
@@ -290,8 +309,7 @@ class InputMixin(WindowedState):
         elif ch == "\x19":
             self._editor.insert_text(getattr(self, "_killed_input", ""))
         else:
-            return self._handle_history_key(ch)
-        self._reset_completion()
+            return False
         return True
 
     def _handle_history_key(self, ch: str | int) -> bool:

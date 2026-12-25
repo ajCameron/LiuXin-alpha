@@ -5191,7 +5191,7 @@ def test_text_browser_list_alias_shows_rows(driver_spec, tmp_path: Path) -> None
         assert shell.execute_line("list stores 1")
 
     rendered = output.getvalue()
-    assert "Top stores rows" in rendered
+    assert "List stores: rows 1..1 of 1" in rendered
     assert "list-store" in rendered
 
 

@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import os
+from typing import TYPE_CHECKING, Any
 
 from .models import CommandCompletion
+
+if TYPE_CHECKING:
+    from .contracts import BrowserState
 
 
 def shell_token_end(text: str, start: int) -> int:
@@ -56,7 +60,42 @@ def _tokens(text: str) -> tuple[list[str], int, str]:
     return tokens, start, value
 
 
-def import_path_completion(browser, text: str) -> CommandCompletion | None:
+def _shell_escaped(path: str) -> str:
+    return "".join(
+        character if character.isalnum() or character in "/._-~" else "\\" + character
+        for character in path
+    )
+
+
+def _directory_candidates(prefix: str) -> list[str]:
+    """List matching directories; unreadable locations offer nothing."""
+    if prefix == "~":
+        return ["~/"]
+    directory, basename = os.path.split(prefix)
+    candidates = []
+    try:
+        with os.scandir(os.path.expanduser(directory or ".")) as entries:
+            for entry in entries:
+                if not entry.name.startswith(basename):
+                    continue
+                if entry.name.startswith(".") and not basename.startswith("."):
+                    continue
+                try:
+                    if not entry.is_dir():
+                        continue
+                except OSError:
+                    continue
+                candidates.append(
+                    _shell_escaped(os.path.join(directory, entry.name) + "/")
+                )
+    except OSError:
+        pass
+    return candidates
+
+
+def import_path_completion(
+    browser: BrowserState[Any], text: str
+) -> CommandCompletion | None:
     """Return shell-safe directory candidates for import argument positions."""
     tokens, start, prefix = _tokens(text)
     if not tokens:
@@ -65,7 +104,7 @@ def import_path_completion(browser, text: str) -> CommandCompletion | None:
     group = browser._group_alias_to_group.get(root)
     subcommand = (
         browser._command_groups.get(group, {}).get(tokens[1].lower())
-        if len(tokens) > 1
+        if group is not None and len(tokens) > 1
         else None
     )
     shorthand = root == "import" and len(tokens) == 1
@@ -81,41 +120,14 @@ def import_path_completion(browser, text: str) -> CommandCompletion | None:
     )
     if not (shorthand or grouped or direct) or prefix.startswith("--"):
         return None
-    candidates = []
-    if shorthand:
+    candidates: list[str] = []
+    if shorthand and group is not None:
         candidates.extend(
             candidate
             for candidate in browser._group_completion_tokens(group)
             if candidate.startswith(prefix.lower())
         )
-    directory, basename = os.path.split(prefix)
-    search_directory = os.path.expanduser(directory or ".")
-    if prefix == "~":
-        candidates.append("~/")
-    else:
-        try:
-            with os.scandir(search_directory) as entries:
-                for entry in entries:
-                    if not entry.name.startswith(basename):
-                        continue
-                    if entry.name.startswith(".") and not basename.startswith("."):
-                        continue
-                    try:
-                        if not entry.is_dir():
-                            continue
-                    except OSError:
-                        continue
-                    path = os.path.join(directory, entry.name) + "/"
-                    candidates.append(
-                        "".join(
-                            character
-                            if character.isalnum() or character in "/._-~"
-                            else "\\" + character
-                            for character in path
-                        )
-                    )
-        except OSError:
-            pass
+    candidates.extend(_directory_candidates(prefix))
     return CommandCompletion(
         token_start=start,
         token_end=len(text),

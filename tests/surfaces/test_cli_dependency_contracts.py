@@ -9,8 +9,6 @@ Python snippets remain subprocess fixtures, not documentation declarations.
 
 from __future__ import annotations
 
-from tests.support.runtime_imports import application_import_root
-
 import argparse
 import os
 import subprocess
@@ -29,6 +27,7 @@ from LiuXin_alpha.surfaces.cli import (
 )
 from LiuXin_alpha.surfaces.cli.parser_types import CompletionSubparsers
 from LiuXin_alpha.surfaces.core import CoreRow, CoreSurfaceModel
+from tests.support.runtime_imports import application_import_root
 
 ROOT = Path(__file__).resolve().parents[2]
 PREFIX = "LiuXin_alpha.surfaces.cli"

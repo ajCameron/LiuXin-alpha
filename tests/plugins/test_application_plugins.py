@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from tests.support.runtime_imports import application_import_root
-
 import io
 import os
 import subprocess
@@ -19,6 +17,7 @@ from LiuXin_alpha.file_formats.conversion.plugin import InputFormatPlugin
 from LiuXin_alpha.plugins import application, configuration
 from LiuXin_alpha.plugins.zipplugin import loader
 from tests.support.plugin_runtime import isolated_plugin_runtime
+from tests.support.runtime_imports import application_import_root
 
 
 @pytest.fixture
@@ -68,7 +67,9 @@ assert not [m for m in sys.modules if m.startswith(('LiuXin_alpha.metadata',
         env={
             **os.environ,
             "LIUXIN_BASE_DIR": str(tmp_path),
-            "PYTHONPATH": str(application_import_root(Path(__file__).resolve().parents[2])),
+            "PYTHONPATH": str(
+                application_import_root(Path(__file__).resolve().parents[2])
+            ),
         },
     )
     assert result.returncode == 0, result.stdout + result.stderr

@@ -103,6 +103,8 @@ HELP = [
 
 
 class WorkspaceDisplay:
+    """Draw the workspace panes and report where the console sits."""
+
     def __init__(self, workspace: Any) -> None:
         self.workspace = workspace
         self.heading = curses.A_BOLD

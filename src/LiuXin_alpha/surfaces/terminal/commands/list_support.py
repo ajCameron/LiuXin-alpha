@@ -5,6 +5,8 @@ import io
 import json
 from pathlib import Path
 
+from ..row_columns import list_search_columns
+
 
 def parse_options(args):
     options, selectors = {}, []
@@ -36,8 +38,6 @@ def parse_options(args):
 
 
 def resolve_column(token, table, columns, id_column):
-    from ..browser_components.rows import list_search_columns
-
     token = token.strip()
     if token in columns:
         return token

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 
+from LiuXin_alpha.core.store_destinations import active_store_destinations
 from LiuXin_alpha.surfaces.terminal.commands.ingest_metadata import (
     IngestMetadataCommand,
 )
@@ -25,28 +26,9 @@ def _choice(browser, prompt, choices, *, default):
 
 
 def _destination(browser):
-    from LiuXin_alpha.storage.api import ReplicaMode
-    from LiuXin_alpha.storage.utils.store_configuration import (
-        store_configuration_from_row,
+    stores = active_store_destinations(
+        browser.db.get_all_rows("stores", iterator_return=True)
     )
-
-    stores = []
-    for row in browser.db.get_all_rows("stores", iterator_return=True):
-        configuration = store_configuration_from_row(row)
-        if (
-            configuration.read_only
-            or ReplicaMode.ACTIVE not in configuration.supported_replica_modes
-        ):
-            continue
-        if str(row["store_online_status"]).lower() == "offline":
-            continue
-        stores.append(
-            {
-                "store_uuid": str(configuration.store_uuid),
-                "store_name": configuration.store_name,
-                "store_root_uri": configuration.store_root_uri,
-            }
-        )
     browser.emit("Copy destination (originals are always kept):")
     browser.emit(
         "Configured writable stores; availability is checked when the import runs."
@@ -138,6 +120,8 @@ def _report(browser, report):
 
 
 class ImportFolderCommand(TerminalCommandAPI):
+    """Register a folder, optionally copy its books, then read their metadata."""
+
     group = "ingest"
     group_aliases = ("import",)
     name = "folder"

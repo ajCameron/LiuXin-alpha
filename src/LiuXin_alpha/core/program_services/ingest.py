@@ -272,7 +272,13 @@ def ingest_metadata_apply(
 
 
 def ingest_folder_refresh(runtime: CoreRuntime, command: CoreCommand) -> dict[str, Any]:
-    """Reconcile committed worker writes before the live UI uses them."""
+    """
+    Reconcile committed worker writes before the live UI uses them.
+
+    :param runtime: Runtime whose caches and storage registry follow the worker.
+    :param command: Command with an optional store_uuid to resolve.
+    :return: Reconciliation receipt, with store_id when a Store was requested.
+    """
     payload = _payload(command)
     result = runtime.services.reconcile({})
     store_uuid = payload.get("store_uuid")
