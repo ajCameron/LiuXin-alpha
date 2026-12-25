@@ -125,6 +125,7 @@ class CoreRuntime(CoreAPI):
         self,
         *,
         library: Library,
+        database_provider: str | None = None,
         core_uuid: str | None = None,
         core_version: str = "2.0.0",
         api_version: str = "2.0",
@@ -164,6 +165,7 @@ class CoreRuntime(CoreAPI):
 
 
         :param library: Required library facade used by CoreServices and generic target invocation.
+        :param database_provider: Optional whole-database selector retained for borrowed-library worker connections.
         :param core_uuid: Optional advertised identity; a falsey value generates a fresh UUID4 string.
         :param core_version: Runtime version label converted to text.
         :param api_version: Named-API contract version label converted to text.
@@ -195,6 +197,7 @@ class CoreRuntime(CoreAPI):
         if library_services is None:
             self._services = CoreServices(
                 library=library,
+                database_provider=database_provider,
                 catalog=catalog,
                 cache=cache,
                 cache_type=cache_type,
@@ -2588,7 +2591,7 @@ class CoreRuntime(CoreAPI):
         raw = payload.get("sync_kwargs", {})
         if not isinstance(raw, Mapping):
             raise CoreDispatchError("`sync_kwargs` must be a mapping.")
-        for field in ("database_path", "db_type"):
+        for field in ("database_path", "db_type", "database_provider"):
             value = raw.get(field)
             if value is not None and not isinstance(value, str):
                 invalid_payload(f"sync_kwargs.{field}", "must be a string or null.")
@@ -2634,17 +2637,23 @@ class CoreRuntime(CoreAPI):
         connection = self.services.database_connection
         path = sync_kwargs.get("database_path")
         kind = sync_kwargs.get("db_type")
+        provider = sync_kwargs.get("database_provider")
         from LiuXin_alpha.core.connections import (
             normalize_database_type,
             resolve_database_connection,
         )
+        from LiuXin_alpha.databases.providers import normalize_database_provider
 
         if kind:
             kind = normalize_database_type(kind)
             sync_kwargs["db_type"] = kind
+        if provider:
+            provider = normalize_database_provider(provider)
+            sync_kwargs["database_provider"] = provider
         same_library = connection is not None and (
             path in (None, "", connection["database_path"])
             and kind in (None, "", connection["db_type"])
+            and provider in (None, "", connection.get("database_provider", "python"))
         )
         if not path:
             if connection is None:
@@ -2656,11 +2665,16 @@ class CoreRuntime(CoreAPI):
             sync_kwargs["db_type"] = self._resolve_library_db_type()
         if same_library and "database_metadata" not in sync_kwargs:
             sync_kwargs["database_metadata"] = connection["database_metadata"]
+        if not provider:
+            sync_kwargs.pop("database_provider", None)
+            if same_library and "database_provider" in connection:
+                sync_kwargs["database_provider"] = connection["database_provider"]
         sync_kwargs.update(
             resolve_database_connection(
                 database_path=sync_kwargs["database_path"],
                 db_type=sync_kwargs["db_type"],
                 database_metadata=sync_kwargs.get("database_metadata"),
+                database_provider=sync_kwargs.get("database_provider"),
             )
         )
 

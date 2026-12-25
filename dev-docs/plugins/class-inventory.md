@@ -1,165 +1,100 @@
 # Plugin base-class extraction inventory
 
-Reviewed **2026-12-08**, against application `bde19d75` and SDK
-`85119623a28076e985a3dbc0eeefe2cc2a1b7ae7`.
+Reviewed **2026-12-16** against the whole-database provider change based on `471e7a99` and
+committed SDK `3a03105e197e14e8d6b8f5d7a03eb3f44d8702af`, recorded in
+`scripts/plugin-sdk-revision.txt`. The ledger links to that exact SDK revision.
 
-> **PRE-ALPHA — EXPERIMENTAL SOFTWARE**
->
-> The SDK is not suitable for production use or irreplaceable data. A listed
-> interface or draft does not establish a working plugin host. Package publication
-> remains deferred.
+The remaining reusable authoring contracts and default implementations have moved
+to the SDK. The original 28 draft-only host bases, 24 missing bases and their
+supporting values now have SDK definitions or explicit host compatibility adapters.
+`DBOutputPlugin` remains the separately planned export feature; this extraction
+does not implement it or activate proposed device, editor or shop hosts.
 
-**Extraction is incomplete.** The earlier 24-family inventory described drafted
-interfaces as well as moved contracts. It did not establish that every usable
-base class had moved, and its 30 bindings could not discover an unlisted class.
+The [complete ledger](class-inventory-classes.md) and
+[reviewed source inventory](class-inventory.json) distinguish extension bases,
+supporting contracts/values, compatibility adapters, internal services and concrete
+implementations. Counts are class identities, not plugin families. The JSON records
+defining paths, bases, declared members, aliases, SDK targets and evidence.
 
-The [complete class ledger](class-inventory-classes.md) lists every discovered
-class with its owner, role, status, rationale and next action. The
-[machine-readable inventory](class-inventory.json) additionally records defining
-paths, direct bases, declared methods/attributes, conditional definition counts,
-explicit host aliases, SDK targets and source evidence. Search by the original
-fully qualified class name; ledger labels shorten the packages to `Host` and `SDK`.
+## Ownership after extraction
 
-## Findings
+| Family | SDK ownership | Retained application ownership |
+| --- | --- | --- |
+| Native application plugins | `PluginBase`, declarations and preference value | Callback admission, locks, retirement, ZIP/resource lifecycle and preference services |
+| File/metadata hooks | Reader, writer, transform and file-hook bases | Scheduling, stream/path ownership and concrete metadata models |
+| Conversion/profiles | Input/output bases, mutable options, font/screen calculations | Workspaces, OEB pipeline, localized declarations and concrete device profiles |
+| Web sources | Source base, caches, tokens, options and reusable helpers | Preferences, browser creation, user-agent policy, ranking and logging |
+| Archives/catalogue/UI hooks | Reusable native family bases and values | Format implementations, database access and GUI construction |
+| Standardization | Reusable creator, name and fingerprint algorithms | ICU/filename/creator-sort policies and fixed builtin selection |
+| Cache backends/children | Full pure interfaces, default bases, cardinalities and mutable update payloads | Three concrete backends, schema reads, writes and borrowed database/row type bindings |
+| Database providers | Complete generic facade/mixins, factory declarations and optional maintenance hooks | Python facade, driver selection, library composition and worker ownership |
+| Callable jobs | `JobBackend`, `JobRequest`, `JobExecution` | Workers, processes, admission and execution management |
+| Encryption keys | Injected active/historical key-provider protocol | Encryption execution and key storage |
+| Palm formats | Specialized reader/writer authoring interfaces | Fixed dispatch and concrete codecs |
 
-There are **1,653 candidate class identities**: 1,301 defined in the application
-and 352 in the SDK. This broad count includes concrete implementations and
-deliberate exclusions; it is not a count of plugin families or plugin bases.
+Contracts live under `LiuXin_alpha_plugins.api`; implementations live in the SDK's
+domain modules. The cache interfaces are in `api.cache_backends`, with matching
+defaults in `caches`. Existing `api.caches` structural ports remain available.
+See [SDK development](sdk-extraction.md) for building both working trees.
 
-| Reviewed role and owner | Classes | Meaning |
-| --- | ---: | --- |
-| SDK extension bases with host aliases | 81 | Canonical shared definitions are in the SDK |
-| Host extension bases represented only by drafts | 28 | Original bases and their behavior still reside in the application |
-| Host extension bases missing an SDK counterpart | 24 | Require extraction or an explicit adapter/ownership decision |
-| Required new database-output base | 1 | `DBOutputPlugin` is a placeholder to implement, not a retired feature |
-| Retired host extension bases | 16 | Retained historical interfaces; no active host is promised |
-| SDK draft extension protocols | 36 | Proposals, counted separately from the host bases they describe |
+## Compatibility and evidence
 
-These categories describe class identities, not one-to-one migrations: one host
-base can be split across several draft protocols. Supporting records, callbacks,
-exceptions and helper classes have separate roles. For example,
-`StorageCacheCapabilities` is a supporting record with a distinct draft
-`CacheCapabilities`; it is not an extracted backend superclass.
+Old host imports re-export canonical types or retain thin constructors that bind
+host services/policy. Shared values, enums and sentinels keep a single definition;
+mutable records retain their supplied collections. The ZIP loader and composition
+owners recognize SDK subclasses. Services are supplied by composition and captured
+by instances, so foundations do not import application family implementations.
 
-### Extracted shared bases
+The cache compatibility aliases preserve runtime classes and specialize database,
+row and interlink-row types for static consumers. Concrete backends annotate pure
+contracts while inheriting reusable defaults. This separates the accepted contract
+from its default implementation without changing the existing constructor behavior.
 
-The canonical definitions for record/asset Providers, raw storage drivers,
-configured Store interfaces, database drivers/macros, native format providers,
-maintenance plugins, terminal extensions, durable job handlers and discovery
-sources are in the SDK. The ledger identifies each base/mixin/capability class,
-and the JSON lists its explicit application imports/re-exports.
+Runtime evidence includes the
+[plugin integration tests](../../tests/plugins), including SDK-only authoring in
+`test_sdk_remaining_extraction.py`,
+[cache contract tests](../../tests/databases/caches/test_cache_plugin_contract.py),
+[cache child semantics](../../tests/databases/caches/test_storage_field_api_semantics.py),
+and the existing lifecycle, format, source, job and encrypted-store suites.
+The SDK also tests its built wheel outside the checkout with the independent
+`examples/contracts` distribution. Static inventory checks do not replace those
+runtime tests or the SDK call-shape audit.
 
-Existing [compatibility identity tests](../../tests/plugins/test_sdk_api_contracts.py)
-and [SDK compatibility tests](../../tests/plugins/test_sdk_compatibility.py) remain
-the runtime evidence. The inventory itself only verifies source structure and
-alias targets; it does not replace those tests or prove historical class identity.
+## Deliberate exclusions
 
-### Bases still represented only by drafts
+Concrete codecs, parsers, profiles, providers and compatibility utilities remain
+implementations. Core, catalogue, database schema construction, metadata containers,
+workflows and storage-manager APIs are application services. A class named `API`
+is not automatically a plugin authoring boundary. The ledger retains each reviewed
+exclusion individually.
 
-The [native application](class-inventory-classes.md#native-application-plugins),
-[file/metadata](class-inventory-classes.md#legacy-file-and-metadata-hooks),
-[conversion/profile](class-inventory-classes.md#legacy-conversion-and-profiles),
-[source](class-inventory-classes.md#web-metadata-sources),
-[archive](class-inventory-classes.md#archive-plugins) and
-[GUI](class-inventory-classes.md#legacy-gui-hooks) groups retain their real bases.
-This includes `Plugin`, `LiuXinPlugin`, `MetadataReaderPlugin`,
-`InputFormatPlugin`, `OutputFormatPlugin`, `IOProfilePluginBase`, `Source` and
-the application `Archive`.
-
-Constructors, default attributes, inherited helpers and lifecycle execution matter.
-The [ZIP loader](../../src/LiuXin_alpha/plugins/zipplugin.py) still requires
-`issubclass(candidate, Plugin)`. A structurally compatible SDK protocol cannot
-satisfy that nominal requirement by itself. `IOProfilePluginBase` also computes
-font tables and dimensions; a protocol describing pre-initialization data does
-not reproduce that behavior.
-
-The five common cache backend/child ports and three fixed naming/standardization
-selectors likewise remain drafts of host classes, rather than moved bases.
-
-### Newly explicit gaps
-
-| Classes | Decision |
-| --- | --- |
-| `JobBackend`, plus `JobRequest` and `JobExecution` | Extract the injectable execution boundary. It is separate from the already extracted durable `JobHandlerAPI`; current admission uses `isinstance(backend, JobBackend)`. |
-| `EncryptionKeyProviderAPI` | Extract the narrow active/historical key-resolution contract. `EncryptedStore` already accepts injected implementations; encryption execution and key storage remain host responsibilities. |
-| Palm `FormatReader` and `FormatWriter` | Review the specialized authoring bases used by fixed Palm-format dispatch. Extract them or explicitly retain internal adapters; no automatic package-discovery mechanism exists today. |
-| 20 specialized cache field/link bases | Common draft ports omit cardinality-specific getter/update interfaces. Review each base plus its link/update payloads; the complete names appear in the cache-child ledger. |
-| `DBOutputPlugin` | Implement the intended database dump/export family. Start with a SQLite SQL-text dump, as detailed in the [database-output plan](database-output-plan.md). |
-
-The 24 missing bases are the 20 cache bases plus JobBackend, the key provider and
-the two Palm handlers. There are also 14 missing supporting cache/job types.
-Those values/helpers are recorded separately and must not inflate the base count.
-
-### Deliberate exclusions
-
-Every discovered exclusion still has an individual ledger entry. In particular:
-
-- `metadata.file_sources.MetaDataReaderPlugin` is a dispatch adapter that wraps
-  reader classes, not a reader authoring superclass.
-- `ProviderZipPlugin` and `LegacyInputPlugin`/`LegacyOutputPlugin` are narrow host
-  adapter ports, not replacements for full authoring contracts.
-- `DriverBackedStoreBase` implements a host adapter over the extracted driver and
-  Store interfaces. Its execution stays in the application.
-- `DatabaseGeneratorAPI` owns application schema construction. Core, catalogue,
-  metadata-container, storage-manager and workflow APIs are application services;
-  an `API` suffix alone does not establish a plugin family.
-- Concrete builtin plugins, codecs, parsers and compatibility utilities remain
-  implementations. Their presence in the ledger does not require moving them.
-- Duplicate `plugins.api` ABCs, `LocationDriver` and `Trigger` remain retired under
-  [the host's recorded policy](../../src/LiuXin_alpha/plugins/management/legacy_families.json).
-  This does **not** apply to `DBOutputPlugin`, whose intended role is now confirmed.
-
-## Recommended implementation order
-
-1. **Database output:** settle the export/source/sink contract and implement the
-   SQLite SQL dump with transaction, publication and restore tests.
-2. **Small active gaps:** move `JobBackend` and its payloads, then the key-provider
-   protocol; preserve nominal/runtime checks and old import identities.
-3. **Native plugin hierarchy:** extract authoring bases or provide explicit host
-   bridges. Exercise an external subclass through ZIP discovery, activation,
-   callbacks and shutdown before declaring completion.
-4. **Cache backend hierarchy:** move/adapt the full child interfaces and payloads,
-   then test schema-backed, database-backed and NumPy implementations against
-   cardinality, reload, invalidation and borrowed-database rules.
-5. **Specialized/optional hosts:** decide Palm handler ownership and promote GUI,
-   source, archive and conversion drafts only with their consuming host tests.
+Retired `plugins.api` ABCs, `LocationDriver` and `Trigger` retain the
+[recorded host policy](../../src/LiuXin_alpha/plugins/management/legacy_families.json).
+Database output is planned rather than retired; see its
+[implementation plan](database-output-plan.md). Existing experimental SDK proposals
+remain distinct from an implemented host. No sibling provider-port migration or
+package publication is part of this change.
 
 ## Maintaining the inventory
 
-From this checkout with Python 3.14 and the SDK source alongside it:
+Run with Python 3.14 and the coordinated SDK checkout:
 
 ```sh
 python scripts/check_plugin_class_inventory.py --sdk ../LiuXin-alpha-plugins
 python -m pytest -q tests/scripts/test_plugin_class_inventory.py
 ```
 
-CI runs the same check against `.plugin-sdk`, checked out at the application's
-pinned SDK revision. A newly discovered class, removed class, changed direct
-base/member/attribute set, changed explicit host alias or missing evidence/SDK
-target fails review. New classes do not inherit an automatic ownership decision.
-Edit the JSON after source review, then regenerate the ledger:
+CI checks `.plugin-sdk` at `scripts/plugin-sdk-revision.txt`. New classes, removed
+classes, changed bases/members/aliases and invalid evidence require explicit review.
+After editing reviewed JSON, regenerate its ledger:
 
 ```sh
 python scripts/check_plugin_class_inventory.py --sdk ../LiuXin-alpha-plugins --write-ledger
 ```
 
-The renderer only updates Markdown after the reviewed JSON matches source.
-There is deliberately no command that labels new classes as covered automatically.
-
-### Discovery limits
-
-The scanner reads all Python source under both package roots without importing
-it, using declared source encodings. Resource assets and function/class-local
-definitions are excluded. It includes every SDK class; host classes with
-ABC/protocol/abstract-method markers or plugin/contract-like names; selected
-support modules and draft bindings; and resolvable descendants of those classes.
-Conditional definitions share an identity with an explicit variant count and a
-union of directly declared members. That union is not a runtime MRO guarantee.
-
-Dynamic class factories, star-import resolution, unusual unmarked extension
-classes, callable/type-alias-only extension points, and external repositories are
-outside this class scan. Existing entry-point/manifest/family inventories remain
-necessary. Method signatures, defaults, annotations, effective inheritance and
-behavior are not proven here; the existing draft call-shape audit and consuming
-runtime tests remain separate gates. The inventory is a reviewed source map,
-not a claim of universal plugin discovery or complete extraction.
+The scanner parses module-scope declarations and resolves explicit aliases,
+including migrated coverage anchors, without executing source. Conditional classes
+retain a variant count and union of direct members. Resource files, dynamic class
+factories, star-import resolution, function-local definitions and sibling provider
+repositories remain outside this scan. Signature/default compatibility, effective
+inheritance and runtime behavior have separate validation gates.

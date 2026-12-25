@@ -14,7 +14,11 @@ from collections.abc import Callable, Iterable, Mapping
 from threading import RLock
 from typing import TYPE_CHECKING
 
-from LiuXin_alpha.plugins.base import Plugin
+from LiuXin_alpha_plugins.api.application import PluginRuntimeAPI
+from LiuXin_alpha_plugins.application import PluginBase as Plugin
+from LiuXin_alpha_plugins.application import plugin_services
+
+from LiuXin_alpha.plugins.base import _PluginRuntime
 from LiuXin_alpha.plugins.lifecycle import callback_scope
 
 if TYPE_CHECKING:
@@ -71,6 +75,7 @@ def build_plugins(
     plugin_dir: str,
     *,
     families: tuple[type[Plugin], ...] = (Plugin,),
+    runtime: PluginRuntimeAPI | None = None,
     perf: bool = False,
     preferences: Callable[[type[Plugin]], CapturedPluginPreferences | None]
     | None = None,
@@ -126,7 +131,11 @@ def build_plugins(
                 )
 
                 supplied = preferences(provider) if preferences is not None else None
-                with initialization_preferences(supplied), callback_scope():
+                with (
+                    initialization_preferences(supplied),
+                    callback_scope(),
+                    plugin_services(runtime or _PluginRuntime()),
+                ):
                     plugin = provider(path)
                     plugin.initialize()
                 plugins.append(plugin)

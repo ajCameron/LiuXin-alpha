@@ -115,6 +115,7 @@ class WorkflowHandler(JobHandlerAPI):
                     database_path=kwargs["database_path"],
                     db_type=kwargs["db_type"],
                     database_metadata=kwargs.get("database_metadata"),
+                    database_provider=kwargs.get("database_provider", "python"),
                 ) as services:
                     if str(services.library.db.uuid) != self.library_uuid:
                         return False

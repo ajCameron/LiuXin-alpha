@@ -27,6 +27,7 @@ def _open_library_services(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     create: bool = False,
     storage_startup_on_add: bool = False,
 ):
@@ -40,6 +41,7 @@ def _open_library_services(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
         create=create,
         backup=False,
         storage_startup_on_add=storage_startup_on_add,
@@ -127,6 +129,7 @@ def run_ingest_disk_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     disk_path: str,
     store_name: str | None = None,
     ebook_extensions: list[str] | None = None,
@@ -152,6 +155,7 @@ def run_ingest_disk_job(
 
     :param database_path: Existing database location understood by the selected driver.
     :param database_metadata: Captured target/schema and backend connection options.
+    :param database_provider: Whole-database factory selector, independent of db_type.
     :param db_type: Library database driver selector.
     :param disk_path: Local directory to register and scan for ebook candidates.
     :param store_name: Requested store name, or ``None`` for the registration helper's default.
@@ -170,6 +174,7 @@ def run_ingest_disk_job(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
         create=False,
     ) as lifecycle:
         library = lifecycle.library
@@ -199,6 +204,7 @@ def run_sync_store_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     mode: str,
     store_root_uri: str,
     store_name: str | None,
@@ -240,6 +246,7 @@ def run_sync_store_job(
 
     :param database_path: Existing database location passed to the selected reconciler.
     :param database_metadata: Captured target/schema and backend connection options.
+    :param database_provider: Whole-database factory selector, independent of db_type.
     :param db_type: Database driver selector for the reconciler's library handle.
     :param mode: ``local``, ``rclone``, ``wget``, or ``native`` dispatch token.
     :param store_root_uri: Local disk path or remote root URL, according to mode.
@@ -335,6 +342,7 @@ def run_sync_store_job(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
     ) as lifecycle:
         library = lifecycle.library
         if normalized == "rclone":
@@ -425,6 +433,7 @@ def run_ingest_remote_html_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     kind: str,
     options: Mapping[str, Any],
 ) -> dict[str, Any]:
@@ -444,6 +453,7 @@ def run_ingest_remote_html_job(
 
     :param database_path: Existing database location used to open a temporary library handle.
     :param database_metadata: Captured target/schema and backend connection options.
+    :param database_provider: Whole-database factory selector, independent of db_type.
     :param db_type: Library database driver selector.
     :param kind: Wget/native HTML registration token, with hyphenated spellings accepted.
     :param options: Keyword arguments shallow-copied into the chosen registration call.
@@ -465,6 +475,7 @@ def run_ingest_remote_html_job(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
         create=False,
     ) as lifecycle:
         library = lifecycle.library
@@ -481,6 +492,7 @@ def run_ingest_web_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     options: Mapping[str, Any] | None = None,
     resume: str | None = None,
 ) -> dict[str, Any]:
@@ -495,6 +507,7 @@ def run_ingest_web_job(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
         create=False,
     ) as lifecycle:
         if resume:
@@ -524,6 +537,7 @@ def run_ingest_metadata_plan_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     store_id: int,
     extensions: list[str] | None = None,
     limit: int | None = None,
@@ -556,6 +570,7 @@ def run_ingest_metadata_plan_job(
     :param database_path: Existing catalogue location.
     :param db_type: Database driver selector.
     :param database_metadata: Captured target/schema and backend connection options.
+    :param database_provider: Whole-database factory selector, independent of db_type.
     :param store_id: Store whose files are read.
     :param extensions: Optional extensions to read; None reads every readable one.
     :param limit: Optional maximum number of files to read.
@@ -609,6 +624,7 @@ def run_ingest_metadata_plan_job(
             database_path=database_path,
             db_type=db_type,
             database_metadata=database_metadata,
+            database_provider=database_provider,
             create=False,
         ) as lifecycle,
     ):
@@ -826,6 +842,7 @@ def run_squashfs_backup_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     workflow_spec: Mapping[str, Any],
     verify_after_build: bool = True,
     cleanup_staging_after_success: bool = False,
@@ -848,6 +865,7 @@ def run_squashfs_backup_job(
 
     :param database_path: Existing database location used for the storage-enabled library handle.
     :param database_metadata: Captured target/schema and backend connection options.
+    :param database_provider: Whole-database factory selector, independent of db_type.
     :param db_type: Library database driver selector.
     :param workflow_spec: Mapping decoded into a backup declaration before opening the library.
     :param verify_after_build: Effective verification flag, overriding the declaration after truth conversion.
@@ -880,6 +898,7 @@ def run_squashfs_backup_job(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
         create=False,
     ) as lifecycle:
         library = lifecycle.library
@@ -899,6 +918,7 @@ def run_publish_open_squashfs_store_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     store_id: int,
     output_archive: str | None = None,
     compression: str = "zstd",
@@ -924,6 +944,7 @@ def run_publish_open_squashfs_store_job(
 
     :param database_path: Existing database location containing the store and its designations.
     :param database_metadata: Captured target/schema and backend connection options.
+    :param database_provider: Whole-database factory selector, independent of db_type.
     :param db_type: Library database driver selector.
     :param store_id: Store row ID converted to an integer for publication.
     :param output_archive: Optional output path override; ``None`` lets publication use the store root.
@@ -942,6 +963,7 @@ def run_publish_open_squashfs_store_job(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
         create=False,
     ) as lifecycle:
         library = lifecycle.library
@@ -966,6 +988,7 @@ def run_publish_squashfs_files_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     file_ids: list[int],
     archive: str,
     store_name: str | None = None,
@@ -991,6 +1014,7 @@ def run_publish_squashfs_files_job(
 
     :param database_path: Existing database location holding the source file rows.
     :param database_metadata: Captured target/schema and backend connection options.
+    :param database_provider: Whole-database factory selector, independent of db_type.
     :param db_type: Library database driver selector.
     :param file_ids: Ordered file row identifiers converted to integers for designation.
     :param archive: Archive path stringified for the library publication helper.
@@ -1009,6 +1033,7 @@ def run_publish_squashfs_files_job(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
         create=False,
     ) as lifecycle:
         library = lifecycle.library
@@ -1033,6 +1058,7 @@ def run_persisted_backup_job(
     database_path: str,
     db_type: str,
     database_metadata: Mapping[str, Any] | None = None,
+    database_provider: str = "python",
     workflow_id: int,
 ) -> dict[str, Any]:
     """
@@ -1055,6 +1081,7 @@ def run_persisted_backup_job(
 
     :param database_path: Existing database containing the durable workflow/checkpoint records.
     :param database_metadata: Captured target/schema and backend connection options.
+    :param database_provider: Whole-database factory selector, independent of db_type.
     :param db_type: Library database driver selector.
     :param workflow_id: Workflow row ID, integer-coerced for repository and registration calls.
     :return: Workflow ID, unpacked last checkpoint state, and optional registered-output dictionary.
@@ -1073,6 +1100,7 @@ def run_persisted_backup_job(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
         create=False,
     ) as lifecycle:
         library = lifecycle.library

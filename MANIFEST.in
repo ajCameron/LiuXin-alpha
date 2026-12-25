@@ -1,0 +1,10 @@
+include pytest.ini
+include .gitmodules
+recursive-include .github *.yml
+recursive-include scripts *.py *.sh *.txt
+recursive-include tests *
+recursive-include docs *.md *.rst
+recursive-include dev-docs *.md *.json
+recursive-include examples *.py *.toml *.json *.md
+global-exclude __pycache__ *.py[cod]
+prune tests/.pytest_cache

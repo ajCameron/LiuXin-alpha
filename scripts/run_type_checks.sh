@@ -176,6 +176,8 @@ RUFF_CMD=(
     "tests/storage/backup/test_backup_recovery_proof.py"
     "tests/storage/test_operation_cancellation.py"
     "tests/storage/workflows/test_recreation.py"
+    "src/LiuXin_alpha/databases/providers.py"
+    "tests/databases/test_database_providers.py"
     "src/LiuXin_alpha/core/store_registration.py"
     "src/LiuXin_alpha/surfaces/cli/store_registration.py"
     "tests/core/test_store_registration.py"

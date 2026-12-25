@@ -127,6 +127,7 @@ def run(
     operation: str,
     payload: dict[str, Any],
     database_metadata: dict[str, Any] | None = None,
+    database_provider: str = "python",
 ) -> dict[str, Any]:
     """Execute the selected domain adapter with one independently owned graph."""
     from LiuXin_alpha.core.runtime import CoreRuntime
@@ -140,7 +141,10 @@ def run(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
     ) as services:
-        with CoreRuntime(library=services.library) as runtime:
+        with CoreRuntime(
+            library=services.library, database_provider=database_provider
+        ) as runtime:
             checkpoint()
             return selected(runtime, CoreCommand(operation, payload))

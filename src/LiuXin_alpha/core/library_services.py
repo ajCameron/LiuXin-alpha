@@ -27,8 +27,8 @@ if TYPE_CHECKING:
     from LiuXin_alpha.catalog.api.retrieval.hydration import MetadataReadSourceAPI
     from LiuXin_alpha.catalog.catalog import Catalog
     from LiuXin_alpha.core.services import CoreServices
+    from LiuXin_alpha.databases.api.database_api import DatabaseAPI
     from LiuXin_alpha.databases.api.maintenance_api import DatabaseMaintainerAPI
-    from LiuXin_alpha.databases.database import Database
     from LiuXin_alpha.databases.dbprefs import DBPrefs
     from LiuXin_alpha.library import Library
     from LiuXin_alpha.storage.durable_manager import StorageManager
@@ -78,7 +78,7 @@ def _stop_maintenance(maintenance: DatabaseMaintainerAPI | None) -> None:
         join(timeout=1)
 
 
-def _close_owned_storage(database: Database, storage: StorageManager) -> None:
+def _close_owned_storage(database: DatabaseAPI, storage: StorageManager) -> None:
     """Close an owned manager and remove its temporary database back-reference."""
 
     try:
@@ -90,19 +90,19 @@ def _close_owned_storage(database: Database, storage: StorageManager) -> None:
 
 
 def _close_owned_maintenance(
-    database: Database, maintenance: DatabaseMaintainerAPI | None
+    database: DatabaseAPI, maintenance: DatabaseMaintainerAPI | None
 ) -> None:
     """Stop owned maintenance and restore the database's disabled callback state."""
 
     try:
         _stop_maintenance(maintenance)
     finally:
-        initialise = getattr(database, "_initialise_runtime_collaborators", None)
+        initialise = getattr(database, "configure_maintenance", None)
         if (
             callable(initialise)
             and getattr(database, "maintenance", None) is maintenance
         ):
-            initialise(enable_maintenance=False)
+            initialise(enabled=False)
 
 
 class LibraryServices:
@@ -113,7 +113,7 @@ class LibraryServices:
         *,
         library: Library,
         core_services: CoreServices,
-        database: Database,
+        database: DatabaseAPI,
         storage: StorageManager | None,
         maintenance: DatabaseMaintainerAPI | None,
         exit_stack: ExitStack,
@@ -197,10 +197,11 @@ class LibraryServices:
     def open(
         cls,
         *,
-        database: Database | None = None,
+        database: DatabaseAPI | None = None,
         database_path: str | pathlib.Path | None = None,
         db_type: str = "SQLite",
         database_metadata: Mapping[str, Any] | None = None,
+        database_provider: str | None = None,
         create: bool = False,
         backup: bool = False,
         enable_storage_manager: bool = True,
@@ -253,12 +254,13 @@ class LibraryServices:
 
             try:
                 if database is None:
-                    from LiuXin_alpha.databases.database import Database
+                    from LiuXin_alpha.databases.providers import open_database
 
                     connection = resolve_database_connection(
                         database_path=database_path,
                         db_type=db_type,
                         database_metadata=database_metadata,
+                        database_provider=database_provider,
                     )
                     metadata = connection["database_metadata"]
                     db_type = connection["db_type"]
@@ -270,7 +272,8 @@ class LibraryServices:
                         pathlib.Path(connection["database_path"]).parent.mkdir(
                             parents=True, exist_ok=True
                         )
-                    database = Database(
+                    database = open_database(
+                        database_provider=database_provider or "python",
                         metadata=metadata,
                         db_type=db_type,
                         create=create,
@@ -356,13 +359,13 @@ class LibraryServices:
                     active_maintenance = getattr(database, "maintenance", None)
                 if enable_maintenance and active_maintenance is None:
                     initialise = getattr(
-                        database, "_initialise_runtime_collaborators", None
+                        database, "configure_maintenance", None
                     )
                     if not callable(initialise):
                         raise TypeError(
                             "The database cannot attach an owned maintenance service."
                         )
-                    initialise(enable_maintenance=True)
+                    initialise(enabled=True)
                     active_maintenance = database.maintenance
                     own(
                         "maintenance",
@@ -383,6 +386,7 @@ class LibraryServices:
 
                 core_services = CoreServices(
                     library=library,
+                    database_provider=database_provider,
                     catalog=catalog,
                     cache=cache,
                     cache_type=cache_type,

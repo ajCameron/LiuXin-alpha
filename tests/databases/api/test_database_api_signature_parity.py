@@ -16,11 +16,10 @@ from __future__ import annotations
 import ast
 import importlib.util
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import pytest
-
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SRC_ROOT = REPO_ROOT / "src"
@@ -140,7 +139,7 @@ def resolve_relative_module(
     return ".".join([p for p in parts if p])
 
 
-@lru_cache(maxsize=None)
+@cache
 def load_module(module: str) -> ModuleInfo | None:
     """
     Parse and cache top-level classes, imports, and non-star from-import aliases.
@@ -166,7 +165,23 @@ def load_module(module: str) -> ModuleInfo | None:
     imports: dict[str, str] = {}
     from_imports: dict[str, tuple[str, str]] = {}
 
+    nodes = []
     for node in tree.body:
+        if (
+            isinstance(node, ast.If)
+            and isinstance(node.test, ast.Name)
+            and node.test.id == "TYPE_CHECKING"
+        ):
+            nodes.extend(node.orelse)
+        else:
+            nodes.append(node)
+    for node in nodes:
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Name):
+            origin = from_imports.get(node.value.id)
+            if origin is not None:
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        from_imports[target.id] = origin
         if isinstance(node, ast.ClassDef):
             classes[node.name] = node
             continue
@@ -325,6 +340,17 @@ def _normalize_returns(ret: ast.expr | None) -> str | None:
         return None
     # Host backends specialize the shared context parameter with DatabaseAPI.
     s = ast.unparse(ret).replace("DatabaseContextT", "DatabaseAPI")
+    # Host facade aliases bind the SDK's independent row/helper type parameters.
+    s = s.replace(
+        "DatabaseAPI[RowT, WrapperT, MetadataSQLT, StorageT, MaintenanceT, StorageReportT]",
+        "DatabaseAPI",
+    )
+    for parameter, binding in {
+        "RowT": "RowAPI",
+        "WrapperT": "DatabaseDriverWrapperAPI",
+        "MetadataSQLT": "MetadataSQLAPI",
+    }.items():
+        s = s.replace(parameter, binding)
     # If it's a quoted forward-ref like 'SomeType', normalize to SomeType.
     if (s.startswith("'") and s.endswith("'")) or (
         s.startswith('"') and s.endswith('"')

@@ -28,8 +28,8 @@ if TYPE_CHECKING:
     from LiuXin_alpha.catalog.api.metadata_access import MetadataAPIInterface
     from LiuXin_alpha.catalog.api.retrieval.hydration import MetadataReadSourceAPI
     from LiuXin_alpha.catalog.catalog import Catalog
+    from LiuXin_alpha.databases.api.database_api import DatabaseAPI
     from LiuXin_alpha.databases.api.maintenance_api import DatabaseMaintainerAPI
-    from LiuXin_alpha.databases.database import Database
     from LiuXin_alpha.databases.dbprefs import DBPrefs
     from LiuXin_alpha.library import Library
 
@@ -94,6 +94,7 @@ class CoreServices:
         self,
         *,
         library: Library,
+        database_provider: str | None = None,
         catalog: Catalog | None = None,
         cache: CacheAPI | StorageCacheAPI | None = None,
         cache_type: str | None = None,
@@ -126,6 +127,7 @@ class CoreServices:
 
 
         :param library: Required facade exposing a non-None ``database`` or fallback ``db`` object.
+        :param database_provider: Optional whole-database selector retained for borrowed-library worker connections.
         :param catalog: Optional Catalog-like facade to retain instead of constructing one lazily.
         :param cache: Optional borrowed cache facade or backend, exclusive with ``cache_type``.
         :param cache_type: Optional selector used to construct an owned cache for this database.
@@ -155,8 +157,8 @@ class CoreServices:
             raise ValueError("Provide either `cache` or `cache_type`, not both.")
 
         self.library = library
-        self.database: Database = database
-        self._database_connection = capture_database_connection(database)
+        self.database: DatabaseAPI = database
+        self._database_connection = capture_database_connection(database, database_provider=database_provider)
         self._catalog = catalog
         self._metadata: MetadataAPIInterface | None = None
         self._cache = cache
@@ -430,8 +432,9 @@ class CoreServices:
 
         with self._service_scope():
             if self._field_metadata is None:
-                from LiuXin_alpha.caches.field_metadata import FieldMetadata
                 from LiuXin_alpha_plugins.api.database.schema import StorageSchemaSpec
+
+                from LiuXin_alpha.caches.field_metadata import FieldMetadata
 
                 wrapper = getattr(self.database, "driver_wrapper", None)
                 get_schema = getattr(wrapper, "get_schema_spec", None)

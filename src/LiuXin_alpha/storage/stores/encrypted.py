@@ -21,12 +21,16 @@ import os
 import secrets
 import struct
 import tempfile
-
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 from types import TracebackType
 from typing import BinaryIO, Protocol, runtime_checkable
 from uuid import UUID, uuid4
+
+from LiuXin_alpha_plugins.api.storage.encryption import (
+    EncryptionKeyProviderAPI as EncryptionKeyProviderAPI,
+)
+from LiuXin_alpha_plugins.storage.store_bases import StoreBase
 
 from LiuXin_alpha.storage.api import (
     Digest,
@@ -44,19 +48,17 @@ from LiuXin_alpha.storage.api import (
     StoreCapabilities,
     StoreCharacteristicsAPI,
     StoreConcurrencyCapabilities,
+    StoreConfiguration,
     StoreError,
     StoreIntegrityError,
-    StoreReadOnly,
-    StoreStatus,
     StoreInventoryEntry,
     StoreInventoryPage,
+    StoreReadOnly,
+    StoreStatus,
     StoreUnsupportedOperation,
-    StoreConfiguration,
-    WriteSessionAPI,
     WriteMode,
+    WriteSessionAPI,
 )
-from LiuXin_alpha_plugins.storage.store_bases import StoreBase
-
 
 _MAGIC = b"LXENC01\0"
 _FIXED_HEADER = struct.Struct(">8sIQH8s")
@@ -64,52 +66,6 @@ _TAG_SIZE = 16
 _DEFAULT_CHUNK_SIZE = 1024 * 1024
 _MAX_CHUNK_SIZE = 64 * 1024 * 1024
 _MAX_CHUNKS = 2**32
-
-
-@runtime_checkable
-class EncryptionKeyProviderAPI(Protocol):
-    """
-    Resolve active and historical AES-256 key bytes without persisting them in Store configuration.
-
-    Implementations supply a stable identifier with each active key and resolve identifiers read
-    from object headers. Runtime protocol membership checks method presence; it does not validate
-    the returned key material or retention policy.
-
-    Example:
-        >>> isinstance(provider, EncryptionKeyProviderAPI)  # doctest: +SKIP
-        True
-    """
-
-    def active_key(self) -> tuple[str, bytes]:
-        """
-        Return the identifier and key selected for a new encrypted object.
-
-        Known-size sessions resolve this at construction; unknown-size sessions resolve it when
-        encrypting at commit. Store construction also checks the active key.
-
-        Example:
-            >>> key_id, key = provider.active_key()  # doctest: +SKIP
-
-
-        :return: A header-compatible identifier and exactly 32 key bytes supplied at runtime.
-        """
-        ...
-
-    def key_for_id(self, key_id: str) -> bytes:
-        """
-        Resolve the historical key required by an object header.
-
-        Providers must retain keys needed by existing objects or report that resolution failed.
-        Header parsing alone does not call this method; nonempty reads do.
-
-        Example:
-            >>> key = provider.key_for_id("archive-key-v1")  # doctest: +SKIP
-
-
-        :param key_id: Identifier decoded from the encrypted object header.
-        :return: The corresponding 32-byte key, or an implementation-specific resolution error.
-        """
-        ...
 
 
 class StaticEncryptionKeyProvider:
@@ -143,10 +99,7 @@ class StaticEncryptionKeyProvider:
         :param active_key_id: Identifier to select from the copied mapping after its keys are stringified.
         :return: None after retaining validated key bytes and the selected identifier.
         """
-        self._keys = {
-            str(key_id): _validate_key(key)
-            for key_id, key in keys.items()
-        }
+        self._keys = {str(key_id): _validate_key(key) for key_id, key in keys.items()}
         if active_key_id not in self._keys:
             raise KeyError(f"unknown active encryption key: {active_key_id!r}")
         self._active_key_id = active_key_id
@@ -207,6 +160,7 @@ class _EncryptionHeader:
     :ivar nonce_prefix: Eight-byte prefix combined with the four-byte chunk index.
     :ivar encoded: Fixed header followed by UTF-8 key-identifier bytes.
     """
+
     chunk_size: int
     plaintext_size: int
     key_id: str
@@ -296,9 +250,8 @@ class _EncryptedRangeReader(io.RawIOBase):
         self._remaining = length
         self._buffer = b""
         last_chunk = (offset + length - 1) // header.chunk_size
-        cipher_offset = (
-            len(header.encoded)
-            + self._next_chunk * (header.chunk_size + _TAG_SIZE)
+        cipher_offset = len(header.encoded) + self._next_chunk * (
+            header.chunk_size + _TAG_SIZE
         )
         cipher_end = (
             len(header.encoded)
@@ -376,7 +329,9 @@ class _EncryptedRangeReader(io.RawIOBase):
         """
         index = self._next_chunk
         if index >= self._header.chunk_count:
-            raise StoreIntegrityError("encrypted object ended before its declared size.")
+            raise StoreIntegrityError(
+                "encrypted object ended before its declared size."
+            )
         plain_size = _chunk_plaintext_size(self._header, index)
         cipher_size = plain_size + _TAG_SIZE
         encrypted = _read_exact(self._ciphertext, cipher_size)
@@ -480,9 +435,7 @@ class _EncryptedWriteSession:
         )
         try:
             self._expected_hasher = (
-                None
-                if expected_algorithm is None
-                else hashlib.new(expected_algorithm)
+                None if expected_algorithm is None else hashlib.new(expected_algorithm)
             )
         except ValueError as error:
             raise StoreUnsupportedOperation(
@@ -517,9 +470,7 @@ class _EncryptedWriteSession:
                 mode=mode,
                 expected_size=self._direct_header.ciphertext_size,
                 placement_hints=(
-                    placement_hints
-                    if store._forward_placement_hints
-                    else None
+                    placement_hints if store._forward_placement_hints else None
                 ),
             )
             try:
@@ -575,9 +526,7 @@ class _EncryptedWriteSession:
             and self._expected_size is not None
             and self._size + len(data) > self._expected_size
         ):
-            raise StoreIntegrityError(
-                f"expected at most {self._expected_size} bytes."
-            )
+            raise StoreIntegrityError(f"expected at most {self._expected_size} bytes.")
         if self._direct_session is None:
             assert self._stream is not None
             accepted = self._stream.write(data)
@@ -588,9 +537,7 @@ class _EncryptedWriteSession:
             self._direct_buffer.extend(data)
             assert self._direct_header is not None
             while len(self._direct_buffer) >= self._direct_header.chunk_size:
-                plaintext = bytes(
-                    self._direct_buffer[: self._direct_header.chunk_size]
-                )
+                plaintext = bytes(self._direct_buffer[: self._direct_header.chunk_size])
                 del self._direct_buffer[: self._direct_header.chunk_size]
                 self._write_direct_chunk(plaintext)
         chunk = data[:accepted]
@@ -728,7 +675,10 @@ class _EncryptedWriteSession:
         encrypted_path = Path(encrypted_name)
         cipher_digest = hashlib.sha256()
         assert self._plaintext_path is not None
-        with os.fdopen(descriptor, "wb") as destination, self._plaintext_path.open("rb") as source:
+        with (
+            os.fdopen(descriptor, "wb") as destination,
+            self._plaintext_path.open("rb") as source,
+        ):
             destination.write(header.encoded)
             cipher_digest.update(header.encoded)
             aes = _aesgcm(key)
@@ -958,7 +908,11 @@ class EncryptedStore(StoreBase):
         store_uuid = (
             configuration.store_uuid
             if configuration is not None
-            else uuid4() if uuid is None else uuid if isinstance(uuid, UUID) else UUID(uuid)
+            else uuid4()
+            if uuid is None
+            else uuid
+            if isinstance(uuid, UUID)
+            else UUID(uuid)
         )
         self._configuration = configuration or dataclasses.replace(
             inner_store.configuration,
@@ -986,7 +940,9 @@ class EncryptedStore(StoreBase):
             self._staging_root = Path(self._temporary_directory.name)
         else:
             self._temporary_directory = None
-            self._staging_root = Path(local_staging_directory).expanduser().resolve(strict=False)
+            self._staging_root = (
+                Path(local_staging_directory).expanduser().resolve(strict=False)
+            )
             self._staging_root.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     @property
@@ -1073,9 +1029,7 @@ class EncryptedStore(StoreBase):
             capacity_reporting=inner.capacity_reporting,
             object_address_allocation=writable and inner.object_address_allocation,
             placement_hints=(
-                writable
-                and self._forward_placement_hints
-                and inner.placement_hints
+                writable and self._forward_placement_hints and inner.placement_hints
             ),
             hierarchical_object_addresses=inner.hierarchical_object_addresses,
             prefix_enumeration=inner.prefix_enumeration,
@@ -1326,9 +1280,7 @@ class EncryptedStore(StoreBase):
                 suggested_filename=inner_info.hints.suggested_filename,
                 media_type=inner_info.hints.media_type,
                 metadata=(
-                    inner_info.hints.metadata
-                    if self._forward_placement_hints
-                    else ()
+                    inner_info.hints.metadata if self._forward_placement_hints else ()
                 ),
                 placement_hints=(
                     inner_info.hints.placement_hints
@@ -1497,7 +1449,11 @@ class EncryptedStore(StoreBase):
         :param prefix: Optional wrapper Location translated into an inner enumeration prefix.
         :return: Iterator of matching keys with wrapper UUIDs and the physical prefix removed.
         """
-        inner_prefix = None if prefix is None else self._inner_location(self.require_location(prefix))
+        inner_prefix = (
+            None
+            if prefix is None
+            else self._inner_location(self.require_location(prefix))
+        )
         for location in self._inner.iter_locations(prefix=inner_prefix):
             key = self._wrapper_key(location)
             if key is not None:
@@ -1634,9 +1590,7 @@ class EncryptedStore(StoreBase):
         header = self._read_header(
             location,
             if_version=(
-                entry.version
-                if self._inner.capabilities.conditional_read
-                else None
+                entry.version if self._inner.capabilities.conditional_read else None
             ),
         )
         return StoreInventoryEntry(
@@ -1648,9 +1602,7 @@ class EncryptedStore(StoreBase):
                 suggested_filename=entry.hints.suggested_filename,
                 media_type=entry.hints.media_type,
                 metadata=(
-                    entry.hints.metadata
-                    if self._forward_placement_hints
-                    else ()
+                    entry.hints.metadata if self._forward_placement_hints else ()
                 ),
                 placement_hints=(
                     entry.hints.placement_hints
@@ -1684,9 +1636,7 @@ class EncryptedStore(StoreBase):
         """
         inner = self._inner_location(location)
         fixed = (
-            self._inner.read_bytes(
-                inner, offset=0, length=_FIXED_HEADER.size
-            )
+            self._inner.read_bytes(inner, offset=0, length=_FIXED_HEADER.size)
             if if_version is None
             else self._inner.read_bytes(
                 inner,
@@ -1698,7 +1648,9 @@ class EncryptedStore(StoreBase):
         if len(fixed) != _FIXED_HEADER.size:
             raise StoreIntegrityError("encrypted object header is truncated.")
         try:
-            magic, chunk_size, plaintext_size, key_id_size, nonce_prefix = _FIXED_HEADER.unpack(fixed)
+            magic, chunk_size, plaintext_size, key_id_size, nonce_prefix = (
+                _FIXED_HEADER.unpack(fixed)
+            )
         except struct.error as error:
             raise StoreIntegrityError("encrypted object header is invalid.") from error
         if (
@@ -1729,7 +1681,9 @@ class EncryptedStore(StoreBase):
         try:
             key_id = encoded_key_id.decode("utf-8")
         except UnicodeDecodeError as error:
-            raise StoreIntegrityError("encrypted object key identifier is invalid.") from error
+            raise StoreIntegrityError(
+                "encrypted object key identifier is invalid."
+            ) from error
         _validate_key_id(key_id)
         return _EncryptionHeader(
             chunk_size=chunk_size,
@@ -1795,7 +1749,8 @@ class EncryptedStore(StoreBase):
         return dataclasses.replace(
             status,
             writable=status.writable and not self.configuration.read_only,
-            details=tuple(status.details) + (
+            details=tuple(status.details)
+            + (
                 ("encryption", "AES-256-GCM chunked"),
                 ("inner_store_uuid", str(self._inner.store_ref)),
             ),
@@ -1995,7 +1950,9 @@ def _validate_key_id(value: str) -> str:
     key_id = str(value)
     encoded = key_id.encode("utf-8")
     if not key_id or len(encoded) > 65535 or "\x00" in key_id:
-        raise ValueError("encryption key identifiers must be non-empty UTF-8 strings under 64 KiB.")
+        raise ValueError(
+            "encryption key identifiers must be non-empty UTF-8 strings under 64 KiB."
+        )
     return key_id
 
 
