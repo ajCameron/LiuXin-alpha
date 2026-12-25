@@ -24,7 +24,6 @@ from __future__ import annotations
 # Todo: One good idea from mewbot - not being dependent on the entire main program - just being able to download a
 #       helper library and then develop plugins based off that (you shouldn't have to depend on LiuXin_alpha - perhaps LiuXin_alpha_plugins
 from .api import CoreAPI, CoreClientAPI
-from .application_api import CoreApplicationAPI
 from .authorization import CoreAuthorizationError, CoreTransportPolicy
 from .commands import CoreCommand, CoreCommandResult
 from .description import (
@@ -56,8 +55,8 @@ from .proxies import (
     RemoteStorageProxy,
 )
 from .queries import CoreQuery, CoreQueryResult
-from .runtime import CoreRuntime
 from .readonly import CoreReadClientAPI, ReadOnlyCoreClient
+from .runtime import CoreRuntime
 from .services import CoreServiceReconciliationError, CoreServices
 from .transport import CoreHttpDaemon
 from .wire import CoreWireError, to_wire
@@ -70,7 +69,6 @@ __all__ = [
     "CoreRuntime",
     "CoreAPI",
     "CoreClientAPI",
-    "CoreApplicationAPI",
     "CoreServices",
     "LibraryServices",
     "LibraryServicesCloseError",

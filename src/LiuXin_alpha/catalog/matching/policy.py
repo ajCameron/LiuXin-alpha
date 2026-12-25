@@ -591,6 +591,70 @@ def contextual_match(
     return decide_best(considered, subject=subject, policy=policy)
 
 
+def _identifier_key(row: RowMapping) -> tuple[tuple[object, str, str | None], ...]:
+    """
+    Key an identifier row by owner level and normalised scheme and value, as hints are compared.
+
+    Example:
+        >>> _identifier_key({
+        ...     "entity_identifier_entity_type": "work",
+        ...     "entity_identifier_scheme": "ISBN", "entity_identifier_value": "978-0-306-40615-7",
+        ... })
+        (('work', 'isbn13', '9780306406157'),)
+        >>> _identifier_key({"entity_identifier_scheme": "isbn", "entity_identifier_value": "1"})
+        ()
+
+
+    :param row: Identifier row.
+    :return: One key, or none when the stored value does not normalise.
+    """
+    try:
+        stored = normalise_identifier(
+            IdentifierCandidate(
+                str(row.get("entity_identifier_scheme") or ""),
+                str(row.get("entity_identifier_value") or ""),
+            )
+        )
+    except (TypeError, ValueError):
+        return ()
+    return (
+        (
+            row.get("entity_identifier_entity_type"),
+            stored.identifier_type,
+            stored.normalised_value,
+        ),
+    )
+
+
+def _identifier_rows(
+    repository: Any, hints: Sequence[IdentifierCandidate], level: str
+) -> tuple[RowMapping, ...]:
+    """
+    Read the identifier rows that could own any hint, or every row when no index is available.
+
+    Example:
+        >>> from types import SimpleNamespace
+        >>> _identifier_rows(SimpleNamespace(_all_rows=lambda: ("row",)), (), "work")
+        ('row',)
+
+
+    :param repository: Identifier repository.
+    :param hints: Normalised identifier hints.
+    :param level: Owner level, such as ``work``.
+    :return: Candidate rows in ascending ID order.
+    """
+    from .row_index import candidate_rows
+
+    keys = [(level, hint.identifier_type, hint.normalised_value) for hint in hints]
+    rows = candidate_rows(
+        repository,
+        "identifier-owners",
+        lambda index: index.ids_for(keys),
+        keys=_identifier_key,
+    )
+    return tuple(repository._all_rows()) if rows is None else rows
+
+
 def identifier_owner_rows(
     repositories: Any,
     candidate: MetadataCandidate,
@@ -600,8 +664,10 @@ def identifier_owner_rows(
     """
     Pair normalized identifier hints with matching identifier rows at one owner level.
 
-    Read repositories.identifiers._all_rows once before parsing hints, including when no identifiers
-    are supplied. For each hint, compare only rows whose entity_identifier_entity_type equals level.
+    Parse the hints first; with none, read nothing and return an empty tuple. Otherwise read only
+    the identifier rows whose normalised key equals a hint's (every row when no index is
+    available, see :mod:`.row_index`). For each hint, compare only rows whose
+    entity_identifier_entity_type equals level.
     Normalize stored scheme/value text and skip stored entries raising TypeError or ValueError;
     invalid incoming hints propagate. Return identifier rows carrying owner references, without
     fetching or validating the referenced Work/Agent/other entity itself.
@@ -627,8 +693,11 @@ def identifier_owner_rows(
     """
 
     resolved: list[tuple[IdentifierCandidate, tuple[RowMapping, ...]]] = []
-    rows = repositories.identifiers._all_rows()
-    for hint in identifier_candidates(candidate):
+    hints = identifier_candidates(candidate)
+    if not hints:
+        return ()
+    rows = _identifier_rows(repositories.identifiers, hints, level)
+    for hint in hints:
         owners: list[RowMapping] = []
         for row in rows:
             if row.get("entity_identifier_entity_type") != level:

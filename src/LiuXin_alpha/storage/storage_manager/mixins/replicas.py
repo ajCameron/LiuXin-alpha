@@ -71,7 +71,8 @@ class ReplicaLifecycleMixin(_StorageManagerState):
         filter.
 
         Asset and Store filters compare by equality; mode compares by enum identity and is not
-        coerced from strings. State is not filtered, so deleted or unavailable claims remain
+        coerced from strings. With an Asset filter, a mapping offering ``ids_for_asset`` names
+        that Asset's Replicas, so only those are read. State is not filtered, so deleted or unavailable claims remain
         eligible. The returned tuple iterator retains record references rather than deep copies.
 
         Example:
@@ -84,10 +85,25 @@ class ReplicaLifecycleMixin(_StorageManagerState):
         :return: Iterator over the captured matching records, including any matching tombstones.
         """
 
+        narrow = getattr(self._replicas, "ids_for_asset", None)
         with self._lock:
+            ids = (
+                None
+                if digital_asset_id is None or narrow is None
+                else narrow(digital_asset_id)
+            )
+            pairs = (
+                sorted(self._replicas.items())
+                if ids is None
+                else [
+                    (replica_id, record)
+                    for replica_id in ids
+                    if (record := self._replicas.get(replica_id)) is not None
+                ]
+            )
             records = tuple(
                 record
-                for _, record in sorted(self._replicas.items())
+                for _, record in pairs
                 if (
                     digital_asset_id is None
                     or record.digital_asset_id == digital_asset_id

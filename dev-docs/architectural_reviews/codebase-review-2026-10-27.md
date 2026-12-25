@@ -91,8 +91,9 @@ concrete remaining concurrency part of **A13**.
 
 The dedicated `storage.resource.*` endpoints now refuse raw Asset/Replica and
 Composite-member changes. That is useful, but
-[`CoreApplicationAPI.admin_row_update`](../../src/LiuXin_alpha/core/application_api.py)
-at line 2783 still falls back to
+[`CoreApplicationAPI.admin_row_update`](../../src/LiuXin_alpha/core/program_services/row_admin.py)
+(then at line 2783 of `core/application_api.py`; since 2026-12-02 it is
+`program_services.row_admin.admin_row_update`) still falls back to
 [`Library.update_row_fields`](../../src/LiuXin_alpha/library/library.py) at line
 312 for non-Catalog tables. This reaches raw Row persistence without storage's
 record mutation/revision owner. Generic create/delete and relation routes need

@@ -701,7 +701,7 @@ class AnnotationRepository(ExactEntityRepository):
             if not isinstance(kind, str) or not kind.strip():
                 raise ValueError("kind must be a non-empty string or None")
             kind = kind.strip()
-        rows = self.db.metadata_sql.get_annotations_for_items(
+        rows = self._metadata_sql().get_annotations_for_items(
             [item_id], user_id=user_id, kind=kind
         )[item_id]
         return tuple(self._as_mapping(row) for row in rows)

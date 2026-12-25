@@ -125,6 +125,27 @@ class StorageRowLookups:
                 found.add(int(row["asset_replica_id"]))
         return tuple(cast(manager_api.ReplicaID, item) for item in sorted(found))
 
+    def replica_ids_for_asset(
+        self, digital_asset_id: manager_api.DigitalAssetID
+    ) -> tuple[manager_api.ReplicaID, ...]:
+        """
+        Name the Replica rows of one Asset, in any state, through the indexed Asset column.
+
+        Example:
+            >>> lookups.replica_ids_for_asset(3)  # doctest: +SKIP
+            (7, 12)
+
+
+        :param digital_asset_id: Owning Asset ID.
+        :return: Replica IDs in ascending order; empty when there are none.
+        """
+        rows = self._macros().get_rows(
+            "asset_replicas",
+            where={"asset_replica_digital_asset_id": int(digital_asset_id)},
+        )
+        found = sorted({int(row["asset_replica_id"]) for row in rows})
+        return tuple(cast(manager_api.ReplicaID, item) for item in found)
+
 
 class AssetRecordMapping(
     RepositoryRecordMapping[manager_api.DigitalAssetID, manager_api.DigitalAssetRecord]
@@ -205,6 +226,8 @@ class ReplicaRecordMapping(
         self,
         *,
         ids_at_location: Callable[[Any], tuple[manager_api.ReplicaID, ...] | None],
+        ids_for_asset: Callable[[Any], tuple[manager_api.ReplicaID, ...] | None]
+        | None = None,
         **callbacks: Any,
     ) -> None:
         """
@@ -216,12 +239,15 @@ class ReplicaRecordMapping(
 
         :param ids_at_location: Callable returning the IDs of Replica rows at a
             location, or None when it cannot narrow the search.
+        :param ids_for_asset: Optional callable returning the IDs of an Asset's
+            Replica rows, or None when it cannot narrow the search.
         :param callbacks: The RepositoryRecordMapping callbacks.
         :return: None.
         """
 
         super().__init__(**callbacks)
         self._ids_at_location = ids_at_location
+        self._ids_for_asset = ids_for_asset
 
     def ids_at_location(
         self, location: Any
@@ -239,6 +265,24 @@ class ReplicaRecordMapping(
         """
 
         return self._ids_at_location(location)
+
+    def ids_for_asset(
+        self, digital_asset_id: Any
+    ) -> tuple[manager_api.ReplicaID, ...] | None:
+        """
+        Return the IDs of an Asset's Replica rows, or None if they can't be narrowed.
+
+        Example:
+            >>> mapping.ids_for_asset(3)  # doctest: +SKIP
+            (7, 12)
+
+
+        :param digital_asset_id: Owning Asset ID.
+        :return: Candidate IDs in ascending order, or None to make the caller scan.
+        """
+        if self._ids_for_asset is None:
+            return None
+        return self._ids_for_asset(digital_asset_id)
 
 
 __all__ = [

@@ -727,7 +727,7 @@ class IdentifierRepository(BaseRepository):
         self._require_table_row(entity_table, entity_id)
         return tuple(
             self._as_mapping(row)
-            for row in self.db.metadata_sql.get_entity_identifiers_for_owners(
+            for row in self._metadata_sql().get_entity_identifiers_for_owners(
                 [entity_id], entity_type=entity_type
             )[entity_id]
         )

@@ -1,4 +1,4 @@
-"""Declare Provider browsing, with explicit authority for source I/O."""
+"""Declare Provider browsing and promotion, with explicit authority for source I/O."""
 
 from typing import TYPE_CHECKING
 
@@ -45,6 +45,31 @@ def install_commands(api: ProviderHandlers, runtime: ProgramEndpointRegistrar) -
         tags=("providers", "jobs", "write"),
         remote_capabilities=("admin", "execute"),
         capability_check=_managed_sources,
+    )
+    runtime.register_command_handler(
+        "providers.promote",
+        api.providers_promote,
+        summary="Create the Work and Expression one source record describes, once.",
+        description=(
+            "Reads the record, then writes a Work, its primary Expression, author "
+            "credits and description in one transaction, remembering the record. "
+            "Promoting the same record again returns the earlier Work."
+        ),
+        payload_fields=(
+            field(
+                "ref",
+                required=True,
+                field_type="object",
+                description="provider_id, kind and exact external_id.",
+            ),
+            field(
+                "expected_revision",
+                field_type="string|null",
+                description="Refuse the record if its revision differs from this one.",
+            ),
+        ),
+        tags=("providers", "metadata", "write"),
+        remote_capabilities=("write", "execute"),
     )
 
 
@@ -127,3 +152,11 @@ def install_queries(api: ProviderHandlers, runtime: ProgramEndpointRegistrar) ->
             tags=("providers", "read"),
             remote_capabilities=authority,
         )
+    runtime.register_query_handler(
+        "providers.promote.preview",
+        api.providers_promote_preview,
+        summary="Say what promoting one source record would create, without writing.",
+        payload_fields=(ref,),
+        tags=("providers", "metadata", "read"),
+        remote_capabilities=("read", "execute"),
+    )

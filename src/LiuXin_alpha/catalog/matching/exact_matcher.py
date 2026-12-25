@@ -28,6 +28,7 @@ from .policy import (
     decide_best,
     text_similarity,
 )
+from .row_index import candidate_rows
 
 
 def _empty_aliases() -> dict[str, str]:
@@ -177,6 +178,36 @@ def _exact_equal(spec: ExactEntitySpec, field_name: str, left: object, right: ob
             casefold=field_name in spec.casefold_fields,
         )
     return left == right
+
+
+def _exact_key(spec: ExactEntitySpec, field_name: str, value: object) -> tuple[str, object]:
+    """
+    Turn a value into a key that is equal for two values exactly when :func:`_exact_equal` holds.
+
+    Strings become their normalised text under the field's policy; other values
+    stand for themselves, so strings never equal non-strings, as with ``==``.
+
+    Example:
+        >>> spec = ExactEntitySpec(
+        ...     "Tag", "tags", "tag_id", "tag", ("tag",), ("tag",), frozenset({"tag"})
+        ... )
+        >>> _exact_key(spec, "tag", " Gothic ") == _exact_key(spec, "tag", "gothic")
+        True
+        >>> _exact_key(spec, "tag", 1)
+        ('v', 1)
+
+
+    :param spec: Identity configuration.
+    :param field_name: Field whose policy applies.
+    :param value: Value to key.
+    :return: ``("s", text)`` for strings, ``("v", value)`` otherwise.
+    """
+    if isinstance(value, str):
+        return (
+            "s",
+            _normalise_exact_text(value, casefold=field_name in spec.casefold_fields),
+        )
+    return ("v", value)
 
 
 class ExactEntityMatcher:
@@ -699,6 +730,40 @@ class ExactEntityMatcher:
             policy=self.matching_policy,
         )
 
+    def _value_candidates(self, value: object) -> tuple[RowMapping, ...]:
+        """
+        Read only the rows holding ``value`` in a scalar field, or every row without an index.
+
+        A row qualifies in :meth:`exact` only when a scalar field equals the
+        value under :func:`_exact_equal`, which :func:`_exact_key` turns into a
+        key, so a lookup of the value's keys returns exactly the rows the full
+        scan could keep. Scope is still checked on each row returned.
+
+        Example:
+            >>> matcher._value_candidates("Gothic")  # doctest: +SKIP
+            ({'tag_id': 3, 'tag_name': 'Gothic', ...},)
+
+
+        :param value: Scalar to match.
+        :return: Candidate rows in ascending ID order.
+        """
+        spec = self.spec
+        fields = tuple(spec.scalar_fields)
+        name = f"exact:{spec.entity_name}:{fields}:{tuple(sorted(spec.casefold_fields))}"
+        rows = candidate_rows(
+            self.repository,
+            name,
+            lambda index: index.ids_for(
+                (field_name, _exact_key(spec, field_name, value)) for field_name in fields
+            ),
+            keys=lambda row: [
+                (field_name, _exact_key(spec, field_name, row[field_name]))
+                for field_name in fields
+                if row.get(field_name) is not None
+            ],
+        )
+        return self.repository._all_rows() if rows is None else rows
+
     def exact(
         self,
         value: object,
@@ -738,7 +803,7 @@ class ExactEntityMatcher:
                 decision="no_match",
             )
         results: list[MatchResult] = []
-        for row in self.repository._all_rows():
+        for row in self._value_candidates(value):
             if not self._scope_matches(row, scope_data):
                 continue
             matched_fields = tuple(
