@@ -1,0 +1,21 @@
+name: Build pinned plugin SDK
+description: Build the SDK revision recorded by this application checkout
+runs:
+  using: composite
+  steps:
+    - id: revision
+      shell: bash
+      run: |
+        revision=$(cat scripts/plugin-sdk-revision.txt)
+        [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { echo "Expected a full SDK commit ID"; exit 1; }
+        echo "sha=$revision" >> "$GITHUB_OUTPUT"
+    - uses: actions/checkout@v4
+      with:
+        repository: ajCameron/LiuXin-alpha-plugins
+        ref: ${{ steps.revision.outputs.sha }}
+        path: .plugin-sdk
+        persist-credentials: false
+    - shell: bash
+      run: |
+        python scripts/build_plugin_wheels.py --sdk-source .plugin-sdk --sdk-only --wheel-dir "$RUNNER_TEMP/liuxin-plugin-wheels"
+        echo "PIP_FIND_LINKS=$RUNNER_TEMP/liuxin-plugin-wheels" >> "$GITHUB_ENV"

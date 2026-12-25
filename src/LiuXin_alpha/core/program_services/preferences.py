@@ -14,6 +14,7 @@ an empty receipt token but selects library preferences through the helper's fall
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, MutableMapping
+from copy import deepcopy
 from typing import TYPE_CHECKING, Any, cast
 
 from LiuXin_alpha.core.errors import CoreDispatchError
@@ -99,7 +100,7 @@ def preferences_list(
         values = dict(store)
     return {
         "scope": scope,
-        "values": values,
+        "values": deepcopy(values),
     }
 
 
@@ -148,6 +149,9 @@ def preferences_get(
         contains = key in store
     except Exception:
         contains = value is not payload.get("default")
+    # Encoding happens after the command lock is released, when another client may
+    # already be editing a stored container.
+    value = deepcopy(value)
     return {
         "scope": scope,
         "key": key,

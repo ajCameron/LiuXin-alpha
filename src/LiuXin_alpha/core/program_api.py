@@ -360,6 +360,7 @@ class CoreProgramAPI:
     conversion_start = staticmethod(conversion.conversion_start)
 
     ingest_formats = staticmethod(ingest.ingest_formats)
+    ingest_folder_refresh = staticmethod(ingest.ingest_folder_refresh)
     ingest_disk_start = staticmethod(ingest.ingest_disk_start)
     ingest_metadata_apply = staticmethod(ingest.ingest_metadata_apply)
     ingest_metadata_plan_start = staticmethod(ingest.ingest_metadata_plan_start)

@@ -2,22 +2,25 @@
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
-
-from LiuXin_alpha.core.errors import CoreError
-from LiuXin_alpha.core.factory import create_core
-from LiuXin_alpha.databases import entity_sources
-from LiuXin_alpha.providers.api import (
+from LiuXin_alpha_plugins.providers.api import (
     ExternalIdentifier,
     MetadataClaim,
     PartialDate,
     ProviderRecordRef,
     SourceRecord,
 )
-from LiuXin_alpha.providers.snapshot import SnapshotProvider
+from LiuXin_alpha_plugins.providers.snapshot import SnapshotProvider
+
+from LiuXin_alpha.core.errors import CoreError
+from LiuXin_alpha.core.factory import create_core
+from LiuXin_alpha.databases import entity_sources
 
 REF = {"provider_id": "shelf", "kind": "ebook", "external_id": "84"}
 UNTITLED = {"provider_id": "shelf", "kind": "ebook", "external_id": "untitled"}
@@ -208,3 +211,61 @@ def test_refusals_write_nothing(
     assert db.get_record_count("works") == works
     with db.macros.read_transaction() as connection:
         assert not entity_sources.present(connection, _schema(db))
+
+
+@pytest.mark.parametrize(
+    "operation", ["providers.promote", "providers.promote.preview"]
+)
+def test_a_slow_source_does_not_hold_up_other_clients(
+    runtime: Any, monkeypatch: pytest.MonkeyPatch, operation: str
+) -> None:
+    reading, answer = threading.Event(), threading.Event()
+    original = runtime.providers.get_record
+
+    def slow(ref: ProviderRecordRef) -> SourceRecord:
+        reading.set()
+        assert answer.wait(30)
+        return original(ref)
+
+    monkeypatch.setattr(
+        type(runtime), "providers", property(lambda _: SimpleNamespace(get_record=slow))
+    )
+    call = runtime.command if operation == "providers.promote" else runtime.query
+    with ThreadPoolExecutor(2) as pool:
+        promotion = pool.submit(call, operation, {"ref": REF})
+        try:
+            assert reading.wait(30)
+            assert runtime._provider_locks["shelf"].locked()
+            search = pool.submit(runtime.query, "metadata.search", {})
+            assert search.result(30)["total_count"] is not None
+            assert not promotion.done()
+        finally:
+            answer.set()
+        assert promotion.result(30)["outcome"] in {"created", "new"}
+
+
+def test_shutdown_during_the_source_read_writes_nothing(
+    runtime: Any, db: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from LiuXin_alpha.core.errors import CoreShutdownError
+
+    works = db.get_record_count("works")
+    original = runtime.providers.get_record
+
+    def closing(ref: ProviderRecordRef) -> SourceRecord:
+        def refuse(_name: str) -> None:
+            raise CoreShutdownError("Core is shut down.")
+
+        monkeypatch.setattr(runtime._lifecycle, "check_admission", refuse)
+        return original(ref)
+
+    monkeypatch.setattr(
+        type(runtime),
+        "providers",
+        property(lambda _: SimpleNamespace(get_record=closing)),
+    )
+    with pytest.raises(CoreError) as failure:
+        runtime.command("providers.promote", {"ref": REF})
+    assert failure.value.code == "core_shutdown"
+    monkeypatch.undo()
+    assert db.get_record_count("works") == works

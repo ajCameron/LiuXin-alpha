@@ -16,8 +16,8 @@ from contextlib import nullcontext
 from math import ceil, isfinite
 from typing import Any, ClassVar
 
-from LiuXin_alpha.databases.db_types.macro_types import LinkValue
-from LiuXin_alpha.databases.schema_specs import StorageLinkSpec
+from LiuXin_alpha_plugins.api.database.macro_types import LinkValue
+from LiuXin_alpha_plugins.api.database.schema import StorageLinkSpec
 from LiuXin_alpha.metadata.author_names import AuthorSortMethod, agent_name_to_sort
 
 from ..api.common import (
@@ -647,7 +647,7 @@ class AgentRepository(BaseRepository):
         wanted = normalise_text(name)
         if not wanted:
             return None
-        from LiuXin_alpha.databases.db_types.query_types import TextMatch
+        from LiuXin_alpha_plugins.api.database.query_types import TextMatch
 
         rows = self._matching_rows(
             TextMatch(("agent_canonical_name",), wanted, exact=True)

@@ -1,12 +1,13 @@
 """
-Route whitespace-tokenized terminal input to command-specific completion sources.
+Route terminal input to command-specific completion sources.
 
 Completion describes replacement spans and suggestions without executing commands.
-It intentionally uses simple whitespace boundaries rather than shell-quote parsing.
+Import paths support shell quoting; other sources use whitespace boundaries.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 
 from LiuXin_alpha.surfaces.terminal.commands import (
@@ -15,6 +16,7 @@ from LiuXin_alpha.surfaces.terminal.commands import (
 
 from .contracts import BrowserState
 from .models import CommandCompletion as _CommandCompletion
+from .path_completion import import_path_completion
 
 
 class CompletionMixin[HostT](BrowserState[HostT]):
@@ -52,6 +54,8 @@ class CompletionMixin[HostT](BrowserState[HostT]):
         :return: Candidate strings from the handler, or an empty list for unsupported commands.
         """
         command_name = self._normalize_command_token(command.name)
+        if current_token.startswith("-"):
+            return sorted(set(re.findall(r"--[a-zA-Z][a-zA-Z0-9-]*", command.usage)))
         handlers = {
             "help": self._complete_help_arguments,
             "use": self._complete_table_arguments,
@@ -59,6 +63,7 @@ class CompletionMixin[HostT](BrowserState[HostT]):
             "count": self._complete_table_arguments,
             "browse": self._complete_table_arguments,
             "top": self._complete_table_arguments,
+            "list": self._complete_table_arguments,
             "search": self._complete_table_arguments,
             "row": self._complete_row_arguments,
             "set": self._complete_set_arguments,
@@ -329,7 +334,9 @@ class CompletionMixin[HostT](BrowserState[HostT]):
                     args_before_current[1], current_token
                 )
 
-        return []
+        return self._completion_candidates_for_direct_command(
+            subcommand, args_before_current[1:], current_token
+        )
 
     def command_completion_candidates(
         self, line: str, *, cursor: int | None = None
@@ -337,7 +344,7 @@ class CompletionMixin[HostT](BrowserState[HostT]):
         """
         Describe candidates and the token-prefix span ending at a clamped input cursor.
 
-        Split preceding input on whitespace, without interpreting shell quotes.
+        Complete import paths with quoting support; otherwise split on whitespace.
         Resolve groups before direct commands, then choose positional sources.
         Ordinary candidates must start with the normalized prefix. For compact
         references only the table prefix is rechecked here; ID filtering belongs
@@ -358,6 +365,9 @@ class CompletionMixin[HostT](BrowserState[HostT]):
             len(text) if cursor is None else max(0, min(len(text), int(cursor)))
         )
         before_cursor = text[:cursor_pos]
+        path_completion = import_path_completion(self, before_cursor)
+        if path_completion is not None:
+            return path_completion
 
         token_start = cursor_pos
         while token_start > 0 and not before_cursor[token_start - 1].isspace():

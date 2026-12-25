@@ -14,11 +14,8 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from LiuXin_alpha.databases.column_metadata import (
-    ColumnMetadata,
-    column_options_to_json,
-    infer_column_metadata,
-)
+from LiuXin_alpha.databases.column_metadata import column_options_to_json, infer_column_metadata
+from LiuXin_alpha_plugins.api.database.columns import ColumnMetadata
 from LiuXin_alpha.databases.database.constants import HELPER_TABLES
 from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.config import (
     configured_postgres_schema,
@@ -27,11 +24,11 @@ from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.connection import
     PostgresConnectionAdapter,
     connect_postgres,
 )
-from LiuXin_alpha.databases.db_types.driver_types import SQLConnection
+from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
 from LiuXin_alpha.databases.normalized_identities import (
     iter_normalized_identity_defaults,
 )
-from LiuXin_alpha.errors import DatabaseDriverError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseDriverError
 from LiuXin_alpha.utils.logging import default_log
 
 EPOCH_MS_DEFAULT = "(extract(epoch from clock_timestamp()) * 1000)::bigint"

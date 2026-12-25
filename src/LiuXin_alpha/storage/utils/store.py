@@ -24,20 +24,10 @@ from collections.abc import Iterator
 from typing import BinaryIO
 from uuid import UUID
 
-from LiuXin_alpha.storage.api.errors import (
-    StoreError,
-    StoreNotFound,
-    StoreUnsupportedOperation,
-)
-from LiuXin_alpha.storage.api.models import Digest, FileInfo, Location, WriteMode
-from LiuXin_alpha.storage.api.store_api.file_api import (
-    DigestingStoreAPI,
-    StoreCoreAPI,
-    NativeCopyStoreAPI,
-    NativeMoveStoreAPI,
-    WriteSessionAPI,
-)
-from LiuXin_alpha.storage.utils.constants import DEFAULT_STORAGE_CHUNK_SIZE
+from LiuXin_alpha_plugins.api.storage.errors import StoreError, StoreNotFound, StoreUnsupportedOperation
+from LiuXin_alpha_plugins.api.storage.models import Digest, FileInfo, Location, WriteMode
+from LiuXin_alpha_plugins.api.storage.stores.file_api import DigestingStoreAPI, StoreCoreAPI, NativeCopyStoreAPI, NativeMoveStoreAPI, WriteSessionAPI
+from LiuXin_alpha_plugins.storage.constants import DEFAULT_STORAGE_CHUNK_SIZE
 
 
 DEFAULT_COPY_CHUNK_SIZE = DEFAULT_STORAGE_CHUNK_SIZE

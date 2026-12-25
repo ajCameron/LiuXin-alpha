@@ -11,7 +11,7 @@ import abc
 from collections.abc import Iterable, Iterator, Mapping
 from typing import cast
 
-from LiuXin_alpha.storage.api.models import Digest, Location, StoreUUID
+from LiuXin_alpha_plugins.api.storage.models import Digest, Location, StoreUUID
 from LiuXin_alpha.storage.api.storage_manager_api.models import (
     DigitalAssetID,
     ReplicaID,

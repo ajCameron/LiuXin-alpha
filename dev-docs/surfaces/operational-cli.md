@@ -1,14 +1,217 @@
 # LiuXin operational CLI
 
+## Guided folder import (text and windowed consoles)
+
+After connecting to a catalogue, enter `import ~/Downloads` or `import folder ~/Downloads` (quote paths
+containing spaces), or `import folder` to be prompted for the path. The equivalent
+spellings are `ingest folder` and `import-folder`.
+
+Complete folders with Tab: type `import /mn`, press Tab to get `/mnt/`, then
+continue typing and completing each directory. Relative paths and `~/` work too;
+spaces are escaped automatically. Only directories are suggested. An ambiguous
+prefix expands as far as possible; in the windowed console, a menu lists matches
+and further Tab/Shift-Tab cycles them. In the text console, press Tab twice to list matches. These are
+command-line completions, not completions for the wizard's numbered prompts.
+If a folder has the same name as a subcommand, use `import ./folder-name`.
+
+### Shell-like command editing
+
+Press Tab on an empty command line to discover registered commands. Completion
+also understands groups (`jobs <Tab>`), help targets (`help imp<Tab>`), and
+documented long options (`jobs show 123 --<Tab>`), in addition to folders.
+Suggestions come from the command registry and command usage text, including
+plugin registrations, rather than a separate static command list.
+
+In the windowed console, ambiguous completions open a paged list above the prompt.
+Tab/Shift-Tab or Up/Down selects; Enter keeps the selection without running it;
+press Enter again to execute. Esc dismisses the menu without arming exit. Editing
+or moving the cursor dismisses the menu too. A unique match completes immediately.
+For a selected directory, Right dismisses the menu and the next Tab lists children.
+
+Left/Right edits anywhere in the line; Home/End or Ctrl-A/E jumps to its ends.
+Backspace/Delete remove characters; Ctrl-D deletes at the cursor or exits only
+when the command is empty. Ctrl-W deletes the preceding whitespace-delimited word;
+Ctrl-U/K cuts before/after the cursor and Ctrl-Y restores the last cut text.
+Up/Down (or Ctrl-P/N) recalls history and restores the unfinished draft at the end.
+These editing operations reuse `prompt_toolkit`'s Buffer/Document implementation;
+curses remains responsible for workspace drawing and input dispatch. Plain text
+retains the platform readline/libedit editor and its native history/search keys.
+No shell execution, pipes, command substitution, or environment expansion is added.
+
+The numbered menu offers registration in place, registration plus verified copies
+into a managed store, and a counts/size preview. Scanning includes subfolders and
+recognised ebook extensions, skips symlinks, and never moves or deletes originals.
+Preview does not register files or stores, but the managed job still has a receipt.
+
+Copy mode lists configured writable stores or offers to create a local store in a
+new/empty folder. Availability is checked by the import job. Source and destination
+trees must not overlap. The existing
+storage layer allocates destination names and verifies copied bytes; equal content
+retains one Asset identity. Repeat imports recheck and reuse healthy destination
+copies rather than producing another copy for each source filename.
+
+Choose whether to add books from embedded metadata immediately, generate a metadata
+review plan, or register files only. A final confirmation defaults to No. Metadata
+operates on unattached files in the source store, including previously registered
+files, not merely files discovered in this run. If scanning/copying reports errors,
+metadata does not start automatically. Successful work remains recorded and errors
+are shown; correcting the problem and rerunning can reuse it. A created destination
+store or directory is not rolled back after a later failure.
+
+In the windowed surface, press F7 before typing the command. After the wizard,
+import runs in the activity panel while navigation and commands remain available.
+Use `import folder status` for its summary or `import folder cancel` to request a
+stop. One folder import runs per UI session. Cancellation keeps completed work;
+closing the UI stops scheduling later phases and requests cancellation of the
+current worker. If receipt delivery is still pending, the close message retains
+the command receipt for inspection in Jobs; cancellation is not claimed confirmed.
+Metadata is applied one book at a time between input polls. The plain text console
+continues to wait for completion. The advanced
+`ingest disk` and `ingest metadata` commands remain available unchanged.
+
 Reviewed **2026-10-20**. Entry-point composition and named Core operations were checked. See [next tasks](next_tasks.md); older stage counts remain dated evidence.
 
 The installed `liuxin` command exposes named, stable Core operations as
 task-oriented command families. It deliberately does not expose a generic
 operation dispatcher.
 
+Running `liuxin` without arguments prints getting-started examples and the
+command index. Start with `liuxin init --wizard` for a new catalogue, enter the
+interactive text browser with `liuxin terminal`, or use `liuxin manual` to
+browse the installed command guide. `liuxin terminal --help` shows the browser's
+options; other commands use `liuxin COMMAND --help`.
+
 The [user documentation](../../docs/README.md) includes installed man pages and
 a [worked web-ingest guide](../../docs/web-ingest.md) for remote registration,
 selective acquisition and resume.
+
+## Listing and filtering records
+
+In either connected console:
+
+```text
+list agents 'Clarke'
+list agents 10:100
+list agents 'Clarke' 1:20
+list works --search '1984'
+```
+
+Search ignores case and matches each search word within the table's name/title
+fields (agent names, work titles, filenames, store names, tags, etc.). The output
+names the fields searched. Quote multiword text; use `--search` for numeric or
+colon-containing text. For tables without recognized identity fields, use the
+existing `search <table> <text>` command to search all fields.
+
+Ranges are **1-based, inclusive result positions**, after filtering, in ascending
+ID order. They are not ID ranges: `row agents:42` still selects ID 42. Output shows
+the filter, displayed positions and total matches, and warns if the read source
+reports incomplete results. Without a range, the configured page size applies.
+At most 1000 rows may be requested at once; listing does not change browse state.
+The old `list <table> <limit> [offset]` syntax remains supported (zero-based offset),
+as do the unchanged `top` and `head` commands. Tab completes table names and
+`--search`; `help list` shows examples.
+
+## Readable command output
+
+The windowed console formats tables for its actual content width, rather than
+the whole terminal. Tables and grouped record details retain snapshots and reflow
+when resized or expanded; this does not rerun the command or modify the catalogue.
+Press **F9** to expand/restore command output, and **PageUp/PageDown** to scroll
+by the visible output-page height. The input line and history remain intact.
+
+Record lists such as `list agents`, `list works`, `list files` and `list stores`
+prioritize IDs, meaningful names/titles, and type/status where available. Use
+`list agents --details 'Clarke' 1:20` for grouped, labelled fields for each
+matching record, or `list works --details 1:10` for an expanded page without a
+filter. Options follow the table name and can appear before or after the search
+and range. Each card includes its result position and record reference.
+Use `row agents:123` (substitute the table and ID) for a single complete record. Plain text
+retains its full-schema lists. Other command tables, including jobs, store views,
+and import reports, use the same reflow support. Wider output can reveal columns
+that did not fit the narrower view; per-cell preview limits still apply.
+Ordinary prose/help wraps at word boundaries. Tables account for wide Unicode
+characters and combining marks and escape control characters in cells.
+Scrollback remains bounded; oversized tables retain recent rows and headings.
+Windowed detailed records use indented field/value cards: section headings are
+cyan and bold, field labels are bold, and empty values are dimmed and marked
+`(empty)`. Continuation lines align beneath their values. Cards reflow on resize
+and F9 expansion. Set `NO_COLOR` to disable colours; indentation and emphasis
+remain. Plain-text output retains its existing grouped tables, without ANSI codes.
+
+### List navigation, sorting, columns, relations and export
+
+```text
+list agents 'Clarke' 1:20 --sort name --columns id,name,type
+next
+prev
+list works --sort -created_timestamp_ep_k 1:10
+list agents 'Clarke' 1:5 --related
+list agents 'Clarke' 1:100 --columns id,name,type --export clarke.csv
+list works 1:20 --export works.json
+```
+
+`next [limit]` and `prev [limit]` retain the last successful list's filter, sort,
+columns and detailed/related display settings. The forward step uses the previous
+page size; an optional limit sets the new page size. Empty or failed requests
+retain the previous position. `browse` and `use` leave list paging mode. Pages
+are fresh reads, so intervening catalogue edits can move result positions.
+
+Sort accepts comma-separated fields; prefix a field with `-` for descending
+order. An ID tie-breaker keeps equal-valued records in a stable order. Fields
+accept exact schema column names, unique suffixes, `id`, and `name`/`title` for
+the table's preferred name/title field. Unknown or ambiguous fields are errors.
+`--columns` controls both the displayed fields and exported columns, including
+in detailed mode. It does not change which name/title fields are searched.
+
+`--related` implies details and previews up to five related tables (works first),
+three related records per table, and up to three link roles where available.
+Counts and incomplete/unavailable previews are labelled. Role previews summarize
+links for the source record; they are not paired with the displayed related rows.
+Underlying query scan limits still apply. Use `show all TABLE:ID` for more.
+
+`--export PATH.csv` or `PATH.json` writes the selected page/range, **not every
+match**, using the same filter, ordering and chosen columns. Export is not
+repeated by `next`/`prev`. Existing paths are never overwritten; incomplete
+query results are refused. The parent directory must exist. Exports contain raw
+record fields, not rendered/truncated cells or related previews. JSON retains
+JSON-compatible types; CSV quotes commas/newlines and represents null as an empty
+cell. CSV cells retain their original text, including spreadsheet formulas.
+
+## Keyboard catalog workspace
+
+`liuxin connect 1 windowed` opens the connected catalog in a bordered,
+keyboard-first browser. Alternatively use `liuxin terminal --ui-mode windowed`
+with the normal connection selectors. Books is the initial view.
+
+- F2/F3/F4/F5 select Books/Authors/Stores/Jobs.
+- Arrow keys select rows; PageUp/PageDown change pages; Enter inspects.
+- `/` searches Books/Authors/Stores; Enter applies and Esc cancels.
+- F6 cycles panes; F7 focuses the existing command console (history and Tab completion).
+- F8 refreshes; F1 shows help; Esc returns to the list; F10 exits normally.
+- Press Esc again within one second to exit, following the "Esc again to quit"
+  hint. Other keys cancel the hint. Closing help or cancelling search does not
+  arm exit, and nested command prompts retain their modal behaviour.
+- Jobs Enter attaches a bounded incremental log reader to Activity.
+
+Navigation and inspection are read-only; commands retain their existing write
+capabilities and modal prompts. Blank Enter does not exit the console.
+Wide terminals (110x30 or larger) show results/details and console/activity
+side by side. Smaller terminals show one pane, selected with F6; below 60x16
+the session asks for a resize without losing input. `NO_COLOR=1` disables color.
+Views cache pages and preserve their own filters. F8 retries unavailable views;
+query failures mark retained results stale rather than closing the console.
+Store configuration and credential-bearing fields are redacted in inspection.
+
+During a windowed session, Python prints, warnings, terminal logging, and native
+or subprocess stderr are buffered into Console; worker output never draws curses
+directly. Console diagnostics wrap to the pane width; focus it with F7 and use
+PageUp/PageDown to read earlier output. F8 also forces a physical screen repaint.
+Foreground ingest/sync failures include the job ID, available traceback, Core-host
+log path, and a `jobs show <id> --traceback` command rather than a generic failure.
+
+The optional `text` argument to `browse.category.items` filters labels
+case-insensitively before pagination/counting; omitting it preserves existing
+behavior. Catalog navigation adds no schema changes or worker-thread DB access.
 
 ## Connection and output contract
 
@@ -37,7 +240,12 @@ An operator can persist a credential-free pointer to one manifest instead of
 repeating a selector:
 
 ```bash
-liuxin connect /srv/liuxin
+liuxin connect                     # numbered menu of profiles and local databases
+liuxin connect 1 text              # connect and open the plain text shell
+liuxin connect 1 windowed          # connect and open the split-pane terminal
+liuxin connect 1 web               # connect and serve the read-only web UI
+liuxin connect --profile home      # select a named profile
+liuxin connect /srv/liuxin         # select a manifest by system root
 liuxin connect status             # inspect persisted/effective selection
 liuxin doctor
 liuxin storage status
@@ -48,8 +256,30 @@ The pointer lives at `$XDG_CONFIG_HOME/liuxin/active-connection.json` (or
 `~/.config/liuxin/`) with mode 0600 and contains only an absolute manifest
 path. `connect` validates the manifest and opens Core by default; use
 `--no-health-check` only when deliberately selecting an offline system.
-`connect status` reports both the persisted pointer and the effective selector
-after environment precedence. Bare `connect` remains a compatibility alias.
+On a terminal, bare `connect` shows a numbered menu of valid named profiles and
+top-level SQLite files in the current working directory. Selecting a profile
+uses it normally; selecting a database writes a mode-0600 generated manifest in
+the user's LiuXin config directory and persists that connection. The usual
+health check runs unless `--no-health-check` is supplied. Discovery reads only
+the SQLite file signature; it does not modify database files, follow symlinks,
+recurse into subdirectories, or test database health. `connect list` returns the
+same choices as structured JSON without prompting. `connect status` reports the
+persisted pointer and effective selector.
+`connect NUMBER` selects the same numbered entry without prompting. Add a surface
+to connect and launch it in one step: `text` (or `terminal`), `windowed`, `web`,
+`web-write`, `api`, `opds`, or `calibre`. For example, `liuxin connect 1 text`
+opens the plain text shell against the selected catalog. Saved profiles and
+system roots also work: `liuxin connect --profile home text` or
+`liuxin connect /srv/liuxin web`. `liuxin connect text` opens the selection menu
+first on a terminal. Cancelling the menu does not launch a surface.
+Numbers are recomputed from valid saved profiles followed by current-directory
+SQLite files; check the menu or the JSON `index` fields after those inputs change.
+The launched surface receives the selected manifest explicitly, even when an
+environment variable overrides the saved default for later commands. HTTP
+surfaces use their usual loopback defaults; use `liuxin serve SURFACE --profile
+NAME` for custom server options.
+Combined connect-and-open commands print a short launch message; use
+`--output receipt.json` to save the full connection and health receipt.
 `disconnect` removes only this pointer and never changes the manifest,
 database, or Stores. Selection precedence is explicit command arguments,
 then `LIUXIN_SYSTEM_ROOT`/`LIUXIN_PROFILE`, then the persisted connection.
@@ -309,7 +539,9 @@ Connection failures distinguish a missing database from an unavailable local
 server/socket or unreachable remote host and point to `postgres setup-sql` or
 `pg_isready` as appropriate.
 
-The PostgreSQL database and login role must already exist. Use `liuxin postgres
-setup-sql` for reviewable server/database provisioning SQL when they do not,
-or keep using `liuxin postgres init` and `liuxin postgres check` directly in
-automation.
+The PostgreSQL database and login role must already exist for this initialization
+wizard. For a new database, `liuxin postgres wizard` interactively prepares
+separate, private server and database SQL files for review and manual execution;
+it does not apply administrator changes. Then use `liuxin init --wizard` for
+LiuXin schema creation/readiness, or `liuxin postgres init` and
+`liuxin postgres check` directly in automation.

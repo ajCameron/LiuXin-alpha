@@ -49,10 +49,10 @@ from LiuXin_alpha.surfaces.terminal.commands import db as db_command_module
 from LiuXin_alpha.surfaces.terminal.commands import off as off_commands
 from LiuXin_alpha.surfaces.terminal.commands import on as on_commands
 from LiuXin_alpha.surfaces.terminal.commands import sync as sync_command_module
-from LiuXin_alpha.surfaces.terminal.plugins import TerminalLifecyclePluginAPI
 from LiuXin_alpha.utils.jobs import JobRequest
 from LiuXin_alpha.utils.jobs.manager import InMemoryJobManager
 from tests.support._surface_storage_tables import ensure_surface_asset_tables
+from LiuXin_alpha_plugins.terminal import TerminalLifecyclePluginBase
 
 
 @contextmanager
@@ -171,7 +171,7 @@ def _native_replica_keys(db_path: Path, driver_spec) -> set[str]:
 
     Disk scans record hashed Assets and Replica locations rather than legacy files
     rows, and run in the durable worker's own library graph, so a new Core reads
-    the committed result.
+    the committed result. Close the browser's Core first: a catalogue has one owner.
 
     :param db_path: SQLite catalogue the scan wrote to.
     :param driver_spec: Pytest database-driver specification for that catalogue.
@@ -2168,9 +2168,9 @@ def test_text_browser_readline_mode_configures_command_completion(monkeypatch, d
     assert line == "help add st\n"
     assert prompts == ["liuxin-db> "]
     assert fake_readline.binds == ["tab: complete"]
-    assert fake_readline.delims == [" \t\n"]
+    assert fake_readline.delims == [""]
     assert fake_readline.completer is not None
-    assert fake_readline.completer("st", 0) == "store"
+    assert fake_readline.completer("st", 0) == "help add store"
     assert fake_readline.completer("st", 1) is None
 
 
@@ -2463,7 +2463,7 @@ def test_text_browser_quit_command_rejects_args(driver_spec, tmp_path: Path) -> 
             shell.execute_line("quit now")
 
 
-class _RecorderLifecyclePlugin(TerminalLifecyclePluginAPI):
+class _RecorderLifecyclePlugin(TerminalLifecyclePluginBase):
     """
     Provide the recorderlifecycleplugin contract for validated ebook processing.
 
@@ -2525,7 +2525,7 @@ class _RecorderLifecyclePlugin(TerminalLifecyclePluginAPI):
         self.shutdown_reasons.append(reason)
 
 
-class _FailingShutdownPlugin(TerminalLifecyclePluginAPI):
+class _FailingShutdownPlugin(TerminalLifecyclePluginBase):
     """
     Provide the failingshutdownplugin contract for validated ebook processing.
 
@@ -3244,9 +3244,9 @@ def test_text_browser_ingest_disk_registers_ebook_files(driver_spec, tmp_path: P
                 ]
             ) == 0
 
-            # The scan records native Replicas, not legacy files rows.
-            keys = _native_replica_keys(db_path, driver_spec)
-            assert keys == {"book1.epub", "nested/book2.mobi"}
+        # The scan records native Replicas, not legacy files rows.
+        keys = _native_replica_keys(db_path, driver_spec)
+        assert keys == {"book1.epub", "nested/book2.mobi"}
 
     rendered = output.getvalue()
     assert "Ingest completed:" in rendered
@@ -3292,8 +3292,8 @@ def test_text_browser_ingest_disk_respects_extensions_filter(driver_spec, tmp_pa
                 ]
             ) == 0
 
-            # The scan records native Replicas, not legacy files rows.
-            assert _native_replica_keys(db_path, driver_spec) == {"this.pdf"}
+        # The scan records native Replicas, not legacy files rows.
+        assert _native_replica_keys(db_path, driver_spec) == {"this.pdf"}
 
 
 def test_text_browser_sync_group_lists_subcommands(driver_spec, tmp_path: Path) -> None:
@@ -3372,9 +3372,9 @@ def test_text_browser_sync_store_by_id_registers_ebook_files(driver_spec, tmp_pa
                 ]
             ) == 0
 
-            # The scan records native Replicas, not legacy files rows.
-            keys = _native_replica_keys(db_path, driver_spec)
-            assert keys == {"book1.epub", "nested/book2.mobi"}
+        # The scan records native Replicas, not legacy files rows.
+        keys = _native_replica_keys(db_path, driver_spec)
+        assert keys == {"book1.epub", "nested/book2.mobi"}
 
     rendered = output.getvalue()
     assert "Sync completed:" in rendered
@@ -3425,7 +3425,7 @@ def test_text_browser_sync_store_compact_subcommand_ref(driver_spec, tmp_path: P
                 ]
             ) == 0
 
-            assert _native_replica_keys(db_path, driver_spec) == {"book.epub"}
+        assert _native_replica_keys(db_path, driver_spec) == {"book.epub"}
 
     rendered = output.getvalue()
     assert "Sync completed:" in rendered
@@ -3476,7 +3476,7 @@ def test_text_browser_sync_store_by_name_respects_extensions_filter(driver_spec,
                 ]
             ) == 0
 
-            assert _native_replica_keys(db_path, driver_spec) == {"second.pdf"}
+        assert _native_replica_keys(db_path, driver_spec) == {"second.pdf"}
 
 
 def test_text_browser_sync_store_no_progress_suppresses_progress_lines(driver_spec, tmp_path: Path) -> None:
@@ -5191,7 +5191,7 @@ def test_text_browser_list_alias_shows_rows(driver_spec, tmp_path: Path) -> None
         assert shell.execute_line("list stores 1")
 
     rendered = output.getvalue()
-    assert "Top stores rows" in rendered
+    assert "List stores: rows 1..1 of 1" in rendered
     assert "list-store" in rendered
 
 

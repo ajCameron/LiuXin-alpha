@@ -1,7 +1,16 @@
 """Exercise maintenance installation and jobs delivery through real Core services."""
 
+import json
+
+import pytest
+
 from LiuXin_alpha.catalog.maintenance import WorkSummaryPlugin, work_summary
+from LiuXin_alpha.core.errors import CoreHandlerError
 from LiuXin_alpha.core.factory import create_core
+from LiuXin_alpha.databases.database import Database
+from LiuXin_alpha.databases.db_types.maintenance_types import MaintenanceMode
+from LiuXin_alpha.databases.maintenance.runtime import MaintenanceRuntime
+from LiuXin_alpha.surfaces.cli.app import main as cli_main
 
 
 def test_core_rebuilds_historical_works_through_existing_jobs(tmp_path):
@@ -387,3 +396,50 @@ def test_selective_cleanup_reports_unavailable_and_preserves_rows(tmp_path):
             core.command("maintenance.clean", {"table": "works", "row_ids": [work_id]})
         assert "Unknown command handler" in str(failure.value)
         assert core.catalog.works.get(work_id) is not None
+
+
+def test_core_recovers_a_catalogue_whose_prompt_plugin_is_missing(tmp_path):
+    class Guard(WorkSummaryPlugin):
+        name = "example.guard"
+        mode = MaintenanceMode.PROMPT
+        dependencies = ()
+
+    path = tmp_path / "missing.sqlite"
+    database = Database({"database_path": path}, create=True, backup=False)
+    MaintenanceRuntime(database, (Guard(),)).install()
+    database.close()
+    request = {"action": "uninstall", "plugin_id": "example.guard"}
+    with create_core(
+        start_jobs=False,
+        database_path=path,
+        enable_storage_manager=False,
+        enable_maintenance=False,
+    ) as core:
+        with pytest.raises(Exception, match="prompt maintenance is unavailable"):
+            core.catalog.works.create({"title": "Refused"})
+        assert core.command("maintenance.run", request)["dry_run"] is True
+        with pytest.raises(CoreHandlerError, match="not installed: absent"):
+            core.command("maintenance.run", {**request, "plugin_id": "absent"})
+        core.command("maintenance.run", {**request, "dry_run": False})
+        assert core.catalog.works.create({"title": "Accepted"})
+        assert core.query("maintenance.status")["plugins"] == []
+
+
+@pytest.mark.parametrize(
+    "arguments", [["upgrade", "--from-version", "1"], ["uninstall"]]
+)
+def test_plugin_previews_reach_core_without_an_expected_definition(
+    tmp_path, capsys, arguments
+):
+    path = tmp_path / "preview.sqlite"
+    with create_core(
+        start_jobs=False,
+        database_path=path,
+        create=True,
+        enable_storage_manager=False,
+        enable_maintenance=False,
+    ) as core:
+        core.command("maintenance.run", {"action": "install"})
+    argv = ["maintenance", *arguments, WorkSummaryPlugin.name, "--database", str(path)]
+    assert cli_main(argv) == 0
+    assert json.loads(capsys.readouterr().out)["dry_run"] is True

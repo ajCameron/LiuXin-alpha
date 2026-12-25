@@ -22,6 +22,7 @@ from LiuXin_alpha.file_formats.conversion.plugins.lrf_output import LRFOptions, 
 from tests.support.deterministic_conversion import (
     assert_bytes_deterministic,
     freeze_module_date_today,
+    freeze_package_version,
     freeze_uuid4,
     sha256_hex,
 )
@@ -564,6 +565,7 @@ def test_lrf_output_bytes_are_deterministic_with_frozen_runtime(
     import LiuXin_alpha.file_formats.lrf.pylrs.pylrs as pylrs_mod
 
     freeze_module_date_today(monkeypatch, pylrs_mod, year=2001, month=2, day=3)
+    freeze_package_version(monkeypatch, pylrs_mod)
     freeze_uuid4(monkeypatch, "11111111-2222-3333-4444-555555555555")
     _install_fake_oeb_output(monkeypatch, write_opf=True)
 

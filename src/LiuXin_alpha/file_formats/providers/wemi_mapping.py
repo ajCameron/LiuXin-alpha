@@ -25,11 +25,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import cast
 
-from LiuXin_alpha.file_formats.providers.metadata import (
-    JSONValue,
-    WEMIFields,
-    WEMILevel,
-)
+from LiuXin_alpha_plugins.api.formats.metadata import JSONValue, WEMIFields, WEMILevel
 
 ROLE_LEVELS: Mapping[str, WEMILevel] = {
     "authors": "work",

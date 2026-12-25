@@ -69,7 +69,7 @@ def ingest_disk_start(
     command: CoreCommand,
 ) -> dict[str, Any]:
     """
-    Submit an unmanaged-disk ingestion job carrying the current path-backed database identity.
+    Submit disk ingestion, with optional guided folder choices, using the current database identity.
 
     A missing/None ebook_extensions field passes None; other values use ordered,
     stripped text-list normalization. store_name passes through unchanged. Hashing,
@@ -102,6 +102,8 @@ def ingest_disk_start(
         "attach_store_links": boolean(payload, "attach_store_links", True),
         "refresh_storage_manager": boolean(payload, "refresh_storage_manager", True),
     }
+    if payload.get("folder_options") is not None:
+        kwargs["folder_options"] = _mapping(payload, "folder_options")
     return _job_submit(
         runtime,
         payload,
@@ -185,8 +187,9 @@ def ingest_metadata_apply(
     metadata batch that rolls back on failure and reconciles once. Every planned
     decision is re-checked first; books whose files or reused names changed are
     skipped and reported. The full report goes beside the plan unless report_path
-    is given. With books_in_result the result also lists every book, as a stream
-    shows them.
+    is given, and a ``.log.jsonl`` run log beside the report records each book
+    as its transaction finishes. With books_in_result the result also lists
+    every book, as a stream shows them.
 
     Example:
         >>> result = ingest_metadata_apply(runtime, command)  # doctest: +SKIP
@@ -194,17 +197,19 @@ def ingest_metadata_apply(
 
     :param runtime: Runtime supplying the metadata API, Catalog and database.
     :param command: Command with plan_path and optional store_id, limit, report_path and books_in_result.
-    :return: Summary, report path, and samples of created and problem books, plus every book when asked.
+    :return: Summary, report and log paths, and samples of created and problem books, plus every book when asked.
     :raises CoreDispatchError: If the plan cannot be read, is for another Store, or limit is not a positive integer.
     """
     from pathlib import Path
 
     from LiuXin_alpha.ingest.embedded_metadata import (
         PlanError,
+        RunLog,
         apply_plan,
         apply_result,
         default_report_path,
         load_plan,
+        log_path_for,
         write_report,
     )
 
@@ -222,22 +227,111 @@ def ingest_metadata_apply(
         raise CoreDispatchError(
             f"The plan is for Store {planned_store}, not Store {store_id}."
         )
+    offset = _optional_int(payload, "book_offset", minimum=0) or 0
+    count = _optional_int(payload, "book_count", minimum=1)
+    total = len(plan["books"])
+    if offset > total:
+        raise CoreDispatchError("book_offset exceeds the plan length")
+    import hashlib
+    import json
+
+    digest = hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
+    expected = payload.get("expected_plan_digest")
+    if expected is not None and expected != digest:
+        raise CoreDispatchError("The metadata plan changed during application")
+    stop = total if count is None else min(total, offset + count)
+    plan = {**plan, "books": plan["books"][offset:stop]}
     services = runtime.services
-    report = apply_plan(
-        plan,
-        metadata=services.metadata,
-        catalog=services.catalog,
-        database=runtime.database,
-        storage=runtime.library.storage,
-        plan_path=str(Path(plan_path).expanduser().resolve()),
-        limit=limit,
-    )
+    storage = _ingest_storage(runtime)
     target = Path(report_path) if report_path else default_report_path(plan_path)
-    return apply_result(
+    with RunLog(log_path_for(target)) as log:
+        report = apply_plan(
+            plan,
+            metadata=services.metadata,
+            catalog=services.catalog,
+            database=runtime.database,
+            storage=storage,
+            plan_path=str(Path(plan_path).expanduser().resolve()),
+            limit=limit,
+            log=log,
+        )
+    result = apply_result(
         report,
         write_report(report, target),
         include_books=bool(payload.get("books_in_result", False)),
+        run_log_path=log.path,
     )
+
+    result.update(
+        next_book_offset=stop,
+        plan_total_books=total,
+        plan_complete=stop == total,
+        plan_digest=digest,
+    )
+    return result
+
+
+def ingest_folder_refresh(runtime: CoreRuntime, command: CoreCommand) -> dict[str, Any]:
+    """
+    Reconcile committed worker writes before the live UI uses them.
+
+    :param runtime: Runtime whose caches and storage registry follow the worker.
+    :param command: Command with an optional store_uuid to resolve.
+    :return: Reconciliation receipt, with store_id when a Store was requested.
+    """
+    payload = _payload(command)
+    result = runtime.services.reconcile({})
+    store_uuid = payload.get("store_uuid")
+    if store_uuid:
+        rows = runtime.database.search("stores", "store_uuid", str(store_uuid))
+        if len(rows) != 1:
+            raise CoreDispatchError("Imported source store could not be resolved")
+        result["store_id"] = int(rows[0]["store_id"])
+        storage = _ingest_storage(runtime)
+        storage.load_from_database(
+            runtime.database, clear_existing=False, startup=False
+        )
+    return result
+
+
+def _ingest_storage(runtime: CoreRuntime) -> Any:
+    """
+    Return the StorageManager for an apply, loading the catalogue's Stores on first need.
+
+    A surface may open Core without storage for a faster start (the terminal
+    does unless given ``--enable-storage-manager``). The apply step still has
+    to read each file's Replicas and link Items to Assets, so it loads the
+    configured Stores into a manager the database owns and closes. Later
+    applies in the same Core reuse it. No Store is started.
+
+    Example:
+        >>> storage = _ingest_storage(runtime)  # doctest: +SKIP
+
+
+    :param runtime: Runtime whose library may have been opened without storage.
+    :return: The library's StorageManager, or the database's once loaded.
+    :raises CoreDispatchError: If the Stores cannot be loaded.
+    """
+    try:
+        return runtime.library.storage
+    except RuntimeError:
+        pass
+    database: Any = runtime.database
+    storage = getattr(database, "storage", None)
+    if storage is not None:
+        return storage
+    bootstrap = getattr(database, "bootstrap_storage_manager", None)
+    if bootstrap is None:
+        raise CoreDispatchError(
+            "Applying a plan needs the catalogue's Stores, and this Core has no storage manager."
+        )
+    try:
+        bootstrap(startup_on_add=False, strict=True)
+    except Exception as exc:
+        raise CoreDispatchError(
+            f"Applying a plan needs the catalogue's Stores, which could not be loaded: {exc}"
+        ) from exc
+    return database.storage
 
 
 def ingest_remote_html_start(

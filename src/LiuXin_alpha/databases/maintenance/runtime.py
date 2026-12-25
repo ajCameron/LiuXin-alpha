@@ -14,11 +14,11 @@ from collections.abc import Callable, Hashable, Iterable, Iterator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, cast
 
-from LiuXin_alpha.databases.db_types.driver_types import (
+from LiuXin_alpha_plugins.api.database.driver_types import (
     SQLConnection,
     SQLiteFunctionConnection,
 )
-from LiuXin_alpha.databases.db_types.maintenance_types import (
+from LiuXin_alpha_plugins.api.maintenance.modes import (
     InstalledPlugin,
     MaintenanceObligation,
     MaintenanceObligationStatus,
@@ -26,7 +26,7 @@ from LiuXin_alpha.databases.db_types.maintenance_types import (
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api import DatabaseAPI, MaintenancePluginAPI
-    from LiuXin_alpha.databases.maintenance.events import RowChangeEvent
+    from LiuXin_alpha_plugins.api.maintenance.events import RowChangeEvent
 
 from LiuXin_alpha.databases.connection_hooks import execute_transaction_control
 from LiuXin_alpha.databases.maintenance.bound_connection import (
@@ -51,7 +51,7 @@ from LiuXin_alpha.databases.maintenance.journal import (
     pending,
     rows,
 )
-from LiuXin_alpha.databases.maintenance.plugins import (
+from LiuXin_alpha_plugins.api.maintenance.plugins import (
     MaintenancePluginContext,
     MaintenancePluginResult,
 )
@@ -324,7 +324,8 @@ class MaintenanceRuntime:
         """Explicitly migrate and install declarations; refuse incompatible live versions.
 
         Upgrade/removal is deliberately not implicit. Use upgrade() with an
-        implementation-authored migration before changing a persisted version.
+        implementation-authored migration before changing a persisted version, and
+        uninstall() to remove a plugin.
         """
         # Writers already own the database lock when they enter flush(). Acquire
         # locks in that same order to avoid blocking their commit behind us.
@@ -399,6 +400,23 @@ class MaintenanceRuntime:
             self,
             plugin_id,
             expected_version=expected_version,
+            expected_definition=expected_definition,
+            dry_run=dry_run,
+        )
+
+    def uninstall(
+        self,
+        plugin_id: str,
+        *,
+        expected_definition: str | None = None,
+        dry_run: bool = True,
+    ) -> dict[str, Any]:
+        """Preview or explicitly remove a plugin; its implementation may be missing."""
+        from LiuXin_alpha.databases.maintenance.uninstall import uninstall_plugin
+
+        return uninstall_plugin(
+            self,
+            plugin_id,
             expected_definition=expected_definition,
             dry_run=dry_run,
         )
@@ -562,6 +580,9 @@ class MaintenanceRuntime:
             with self.unit() as connection, self._lock, self._internal():
                 check_claim()
                 self._refresh(connection)
+                if job_run_id is not None and plugin_id not in self._installed:
+                    # Uninstalling discarded this queued job's obligation.
+                    return {"handled": 0}
                 declaration = self._declarations.get(plugin_id)
                 if declaration is None or declaration.mode.value != "lazy":
                     raise MaintenanceFailure(

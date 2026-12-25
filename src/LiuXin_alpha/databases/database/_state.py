@@ -12,7 +12,9 @@ from contextlib import contextmanager
 from sqlite3 import IntegrityError
 from typing import TYPE_CHECKING, Any, cast
 
-from LiuXin_alpha.errors import DatabaseIntegrityError, InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
+
+from LiuXin_alpha.errors import InputIntegrityError
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI

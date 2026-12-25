@@ -8,7 +8,7 @@ plugin-defined values. Identities, containers and callable boundaries are typed.
 from collections.abc import Mapping, Sequence
 from typing import Any, Protocol
 
-from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.link_table_base_api import (
+from LiuXin_alpha.caches.api.storage_cache_api.contracts import (
     StorageCacheLinkTableBaseAPI,
 )
 

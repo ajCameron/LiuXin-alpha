@@ -17,6 +17,8 @@ import time
 from enum import StrEnum
 from typing import Any
 
+from LiuXin_alpha_plugins.api.jobs.models import JobProgressUpdate as JobProgressUpdate
+
 
 class JobDefinitionState(StrEnum):
     """
@@ -205,23 +207,6 @@ class JobRun:
     started_timestamp_ep_k: int | None = None
     heartbeat_timestamp_ep_k: int | None = None
     finished_timestamp_ep_k: int | None = None
-
-
-@dataclasses.dataclass(slots=True, frozen=True)
-class JobProgressUpdate:
-    """
-    Partial progress observation supplied by a running job handler.
-
-    Example:
-        Exercise JobProgressUpdate through a consuming regression::
-
-            python -m pytest -q tests/jobs/test_jobs_repository.py
-    """
-
-    progress_current: int | None = None
-    progress_total: int | None = None
-    progress_unit: str | None = None
-    progress_message: str | None = None
 
 
 @dataclasses.dataclass(slots=True, frozen=True)

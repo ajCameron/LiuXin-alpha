@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 from LiuXin_alpha.core.commands import CoreCommand
@@ -127,9 +128,9 @@ def run(
     operation: str,
     payload: dict[str, Any],
     database_metadata: dict[str, Any] | None = None,
+    database_provider: str = "python",
 ) -> dict[str, Any]:
     """Execute the selected domain adapter with one independently owned graph."""
-    from LiuXin_alpha.core.runtime import CoreRuntime
     from LiuXin_alpha.core.workflow_context import checkpoint
     from LiuXin_alpha.core.workflow_jobs import _open_library_services
 
@@ -140,7 +141,14 @@ def run(
         database_path=database_path,
         db_type=db_type,
         database_metadata=database_metadata,
+        database_provider=database_provider,
     ) as services:
-        with CoreRuntime(library=services.library) as runtime:
-            checkpoint()
-            return selected(runtime, CoreCommand(operation, payload))
+        # Domain adapters need services, not another catalogue-owning runtime.
+        runtime = SimpleNamespace(
+            library=services.library,
+            database=services.database,
+            services=services.core_services,
+            durable_jobs=None,
+        )
+        checkpoint()
+        return selected(runtime, CoreCommand(operation, payload))

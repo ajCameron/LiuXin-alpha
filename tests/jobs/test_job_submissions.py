@@ -11,11 +11,11 @@ from pathlib import Path
 from threading import Barrier
 
 import pytest
+from LiuXin_alpha_plugins.jobs import JobHandlerBase
 
 from LiuXin_alpha.jobs.api import (
     JobConcurrencyPolicy,
     JobDefinition,
-    JobHandlerAPI,
     JobHandlerRegistry,
     JobLeaseLost,
     JobRepository,
@@ -468,7 +468,7 @@ def test_duplicate_delivery_does_not_run_publishing_handler_again(tmp_path):
     repository = JobRepository(tmp_path / "jobs.sqlite")
     output = tmp_path / "publication.txt"
 
-    class PublishingHandler(JobHandlerAPI):
+    class PublishingHandler(JobHandlerBase):
         job_kind = "probe"
 
         def validate_payload(self, payload_json):

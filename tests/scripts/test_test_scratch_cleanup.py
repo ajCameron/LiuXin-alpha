@@ -26,7 +26,7 @@ def run_probe(
         (root / directory).mkdir(exist_ok=True)
     env = {
         **os.environ,
-        "PYTHONPATH": os.pathsep.join([str(REPO_ROOT), str(REPO_ROOT / "src")]),
+        "PYTHONPATH": os.pathsep.join([str(REPO_ROOT), *([str(REPO_ROOT / "src")] if (REPO_ROOT / ".git").exists() else [])]),
         "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
         "PYTEST_ADDOPTS": "",
         "PYTEST_DEBUG_TEMPROOT": str(root / "pytest-temp"),

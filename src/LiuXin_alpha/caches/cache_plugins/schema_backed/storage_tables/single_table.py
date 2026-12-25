@@ -11,6 +11,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.single_table_api import (
+    StorageCacheSingleTableAPI as _DefaultStorageCacheSingleTableAPI,
+)
+
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
 
@@ -19,11 +23,13 @@ from collections import defaultdict
 from copy import deepcopy
 from typing import Any, Iterable, Mapping, Optional, Sequence, cast
 
+from LiuXin_alpha_plugins.api.database.schema import StorageTableSpec
+
+from LiuXin_alpha.caches.api.storage_cache_api.contracts import (
+    StorageCacheSingleTableAPI,
+)
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.base_table_api import (
     TableMetadata,
-)
-from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.single_table_api import (
-    StorageCacheSingleTableAPI,
 )
 from LiuXin_alpha.caches.cache_plugins.schema_backed.common import (
     _column_type_map,
@@ -31,10 +37,9 @@ from LiuXin_alpha.caches.cache_plugins.schema_backed.common import (
     _ensure_db,
 )
 from LiuXin_alpha.databases.row import Row
-from LiuXin_alpha.databases.schema_specs import StorageTableSpec
 
 
-class SchemaBackedMainTableCache(StorageCacheSingleTableAPI):
+class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
     """
     Own one main table's row snapshots, ID order and column value indexes.
 

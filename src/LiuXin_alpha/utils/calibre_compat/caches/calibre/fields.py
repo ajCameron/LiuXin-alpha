@@ -24,7 +24,7 @@ from threading import Lock
 
 from LiuXin_alpha.utils.libraries.liuxin_six import iterkeys
 from LiuXin_alpha.catalog.catalog import Catalog
-from LiuXin_alpha.databases.db_types.macro_types import LinkValue
+from LiuXin_alpha_plugins.api.database.macro_types import LinkValue
 
 # Todo: These should be stored in base.tables
 from LiuXin_alpha.utils.calibre_compat.caches.base.base_tables import (
@@ -39,7 +39,7 @@ from LiuXin_alpha.utils.calibre_compat.caches.base_calibre.fields import (
     InvalidLinkTable,
     IDENTITY,
 )
-from LiuXin_alpha.utils.calibre_compat.caches.base_calibre.fields import BaseField
+from LiuXin_alpha.utils.calibre_compat.caches.base_calibre.fields import BaseField, CalibreBaseField
 from LiuXin_alpha.utils.calibre_compat.caches.base_calibre.fields import BaseOneToOneField
 from LiuXin_alpha.utils.calibre_compat.caches.base_calibre.fields import BaseOneToManyField
 from LiuXin_alpha.utils.calibre_compat.caches.base_calibre.fields import BaseCompositeField
@@ -94,7 +94,7 @@ from LiuXin_alpha.utils.calibre_compat.caches.utils import LazySortMap
 
 from LiuXin_alpha.errors import NoSuchBook, NoSuchFormatInCache, NotInCache, InvalidDBUpdate, InvalidCacheUpdate, InvalidUpdate
 
-from LiuXin_alpha.storage.api.models import Location
+from LiuXin_alpha_plugins.api.storage.models import Location
 
 from LiuXin_alpha.metadata.title_names import title_to_title_sort
 
@@ -114,7 +114,7 @@ __copyright__ = "2011, Kovid Goyal <kovid@kovidgoyal.net>"
 __docformat__ = "restructuredtext en"
 
 
-class CalibreField(BaseField):
+class CalibreField(CalibreBaseField):
     """
     Represents a field on the books table - here for calibre emulation.
 
@@ -664,7 +664,7 @@ class CalibreOneToOneField(BaseOneToOneField, CalibreField):
         if book_id not in self.table.book_col_map:
             return default_value
         book_val_ids = self.table.book_col_map[book_id]
-        book_val_id = book_val_ids[0] if len(book_val_ids) > 0 else None
+        book_val_id = book_val_ids[0] if book_val_ids else None
         if book_val_id is None:
             return default_value
         return self.table.id_map[book_val_id]
@@ -2992,13 +2992,12 @@ class CalibreIdentifiersField(CalibreManyToManyField, BaseIdentifiersField, Cali
         :return: The normalized value, metadata record, path, stream result or collection
             described above.
         """
-        ids = self.table.book_col_map[book_id]["isbn"]
-        if not ids:
-            try:
-                ids = default_value.copy()  # in case default_value is a mutable dict
-            except AttributeError:
-                ids = default_value
-        return ids
+        values = self.table.book_col_map.get(book_id)
+        if not values:
+            return dict(default_value or {})
+        if not compatible:
+            return {scheme: set(items) for scheme, items in values.items()}
+        return {scheme: sorted(items)[0] for scheme, items in values.items() if items}
 
     # Todo: Need to unify the interface of talking to the database - database and cache calls should be always distinct?
     # Except is that confusing? When you call a method called set_identifier - you do sort of expect the identifier
@@ -4394,6 +4393,11 @@ class CalibreLanguagesField(CalibreManyToManyField):
         :return: The normalized value, metadata record, path, stream result or collection
             described above.
         """
+        if getattr(self.table, "is_projection", False):
+            return tuple(
+                self.table.id_map[item]
+                for item in self.table.book_col_map.get(book_id, ())
+            ) or default_value
         try:
             lang_id_set = self.table.book_col_map["primary"][book_id]
         except KeyError:

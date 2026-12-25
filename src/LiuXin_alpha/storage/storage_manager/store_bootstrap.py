@@ -113,6 +113,7 @@ class StoreBootstrapper:
         include_offline: bool = False,
         clear_existing: bool = True,
         startup: bool | None = None,
+        configuration_only: bool = False,
     ) -> manager_api.StorageBootstrapReport:
         """Reconcile the host against the database's materialized Store rows.
 
@@ -123,6 +124,7 @@ class StoreBootstrapper:
         :param include_offline: Whether offline, retired, or unavailable candidates remain eligible.
         :param clear_existing: Whether absent and changed facades are unloaded or replaced.
         :param startup: Candidate startup policy; None uses the host default.
+        :param configuration_only: Preserve unchanged facades and omit ingest recovery.
         :return: Counts and issues for the complete reconciliation pass.
         """
         if "stores" not in set(database.get_tables()):
@@ -188,6 +190,13 @@ class StoreBootstrapper:
                     already_configured = (
                         configuration.store_uuid in self.host._store_configurations
                     )
+                    unchanged = (
+                        self.host._store_configurations.get(configuration.store_uuid)
+                        == configuration
+                    )
+                if configuration_only and already_live and unchanged:
+                    skipped += 1
+                    continue
                 if already_live and not clear_existing:
                     skipped += 1
                     continue
@@ -243,7 +252,8 @@ class StoreBootstrapper:
             self.host._unload_database_stores(
                 tuple(existing_refs - active_database_refs)
             )
-        self.host.recover_pending_ingests()
+        if not configuration_only:
+            self.host.recover_pending_ingests()
 
         return manager_api.StorageBootstrapReport(
             discovered_configurations=len(rows),

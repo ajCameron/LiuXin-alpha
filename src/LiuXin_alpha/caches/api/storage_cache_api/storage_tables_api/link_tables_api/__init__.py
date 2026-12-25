@@ -1,51 +1,53 @@
-"""
-Export directed link values and cardinality-specific table lookup contracts.
+"""Compatibility exports for SDK-owned cache authoring contracts and defaults."""
 
-Expose one-to-one, one-to-many, many-to-one and many-to-many APIs, plus
-the shared link base and Item/Calibre UUID lookup specialization. Physical
-link-row payloads and projected link values are separate return surfaces.
-"""
+from __future__ import annotations
+
+from LiuXin_alpha_plugins.caches.storage_tables_api.link_tables_api import (
+    __all__ as __all__,
+)
 
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.link_table_base_api import (
-    StorageCacheLinkTableBaseAPI,
+    StorageCacheLinkTableBaseAPI as StorageCacheLinkTableBaseAPI,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_many_tables_api import (
-    ManyManyLink,
-    StorageCacheManyManyGetterAPI,
-    StorageCacheManyToManyLinkTable,
+    ManyManyLink as ManyManyLink,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_many_tables_api import (
+    StorageCacheManyManyGetterAPI as StorageCacheManyManyGetterAPI,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_many_tables_api import (
+    StorageCacheManyToManyLinkTable as StorageCacheManyToManyLinkTable,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_one_tables_api import (
-    ManyOneLink,
-    StorageCacheManyOneGetterAPI,
-    StorageCacheManyToOneLinkTable,
+    ManyOneLink as ManyOneLink,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_one_tables_api import (
+    StorageCacheManyOneGetterAPI as StorageCacheManyOneGetterAPI,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_one_tables_api import (
+    StorageCacheManyToOneLinkTable as StorageCacheManyToOneLinkTable,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_many_tables_api import (
-    OneManyLink,
-    StorageCacheOneManyGetterAPI,
-    StorageCacheOneToManyLinkTable,
+    OneManyLink as OneManyLink,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_many_tables_api import (
+    StorageCacheOneManyGetterAPI as StorageCacheOneManyGetterAPI,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_many_tables_api import (
+    StorageCacheOneToManyLinkTable as StorageCacheOneToManyLinkTable,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_one_tables_api import (
-    OneOneLink,
-    StorageCacheItemCalibreUUIDTableAPI,
-    StorageCacheOneOneGetterAPI,
-    StorageCacheOneToOneLinkTable,
-    StorageCacheOneToOneLinkTableAPI,
+    OneOneLink as OneOneLink,
 )
-
-__all__ = [
-    "ManyManyLink",
-    "ManyOneLink",
-    "OneManyLink",
-    "OneOneLink",
-    "StorageCacheItemCalibreUUIDTableAPI",
-    "StorageCacheLinkTableBaseAPI",
-    "StorageCacheManyManyGetterAPI",
-    "StorageCacheManyOneGetterAPI",
-    "StorageCacheManyToManyLinkTable",
-    "StorageCacheManyToOneLinkTable",
-    "StorageCacheOneManyGetterAPI",
-    "StorageCacheOneOneGetterAPI",
-    "StorageCacheOneToManyLinkTable",
-    "StorageCacheOneToOneLinkTable",
-    "StorageCacheOneToOneLinkTableAPI",
-]
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_one_tables_api import (
+    StorageCacheItemCalibreUUIDTableAPI as StorageCacheItemCalibreUUIDTableAPI,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_one_tables_api import (
+    StorageCacheOneOneGetterAPI as StorageCacheOneOneGetterAPI,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_one_tables_api import (
+    StorageCacheOneToOneLinkTable as StorageCacheOneToOneLinkTable,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_one_tables_api import (
+    StorageCacheOneToOneLinkTableAPI as StorageCacheOneToOneLinkTableAPI,
+)

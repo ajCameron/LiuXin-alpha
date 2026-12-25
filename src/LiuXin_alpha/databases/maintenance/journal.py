@@ -7,9 +7,9 @@ import time
 from collections.abc import Iterable, Mapping
 from typing import Any, cast
 
-from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection, SQLParameters
-from LiuXin_alpha.databases.db_types.maintenance_types import MaintenanceObligation
-from LiuXin_alpha.databases.maintenance.events import RowChangeEvent
+from LiuXin_alpha_plugins.api.database.driver_types import RowSQLConnection, SQLParameters
+from LiuXin_alpha_plugins.api.maintenance.modes import MaintenanceObligation
+from LiuXin_alpha_plugins.api.maintenance.events import RowChangeEvent
 from LiuXin_alpha.databases.maintenance.schema import quote, table_sql
 
 

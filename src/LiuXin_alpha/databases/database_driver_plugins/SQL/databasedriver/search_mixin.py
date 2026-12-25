@@ -15,22 +15,18 @@ from copy import deepcopy
 from contextlib import closing, nullcontext
 from typing import cast, Any, Iterator, Literal, Optional, Union, TYPE_CHECKING
 
-from LiuXin_alpha.databases.db_types.driver_types import SQLParameters
+from LiuXin_alpha_plugins.api.database.driver_types import SQLParameters
 
 from LiuXin_alpha.constants import VERBOSE_DEBUG
-from LiuXin_alpha.errors import (
-    DatabaseDriverError,
-    DatabaseIntegrityError,
-    InputIntegrityError,
-    LogicalError,
-)
+from LiuXin_alpha.errors import InputIntegrityError, LogicalError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseDriverError, DatabaseIntegrityError
 from LiuXin_alpha.utils.libraries.liuxin_six import force_unicode
 from LiuXin_alpha.utils.libraries.liuxin_six import six_unicode as unicode
 from LiuXin_alpha.utils.logging import LiuXin_debug_print, default_log
 
 
 if TYPE_CHECKING:
-    from LiuXin_alpha.databases.db_types.query_types import SearchIndex
+    from LiuXin_alpha_plugins.api.database.query_types import SearchIndex
 
 from LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver._state import (
     SQLDriverMixinState,

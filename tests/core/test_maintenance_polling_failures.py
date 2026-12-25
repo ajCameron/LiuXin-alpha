@@ -4,13 +4,13 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from LiuXin_alpha_plugins.jobs import JobHandlerBase
 
 from LiuXin_alpha.core.durable_jobs import DurableJobService
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.core.program_services.maintenance import maintenance_run
 from LiuXin_alpha.jobs.api import (
     JobDefinition,
-    JobHandlerAPI,
     JobHandlerRegistry,
     JobRepository,
     JobWorker,
@@ -24,7 +24,7 @@ from tests.jobs.test_worker_error_diagnostics import BrokenText
 def test_polling_publication_failure_does_not_stop_existing_delivery(
     tmp_path, monkeypatch, caplog, error
 ):
-    class Handler(JobHandlerAPI):
+    class Handler(JobHandlerBase):
         job_kind = "queued-before-publication-failed"
 
         def validate_payload(self, payload_json):

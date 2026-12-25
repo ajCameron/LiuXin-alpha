@@ -88,6 +88,17 @@ FORMAT_PROVIDER_FORBIDDEN_MODULES = (
 )
 
 IMPORT_BUDGETS = (
+    *(
+        ImportBudget(name, 0, forbidden_modules=("LiuXin_alpha",))
+        for name in (
+            "LiuXin_alpha_plugins.cli",
+            "LiuXin_alpha_plugins.preferences",
+            "LiuXin_alpha_plugins.registry",
+            "LiuXin_alpha_plugins.providers.api",
+            "LiuXin_alpha_plugins.providers.plugin",
+            "LiuXin_alpha_plugins.providers.remote",
+        )
+    ),
     ImportBudget(
         "LiuXin_alpha.plugins.preferences",
         6,
@@ -95,6 +106,18 @@ IMPORT_BUDGETS = (
         PLUGIN_HOST_PREFIXES,
     ),
     ImportBudget("LiuXin_alpha", 1),
+    ImportBudget(
+        "LiuXin_alpha.plugins.registry",
+        6,
+        PLUGIN_NAMESPACE_FORBIDDEN_DOMAINS,
+        PLUGIN_HOST_PREFIXES,
+    ),
+    ImportBudget(
+        "LiuXin_alpha.plugins.cli",
+        3,
+        PLUGIN_NAMESPACE_FORBIDDEN_DOMAINS,
+        PLUGIN_HOST_PREFIXES,
+    ),
     ImportBudget(
         "LiuXin_alpha.providers",
         2,
@@ -157,7 +180,7 @@ IMPORT_BUDGETS = (
     ),
     ImportBudget(
         "LiuXin_alpha.file_formats.rendering",
-        16,
+        17,
         CONVERSION_CONTRACT_FORBIDDEN_DOMAINS,
         PLUGIN_HOST_PREFIXES,
     ),
@@ -199,7 +222,7 @@ IMPORT_BUDGETS = (
     ),
     ImportBudget(
         "LiuXin_alpha.file_formats.html.book",
-        17,
+        18,
         CONVERSION_CONTRACT_FORBIDDEN_DOMAINS,
         FORMAT_PROVIDER_FORBIDDEN_MODULES,
     ),
@@ -215,7 +238,7 @@ IMPORT_BUDGETS = (
     ),
     ImportBudget(
         "LiuXin_alpha.plugins.application",
-        44,
+        45,
         PLUGIN_NAMESPACE_FORBIDDEN_DOMAINS - {"file_formats"},
     ),
     ImportBudget(
@@ -232,7 +255,7 @@ IMPORT_BUDGETS = (
     ),
     ImportBudget(
         "LiuXin_alpha.metadata.utils",
-        31,  # Includes the neutral atomic application-preferences persistence helper.
+        32,  # Includes atomic preferences persistence and the shared version module.
         (ISOLATED_DOMAINS - {"metadata"}) | {"databases", "surfaces"},
     ),
     ImportBudget(
@@ -274,7 +297,7 @@ def probe(module: str) -> dict[str, Any]:
     """Import one module and report newly loaded project modules."""
 
     source = str(SOURCE_ROOT)
-    if source not in sys.path:
+    if (REPO_ROOT / ".git").exists() and source not in sys.path:
         sys.path.insert(0, source)
     before = set(sys.modules)
     importlib.import_module(module)

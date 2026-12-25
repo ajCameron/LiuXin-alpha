@@ -8,18 +8,8 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
-from LiuXin_alpha.databases.db_types.macro_types import LINK_TYPE_UNSET
-from LiuXin_alpha.databases.db_types.query_types import (
-    BooleanMatch,
-    ComparisonMatch,
-    ForeignMatch,
-    IdentifierMatch,
-    LinkedMatch,
-    MissingSearchReference,
-    RowPredicate,
-    TextMatch,
-    ValueMatch,
-)
+from LiuXin_alpha_plugins.api.database.macro_types import LINK_TYPE_UNSET
+from LiuXin_alpha_plugins.api.database.query_types import BooleanMatch, ComparisonMatch, ForeignMatch, IdentifierMatch, LinkedMatch, MissingSearchReference, RowPredicate, TextMatch, ValueMatch
 from LiuXin_alpha.databases.search_functions import (
     IDENTIFIER_KEY_FUNCTION,
     TEXT_KEY_FUNCTION,

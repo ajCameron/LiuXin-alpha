@@ -22,18 +22,21 @@ def plugins_query(runtime: CoreRuntime, query: CoreQuery) -> object:
     """
     manager = runtime.plugin_manager
     try:
-        from LiuXin_alpha.plugins.management.inventory import maintenance
-
-        database = runtime.database
-        driver = getattr(database, "driver", None)
-        attached = getattr(driver, "_maintenance_runtime", None)
-        extra = () if attached is None else maintenance(attached, str(database.uuid))
+        if query.name == "plugins.packages.status":
+            return manager.packages.status()
+        if query.name == "plugins.packages.plan.get":
+            return manager.packages.plan(query.payload["plan_id"])
         if query.name == "plugins.list":
-            return {"plugins": (*manager.list(), *extra)}
+            return {
+                "plugins": manager.list(
+                    **{
+                        key: query.payload[key]
+                        for key in ("family", "capability", "scope")
+                        if key in query.payload
+                    }
+                )
+            }
         if query.name == "plugins.describe":
-            for item in extra:
-                if item.id == query.payload["id"]:
-                    return item
             return manager.describe(query.payload["id"])
         if query.name == "plugins.configuration.get":
             return manager.configuration(query.payload["id"])
@@ -62,6 +65,12 @@ def plugins_change(runtime: CoreRuntime, command: CoreCommand) -> object:
     :return: Historical or newly committed receipt, including effective timing.
     """
     try:
+        if command.name.startswith("plugins.packages."):
+            return runtime.plugin_manager.packages.change(
+                command.name.removeprefix("plugins.packages."),
+                dict(command.payload),
+                command.command_id,
+            )
         return runtime.plugin_manager.change(
             command.name.removeprefix("plugins."),
             dict(command.payload),

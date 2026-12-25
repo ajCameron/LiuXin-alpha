@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import ClassVar
 
-from LiuXin_alpha.databases.db_types.query_types import IdentifierMatch
+from LiuXin_alpha_plugins.api.database.query_types import IdentifierMatch
 from LiuXin_alpha.metadata.identifiers import normalise_identifier_scheme
 
 from ..api.common import (

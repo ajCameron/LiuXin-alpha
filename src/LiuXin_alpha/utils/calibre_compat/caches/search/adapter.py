@@ -15,10 +15,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from threading import RLock
 
+from LiuXin_alpha_plugins.api.database.query_types import BooleanMatch, ProvidedMatch
+
 from LiuXin_alpha.caches.api import UnsupportedCacheQueryError
 from LiuXin_alpha.caches.predicates import PredicateEvaluator
 from LiuXin_alpha.caches.projection import ProjectionQueryEngine
-from LiuXin_alpha.databases.db_types.query_types import BooleanMatch, ProvidedMatch
 from LiuXin_alpha.metadata.calibre_conversion import CalibreBookRef
 from LiuXin_alpha.utils.calibre_compat.metadata.field_metadata import FieldMetadata
 from LiuXin_alpha.utils.text.icu import sort_key

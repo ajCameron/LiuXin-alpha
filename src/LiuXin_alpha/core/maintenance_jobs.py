@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import json
 
+from LiuXin_alpha_plugins.jobs import JobHandlerBase
+
 from LiuXin_alpha.databases.maintenance.journal import now_ms, rows
-from LiuXin_alpha.jobs.handler_api import JobHandlerAPI
 from LiuXin_alpha.jobs.models import JobDefinition, JobRunState
 
 MAINTENANCE_JOB_KIND = "core.maintenance.delivery.v1"
 
 
-class MaintenanceJobHandler(JobHandlerAPI):
+class MaintenanceJobHandler(JobHandlerBase):
     """Reopen the target library and deliver with a live jobs claim fence."""
 
     job_kind = MAINTENANCE_JOB_KIND

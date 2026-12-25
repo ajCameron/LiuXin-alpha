@@ -13,9 +13,12 @@ from __future__ import annotations
 
 import builtins
 import importlib
+import importlib.util
 import io
 import pkgutil
 import unittest
+import sys
+from pathlib import Path
 from collections import namedtuple
 
 import pytest
@@ -60,12 +63,28 @@ def test_oeb_polish_internal_unittest_suite_smoke() -> None:
     """
     pytest.importorskip("cssutils", reason="cssutils not installed; embedded oeb polish unittest suite requires it")
 
-    from LiuXin_alpha.file_formats.oeb.polish.tests.main import find_tests
-
-    suite = find_tests()
-    stream = io.StringIO()
-    result = unittest.TextTestRunner(stream=stream, verbosity=1).run(suite)
-    assert result.wasSuccessful(), stream.getvalue()
+    # Test-only upstream helpers live in the retained sdist. Their imports of
+    # production modules still resolve to the installed application wheel.
+    fixture = Path(__file__).resolve().parents[3] / "src/LiuXin_alpha/file_formats/oeb/polish/tests"
+    package_name = "_liuxin_oeb_polish_fixture"
+    spec = importlib.util.spec_from_file_location(
+        package_name, fixture / "__init__.py", submodule_search_locations=[str(fixture)]
+    )
+    assert spec is not None and spec.loader is not None
+    package = importlib.util.module_from_spec(spec)
+    sys.modules[package_name] = package
+    try:
+        spec.loader.exec_module(package)
+        suite = importlib.import_module(package_name + ".main").find_tests()
+        stream = io.StringIO()
+        result = unittest.TextTestRunner(stream=stream, verbosity=1).run(suite)
+        assert result.testsRun > 0
+        assert result.wasSuccessful(), stream.getvalue()
+        assert not result.skipped, result.skipped
+    finally:
+        for name in tuple(sys.modules):
+            if name == package_name or name.startswith(package_name + "."):
+                del sys.modules[name]
 
 
 def test_polish_one_skips_font_ops_when_stats_dependencies_missing(monkeypatch) -> None:

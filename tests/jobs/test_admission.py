@@ -6,16 +6,16 @@ import pytest
 
 from LiuXin_alpha.jobs.api import (
     JobDefinition,
-    JobHandlerAPI,
     JobHandlerRegistry,
     JobRepository,
     JobWorker,
 )
 from LiuXin_alpha.jobs.models import JobDefinitionState
 from LiuXin_alpha.jobs.repository import JobLeaseLost
+from LiuXin_alpha_plugins.jobs import JobHandlerBase
 
 
-class Handler(JobHandlerAPI):
+class Handler(JobHandlerBase):
     job_kind = "admission"
     reason = "Plugin is disabled"
     calls = 0

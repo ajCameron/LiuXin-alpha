@@ -7,7 +7,7 @@ confirmations raise cancellation errors; post-write output failures do not undo 
 
 from __future__ import annotations
 
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 
 
 class NewNoteWizardCommand(TerminalCommandAPI):

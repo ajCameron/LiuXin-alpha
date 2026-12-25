@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from LiuXin_alpha.errors import DatabaseIntegrityError, InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
+
+from LiuXin_alpha.errors import InputIntegrityError
 from LiuXin_alpha.utils.python_tools import get_unique_id
 
 if TYPE_CHECKING:

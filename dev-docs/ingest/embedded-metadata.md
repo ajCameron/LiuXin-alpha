@@ -77,6 +77,7 @@ The code lives in [`ingest.embedded_metadata`](../../src/LiuXin_alpha/ingest/emb
 | `planning` | Name resolution, the Work check, grouping formats, duplicates within the run |
 | `runner` | One Store or one batch of folders end to end, plan file, job result |
 | `applying` | Loading a plan, re-checking it, writing each book, the apply report |
+| `run_log` | The line-by-line run log beside each plan and apply report |
 
 The stream's loop is in the terminal command,
 [`ingest_metadata_stream`](../../src/LiuXin_alpha/surfaces/terminal/commands/ingest_metadata_stream.py).
@@ -94,11 +95,32 @@ The stream's loop is in the terminal command,
    - A stream that can't seek is copied to a temporary file first.
    - Files over the size limit (512 MiB by default) are not read.
    - A failure is recorded against its file and never stops the run.
+   - An OPF whose spine names no manifest item holds metadata only: it
+     describes the book beside it rather than being a format of it. An OPF with
+     a spine (an unpacked OEB or EPUB) is still read as a book.
+   - A `.zip` that holds standalone books (EPUB, PDF, plain text…) is a
+     container: mixed ingest expands it, and its members are planned from its own
+     Store. So the archive itself is skipped and counted as `archive_container`.
+   - A `.zip` that is one book (HTML pages with their resources, or only images)
+     is read as a format. If the ZIP reader finds no packaged ebook inside, the
+     archive's main member is read instead: an OPF, else the largest HTML page
+     (added 2026-12-06).
+   - Calibre's `metadata.opf` is used as its folder's **metadata source** (see
+     [Calibre libraries](#calibre-libraries)). Any other metadata-only OPF is
+     skipped and counted as `metadata_sidecar` (added 2026-12-06).
+   - Readers are forgiving, so a cut-off file can still yield metadata. A cheap
+     structural check then looks for damage: a ZIP-based format's central
+     directory and member bounds, a PDF's `%%EOF` marker, a MOBI/AZW/PDB record
+     table, or an empty file. Damage is recorded on the format as `damage` and the
+     book is flagged `file_damaged`, but it is still planned. The check doesn't
+     decompress anything, so damage inside an intact archive can pass (added
+     2026-12-06).
    - The readers' own error logs are muted for the run, since the plan records every failure.
    - Tags already in the catalogue are passed to the readers, for keyword splitting.
 3. **Normalise.** Apply the agreed boundary rules (see below).
 4. **Group.** Files in the same folder with the same title, authors and languages
-   are formats of one book. Languages compare by the catalogue row they resolve
+   are formats of one book. In a calibre book folder every file is a format of
+   the one book, whatever its embedded metadata says. Languages compare by the catalogue row they resolve
    to, so `en` and `eng` agree. The richest format comes first: EPUB, then AZW3,
    MOBI and so on. It supplies the book-level values.
 5. **Match.** Use Catalog's read-only matchers: the Work matcher for the book,
@@ -132,6 +154,19 @@ missing or wrong.
   authors are dropped; a book left with none is flagged `no_authors`.
 - **Identifiers.** Record identifiers (`uri`, `uuid`, `calibre`) say which file
   or record this was, not which Work. They are not offered to the Work matcher.
+  Nor is an identifier whose value is malformed, such as an ISBN with a bad
+  checksum: the matcher would raise and the book would go unchecked (fixed
+  2026-12-06).
+  - A Manifestation holds only some schemes: ISBNs, `asin`, `uuid`,
+    `calibre_uuid`, `oclc`, `handle` and `local-call`. The values are checked too
+    (an ISBN's checksum, for example).
+  - `mobi-asin`, `amazon` and calibre's `amazon_xx` forms are stored as `asin`,
+    but only when the value is shaped like an ASIN (ten letters and digits).
+    Calibre writes the book's UUID as the MOBI ASIN when it has no real one, and
+    that is not stored as an ASIN.
+  - Any other identifier, such as `goodreads`, `google`, `doi` or `issn` on a
+    format, or a bad ISBN, is flagged `identifiers_not_stored` and reported when
+    the plan is applied. It never fails the book (added 2026-12-05).
 
 Other flags:
 - `possible_duplicate_in_run`: the same title, authors and languages appear in
@@ -139,6 +174,45 @@ Other flags:
 - `formats_disagree`: a book's formats carry different dates, publishers,
   identifiers or series.
 - `match_error`: a lookup raised an exception.
+- `identifiers_not_stored`: a format carries identifiers its Manifestation
+  can't hold (see the rules above).
+- `file_damaged`: one of the book's files looks cut off or broken (see Read
+  above); its format's `damage` says why.
+- `metadata_from_sidecar`: the book-level values come from calibre's
+  `metadata.opf`, not from the files.
+- `embedded_metadata_differs`: a format's own title or authors differ from the
+  `metadata.opf` beside it.
+
+## Calibre libraries
+
+Calibre keeps each book in a folder of its own, `Author/Title (id)`, with the
+book's files, a `cover.jpg` and a `metadata.opf`. That OPF is calibre's record of
+the book: what its owner curated, and usually better than the metadata embedded
+in the files, which calibre doesn't rewrite on every edit. So for these folders
+ingest follows calibre: the folder is one book, and `metadata.opf` supplies its
+values (added 2026-12-06).
+
+- **Recognising one.**
+  - A `metadata.opf` with no spine entries is calibre's when it lies inside a
+    folder tree whose root holds calibre's `metadata.db`.
+  - A book folder copied out of a library still counts if its `metadata.opf`
+    carries calibre's markers: its namespace, a `calibre:` meta entry such as
+    `calibre:timestamp`, or a `calibre` identifier.
+  - Mixed ingest registers every file, so both `metadata.db` and `metadata.opf`
+    are in the Store. `sync store`'s default extensions leave them out.
+- **Planning.**
+  - The book's title, authors, languages, tags, series, publisher, date and
+    description come from `metadata.opf`, and so does the Work check.
+  - Each format keeps its own embedded values in the plan, for review.
+  - The plan records the sidecar as the book's `metadata_source`.
+- **Applying.**
+  - The Work and the description come from the source.
+  - Its date goes on every format's Manifestation.
+  - Its identifiers are added to each format's own, under the same identifier
+    rules as any other.
+- **A `metadata.opf` with no book file beside it** has nothing to describe. It is
+  skipped as `metadata_sidecar`.
+- **`cover.jpg` is not stored yet:** there is no write path for cover images.
 
 ## Known limits
 
@@ -163,8 +237,10 @@ written. Before applying, you can edit the plan:
 - set a name's `"decision"` to `"reuse"` with an `"entity_id"` to pick the row
   for an ambiguous match.
 
-It runs in the Core process, which owns the cache, not in a job worker. Each book
-is one `metadata.batch`. Any failure rolls back that whole book and the run
+It runs in the Core process, which owns the cache, not in a job worker. If Core
+was opened without a storage manager (the terminal is, unless given
+`--enable-storage-manager`), the first apply loads the catalogue's Stores into one
+the database owns, without starting any. Each book is one `metadata.batch`. Any failure rolls back that whole book and the run
 continues with the next. On success the cache reconciles once, from the change
 log.
 
@@ -210,6 +286,9 @@ These are reported per book under `not_stored`:
 - **Covers.** There is no write path yet for storing a cover's bytes as an image
   in a managed Store. The cover stays inside its original file, which is never
   deleted.
+- **Identifiers a Manifestation can't hold.** Each is reported as
+  `identifier: <scheme>=<value> (<reason>)`, with the reason `no place on a
+  Manifestation`, `not an ASIN` or `invalid value`.
 
 ### The report
 
@@ -222,6 +301,44 @@ The full report goes beside the plan, as `<plan>.applied-<UTC time>.json`, unles
 - what wasn't stored.
 
 The terminal shows a summary and the skipped or failed books.
+
+### Run logs
+
+Each dry run and each apply also writes a run log beside its plan or report, with
+the same name and the extension `.log.jsonl`:
+`metadata-plan-store-1-<UTC time>.log.jsonl`, or
+`<plan>.applied-<UTC time>.log.jsonl`. The terminal shows its path as `log`.
+
+The plan and the report say what to write and what was written. The log says what
+happened, in order, as it happened. Each line is one JSON object with the UTC
+time (`at`) and an `event`, and it is flushed as soon as it is written, so a run
+that is killed or crashes still leaves everything up to that point.
+
+| Event | Written | Holds |
+| --- | --- | --- |
+| `plan_started` | When reading starts | Store, files chosen, the folder started after, files skipped before reading |
+| `reader_log` | Whenever a reader logs a message | The file being read, level, message, and a traceback (last 4,000 characters) if there is one |
+| `file_read` | After each file | The file, its size, `seconds`, and `read`, `skipped` or `failed` with the reason or error; a read file adds its title, notes, damage and role |
+| `plan_stopped` | If the dry run is interrupted or fails | The last file started, and the error |
+| `plan_finished` | After planning | `read_seconds`, `match_seconds` and the plan's summary |
+| `apply_started` | When applying starts | Plan, Store, books planned, `--limit` |
+| `book` | As each attempted book's transaction ends | The book's full result, as in the report, and `seconds` |
+| `apply_stopped` | If the apply is interrupted or fails | Books done so far, and the error |
+| `apply_finished` | At the end | `seconds` and the report's summary |
+
+The readers log a message, often with a traceback, for every file they can't
+read. Those messages stay off the console, as before, but are now kept in the
+log against the file being read, beside the `file_read` line that records the
+failure.
+
+To find slow files, sort the `file_read` lines by `seconds`. To see what an
+interrupted apply created, read its `book` lines: running the plan again skips
+those books, because their files are attached.
+
+A line reaches the operating system as soon as it is written, but isn't synced
+to disk. It survives the process being killed, not the machine losing power. A
+book whose transaction finished just as the process was killed may be in the
+catalogue without its `book` line.
 
 Measured on 300 books against 300 existing Works: about 0.2 s per book, flat from
 the first books to the last. Profiling shows about 60% of that is opening database
@@ -264,7 +381,9 @@ added is shown first.
 Every batch's plan and apply report are kept, in
 `ingest-plans/metadata-stream-store-<id>-<UTC time>/` beside the catalogue, or in
 the folder `--report` names: `batch-0001.json`, then
-`batch-0001.applied-<UTC time>.json`, and so on. The terminal shows each book as
+`batch-0001.applied-<UTC time>.json`, and so on, each with its run log
+(`batch-0001.log.jsonl`, `batch-0001.applied-<UTC time>.log.jsonl`). An
+interrupted batch's apply report isn't written, but its run log is. The terminal shows each book as
 it lands, then totals for the stream: books added, outcomes, review flags,
 names created and values not stored.
 

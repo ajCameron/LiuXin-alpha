@@ -23,15 +23,9 @@ from __future__ import annotations
 from LiuXin_alpha.databases.database_driver_plugins._macro_state import macro_database
 from collections import defaultdict
 from collections.abc import Iterable
-from LiuXin_alpha.databases.db_types.macro_types import LegacyLinkData
-from LiuXin_alpha.errors import DatabaseIntegrityError
-from LiuXin_alpha.databases.db_types.driver_types import (
-    SQLExecuteOperation,
-    SQLExecuteManyOperation,
-    SQLGetOperation,
-    SQLParameters,
-    QueryCursor,
-)
+from LiuXin_alpha_plugins.api.database.macro_types import LegacyLinkData
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
+from LiuXin_alpha_plugins.api.database.driver_types import SQLExecuteOperation, SQLExecuteManyOperation, SQLGetOperation, SQLParameters, QueryCursor
 from typing import TYPE_CHECKING, Any, Literal
 
 from LiuXin_alpha.databases.api import MacrosAPI
@@ -63,7 +57,7 @@ class SQLiteDatabaseMacros(
     TempTablesMacrosMixin,
     HashTablesMacrosMixin,
     # Todo: We're gonna need to re-write this API some
-    MacrosAPI,
+    MacrosAPI["DatabaseAPI"],
 ):
     """
     Attach portable and legacy database macros to a database facade.

@@ -2,7 +2,9 @@
 
 Reviewed **2026-10-22**. Ingest discovers sources and coordinates acquisition;
 metadata rules, Catalog writes and storage publication retain their own owners.
-See [next tasks](next_tasks.md).
+See [next tasks](next_tasks.md). Before a trial run, read the
+[ingest readiness review](../architectural_reviews/ingest-readiness-review-2026-12-05.md)
+of 2026-12-05 for open blockers and workarounds.
 
 ## Choose the workflow
 

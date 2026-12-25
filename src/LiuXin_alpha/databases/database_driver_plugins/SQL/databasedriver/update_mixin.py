@@ -9,18 +9,14 @@ from contextlib import closing
 from copy import deepcopy
 from typing import Any, Literal
 
-from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection
+from LiuXin_alpha_plugins.api.database.driver_types import RowSQLConnection
 
 from LiuXin_alpha.databases.normalized_identities import (
     prepare_normalized_values,
 )
 from LiuXin_alpha.databases.transactions import transaction_scope
-from LiuXin_alpha.errors import (
-    DatabaseDriverError,
-    DatabaseIntegrityError,
-    RowIntegrityError,
-    InputIntegrityError,
-)
+from LiuXin_alpha.errors import RowIntegrityError, InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseDriverError, DatabaseIntegrityError
 from LiuXin_alpha.utils.logging import default_log
 
 

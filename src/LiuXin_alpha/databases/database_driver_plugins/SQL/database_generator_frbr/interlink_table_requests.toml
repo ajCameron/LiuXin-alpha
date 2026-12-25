@@ -9,6 +9,11 @@ allow_placeholders = true
 # Add your "why this exists" notes in `rationale` (safe to be long / multi-line).
 #
 # NOTE: The generator normalises table names via match_to_table_name() (plural/singular fuzz).
+#
+# A link table between two tables that already have a direct foreign key is created anyway
+# (allow_redundant_links defaults to true), but the generator warns about it. Set
+# `redundant_with_fk = true` on an entry whose link table is meant to sit beside the FK,
+# e.g. typed translation links beside an Expression's own language.
 
 version = 3
 
@@ -320,14 +325,6 @@ rationale = """
 You can, and perhaps often should, comment on an organisation.
 But comment on their entry in the agents table, not the org agents sidecar."""
 
-[[forbidden_interlinks]]
-left_table = "comments"
-right_table = "human_agents"
-rationale = """
-You can, and perhaps often should, comment on people.
-But comment on their entry in the agents table, not the org agents sidecar.
-"""
-
 [[interlinks]]
 left_table = "comments"
 right_table = "series"
@@ -466,6 +463,7 @@ rationale = """You can tag an expression independently of a work."""
 left_table = "expressions"
 right_table = "languages"
 link_type = "many_to_many"
+redundant_with_fk = true
 requested_columns = ["priority", "type", ]
 nullable = true
 types = ["translation", "comments_in"]
@@ -697,6 +695,7 @@ In common with the rest of the folder structure, it's more guidelines than rules
 left_table = "folders"
 right_table = "stores"
 link_type = "many_to_many"
+redundant_with_fk = true
 requested_columns = ["priority", "type", "policy"]
 nullable = true
 types = ["real", ]
@@ -805,6 +804,7 @@ rationale = "Please link an agent to a work, not the sidecar human_agents table.
 left_table = "images"
 right_table = "items"
 link_type = "many_to_many"
+redundant_with_fk = true
 requested_columns = ["priority", "type",]
 nullable = true
 types = ["cover", "contained_in"]
@@ -937,6 +937,7 @@ Every Manifestation has at least one language.
 left_table = "languages"
 right_table = "works"
 link_type = "many_to_many"
+redundant_with_fk = true
 requested_columns = ["priority", "type",]
 nullable = true
 rationale = "Every work has a language, if only the original language it was created in."
@@ -1111,6 +1112,7 @@ to digital assets.
 left_table = "files"
 right_table = "folders"
 link_type = "many_to_many"
+redundant_with_fk = true
 requested_columns = []
 nullable = true
 rationale = """
@@ -1131,6 +1133,7 @@ Compatibility link for legacy file language metadata.
 left_table = "files"
 right_table = "stores"
 link_type = "many_to_many"
+redundant_with_fk = true
 requested_columns = ["priority", "type", "policy"]
 types = ["primary", "squashfs_designation"]
 nullable = true

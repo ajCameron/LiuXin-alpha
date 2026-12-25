@@ -3,19 +3,19 @@
 from __future__ import annotations
 
 import pytest
-
-from LiuXin_alpha.metadata.providers.promotion import (
-    PromotionError,
-    WorkProposal,
-    propose_work,
-)
-from LiuXin_alpha.providers.api import (
+from LiuXin_alpha_plugins.providers.api import (
     ExternalIdentifier,
     MetadataClaim,
     PartialDate,
     ProviderRecordRef,
     RecordRelation,
     SourceRecord,
+)
+
+from LiuXin_alpha.metadata.providers.promotion import (
+    PromotionError,
+    WorkProposal,
+    propose_work,
 )
 
 REF = ProviderRecordRef("shelf", "ebook", "84")

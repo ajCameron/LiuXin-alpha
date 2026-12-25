@@ -137,7 +137,8 @@ def maintenance_run(
     Run one maintenance-service pass with a positive event budget and project its plugin results.
 
     An attached durable runtime accepts action=install/drain/retry/pause/resume/
-    prune/prune-jobs/start/rebuild/upgrade. Upgrade defaults to an inspected migration preview.
+    prune/prune-jobs/start/rebuild/upgrade/uninstall. Upgrade and uninstall default to an
+    inspected preview; uninstall does not need the plugin's implementation.
     Rebuild checkpoints bounded Work projection pages without
     starting a worker; restart explicitly requests a new scan. Install is explicit
     schema/configuration work; drain uses bounded
@@ -171,8 +172,8 @@ def maintenance_run(
         action = str(payload.get("action", "drain"))
         if action == "install":
             return {"action": action, **durable.install()}
-        if action == "upgrade":
-            return {"action": action, **_upgrade_plugin(durable, payload)}
+        if action in {"upgrade", "uninstall"}:
+            return {"action": action, **_change_plugin(durable, action, payload)}
         if action == "rebuild":
             return {
                 "action": action,
@@ -226,14 +227,23 @@ def _prune_history(
     )
 
 
-def _upgrade_plugin(durable: Any, payload: Mapping[str, Any]) -> dict[str, Any]:
-    """Adapt an explicit upgrade request and report malformed fields consistently."""
+def _change_plugin(
+    durable: MaintenanceRuntime, action: str, payload: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Preview or apply an upgrade or removal, reporting malformed fields alike."""
     try:
+        plugin_id = _required_text(payload, "plugin_id")
+        expected_definition = payload.get("expected_definition")
+        dry_run = payload.get("dry_run", True)
+        if action == "uninstall":
+            return durable.uninstall(
+                plugin_id, expected_definition=expected_definition, dry_run=dry_run
+            )
         return durable.upgrade(
-            _required_text(payload, "plugin_id"),
+            plugin_id,
             expected_version=_required_text(payload, "expected_version"),
-            expected_definition=payload.get("expected_definition"),
-            dry_run=payload.get("dry_run", True),
+            expected_definition=expected_definition,
+            dry_run=dry_run,
         )
     except (ValueError, TypeError) as error:
         raise CoreDispatchError(str(error), code="invalid_payload") from error

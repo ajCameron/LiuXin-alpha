@@ -16,39 +16,21 @@ from __future__ import annotations
 import inspect
 from collections.abc import Iterable
 from types import ModuleType
-from typing import Self
+from typing import TYPE_CHECKING, Self, cast
 
-from LiuXin_alpha.file_formats.conversion.edges import (
-    ConversionEdge,
-    normalize_format_name,
-)
-from LiuXin_alpha.file_formats.providers.base import (
-    Provider,
-    ProviderDefinitionError,
-    validate_provider_class,
-)
-from LiuXin_alpha.file_formats.providers.conversion import (
-    Converter,
-    HTMLExporter,
-    HTMLImporter,
-    HTMLTransform,
-    OEBExporter,
-    OEBImporter,
-    OEBTransform,
-)
-from LiuXin_alpha.file_formats.providers.metadata import (
-    CalibreMetadataReader,
-    CalibreMetadataWriter,
-    CoverExtractor,
-    MetadataReader,
-    WEMIMetadataReader,
-    WEMIMetadataWriter,
-)
-from LiuXin_alpha.file_formats.providers.stages import (
-    HTMLStage,
-    OEBStage,
-    stage_position,
-)
+if TYPE_CHECKING:
+    # Mypy skips the legacy OEB model; basedpyright retains its concrete type.
+    # The narrow registry casts below are necessary for the latter checker.
+    from LiuXin_alpha.file_formats.oeb.base import OEBBook
+
+from LiuXin_alpha_plugins.api.formats.edges import ConversionEdge
+from LiuXin_alpha_plugins.formats.base import normalize_format_name
+from LiuXin_alpha_plugins.api.formats.base import Provider, ProviderDefinitionError
+from LiuXin_alpha_plugins.formats.base import validate_provider_class
+from LiuXin_alpha_plugins.api.formats.conversion import Converter, HTMLExporter, HTMLImporter, HTMLTransform, OEBExporter, OEBImporter, OEBTransform
+from LiuXin_alpha_plugins.api.formats.metadata import CalibreMetadataReader, CalibreMetadataWriter, CoverExtractor, MetadataReader, WEMIMetadataReader, WEMIMetadataWriter
+from LiuXin_alpha_plugins.api.formats.stages import HTMLStage, OEBStage
+from LiuXin_alpha_plugins.formats.stages import stage_position
 
 CAPABILITIES: tuple[type[Provider], ...] = (
     OEBImporter,
@@ -98,7 +80,8 @@ class ProviderRegistry:
     them in order.
 
     Example:
-        >>> class TextImporter(OEBImporter):
+        >>> from LiuXin_alpha_plugins.formats.conversion import OEBImporterBase
+        >>> class TextImporter(OEBImporterBase):
         ...     provider_id = "txt.oeb-importer.example"
         ...     version = "1"
         ...     licence = "GPL-3.0-only"
@@ -134,7 +117,8 @@ class ProviderRegistry:
         registered twice without harm.
 
         Example:
-            >>> class Unfinished(OEBImporter):
+            >>> from LiuXin_alpha_plugins.formats.conversion import OEBImporterBase
+            >>> class Unfinished(OEBImporterBase):
             ...     provider_id = "unfinished.example"
             ...     version = "1"
             ...     licence = "GPL-3.0-only"
@@ -180,7 +164,8 @@ class ProviderRegistry:
         Example:
             >>> import types
             >>> module = types.ModuleType("example_providers")
-            >>> class Tidy(OEBTransform):
+            >>> from LiuXin_alpha_plugins.formats.conversion import OEBTransformBase
+            >>> class Tidy(OEBTransformBase):
             ...     provider_id = "oeb.tidy.example"
             ...     version = "1"
             ...     licence = "GPL-3.0-only"
@@ -246,7 +231,7 @@ class ProviderRegistry:
         except KeyError:
             raise LookupError(f"no provider is registered as {provider_id!r}") from None
 
-    def oeb_importers(self: Self, source_format: str) -> tuple[type[OEBImporter], ...]:
+    def oeb_importers(self: Self, source_format: str) -> tuple[type[OEBImporter[OEBBook]], ...]:
         """
         Find the providers that can read a format into an OEB book.
 
@@ -261,7 +246,7 @@ class ProviderRegistry:
         """
         wanted = normalize_format_name(source_format)
         return _best_first(
-            found
+            cast("type[OEBImporter[OEBBook]]", found)  # type: ignore[redundant-cast]
             for found in self._providers.values()
             if issubclass(found, OEBImporter) and wanted in found.oeb_source_formats
         )
@@ -288,7 +273,7 @@ class ProviderRegistry:
             if issubclass(found, HTMLImporter) and wanted in found.html_source_formats
         )
 
-    def oeb_exporters(self: Self, target_format: str) -> tuple[type[OEBExporter], ...]:
+    def oeb_exporters(self: Self, target_format: str) -> tuple[type[OEBExporter[OEBBook]], ...]:
         """
         Find the providers that can write an OEB book out in a format.
 
@@ -303,7 +288,7 @@ class ProviderRegistry:
         """
         wanted = normalize_format_name(target_format)
         return _best_first(
-            found
+            cast("type[OEBExporter[OEBBook]]", found)  # type: ignore[redundant-cast]
             for found in self._providers.values()
             if issubclass(found, OEBExporter) and wanted in found.oeb_target_formats
         )
@@ -362,7 +347,7 @@ class ProviderRegistry:
 
     def oeb_transforms(
         self: Self, stage: OEBStage | None = None
-    ) -> tuple[type[OEBTransform], ...]:
+    ) -> tuple[type[OEBTransform[OEBBook]], ...]:
         """
         List the OEB transforms in the order they run.
 
@@ -376,7 +361,7 @@ class ProviderRegistry:
         :return: The transforms by stage, and best first within a stage.
         """
         found = _best_first(
-            transform
+            cast("type[OEBTransform[OEBBook]]", transform)  # type: ignore[redundant-cast]
             for transform in self._providers.values()
             if issubclass(transform, OEBTransform)
             and (stage is None or transform.oeb_stage is stage)

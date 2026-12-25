@@ -12,8 +12,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from LiuXin_alpha.core import CoreHttpDaemon, CoreRuntime
+from LiuXin_alpha.core import CoreHttpDaemon, CoreQuery, CoreRuntime
 from LiuXin_alpha.core.authorization import CoreTransportPolicy
+from LiuXin_alpha.core.errors import CoreShutdownError
 from LiuXin_alpha.core.proxies.local import LocalCoreClient
 from LiuXin_alpha.core.proxies.remote import RemoteCoreClient
 from LiuXin_alpha.utils.jobs.manager import InMemoryJobManager
@@ -148,15 +149,21 @@ def test_audit_wait_preserves_dispatch_and_cancellation_receipt(audit_runtime, c
     assert len(durable.repository.list_runs()) == 1
 
 
-def test_shutdown_keeps_active_audit_and_borrowed_utility_alive(audit_runtime):
+def test_shutdown_waits_for_active_audit_and_keeps_borrowed_utility_alive(
+    audit_runtime,
+):
     runtime, durable, storage, lifetime, utility = audit_runtime
     job_id = runtime.command("storage.audit.start", {"request_key": "shutdown-audit"})[
         "job_id"
     ]
     assert storage.entered.wait(4)
-    runtime.shutdown()
+    # The audit still uses the catalogue, so Core cannot close or release it yet.
+    with pytest.raises(CoreShutdownError) as draining:
+        runtime.shutdown(timeout_seconds=0.1)
+    assert draining.value.code == "shutdown_timeout"
     assert lifetime == ["opened"]
     storage.release.set()
+    assert runtime.shutdown(timeout_seconds=10) == 0
     assert durable.result(job_id, timeout=5).ok
     assert lifetime == ["opened", "closed"]
     from LiuXin_alpha.utils.jobs import JobRequest
@@ -369,7 +376,8 @@ def test_disconnected_http_client_does_not_cancel_durable_audit(audit_runtime):
             timeout_seconds=0.2,
         )
         with pytest.raises(RemoteProxyError):
-            client.query("jobs.result", {"job_id": job_id})
+            # One raw request, abandoned as a killed client would leave it.
+            client._send_query(CoreQuery("jobs.result", {"job_id": job_id}))
         assert runtime.query("health")["core_uuid"] == runtime.core_uuid
         assert durable.get(job_id).state == "running"
         assert not durable.get(job_id).durable["cancel_requested"]

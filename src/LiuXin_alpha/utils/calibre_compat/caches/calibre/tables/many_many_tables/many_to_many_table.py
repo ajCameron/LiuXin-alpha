@@ -37,12 +37,8 @@ from LiuXin_alpha.databases.db_types.database_types import InterLinkTableName, S
     TableTypes
 from LiuXin_alpha.utils.python_tools import uniq
 
-from LiuXin_alpha.errors import (
-    DatabaseIntegrityError,
-    InputIntegrityError,
-    InvalidCacheUpdate,
-    InvalidUpdate
-)
+from LiuXin_alpha.errors import InputIntegrityError, InvalidCacheUpdate, InvalidUpdate
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 
 
 from LiuXin_alpha.utils.text.icu import lower as icu_lower

@@ -37,7 +37,6 @@ from LiuXin_alpha.storage.api import (
     ScopedDriverObjectAddressChecker,
     StorageAlreadyExists,
     StorageCharacteristics,
-    StorageDriverAPI,
     StorageError,
     StorageIntegrityError,
     StorageInvalidAddress,
@@ -57,6 +56,7 @@ from LiuXin_alpha.storage.drivers._errors import (
     translate_os_error,
     translate_sqlite_error,
 )
+from LiuXin_alpha_plugins.storage.driver_bases import StorageDriverBase
 
 
 @dataclasses.dataclass(slots=True, frozen=True)
@@ -281,7 +281,7 @@ class _SQLiteWriteSession:
             self.abort()
 
 
-class SQLiteStorageDriver(StorageDriverAPI[SQLiteObjectAddress]):
+class SQLiteStorageDriver(StorageDriverBase[SQLiteObjectAddress]):
     """
     Store opaque-keyed BLOBs and metadata in one SQLite database.
 

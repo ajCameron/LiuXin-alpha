@@ -18,11 +18,15 @@ import inspect
 import threading
 import uuid
 from collections.abc import Callable, Iterable, Mapping
-from contextlib import ExitStack, nullcontext
+from contextlib import AbstractContextManager, ExitStack, nullcontext
+from functools import partial
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
+
+from LiuXin_alpha_plugins.providers.api import ProviderAPI
+from LiuXin_alpha_plugins.providers.registry import ProviderRegistry
 
 from LiuXin_alpha.configuration import use_preferences
 from LiuXin_alpha.core.api import CoreAPI
@@ -35,7 +39,7 @@ from LiuXin_alpha.core.description import (
     CorePayloadFieldDescription,
     CoreTargetDescription,
 )
-from LiuXin_alpha.core.dispatch import looks_like_write_method
+from LiuXin_alpha.core.dispatch import OutsideLock, looks_like_write_method
 from LiuXin_alpha.core.errors import (
     CoreDispatchError,
     CoreHandlerError,
@@ -44,6 +48,9 @@ from LiuXin_alpha.core.errors import (
 )
 from LiuXin_alpha.core.events import CoreEvent, make_core_event
 from LiuXin_alpha.core.execution_bounds import bounded_dispatch, validate_input
+from LiuXin_alpha.core.job_waits import wait_for_job
+from LiuXin_alpha.core.lifecycle import CONTROL_OPERATIONS, Lifecycle
+from LiuXin_alpha.core.ownership import owned_dispatch, owned_runtime, release_owner
 from LiuXin_alpha.core.payloads import (
     boolean,
     integer_value,
@@ -57,13 +64,13 @@ from LiuXin_alpha.core.payloads import (
 from LiuXin_alpha.core.queries import CoreQuery, CoreQueryResult
 from LiuXin_alpha.core.services import CoreServices
 from LiuXin_alpha.core.wire import to_wire
-from LiuXin_alpha.providers.api import ProviderAPI
-from LiuXin_alpha.providers.registry import ProviderRegistry
 from LiuXin_alpha.utils.jobs import default_job_manager
 from LiuXin_alpha.utils.jobs.manager import JobManagerAPI, JobState
 
 if TYPE_CHECKING:
     from types import TracebackType
+
+    from LiuXin_alpha_plugins.preferences.schema import PreferenceDeclaration
 
     from LiuXin_alpha.caches.api import CacheAPI, StorageCacheAPI
     from LiuXin_alpha.caches.field_metadata import FieldMetadata
@@ -76,7 +83,6 @@ if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.maintenance_api import DatabaseMaintainerAPI
     from LiuXin_alpha.databases.dbprefs import DBPrefs
     from LiuXin_alpha.plugins.management.service import PluginManager
-    from LiuXin_alpha.plugins.preferences.schema import PreferenceDeclaration
 
 
 CommandHandler = Callable[["CoreRuntime", CoreCommand], object]
@@ -119,10 +125,12 @@ class CoreRuntime(CoreAPI):
         >>> status = runtime.health()  # doctest: +SKIP
     """
 
+    @owned_runtime
     def __init__(
         self,
         *,
         library: CoreLibrary,
+        database_provider: str | None = None,
         core_uuid: str | None = None,
         core_version: str = "2.0.0",
         api_version: str = "2.0",
@@ -162,6 +170,7 @@ class CoreRuntime(CoreAPI):
 
 
         :param library: Required library facade used by CoreServices and generic target invocation.
+        :param database_provider: Optional whole-database selector retained for borrowed-library worker connections.
         :param core_uuid: Optional advertised identity; a falsey value generates a fresh UUID4 string.
         :param core_version: Runtime version label converted to text.
         :param api_version: Named-API contract version label converted to text.
@@ -193,6 +202,7 @@ class CoreRuntime(CoreAPI):
         if library_services is None:
             self._services = CoreServices(
                 library=library,
+                database_provider=database_provider,
                 catalog=catalog,
                 cache=cache,
                 cache_type=cache_type,
@@ -210,6 +220,7 @@ class CoreRuntime(CoreAPI):
             if library is not library_services.library:
                 raise ValueError("library must be the LibraryServices-owned facade.")
             self._services = library_services.core_services
+        self._plugin_attachments = []
         try:
             from LiuXin_alpha.configuration import configuration_paths
             from LiuXin_alpha.plugins.management.service import PluginManager
@@ -237,7 +248,31 @@ class CoreRuntime(CoreAPI):
             self._providers = ProviderRegistry(
                 providers, admission=self.plugin_manager.admit_provider
             )
-            self.plugin_manager.observe_providers(self._providers.descriptions())
+            self._provider_locks: dict[object, threading.Lock] = {
+                description.provider_id: threading.Lock()
+                for description in self._providers.descriptions()
+            }
+            self._plugin_attachments.append(
+                self.plugin_manager.attach_providers(self._providers.descriptions())
+            )
+            from LiuXin_alpha.plugins.management.inventory import (
+                maintenance as describe_maintenance,
+            )
+
+            def attached_maintenance():
+                database = self.database
+                attached = getattr(
+                    getattr(database, "driver", None), "_maintenance_runtime", None
+                )
+                return (
+                    ()
+                    if attached is None
+                    else describe_maintenance(attached, str(database.uuid))
+                )
+
+            self._plugin_attachments.append(
+                self.plugin_manager.attach_descriptions(attached_maintenance)
+            )
             self.provider_sources_directory = str(self.plugin_manager.sources.directory)
             from LiuXin_alpha.core.plugin_preferences import PluginPreferencesService
 
@@ -255,10 +290,14 @@ class CoreRuntime(CoreAPI):
                 close_job_manager_on_shutdown=close_job_manager_on_shutdown,
             )
         except BaseException as startup_error:
+            for attachment in self._plugin_attachments:
+                attachment.close()
             if library_services is None:
                 try:
                     self._services._abort_startup()
                 except BaseException as cleanup_error:
+                    if self._catalogue_owner is not None:
+                        self._catalogue_owner._cleanup_failed = True
                     raise BaseExceptionGroup(
                         "Core runtime startup and rollback failed",
                         [startup_error, cleanup_error],
@@ -281,6 +320,15 @@ class CoreRuntime(CoreAPI):
         self._core_version = str(core_version)
         self._api_version = str(api_version)
         self._shutdown = False
+        self._lifecycle = Lifecycle()
+        self._readiness_lock = threading.Lock()
+        self._readiness_thread: threading.Thread | None = None
+        self._readiness_snapshot: dict[str, Any] = {
+            "ready": False,
+            "state": "starting",
+            "catalogue": "not_probed",
+            "cache_state": None,
+        }
         # ``default_job_manager()`` is process-global and may be shared by
         # several direct Core sessions. A runtime must not shut it down merely
         # because the caller omitted an explicit manager.
@@ -308,6 +356,7 @@ class CoreRuntime(CoreAPI):
         # (currently managed job waits/results) may bypass this lock.
         self._command_lock = threading.RLock()
         self._dispatch_slots = threading.BoundedSemaphore(32)
+        self._control_slots = threading.BoundedSemaphore(8)
         self._content_slots = threading.BoundedSemaphore(4)
         self._dispatch_preferences = self.services.preferences
         # Protects handler and subscriber maps.
@@ -335,6 +384,10 @@ class CoreRuntime(CoreAPI):
         self.register_command_handler(
             "shutdown",
             self._handle_shutdown_command,
+            serialized=False,
+            payload_fields=(
+                CorePayloadFieldDescription("timeout_seconds", field_type="number"),
+            ),
             summary="Shut the runtime down.",
             tags=("lifecycle",),
             remote_capabilities=("admin",),
@@ -531,7 +584,8 @@ class CoreRuntime(CoreAPI):
             lambda runtime, query: {
                 "core_uuid": runtime.core_uuid,
                 "shutdown": runtime.is_shutdown,
-                "live": not runtime.is_shutdown,
+                "live": runtime._lifecycle.state != "CLOSED",
+                "lifecycle": runtime._lifecycle.state,
                 "core_version": runtime.core_version,
                 "api_version": runtime.api_version,
             },
@@ -547,8 +601,16 @@ class CoreRuntime(CoreAPI):
             remote_capabilities=("read",),
         )
         self.register_query_handler(
+            "shutdown.status",
+            lambda runtime, query: runtime.shutdown_status(),
+            serialized=False,
+            remote_capabilities=("read",),
+            summary="Inspect teardown completion without accessing the catalogue.",
+        )
+        self.register_query_handler(
             "health.ready",
             self._handle_readiness_query,
+            serialized=False,
             summary="Probe catalogue access and report cache readiness under the application lock.",
             remote_capabilities=("read",),
         )
@@ -614,6 +676,9 @@ class CoreRuntime(CoreAPI):
         from LiuXin_alpha.core.command_recovery import install as install_recovery
 
         install_recovery(self)
+        from LiuXin_alpha.core.worker_gateway import install as install_worker_gateway
+
+        install_worker_gateway(self)
 
     @property
     def core_uuid(self) -> str:
@@ -683,6 +748,15 @@ class CoreRuntime(CoreAPI):
         """
 
         return self._services
+
+    def provider_turn(self, provider_id: object) -> AbstractContextManager[object]:
+        """Serialize calls into one configured source, but not across sources.
+
+        Adapters may rely on Core never overlapping their calls. An unknown ID gets
+        no lock; the registry reports it.
+        """
+        lock = self._provider_locks.get(provider_id)
+        return nullcontext() if lock is None else lock
 
     @property
     def providers(self) -> ProviderRegistry:
@@ -773,7 +847,7 @@ class CoreRuntime(CoreAPI):
 
         :return: True once the first shutdown call sets the flag, including after cleanup failure.
         """
-        return bool(self._shutdown)
+        return self._lifecycle.state != "RUNNING"
 
     @property
     def durable_jobs(self) -> DurableJobService:
@@ -785,32 +859,47 @@ class CoreRuntime(CoreAPI):
             )
         return self._durable_jobs
 
-    def shutdown(self) -> int:
-        """
-        Mark shutdown, close configured services, optionally stop the job manager, and emit core.shutdown on success.
+    def shutdown(self, timeout_seconds: float = 30.0) -> int:
+        """Wait for coordinated teardown; timeout never releases live resources."""
+        result = self._lifecycle.shutdown(self._finish_shutdown, timeout_seconds)
+        return result
 
-        The flag is set before cleanup and repeated calls return zero without
-        retrying failed cleanup. Durable jobs, the service graph and an opted-in
-        manager are each stopped even if another closer fails. Failures are grouped
-        after all attempts and prevent the shutdown event. Cleanup acquires the same
-        lock as serialized command/query dispatch, but does not await managed
-        jobs or concurrent waits on a borrowed manager. Queued serialized
-        handlers recheck the flag before touching services.
+    def shutdown_status(self) -> dict[str, Any]:
+        """Report teardown without consulting catalogue connections."""
+        status = self._lifecycle.status()
+        owner = getattr(self, "_catalogue_owner", None)
+        status["active_workers"] = getattr(owner, "_worker_count", 0)
+        return status
 
-        Example:
-            >>> exit_code = runtime.shutdown()  # doctest: +SKIP
+    def _finish_shutdown(self) -> None:
+        """Drain users before closing the graph, retaining ownership on failure."""
+        from LiuXin_alpha.core.ownership import owner_scope
 
+        with owner_scope(getattr(self, "_catalogue_owner", None)):
+            self._cleanup_runtime()
 
-        :return: Zero after successful cleanup/event delivery or on an already-flagged runtime.
-        """
-        if self._shutdown:
-            return 0
+    def _cleanup_runtime(self) -> None:
         self._shutdown = True
         failures: list[BaseException] = []
+        if self._durable_jobs is not None:
+            try:
+                self._durable_jobs.stop(wait=True)
+            except BaseException as error:
+                if self._catalogue_owner is not None:
+                    # Retain both the graph and exclusion if work did not drain.
+                    raise BaseExceptionGroup(
+                        "Core workers failed to drain", [error]
+                    ) from None
+                failures.append(error)
+        from LiuXin_alpha.core.ownership import drain_workers
+
+        drain_workers(self._catalogue_owner)
+        self._lifecycle.drain()
+        self._lifecycle.set_phase("resources")
         with self._command_lock:
-            if self._durable_jobs is not None:
+            for attachment in self._plugin_attachments:
                 try:
-                    self._durable_jobs.stop(wait=False)
+                    attachment.close()
                 except BaseException as error:
                     failures.append(error)
             try:
@@ -829,11 +918,12 @@ class CoreRuntime(CoreAPI):
                 except BaseException as error:
                     failures.append(error)
         if failures:
-            self._events.close()
             raise BaseExceptionGroup("Core runtime cleanup failed", failures)
+        self._lifecycle.set_phase("events")
         self.emit_event("core.shutdown", {"reason": "explicit"})
         self._events.close()
-        return 0
+        self._lifecycle.set_phase("ownership")
+        release_owner(getattr(self, "_catalogue_owner", None))
 
     def __enter__(self) -> CoreRuntime:
         """
@@ -1103,6 +1193,7 @@ class CoreRuntime(CoreAPI):
         return event
 
     @bounded_dispatch
+    @owned_dispatch
     def execute_command(
         self, command: CoreCommand, *, capabilities: frozenset[str] | None = None
     ) -> CoreCommandResult:
@@ -1134,9 +1225,6 @@ class CoreRuntime(CoreAPI):
         :raises CoreDispatchError: For a blank or unregistered command name.
         :raises CoreHandlerError: For ordinary handler or stable-result conversion failure after error classification.
         """
-        if self._shutdown:
-            raise CoreShutdownError("Core is shut down.")
-
         token = str(command.name).strip().lower()
         if not token:
             raise CoreDispatchError("Command name cannot be blank.")
@@ -1169,7 +1257,9 @@ class CoreRuntime(CoreAPI):
         )
 
         with self._command_lock if registration.serialized else nullcontext():
-            if self._shutdown:
+            try:
+                self._lifecycle.check_admission(token)
+            except CoreShutdownError:
                 self.emit_event(
                     "command.failed",
                     {
@@ -1179,8 +1269,9 @@ class CoreRuntime(CoreAPI):
                         "correlation_id": command.correlation_id,
                     },
                 )
-                raise CoreShutdownError("Core is shut down.")
+                raise
             try:
+                self._check_catalogue_ownership(token)
                 with (
                     use_preferences(
                         self._dispatch_preferences
@@ -1193,6 +1284,8 @@ class CoreRuntime(CoreAPI):
                         registration.description.remote_capabilities,
                     ),
                 ):
+                    # The journal's reservation and outcome surround the whole handler.
+                    handler = partial(self._run_deferring, registration, token)
                     if registration.description.recovery == "transactional":
                         result = command_recovery.execute(
                             self,
@@ -1204,11 +1297,11 @@ class CoreRuntime(CoreAPI):
                         result = command_recovery.observe(
                             self,
                             command,
-                            registration.handler,
+                            handler,
                             registration.description.remote_capabilities,
                         )
                     else:
-                        result = registration.handler(self, command)
+                        result = handler(self, command)
             except Exception as exc:
                 error_code, error_details = core_error_details(exc)
                 self.emit_event(
@@ -1225,7 +1318,7 @@ class CoreRuntime(CoreAPI):
                     code=error_code,
                     details=error_details,
                 ) from exc
-        if registration.description.transport_stable:
+        if registration.description.transport_stable or capabilities is not None:
             try:
                 result = to_wire(result)
             except Exception as exc:
@@ -1262,6 +1355,61 @@ class CoreRuntime(CoreAPI):
             result=result,
             correlation_id=command.correlation_id,
         )
+
+    def _run_deferring(
+        self,
+        registration: _CommandRegistration,
+        token: str,
+        runtime: CoreRuntime,
+        command: CoreCommand,
+    ) -> object:
+        """
+        Run a command handler, including any slow work it deferred.
+
+        Example:
+            >>> runtime._run_deferring(registration, "cache.refresh", runtime, command)  # doctest: +SKIP
+
+
+        :param registration: The captured handler and whether it holds the command lock.
+        :param token: Normalized route.
+        :param runtime: This runtime, passed on to the handler.
+        :param command: The command being run.
+        :return: The handler's final result, with the command lock held again.
+        """
+        result = registration.handler(runtime, command)
+        if isinstance(result, OutsideLock):
+            return self._resume(result, registration.serialized, token)
+        return result
+
+    def _resume(self, deferred: OutsideLock, serialized: bool, token: str) -> object:
+        """
+        Do deferred work with the command lock released, then finish holding it.
+
+        A nested call still runs under its caller's hold on the lock.
+
+        Example:
+            >>> runtime._resume(OutsideLock(lambda: 2, str), True, "route")  # doctest: +SKIP
+            '2'
+
+
+        :param deferred: The slow work, and the step which uses its result.
+        :param serialized: Whether this call holds the command lock.
+        :param token: Normalized route, rechecked before the shared graph is used.
+        :return: The finished result, or the work's own when nothing is left to do.
+        :raises CoreShutdownError: If shutdown began while the lock was released.
+        """
+        if serialized:
+            self._command_lock.release()
+        try:
+            value = deferred.work()
+        finally:
+            if serialized:
+                self._command_lock.acquire()
+        if deferred.finish is None:
+            return value
+        self._lifecycle.check_admission(token)
+        self._check_catalogue_ownership(token)
+        return deferred.finish(value)
 
     def _write_completed_payload(
         self, token: str, command: CoreCommand
@@ -1326,6 +1474,7 @@ class CoreRuntime(CoreAPI):
         return payload
 
     @bounded_dispatch
+    @owned_dispatch
     def execute_query(
         self, query: CoreQuery, *, capabilities: frozenset[str] | None = None
     ) -> CoreQueryResult:
@@ -1350,9 +1499,6 @@ class CoreRuntime(CoreAPI):
         :raises CoreDispatchError: For a blank or unknown query route.
         :raises CoreHandlerError: For ordinary handler or stable-result conversion failure after error classification.
         """
-        if self._shutdown:
-            raise CoreShutdownError("Core is shut down.")
-
         token = str(query.name).strip().lower()
         if not token:
             raise CoreDispatchError("Query name cannot be blank.")
@@ -1374,9 +1520,9 @@ class CoreRuntime(CoreAPI):
         with ExitStack() as handler_scope:
             if registration.serialized:
                 handler_scope.enter_context(self._command_lock)
-            if self._shutdown:
-                raise CoreShutdownError("Core is shut down.")
+            self._lifecycle.check_admission(token)
             try:
+                self._check_catalogue_ownership(token)
                 # Preference resolution may inspect the shared database facade.
                 # Retain the selected object before allowing independent waiting.
                 preferences = (
@@ -1390,6 +1536,14 @@ class CoreRuntime(CoreAPI):
 
                 with use_preferences(preferences), authority_scope(capabilities):
                     result = registration.handler(self, query)
+                    if isinstance(result, OutsideLock) and result.finish is not None:
+                        result = self._resume(result, registration.serialized, token)
+                if isinstance(result, OutsideLock):
+                    # The handler resolved everything it needs from the shared
+                    # graph. Its remaining I/O must not make other clients wait.
+                    handler_scope.close()
+                    with use_preferences(preferences), authority_scope(capabilities):
+                        result = result.work()
             except Exception as exc:
                 error_code, error_details = core_error_details(exc)
                 raise CoreHandlerError(
@@ -1397,7 +1551,7 @@ class CoreRuntime(CoreAPI):
                     code=error_code,
                     details=error_details,
                 ) from exc
-        if registration.description.transport_stable:
+        if registration.description.transport_stable or capabilities is not None:
             try:
                 result = to_wire(result)
             except Exception as exc:
@@ -2069,8 +2223,8 @@ class CoreRuntime(CoreAPI):
         :param command: Ignored envelope; shutdown needs no payload fields here.
         :return: Process-style status from shutdown, normally zero.
         """
-        del runtime, command
-        return self.shutdown()
+        del runtime
+        return self.shutdown(command.payload.get("timeout_seconds", 30.0))
 
     def _handle_invoke_query(self, runtime: CoreRuntime, query: CoreQuery) -> Any:
         """
@@ -2090,11 +2244,69 @@ class CoreRuntime(CoreAPI):
     def _handle_readiness_query(
         self, runtime: CoreRuntime, query: CoreQuery
     ) -> dict[str, Any]:
-        """Probe the catalogue without repairing it; readiness is a current observation."""
+        """Return a bounded-wait observation; at most one probe may be outstanding."""
+        with self._readiness_lock:
+            if not self.is_shutdown and (
+                self._readiness_thread is None or not self._readiness_thread.is_alive()
+            ):
+                self._readiness_thread = threading.Thread(
+                    target=self._refresh_readiness, name="core-readiness", daemon=True
+                )
+                self._readiness_thread.start()
+            probe = self._readiness_thread
+        if probe is not None:
+            probe.join(timeout=0.05)
+        with self._readiness_lock:
+            status = dict(self._readiness_snapshot)
+        status["core_uuid"] = self.core_uuid
+        status["probe_pending"] = probe is not None and probe.is_alive()
+        if self._lifecycle.ownership_lost:
+            status.update(ready=False, state="degraded", catalogue="unavailable")
+        if self.is_shutdown:
+            status.update(ready=False, state="closing")
+        status["events"] = self._events.statistics()
+        return status
+
+    def _refresh_readiness(self) -> None:
+        from LiuXin_alpha.core.ownership import owner_scope
+
+        try:
+            with (
+                self._lifecycle.admission("readiness.probe"),
+                owner_scope(getattr(self, "_catalogue_owner", None)),
+                self._command_lock,
+            ):
+                self._lifecycle.check_admission("readiness.probe")
+                result = self._probe_readiness()
+        except Exception:
+            result = {
+                "ready": False,
+                "state": "degraded",
+                "catalogue": "unavailable",
+                "cache_state": None,
+            }
+        with self._readiness_lock:
+            self._readiness_snapshot = result
+
+    def _check_catalogue_ownership(self, operation: str) -> None:
+        if operation in CONTROL_OPERATIONS:
+            return
+        owner = getattr(self, "_catalogue_owner", None)
+        if owner is not None:
+            try:
+                owner.check()
+            except Exception:
+                self._lifecycle.ownership_lost = True
+                raise
+
+    def _probe_readiness(self) -> dict[str, Any]:
+        """Probe under application admission so teardown cannot close its resources."""
         from LiuXin_alpha.databases.command_journal import fetchone
 
+        runtime = self
         catalogue = "readable"
         try:
+            self._check_catalogue_ownership("readiness.probe")
             database = runtime.catalog.db
             with database.macros.read_transaction() as connection:
                 fetchone(connection, "SELECT 1")
@@ -2506,7 +2718,7 @@ class CoreRuntime(CoreAPI):
         job_id = self._normalize_job_id(payload)
         timeout_s = self._normalize_wait_timeout(payload)
         try:
-            info = self.job_manager.wait(job_id, timeout=timeout_s)
+            info = wait_for_job(self, job_id, timeout_s)
         except KeyError as exc:
             raise CoreDispatchError(f"Unknown job id: {job_id!r}") from exc
         return {
@@ -2552,7 +2764,7 @@ class CoreRuntime(CoreAPI):
         raw = payload.get("sync_kwargs", {})
         if not isinstance(raw, Mapping):
             raise CoreDispatchError("`sync_kwargs` must be a mapping.")
-        for field in ("database_path", "db_type"):
+        for field in ("database_path", "db_type", "database_provider"):
             value = raw.get(field)
             if value is not None and not isinstance(value, str):
                 invalid_payload(f"sync_kwargs.{field}", "must be a string or null.")
@@ -2598,17 +2810,23 @@ class CoreRuntime(CoreAPI):
         connection = self.services.database_connection
         path = sync_kwargs.get("database_path")
         kind = sync_kwargs.get("db_type")
+        provider = sync_kwargs.get("database_provider")
         from LiuXin_alpha.core.connections import (
             normalize_database_type,
             resolve_database_connection,
         )
+        from LiuXin_alpha.databases.providers import normalize_database_provider
 
         if kind:
             kind = normalize_database_type(kind)
             sync_kwargs["db_type"] = kind
+        if provider:
+            provider = normalize_database_provider(provider)
+            sync_kwargs["database_provider"] = provider
         same_library = connection is not None and (
             path in (None, "", connection["database_path"])
             and kind in (None, "", connection["db_type"])
+            and provider in (None, "", connection.get("database_provider", "python"))
         )
         if not path:
             if connection is None:
@@ -2620,11 +2838,16 @@ class CoreRuntime(CoreAPI):
             sync_kwargs["db_type"] = self._resolve_library_db_type()
         if same_library and "database_metadata" not in sync_kwargs:
             sync_kwargs["database_metadata"] = connection["database_metadata"]
+        if not provider:
+            sync_kwargs.pop("database_provider", None)
+            if same_library and "database_provider" in connection:
+                sync_kwargs["database_provider"] = connection["database_provider"]
         sync_kwargs.update(
             resolve_database_connection(
                 database_path=sync_kwargs["database_path"],
                 db_type=sync_kwargs["db_type"],
                 database_metadata=sync_kwargs.get("database_metadata"),
+                database_provider=sync_kwargs.get("database_provider"),
             )
         )
 

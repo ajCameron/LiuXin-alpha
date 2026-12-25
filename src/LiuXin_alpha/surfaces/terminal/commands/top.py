@@ -1,13 +1,13 @@
 """
 Render a table's leading or offset row slice without updating the browser's paging state.
 
-``top``, ``head``, and ``list`` use the host's existing row order; they do not sort
+``top`` and ``head`` use the host's existing row order; they do not sort
 by a column or select the largest values.
 """
 
 from __future__ import annotations
 
-from LiuXin_alpha.surfaces.terminal.commands.base import TerminalCommandAPI
+from LiuXin_alpha_plugins.api.terminal.commands import TerminalCommandAPI
 
 
 def _safe_int(value: str) -> int | None:
@@ -38,11 +38,11 @@ class TopCommand(TerminalCommandAPI):
 
     Example:
         >>> TopCommand().aliases
-        ('head', 'list')
+        ('head',)
     """
 
     name = "top"
-    aliases = ("head", "list")
+    aliases = ("head",)
     summary = "Show the first rows of a table."
     usage = "top <table> [limit] [offset]"
 

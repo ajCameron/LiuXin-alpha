@@ -8,7 +8,7 @@ compatibility-name rules remain hidden here.
 
 from typing import Any
 
-from LiuXin_alpha.databases.db_types.driver_types import QueryConnection
+from LiuXin_alpha_plugins.api.database.driver_types import QueryConnection
 
 # Todo: Need to actually type this mess
 from LiuXin_alpha.databases.driver_wrapper._base import DriverWrapperBase

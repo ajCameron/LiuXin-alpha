@@ -10,12 +10,8 @@ from __future__ import annotations
 
 import dataclasses
 
-from LiuXin_alpha.storage.api.models import Digest
-from LiuXin_alpha.storage.api.storage_manager_api.models.identifiers import (
-    BackupPolicyID,
-    DigitalAssetID,
-    ReplicationPolicyID,
-)
+from LiuXin_alpha_plugins.api.storage.models import Digest
+from LiuXin_alpha_plugins.api.storage.identifiers import BackupPolicyID, DigitalAssetID, ReplicationPolicyID
 
 
 @dataclasses.dataclass(slots=True, frozen=True)

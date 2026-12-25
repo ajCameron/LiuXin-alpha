@@ -278,6 +278,15 @@ def test_stream_adds_books_batch_by_batch_and_a_rerun_adds_nothing(
         "batch-0004.json",
     ]
     assert len([path for path in plans if ".applied-" in path.name]) == 3
+    # Each plan and each apply report has its run log beside it.
+    logs = [path.name for path in folder.glob("batch-*.log.jsonl")]
+    assert sorted(name for name in logs if ".applied-" not in name) == [
+        "batch-0001.log.jsonl",
+        "batch-0002.log.jsonl",
+        "batch-0003.log.jsonl",
+        "batch-0004.log.jsonl",
+    ]
+    assert len([name for name in logs if ".applied-" in name]) == 3
 
     again = _shell(database, "ingest metadata shelf --stream --json")
     totals = json.loads(again[again.index("{") :])

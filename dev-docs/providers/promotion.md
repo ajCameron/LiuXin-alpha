@@ -59,7 +59,9 @@ They are the rules agreed for ingest on 2026-11-25, applied to one record
 - **Once per record.** A promotion records which record made which Work and
   Expression (below). Promoting the same record again returns
   `"outcome": "existing"` with the same ids and writes nothing, so a retried
-  command is safe without the command journal.
+  promotion is safe even with a new command ID. A repeat of the same command ID
+  while the source is still being read is refused with `command_unresolved`;
+  `commands.outcome` reports how it ended.
 - **Never merge.** A plausible existing Work only adds the
   `possible_duplicate_in_catalogue` flag and the matcher's answer in
   `work_check`; a new Work is still created. A wrong merge is worse than a
@@ -70,8 +72,9 @@ They are the rules agreed for ingest on 2026-11-25, applied to one record
 - **Languages** are seeded constants: an unknown code is flagged
   `unknown_language` and reported, never created.
 
-The record is read before any catalogue transaction opens, so a slow source never
-holds the catalogue writer. The write is one metadata batch: Work, Expression,
+The record is read outside Core's command lock, so a slow source delays neither
+other clients nor the catalogue writer. Core then takes the lock again, checks
+`expected_revision` and writes. The write is one metadata batch: Work, Expression,
 their primary link, author credits, comments and the source links commit
 together or not at all. On PostgreSQL an advisory lock per record serializes two
 promotions of the same record.

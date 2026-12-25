@@ -10,11 +10,12 @@ import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from LiuXin_alpha.databases.db_types.driver_types import (
+from LiuXin_alpha_plugins.api.database.driver_types import (
     QueryConnection,
     RowSQLConnection,
     SQLRow,
 )
+
 from LiuXin_alpha.databases.maintenance.schema import table_sql
 
 type JournalConnection = RowSQLConnection | QueryConnection

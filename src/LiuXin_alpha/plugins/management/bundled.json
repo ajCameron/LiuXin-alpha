@@ -555,6 +555,12 @@
   },
   {
     "can_disable": true,
+    "declaration": "LiuXin_alpha.metadata.file_sources.builtin_writers.ODTMetadataWriter",
+    "name": "Set ODT metadata",
+    "version": null
+  },
+  {
+    "can_disable": true,
     "declaration": "LiuXin_alpha.metadata.file_sources.builtin_writers.PDBMetadataWriter",
     "name": "Set PDB metadata",
     "version": null

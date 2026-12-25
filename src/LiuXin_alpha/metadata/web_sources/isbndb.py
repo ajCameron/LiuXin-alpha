@@ -290,6 +290,11 @@ class ISBNDB(Source):
             _("To use isbndb.com you need an API key from isbndb.com."),
         ),
     )
+    # Application hosts persist only the reference. Standalone legacy callers
+    # retain their existing adapter until they explicitly adopt a Core host.
+    preference_fields = {
+        "isbndb_key_env": {"type": "string", "default": "ISBNDB_API_KEY"},
+    }
     config_help_message = (
         "<p>"
         + _(
@@ -319,6 +324,9 @@ class ISBNDB(Source):
         :return: The normalized provider value, metadata result or collection described
             above.
         """
+        if self.settings is not None:
+            reference = self.settings.get("isbndb_key_env", "ISBNDB_API_KEY")
+            return _as_text(os.environ.get(reference, "")).strip() or None
         from_env = _as_text(os.environ.get("ISBNDB_API_KEY", "")).strip()
         if from_env:
             return from_env

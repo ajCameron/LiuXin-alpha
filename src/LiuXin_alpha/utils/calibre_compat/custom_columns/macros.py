@@ -10,6 +10,13 @@ import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, Literal, overload
 
+from LiuXin_alpha_plugins.api.database.driver_types import (
+    QueryConnection,
+    SQLConnection,
+    SQLCursor,
+    SQLParameters,
+)
+
 from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
 from LiuXin_alpha.databases.custom_columns.native_repository import names
 from LiuXin_alpha.databases.custom_columns.native_service import CustomFieldService
@@ -18,12 +25,6 @@ from LiuXin_alpha.databases.custom_columns.native_types import (
     SeriesValue,
 )
 from LiuXin_alpha.databases.custom_columns.native_values import adapt, identity
-from LiuXin_alpha.databases.db_types.driver_types import (
-    QueryConnection,
-    SQLConnection,
-    SQLCursor,
-    SQLParameters,
-)
 from LiuXin_alpha.utils.calibre_compat.custom_columns.errors import (
     CompatibilityError,
 )

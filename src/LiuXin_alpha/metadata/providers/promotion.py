@@ -17,11 +17,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from LiuXin_alpha_plugins.providers.api import ClaimValue, PartialDate, SourceRecord
+
 from LiuXin_alpha.metadata.identifiers import (
     WORK_IDENTIFIER_SCHEMES,
     normalise_identifier_pair,
 )
-from LiuXin_alpha.providers.api import ClaimValue, PartialDate, SourceRecord
 
 # Claim fields a Work or Expression holds. Anything else is not stored.
 _USED_FIELDS = frozenset({"title", "author", "language", "description"})
@@ -91,7 +92,7 @@ def propose_work(record: SourceRecord) -> WorkProposal:
     Choose what a new Work and Expression keep from one record.
 
     Example:
-        >>> from LiuXin_alpha.providers.api import MetadataClaim, ProviderRecordRef
+        >>> from LiuXin_alpha_plugins.providers.api import MetadataClaim, ProviderRecordRef
         >>> record = SourceRecord(
         ...     ProviderRecordRef("gutenberg", "ebook", "84"),
         ...     claims=[

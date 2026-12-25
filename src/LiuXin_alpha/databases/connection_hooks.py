@@ -7,13 +7,15 @@ must use the supplied transaction and must never commit it independently.
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 from types import TracebackType
 from typing import Any, Literal, Protocol, Self, overload
 from weakref import WeakSet
 
-from LiuXin_alpha.databases.db_types.driver_types import QueryConnection
+from LiuXin_alpha_plugins.api.database.driver_types import QueryConnection
 from LiuXin_alpha.databases.sqlite_values import encode_sqlite_parameters
 
 
@@ -46,6 +48,31 @@ class _IndexedParameters(Protocol):
         ...
 
 
+# Lets the application that owns a catalogue fence each new server connection before
+# any catalogue work, without this layer knowing who the owner is.
+_issue_fence: ContextVar[Callable[[Any], Any] | None] = ContextVar(
+    "database_connection_fence", default=None
+)
+
+
+@contextmanager
+def connection_fence(fence: Callable[[Any], Any] | None) -> Iterator[None]:
+    """Apply one fence to server connections opened in this context."""
+    token = _issue_fence.set(fence)
+    try:
+        yield
+    finally:
+        _issue_fence.reset(token)
+
+
+def issue_connection[ConnectionT](connection: ConnectionT) -> ConnectionT:
+    """Return a new idle connection, admitted by the owner's fence when one applies."""
+    fence = _issue_fence.get()
+    if fence is not None:
+        fence(connection)
+    return connection
+
+
 type SQLiteParameters = _IndexedParameters | Mapping[str, Any]
 
 
@@ -62,8 +89,13 @@ def flush_connection_work(connection: object) -> None:
         hook = vars(connection).get("_liuxin_before_completion")
     except TypeError:
         return
+    owner_check = vars(connection).get("_liuxin_core_before_completion")
+    if owner_check is not None:
+        owner_check()
     if hook is not None:
         hook(connection)
+    if owner_check is not None:
+        owner_check()
 
 
 def before_statement(connection: object, sql: str) -> None:

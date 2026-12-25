@@ -303,6 +303,77 @@ def test_redundant_interlink_filter_retains_only_admitted_specs(
             ).fetchall() == [("translation",)]
 
 
+def test_shipped_schema_generates_without_warnings(capsys):
+    """
+    Building the shipped schema prints no generator warnings.
+
+    Link tables that sit beside a direct FK on purpose declare
+    ``redundant_with_fk``, and the interlink spec holds no conflicting
+    duplicate entries, so a new catalogue's creation is quiet.
+
+    Example:
+        python -m pytest -q tests/databases/test_frbr_generator_integrity.py
+
+
+    :param capsys: Pytest fixture capturing stderr.
+    :return: None.
+    """
+    with closing(sqlite3.connect(":memory:")) as conn:
+        conn.execute("PRAGMA foreign_keys=ON")
+        frbr.create_new_database(conn)
+    assert "Warning" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("declared", "with_fk", "expected"),
+    [
+        ("", True, "duplicates an existing FK edge"),
+        ("redundant_with_fk = true\n", True, None),
+        (
+            "redundant_with_fk = true\n",
+            False,
+            "declares redundant_with_fk but no FK edge",
+        ),
+    ],
+)
+def test_redundant_with_fk_declaration_quiets_only_real_duplicates(
+    tmp_path, monkeypatch, capsys, declared, with_fk, expected
+):
+    """
+    Warn about an undeclared link beside an FK, and about a stale declaration.
+
+    Example:
+        python -m pytest -q tests/databases/test_frbr_generator_integrity.py
+
+
+    :param tmp_path: Temporary folder for the spec.
+    :param monkeypatch: Pytest fixture pointing the generator at that folder.
+    :param capsys: Pytest fixture capturing stderr.
+    :param declared: TOML line declaring the redundancy, or nothing.
+    :param with_fk: Whether expressions holds a direct FK to works.
+    :param expected: Warning text expected, or None for no warning.
+    :return: None.
+    """
+    (tmp_path / "interlink_table_requests.toml").write_text(
+        '[[interlinks]]\nleft_table="works"\nright_table="expressions"\n'
+        'link_type="many_to_many"\n' + declared
+    )
+    monkeypatch.setattr(frbr, "__folder__", str(tmp_path))
+    fk = " REFERENCES works(work_id)" if with_fk else ""
+    with closing(sqlite3.connect(":memory:")) as conn:
+        conn.executescript(
+            "CREATE TABLE works(work_id INTEGER PRIMARY KEY);"
+            "CREATE TABLE expressions(expression_id INTEGER PRIMARY KEY, "
+            f"expression_work_id INTEGER{fk});"
+        )
+        frbr.SQLiteDatabaseGenerator(conn).get_requested_interlink_tables()
+    err = capsys.readouterr().err
+    if expected is None:
+        assert "Warning" not in err
+    else:
+        assert expected in err
+
+
 @pytest.mark.parametrize(
     "path", [r"a\b", r"\root", r"C:\root", r"a\\b", "../b", "a//b"]
 )

@@ -11,17 +11,35 @@ from __future__ import annotations
 import importlib.util
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import closing
 from dataclasses import dataclass
 from itertools import chain, islice
-from typing import Any, TYPE_CHECKING, Literal, Protocol, TypeVar, Generic, Self, cast, overload
-from contextlib import closing
 from types import TracebackType
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Generic,
+    Literal,
+    Protocol,
+    Self,
+    TypeVar,
+    cast,
+    overload,
+)
 
 if TYPE_CHECKING:
-    from psycopg2.extensions import connection as NativeConnection, cursor as NativeCursor
+    from psycopg2.extensions import connection as NativeConnection
+    from psycopg2.extensions import cursor as NativeCursor
     from psycopg2.extras import RealDictCursor
 
 _ResultT = TypeVar("_ResultT")
+
+
+from LiuXin_alpha_plugins.api.database.driver_types import (
+    SQLDescription,
+    SQLParameters,
+    SQLRow,
+)
 
 
 class _PostgresConnector(Protocol):
@@ -34,9 +52,10 @@ class _PostgresConnector(Protocol):
     ) -> NativeConnection: ...
 
 
+from LiuXin_alpha.databases.connection_hooks import issue_connection
 from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.config import (
-    PostgresConnectionTarget,
     PostgresConfigError,
+    PostgresConnectionTarget,
     add_password_to_url,
     configured_postgres_password,
     configured_postgres_schema,
@@ -48,13 +67,12 @@ from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.config import (
     store_postgres_password,
     url_has_password,
 )
-from LiuXin_alpha.databases.db_types.driver_types import SQLParameters, SQLDescription, SQLRow
-from LiuXin_alpha.utils.logging import default_log
-from LiuXin_alpha.databases.sql_statements import postgres_standard_strings
 from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.sql_tokens import (
-    adapt_sql, split_sql_statements,
+    adapt_sql,
+    split_sql_statements,
 )
-
+from LiuXin_alpha.databases.sql_statements import postgres_standard_strings
+from LiuXin_alpha.utils.logging import default_log
 
 DEFAULT_POSTGRES_APPLICATION_NAME = "liuxin-alpha"
 DEFAULT_POSTGRES_CONNECT_TIMEOUT_SECONDS = 10
@@ -282,7 +300,7 @@ def connect_postgres(
             ("database_target", redact_postgres_target(target)),
             ("application_name", application_name),
         )
-        return conn
+        return issue_connection(conn)
     except Exception as exc:
         if (
             configured_password
@@ -307,7 +325,7 @@ def connect_postgres(
             ("database_target", redact_postgres_target(target)),
             ("application_name", application_name),
         )
-        return conn
+        return issue_connection(conn)
     except Exception as retry_exc:
         raise PostgresConnectionError(redact_postgres_error(retry_exc, target.label)) from retry_exc
 

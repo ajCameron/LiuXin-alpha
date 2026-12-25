@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from LiuXin_alpha.storage.api.errors import StorageError
+from LiuXin_alpha_plugins.api.storage.errors import StorageError
 
 if TYPE_CHECKING:
     from LiuXin_alpha.storage.api.storage_manager_api.models.replicas import ReplicaDeletionRecovery

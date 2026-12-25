@@ -18,36 +18,49 @@ from copy import deepcopy
 from types import ModuleType
 from typing import Any, Iterable, Mapping, Optional, Sequence, cast
 
+from LiuXin_alpha_plugins.api.database.schema import (
+    LinkCardinality,
+    StorageLinkSpec,
+    StorageTableSpec,
+)
+
+from LiuXin_alpha.caches.api.storage_cache_api.contracts import (
+    StorageCacheManyToManyLinkTable,
+    StorageCacheManyToOneLinkTable,
+    StorageCacheOneToManyLinkTable,
+    StorageCacheOneToOneLinkTable,
+    StorageCacheSingleTableAPI,
+)
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.base_table_api import (
     TableMetadata,
     TableTypes,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_many_tables_api import (
     ManyManyLink,
-    StorageCacheManyToManyLinkTable,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_many_tables_api import (
+    StorageCacheManyToManyLinkTable as _DefaultStorageCacheManyToManyLinkTable,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_one_tables_api import (
     ManyOneLink,
-    StorageCacheManyToOneLinkTable,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_one_tables_api import (
+    StorageCacheManyToOneLinkTable as _DefaultStorageCacheManyToOneLinkTable,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_many_tables_api import (
     OneManyLink,
-    StorageCacheOneToManyLinkTable,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_many_tables_api import (
+    StorageCacheOneToManyLinkTable as _DefaultStorageCacheOneToManyLinkTable,
 )
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_one_tables_api import (
     OneOneLink,
-    StorageCacheOneToOneLinkTable,
 )
-from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.single_table_api import (
-    StorageCacheSingleTableAPI,
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_one_tables_api import (
+    StorageCacheOneToOneLinkTable as _DefaultStorageCacheOneToOneLinkTable,
 )
 from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
 from LiuXin_alpha.databases.row import Row
-from LiuXin_alpha.databases.schema_specs import (
-    LinkCardinality,
-    StorageLinkSpec,
-    StorageTableSpec,
-)
 
 try:
     import numpy as _numpy
@@ -206,10 +219,10 @@ def _empty_relation_topology() -> _CachedRelationTopology:
 
 
 class NumpyVectorizedLinkTable(
-    StorageCacheOneToOneLinkTable[Any],
-    StorageCacheOneToManyLinkTable,
-    StorageCacheManyToOneLinkTable,
-    StorageCacheManyToManyLinkTable,
+    _DefaultStorageCacheOneToOneLinkTable[Any],
+    _DefaultStorageCacheOneToManyLinkTable,
+    _DefaultStorageCacheManyToOneLinkTable,
+    _DefaultStorageCacheManyToManyLinkTable,
 ):
     """
     Represent one directed view of a physical link table with cached records.
@@ -590,7 +603,7 @@ class NumpyVectorizedLinkTable(
                 if priority_value is not None:
                     try:
                         priority = float(priority_value)
-                    except (TypeError, ValueError):
+                    except TypeError, ValueError:
                         priority = None
             link_type = None
             if self.link_spec.type_link_col:

@@ -16,17 +16,14 @@ from threading import RLock
 
 from typing import TYPE_CHECKING, Any, Literal, TypeVar, cast
 
-from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection, SQLConnection
+from LiuXin_alpha_plugins.api.database.driver_types import RowSQLConnection, SQLConnection
 from LiuXin_alpha.databases.sqlite_uri import sqlite_file_uri
 
 from LiuXin_alpha.utils.storage.local.file_backup import make_backup_path
 
 from LiuXin_alpha.utils.logging import default_log
-from LiuXin_alpha.errors import (
-    DatabaseDriverError,
-    DatabaseIntegrityError,
-    InputIntegrityError,
-)
+from LiuXin_alpha.errors import InputIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseDriverError, DatabaseIntegrityError
 
 from LiuXin_alpha.utils.paths import path_ok
 
@@ -37,8 +34,9 @@ from LiuXin_alpha.preferences import preferences
 from LiuXin_alpha.constants import VERBOSE_DEBUG
 
 if TYPE_CHECKING:
-    from LiuXin_alpha.databases.api.portable_macros_api import DatabaseMacrosAPI
-    from LiuXin_alpha.databases.api.driver_api import DatabaseDriverAPI
+    from LiuXin_alpha.databases.api import DatabaseAPI
+    from LiuXin_alpha_plugins.api.database.portable_macros_api import DatabaseMacrosAPI
+    from LiuXin_alpha_plugins.api.database.driver import DatabaseDriverAPI
     from LiuXin_alpha.databases.maintenance.runtime import MaintenanceRuntime
 
 
@@ -64,7 +62,7 @@ class SQLBaseDriver(SQLDriverMixinState):
         ``get_connection()``.
     """
 
-    _macros: DatabaseMacrosAPI
+    _macros: DatabaseMacrosAPI[DatabaseAPI]
     database_path: str
     db_metadata: dict[str, Any]
     _open_connections: list[SQLConnection]
@@ -86,7 +84,7 @@ class SQLBaseDriver(SQLDriverMixinState):
         )
 
     @property
-    def macros(self) -> "DatabaseMacrosAPI":
+    def macros(self) -> "DatabaseMacrosAPI[DatabaseAPI]":
         """
         Expose the macro helper already installed on this driver.
 
@@ -650,7 +648,7 @@ class SQLBaseDriver(SQLDriverMixinState):
         metadata = {**self.db_metadata, "database_path": str(path)}
         # Backends supply the canonical constructor; this partial lifecycle
         # mixin deliberately has no constructor of its own.
-        driver_type = cast("type[DatabaseDriverAPI]", type(self))
+        driver_type = cast("type[DatabaseDriverAPI[DatabaseAPI]]", type(self))
         builder = driver_type(metadata, db=None, set_conn=False)
         builder_state = cast("SQLBaseDriver", builder)
         try:

@@ -236,7 +236,7 @@ def storage_file_locate(
 def storage_file_read(
     runtime: CoreRuntime,
     query: CoreQuery,
-) -> dict[str, Any]:
+) -> object:
     """
     Locate a managed Asset and read at most one MiB of complete content.
 
@@ -261,17 +261,21 @@ def storage_file_read(
         asset_id,
         store=store,
     )
-    from LiuXin_alpha.core.acquisition_ranges import read_small_location
+    from LiuXin_alpha.core.acquisition_ranges import (
+        read_small_location,
+        shares_reads,
+        store_reader,
+    )
 
-    if not runtime._content_slots.acquire(blocking=False):
-        raise CoreDispatchError("All content readers are busy", code="busy")
-    try:
-        return {
+    manager = library.storage
+    return store_reader(
+        runtime,
+        lambda: {
             "location": _location_record(library, location),
-            "content": read_small_location(library.storage, location),
-        }
-    finally:
-        runtime._content_slots.release()
+            "content": read_small_location(manager, location),
+        },
+        shared=shares_reads(manager, location.store_ref),
+    )
 
 
 def storage_store_save(

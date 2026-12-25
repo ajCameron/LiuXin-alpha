@@ -172,3 +172,25 @@ source-scoped user state. Compatibility projections were removed from
 `metadata_sql` on **2026-10-30**, while concrete table operations remain there.
 The unused `catalog_macros` facade stays retired. Source-library import continues
 to require durable identity and provenance.
+
+
+## Legacy cache bridge (2026-12-18)
+
+`utils.calibre_compat.caches.calibre.cache.CalibreCache` now reads current-schema
+metadata through this policy. Integer cache book IDs are Expression IDs, not Work
+IDs or SQL-ray IDs. Supported `set_field` calls translate those IDs to explicit
+`CalibreBookRef` values, commit via Catalog, then refresh the cache. Ambiguous
+shared-Work writes are rejected by the same policy. Expression custom fields use
+`CustomFieldService`; another attachment requires its native API. `books` custom
+column declarations resolve to `expressions` on current FRBR databases.
+
+For an external Calibre library, use `CalibreLibraryBackend(library_root)` as a
+context manager and pass it to `CalibreCache`. The backend owns a read-only
+connection, preserves the library's book IDs, and never opens its metadata.db
+through the FRBR driver. `set_field` rejects writes on this backend.
+
+The six historical cache modules now run by default. Additional regressions in
+`test_calibre_cache_08_current_schema.py` cover nonempty projection, distinct Work
+and Expression IDs, custom-field updates, reload and rejected ambiguous writes.
+This restores those cache contracts; it does not restore retired SQL entry points
+or provide a new storage/cover mutation policy.

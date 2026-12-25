@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING
 
+from LiuXin_alpha_plugins.api.database.query_types import ComparisonMatch
+
 from LiuXin_alpha.caches.api import (
     CacheFilterOperator,
     CachePredicate,
@@ -38,7 +40,6 @@ from LiuXin_alpha.catalog.repositories.hierarchy import (
     DatabaseHierarchySource,
     HierarchicalRepository,
 )
-from LiuXin_alpha.databases.db_types.query_types import ComparisonMatch
 
 if TYPE_CHECKING:
     from LiuXin_alpha.caches.metadata.service import MetadataAPI

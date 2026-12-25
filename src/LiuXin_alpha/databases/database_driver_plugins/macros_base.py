@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from LiuXin_alpha.databases.database_driver_plugins._macro_state import MacroHostState
 from typing import TYPE_CHECKING, Any
-from LiuXin_alpha.databases.db_types.macro_types import LegacyLinkData
-from LiuXin_alpha.errors import DatabaseIntegrityError
+from LiuXin_alpha_plugins.api.database.macro_types import LegacyLinkData
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 
 from collections import defaultdict
 

@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from LiuXin_alpha.providers.registry import ProviderRegistry
+from LiuXin_alpha_plugins.providers.registry import ProviderRegistry
 
 REQUEST_LIMIT = 5
 PROCESS_TIMEOUT = 75
@@ -126,7 +126,7 @@ if __name__ == "__main__":
         print(json.dumps(run(Path(sys.argv[1])), sort_keys=True))
     except Exception as error:
         # Third-party exceptions can retain URLs/API keys; report only their class.
-        from LiuXin_alpha.providers.api import ProviderError
+        from LiuXin_alpha_plugins.providers.api import ProviderError
 
         report = {"failed": type(error).__name__}
         if isinstance(error, ProviderError):

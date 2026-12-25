@@ -6,7 +6,10 @@ Licensed under the GNU General Public License version 3; see [LICENSE](LICENSE)
 and [COPYRIGHT](COPYRIGHT). Much of the code is derived from calibre.
 
 Start with the [user guides and manual pages](docs/README.md) for installed
-commands, including [web registration and downloads](docs/web-ingest.md).
+commands, including the [public-domain starter library walkthrough](docs/starter-library.md)
+and [web registration and downloads](docs/web-ingest.md).
+For the experimental Ubuntu 24.04 amd64 package, see the [pre-alpha installation guide](docs/apt-install.md).
+
 Use the [developer documentation index](dev-docs/README.md) for
 architecture, subsystem guides, testing, and CI ownership. Dated implementation
 handoffs live in the [working-memory index](working-memory/index.md).
@@ -15,9 +18,16 @@ handoffs live in the [working-memory index](working-memory/index.md).
 
 LiuXin-alpha expects Python 3.14 or newer.
 
-Create the repo-local virtual environment and install the common development extras with:
+The shared plugin SDK remains **pre-alpha**. This checkout requires the unreleased
+SDK 0.2.0; TestPyPI's older 0.1.0 uses a different import name. Production PyPI
+publication is deferred, so local setup uses the SDK source checkout.
+
+Keep the `LiuXin-alpha-plugins` SDK checkout beside this repository. Build its
+local wheel first, then create the development environment:
 
 ```bash
+python scripts/build_plugin_wheels.py --sdk-only --wheel-dir /tmp/liuxin-wheels
+export PIP_FIND_LINKS=file:///tmp/liuxin-wheels
 bash scripts/create_venv.sh
 ```
 
@@ -28,9 +38,13 @@ The normal wheel is separately checked as an installed artifact, including
 catalogue creation and reopen rather than only imports:
 
 ```bash
-python -m pip wheel --no-deps --wheel-dir dist .
+python scripts/build_plugin_wheels.py --wheel-dir dist
 python scripts/verify_wheel_install.py dist/liuxin_alpha-0.0.0-py3-none-any.whl
 ```
+
+Use `--sdk-source PATH` for a different SDK checkout. See
+[SDK development](dev-docs/plugins/sdk-extraction.md) for dependency versions,
+compatibility imports, and coordinated CI revisions.
 
 The wheel owns its database schema and complete Calibre compatibility-resource
 bundle. Installed HTML-to-EPUB conversion is part of the packaging gate. An

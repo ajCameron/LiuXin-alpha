@@ -19,20 +19,8 @@ from LiuXin_alpha.storage.api.storage_manager_api.models.composites import (
     CompositeDigitalAssetMembership,
     CompositeDigitalAssetRecord,
 )
-from LiuXin_alpha.storage.api.storage_manager_api.models.replicas import (
-    CompositeDigitalAssetMemberVerificationReport,
-    CompositeDigitalAssetVerificationReport,
-    DigitalAssetIngestResult,
-    DigitalAssetVerificationReport,
-    ReplicaDeclaration,
-    ReplicaMode,
-    ReplicaObservation,
-    ReplicaRecord,
-    ReplicaRemovalReport,
-    ReplicaDeletionRecovery,
-    ReplicaState,
-    ReplicaVerificationReport,
-)
+from LiuXin_alpha.storage.api.storage_manager_api.models.replicas import CompositeDigitalAssetMemberVerificationReport, CompositeDigitalAssetVerificationReport, DigitalAssetIngestResult, DigitalAssetVerificationReport, ReplicaDeclaration, ReplicaObservation, ReplicaRecord, ReplicaRemovalReport, ReplicaDeletionRecovery, ReplicaState, ReplicaVerificationReport
+from LiuXin_alpha_plugins.api.storage.replica_mode import ReplicaMode
 from LiuXin_alpha.storage.api.storage_manager_api.models.resolutions import (
     CompositeDigitalAssetMemberResolution,
     CompositeDigitalAssetResolution,
@@ -54,15 +42,7 @@ from LiuXin_alpha.storage.api.storage_manager_api.models.derivations import (
     Reproducibility,
     ReproductionRecipe,
 )
-from LiuXin_alpha.storage.api.storage_manager_api.models.identifiers import (
-    DigitalAssetDerivationID,
-    BackupPolicyID,
-    CompositeDigitalAssetID,
-    DigitalAssetID,
-    ItemID,
-    ReplicationPolicyID,
-    ReplicaID,
-)
+from LiuXin_alpha_plugins.api.storage.identifiers import DigitalAssetDerivationID, BackupPolicyID, CompositeDigitalAssetID, DigitalAssetID, ItemID, ReplicationPolicyID, ReplicaID
 from LiuXin_alpha.storage.api.storage_manager_api.models.operational import (
     StorageOperationalIssue,
     StorageOperationalRecoverability,
@@ -87,16 +67,8 @@ from LiuXin_alpha.storage.api.storage_manager_api.models.policies import (
     ResolvedStoragePolicies,
     StoragePolicyAssessment,
 )
-from LiuXin_alpha.storage.api.storage_manager_api.models.stores import (
-    StoreReconciliationPlan,
-    StoreReconciliationReport,
-    StorageBootstrapIssue,
-    StorageBootstrapReport,
-    StoreBackingReference,
-    StoreConfiguration,
-    StoreStatusObservation,
-    TopologyRelation,
-)
+from LiuXin_alpha.storage.api.storage_manager_api.models.stores import StoreReconciliationPlan, StoreReconciliationReport, StorageBootstrapIssue, StorageBootstrapReport, StoreStatusObservation, TopologyRelation
+from LiuXin_alpha_plugins.api.storage.configuration import StoreBackingReference, StoreConfiguration
 
 
 __all__ = [

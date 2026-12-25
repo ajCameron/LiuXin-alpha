@@ -28,6 +28,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from LiuXin_alpha_plugins.providers.api import ProviderRecordRef, SourceRecord
+
 from LiuXin_alpha.catalog.api.common import MetadataCandidate
 from LiuXin_alpha.databases import entity_sources
 from LiuXin_alpha.databases.entity_sources import EntitySource
@@ -49,7 +51,6 @@ from LiuXin_alpha.metadata.providers.promotion import (
     WorkProposal,
     propose_work,
 )
-from LiuXin_alpha.providers.api import ProviderRecordRef, SourceRecord
 
 ORIGIN = "providers.promote"
 OUTCOME_NEW = "new"

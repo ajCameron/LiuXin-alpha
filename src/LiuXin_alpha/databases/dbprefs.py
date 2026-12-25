@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, Any, Optional
 from LiuXin_alpha.constants import preferred_encoding
 from LiuXin_alpha.databases.creation import sync_directory
 from LiuXin_alpha.databases.transaction_participants import after_commit
-from LiuXin_alpha.errors import DatabaseIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 
 from LiuXin_alpha.utils.config.config_tools import to_json, from_json
 from LiuXin_alpha.utils.logging import default_log

@@ -237,6 +237,8 @@ def create_database_from_wizard(config: DatabaseCreationWizardConfig) -> Path:
         enable_storage_manager=bool(config.enable_storage_manager),
         strict_storage_manager_bootstrap=bool(config.strict_storage_manager_bootstrap),
         storage_startup_on_add=bool(config.storage_startup_on_add),
+        # Release ownership here, so the browser can open with its own options.
+        embedded=True,
     ):
         pass
     return db_path

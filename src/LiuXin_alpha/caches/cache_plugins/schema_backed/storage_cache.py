@@ -12,9 +12,21 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from LiuXin_alpha_plugins.api.cache_backends.storage_tables_api.single_table_api import (
+    StorageCacheSingleTableAPI as _RuntimeStorageCacheSingleTableAPI,
+)
+
+from LiuXin_alpha.caches.api.storage_cache_api.storage_cache_api import (
+    StorageCacheAPI as _DefaultStorageCacheAPI,
+)
+from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.single_table_api import (
+    StorageCacheSingleTableAPI as _DefaultStorageCacheSingleTableAPI,
+)
+
 if TYPE_CHECKING:
+    from LiuXin_alpha_plugins.api.database.schema import StorageSchemaSpec
+
     from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
-    from LiuXin_alpha.databases.schema_specs import StorageSchemaSpec
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -23,32 +35,22 @@ if TYPE_CHECKING:
 from collections import defaultdict
 from typing import Any, Iterable, Optional, Sequence, Union
 
+from LiuXin_alpha.caches.api.storage_cache_api.contracts import (
+    FieldBasicInterfaceAPI,
+    StorageCacheAPI,
+    StorageCacheBaseTableAPI,
+    StorageCacheManyToManyLinkTable,
+    StorageCacheManyToOneLinkTable,
+    StorageCacheOneToManyLinkTable,
+    StorageCacheOneToOneLinkTable,
+    StorageCacheSingleTableAPI,
+)
 from LiuXin_alpha.caches.api.storage_cache_api.storage_cache_api import (
     FieldKey,
-    StorageCacheAPI,
     StorageCacheCapabilities,
 )
-from LiuXin_alpha.caches.api.storage_cache_api.storage_fields_api.base_field_api import (
-    FieldBasicInterfaceAPI,
-)
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.base_table_api import (
-    StorageCacheBaseTableAPI,
     TableTypes,
-)
-from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_many_tables_api import (
-    StorageCacheManyToManyLinkTable,
-)
-from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.many_one_tables_api import (
-    StorageCacheManyToOneLinkTable,
-)
-from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_many_tables_api import (
-    StorageCacheOneToManyLinkTable,
-)
-from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_api.one_one_tables_api import (
-    StorageCacheOneToOneLinkTable,
-)
-from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.single_table_api import (
-    StorageCacheSingleTableAPI,
 )
 from LiuXin_alpha.caches.cache_plugins.schema_backed.common import _ensure_db
 from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_fields.many_many_field import (
@@ -72,7 +74,7 @@ from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.single_table
 )
 
 
-class SchemaBackedStorageCache(StorageCacheAPI):
+class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
     """
     Own schema-derived table and field snapshots with bounded row repair.
 
@@ -728,7 +730,9 @@ class SchemaBackedStorageCache(StorageCacheAPI):
         """
 
         table_name = (
-            name.table if isinstance(name, StorageCacheSingleTableAPI) else str(name)
+            name.table
+            if isinstance(name, _RuntimeStorageCacheSingleTableAPI)
+            else str(name)
         )
         self._ensure_main_table_fresh(table_name)
         return self._main_tables[table_name]
@@ -1100,7 +1104,9 @@ class SchemaBackedStorageCache(StorageCacheAPI):
         """
 
         table_name = (
-            name.table if isinstance(name, StorageCacheSingleTableAPI) else str(name)
+            name.table
+            if isinstance(name, _RuntimeStorageCacheSingleTableAPI)
+            else str(name)
         )
         table = self._main_tables[table_name]
         table.reload(self._require_db(db))
@@ -1144,7 +1150,9 @@ class SchemaBackedStorageCache(StorageCacheAPI):
         """
 
         table_name = (
-            table.table if isinstance(table, StorageCacheSingleTableAPI) else str(table)
+            table.table
+            if isinstance(table, _RuntimeStorageCacheSingleTableAPI)
+            else str(table)
         )
         if table_name in self._stale_main_tables:
             self.reload_main_table(table_name, db=db)
@@ -1204,12 +1212,12 @@ class SchemaBackedStorageCache(StorageCacheAPI):
 
         src_name = (
             src_table.table
-            if isinstance(src_table, StorageCacheSingleTableAPI)
+            if isinstance(src_table, _RuntimeStorageCacheSingleTableAPI)
             else str(src_table)
         )
         dst_name = (
             dst_table.table
-            if isinstance(dst_table, StorageCacheSingleTableAPI)
+            if isinstance(dst_table, _RuntimeStorageCacheSingleTableAPI)
             else str(dst_table)
         )
         table = self._link_tables[(src_name, dst_name)]
@@ -1258,7 +1266,9 @@ class SchemaBackedStorageCache(StorageCacheAPI):
         for key, view in list(self._link_tables.items()):
             if view.table != link_table:
                 continue
-            affected = None if key in self._stale_link_tables else view.refresh_rows(changed)
+            affected = (
+                None if key in self._stale_link_tables else view.refresh_rows(changed)
+            )
             if affected is None:
                 self.reload_link_table(*key)
                 continue
@@ -1324,7 +1334,9 @@ class SchemaBackedStorageCache(StorageCacheAPI):
         """
 
         table_name = (
-            table.table if isinstance(table, StorageCacheSingleTableAPI) else str(table)
+            table.table
+            if isinstance(table, _RuntimeStorageCacheSingleTableAPI)
+            else str(table)
         )
         if table_name not in self._main_tables:
             raise KeyError(table_name)
@@ -1357,12 +1369,12 @@ class SchemaBackedStorageCache(StorageCacheAPI):
 
         src_name = (
             src_table.table
-            if isinstance(src_table, StorageCacheSingleTableAPI)
+            if isinstance(src_table, _RuntimeStorageCacheSingleTableAPI)
             else str(src_table)
         )
         dst_name = (
             dst_table.table
-            if isinstance(dst_table, StorageCacheSingleTableAPI)
+            if isinstance(dst_table, _RuntimeStorageCacheSingleTableAPI)
             else str(dst_table)
         )
         key = (src_name, dst_name)
@@ -1423,7 +1435,9 @@ class SchemaBackedStorageCache(StorageCacheAPI):
         """
 
         table_name = (
-            table.table if isinstance(table, StorageCacheSingleTableAPI) else str(table)
+            table.table
+            if isinstance(table, _RuntimeStorageCacheSingleTableAPI)
+            else str(table)
         )
         if table_name not in self._main_tables:
             raise KeyError(table_name)

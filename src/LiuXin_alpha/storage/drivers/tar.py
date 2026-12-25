@@ -43,7 +43,6 @@ from LiuXin_alpha.storage.api import (
     ScopedDriverObjectAddressChecker,
     StorageAlreadyExists,
     StorageCharacteristics,
-    StorageDriverAPI,
     StorageIntegrityError,
     StorageInvalidAddress,
     StorageLimitation,
@@ -78,6 +77,7 @@ from LiuXin_alpha.storage.drivers.archive_common import (
     probe_archive_parent_writable,
     safe_archive_name,
 )
+from LiuXin_alpha_plugins.storage.driver_bases import StorageDriverBase
 
 
 _TAR_WRITE_MODES = {
@@ -311,7 +311,7 @@ class TarObjectAddress(ArchiveObjectAddress):
     """
 
 
-class TarStorageDriver(StorageDriverAPI[TarObjectAddress]):
+class TarStorageDriver(StorageDriverBase[TarObjectAddress]):
     """
     Expose a bounded regular-file projection of a local TAR container.
 

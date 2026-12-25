@@ -8,7 +8,7 @@ DBPrefs owns its cache; these helpers own only database migration policy.
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
-from LiuXin_alpha.errors import DatabaseIntegrityError
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api import DatabaseAPI

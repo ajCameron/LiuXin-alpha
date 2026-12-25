@@ -340,7 +340,7 @@ def browse_category_items(
 
 
     :param runtime: Runtime providing full category/Work reads, relationship counts, and summary projection.
-    :param query: Query with required category (all/newest/authors/tags/series), optional limit/offset/sort, and boolean ascending.
+    :param query: Query with required category (all/newest/authors/tags/series), optional limit/offset/sort, boolean ascending, and optional case-insensitive text label filter.
     :return: Category, paged records, full projected total_count, normalized pagination, and end-of-result complete flag.
     :raises CoreDispatchError: If the stripped/lowercased category token is unknown; conversion/backend failures may also propagate.
     """
@@ -352,8 +352,13 @@ def browse_category_items(
     offset = max(0, integer_value(payload.get("offset", 0), "offset"))
     ascending = boolean(payload, "ascending", True)
     sort = str(payload.get("sort") or "name").strip().lower()
+    text = str(payload.get("text") or "").casefold()
     if category in {"all", "newest"}:
         works = all_rows(runtime, "works")
+        if text:
+            works = [
+                row for row in works if text in primary_text("works", row).casefold()
+            ]
         if category == "newest" or sort == "recent":
             works.sort(
                 key=lambda row: int(row.get("work_id") or 0),
@@ -411,6 +416,10 @@ def browse_category_items(
                         "record": row,
                     }
                 )
+        if text:
+            records = [
+                row for row in records if text in str(row.get("label") or "").casefold()
+            ]
         if sort == "popularity":
             records.sort(
                 key=lambda row: (

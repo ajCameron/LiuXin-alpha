@@ -42,7 +42,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from LiuXin_alpha.databases.db_types.driver_types import RowSQLConnection
+from LiuXin_alpha_plugins.api.database.driver_types import RowSQLConnection
 
 LOG_TABLE = "catalog_changes"
 METADATA_TABLE = "catalog_changes_metadata"

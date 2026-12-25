@@ -2,15 +2,17 @@
 
 from typing import Any, Protocol
 
-from LiuXin_alpha.databases.db_types.driver_types import QueryConnection
+from LiuXin_alpha_plugins.api.database.driver_types import QueryConnection
+from LiuXin_alpha_plugins.api.database.errors import DatabaseIntegrityError
+from LiuXin_alpha_plugins.api.database.schema import PhysicalTableSpec, RelationKind
+
 from LiuXin_alpha.databases.schema_readers import (
     SchemaDriver,
     quote_identifier,
     rows,
     schema_connection,
 )
-from LiuXin_alpha.databases.schema_specs import PhysicalTableSpec, RelationKind
-from LiuXin_alpha.errors import DatabaseIntegrityError, InputIntegrityError
+from LiuXin_alpha.errors import InputIntegrityError
 
 
 class ViewDriver(SchemaDriver, Protocol):

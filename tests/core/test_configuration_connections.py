@@ -193,6 +193,10 @@ def test_sync_submission_keeps_connection_defaults_with_safe_alternate_targets(
     manager = SimpleNamespace(
         submit=lambda request, **options: requests.append(request) or "job"
     )
+    # This checks captured options. Taking real ownership needs a live server.
+    monkeypatch.setattr(
+        "LiuXin_alpha.core.ownership._construction_owner", lambda kwargs: (None, False)
+    )
     core = CoreRuntime(
         library=SimpleNamespace(db=database), preferences={}, job_manager=manager
     )
@@ -238,7 +242,7 @@ def test_sync_submission_keeps_connection_defaults_with_safe_alternate_targets(
     "field,value",
     [
         (field, value)
-        for field in ("database_path", "db_type")
+        for field in ("database_path", "db_type", "database_provider")
         for value in (False, 0, [], {})
     ]
     + [("database_metadata", value) for value in (False, "", [], 0)],
@@ -276,3 +280,59 @@ def test_non_postgres_drivers_do_not_use_postgres_target_introspection(kind, tmp
     connection = capture_database_connection(database)
     assert connection["database_path"] == str(tmp_path / "selected.db")
     assert "schema" not in connection["database_metadata"]
+
+
+def test_native_selector_is_captured_with_public_driver_and_detached_metadata(tmp_path):
+    database = SimpleNamespace(
+        type="SQLite",
+        metadata={"database_path": str(tmp_path / "native.sqlite"), "nested": [1]},
+        database_provider="Rust",
+    )
+    services = CoreServices(library=SimpleNamespace(db=database), preferences={})
+    try:
+        database.database_provider = "changed"
+        database.metadata["nested"].append(2)
+        connection = services.database_connection
+        assert connection["database_provider"] == "rust"
+        assert connection["database_metadata"]["nested"] == [1]
+        assert resolve_database_connection(**connection) == connection
+    finally:
+        services.close()
+
+
+@pytest.mark.parametrize("override", [None, "rust", "python"])
+def test_sync_worker_keeps_facade_and_rejects_a_different_provider(
+    monkeypatch, override
+):
+    from LiuXin_alpha.core import command_recovery
+    from LiuXin_alpha.core.errors import CoreError
+    from LiuXin_alpha.core.runtime import CoreRuntime
+
+    requests = []
+    monkeypatch.setattr(
+        command_recovery,
+        "submit_workflow",
+        lambda owner, **intent: requests.append(intent) or {"state": "accepted"},
+    )
+    database = SimpleNamespace(
+        type="SQLite",
+        metadata={"database_path": "/tmp/native.sqlite"},
+        database_provider="rust",
+    )
+    core = CoreRuntime(
+        library=SimpleNamespace(db=database),
+        preferences={},
+        job_manager=SimpleNamespace(),
+    )
+    core._durable_jobs = SimpleNamespace(stop=lambda **_: None)
+    try:
+        payload = {} if override is None else {"database_provider": override}
+        if override == "python":
+            with pytest.raises(CoreError):
+                core.command("sync.store.start", {"sync_kwargs": payload})
+            assert requests == []
+        else:
+            core.command("sync.store.start", {"sync_kwargs": payload})
+            assert requests[0]["kwargs"]["database_provider"] == "rust"
+    finally:
+        core.shutdown()

@@ -131,6 +131,7 @@ def test_session_open_routes_and_normalizes_only_the_selected_source(
         (" PG ", "service=~catalogue", "service=~catalogue"),
     ):
         local = SurfaceCoreSession.open(
+            embedded=True,
             database_path=path,
             db_type=driver,
             database_metadata=metadata,
@@ -149,6 +150,7 @@ def test_session_open_routes_and_normalizes_only_the_selected_source(
             database_path=expected,
             db_type=driver,
             database_metadata=metadata,
+            database_provider="python",
             configuration_paths=None,
             durable_job_path=None,
             create=True,
