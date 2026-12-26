@@ -94,6 +94,11 @@ progress retain per-book outcomes. Report writing happens outside catalogue
 transactions, so a report-file failure cannot undo committed books; durable batch
 receipts remain the recovery authority.
 
+A book which fails writes nothing and leaves no receipt, so retrying the job tries it
+again. A job which added no book and failed at least one ends as `failed` and keeps its
+whole result. If any book was added, or all were only skipped, it ends as succeeded and
+its summary counts the failures.
+
 ## Acceptance and boundaries
 
 Cover controls during ownership loss/saturation; lease expiry/idle races;

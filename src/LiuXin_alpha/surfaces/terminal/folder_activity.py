@@ -183,6 +183,14 @@ class FolderActivity:
         self.receipt = {}
         if not execution.get("ok"):
             self.messages.append(job_failure(self.job_id, execution))
+            # A batch whose books all failed still reports each of them, and says
+            # nothing about the folders after it.
+            tried = execution.get("result") or {}
+            if self.phase == "apply_wait" and (
+                tried.get("summary", {}).get("outcomes", {}).get("failed")
+            ):
+                self._applied(tried)
+                return
             self.scan["errors"] = ["Worker did not complete"]
             self.phase = "refresh"
             return

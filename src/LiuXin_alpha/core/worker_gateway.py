@@ -68,6 +68,14 @@ class MetadataBookBatch:
         return "worker-batch:" + digest([self.application_id, self.position])
 
 
+class _BookNotWritten(Exception):
+    """Leave the owner's transaction with a failed book, and without a receipt."""
+
+    def __init__(self, book: dict[str, Any]):
+        super().__init__(book.get("reason"))
+        self.book = book
+
+
 class WorkerGateway:
     """Use the same Core client contract for local and HTTP clients."""
 
@@ -227,10 +235,22 @@ def submit(runtime: Any, command: CoreCommand) -> dict[str, Any]:
     def commit(api: Any) -> dict[str, Any]:
         result = command_recovery.execute(runtime, semantic, apply, ("admin",))
         _check_claim(runtime, claim, batch)
+        # A failed book wrote nothing. A receipt would only make every retry of
+        # this application repeat the failure after its cause had been removed.
+        if result["book"]["outcome"] == "failed":
+            raise _BookNotWritten(result["book"])
         return result
 
-    with workflow_context(context, claim.library_uuid):
-        receipt = runtime.services.metadata.batch(commit)
+    try:
+        with workflow_context(context, claim.library_uuid):
+            receipt = runtime.services.metadata.batch(commit)
+    except _BookNotWritten as failure:
+        return {
+            "book": failure.book,
+            "persistence": "none",
+            "cache": "unchanged",
+            "generation": None,
+        }
     return {
         **receipt.result,
         "persistence": receipt.persistence,

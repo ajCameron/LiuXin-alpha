@@ -172,3 +172,49 @@ def test_cancelled_review_plan_is_not_reported_as_ready():
     task.poll()
     assert task.stage == "Cancelled"
     assert not task.active
+
+
+def test_batch_whose_books_all_failed_is_shown_and_later_folders_still_run():
+    browser, task = activity()
+    task.receipt = {"job_id": "application"}
+    task.phase = "apply_wait"
+    task.planned = {
+        "last_folder": "folder-a",
+        "summary": {"files_skipped": {"over_limit": 1}},
+    }
+    failed = {"index": 1, "title": "Bad", "outcome": "failed", "reason": "disk on fire"}
+    browser.execute_core_query.side_effect = [
+        {"job": {"execution": {"ok": False}}},
+        {
+            "execution": {
+                "ok": False,
+                "error": "No books were added",
+                "result": {
+                    "summary": {"works_created": 0, "outcomes": {"failed": 1}},
+                    "books": [failed],
+                    "report_path": "/tmp/report.json",
+                },
+            }
+        },
+    ]
+    task.poll()
+    assert task.active and task.phase == "plan_submit"
+    assert task.after_folder == "folder-a"
+    shown = "\n".join(task.lines())
+    assert "No books were added" in shown
+    assert "disk on fire" in shown and "/tmp/report.json" in shown
+
+
+def test_application_which_failed_without_trying_books_still_stops_the_import():
+    browser, task = activity()
+    task.receipt = {"job_id": "application"}
+    task.phase = "apply_wait"
+    browser.execute_core_query.side_effect = [
+        {"job": {"execution": {"ok": False}}},
+        {"execution": {"ok": False, "error": "Reviewed plan changed"}},
+    ]
+    task.poll()
+    browser.execute_core_command.return_value = {"store_id": 1}
+    task.poll()
+    assert not task.active
+    assert task.stage == "Incomplete"

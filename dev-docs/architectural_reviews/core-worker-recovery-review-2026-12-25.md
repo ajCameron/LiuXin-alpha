@@ -88,9 +88,10 @@ Running them found four defects, all fixed with them:
 
 Observed, not changed:
 
-- A job whose books all fail still ends as succeeded; only its summary shows the failures.
-- Each book's outcome is its receipt, including a failure. Retrying that job repeats the
-  recorded failure; applying the plan again under a new command ID tries the book again.
 - Opening Core with the `database_backed` cache and storage takes over a minute even for a
   tiny catalogue, because it rereads every table once per table. Nothing selects that
   cache by default.
+
+Fixed later the same day: a job which added no book and failed at least one now ends as
+failed, not succeeded, and a failed book leaves no receipt, so retrying the job tries it
+again instead of repeating the recorded failure.
