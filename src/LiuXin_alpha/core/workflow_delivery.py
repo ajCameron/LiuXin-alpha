@@ -132,6 +132,7 @@ class WorkflowHandler(JobHandlerAPI):
         # a metadata plan only reads the catalogue and rewrites its plan file.
         return payload["function"] in {
             "run_ingest_metadata_apply_job",
+            "run_sync_store_job",
             "run_ingest_disk_job",
             "run_ingest_metadata_plan_job",
             "run_metadata_identify_job",

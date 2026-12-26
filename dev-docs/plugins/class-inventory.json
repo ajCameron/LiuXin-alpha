@@ -6825,6 +6825,31 @@
     },
     {
       "repository": "host",
+      "source": "src/LiuXin_alpha/core/store_sync_workflow.py",
+      "name": "SyncCatalogue",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "begin",
+        "record"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.core.store_sync_workflow.SyncCatalogue",
+      "family": "Core application services",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Application assembly, persistence or client/service boundary; not a plugin superclass.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/core/store_sync_workflow.py"
+      ]
+    },
+    {
+      "repository": "host",
       "source": "src/LiuXin_alpha/core/transport/bounds.py",
       "name": "DeadlineReader",
       "variants": 1,
@@ -33199,6 +33224,32 @@
     },
     {
       "repository": "host",
+      "source": "src/LiuXin_alpha/storage/reconcile/file_registration.py",
+      "name": "FileSink",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "add",
+        "flush",
+        "tick"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.storage.reconcile.file_registration.FileSink",
+      "family": "Ingest host internals",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Borrowed callable/stream helper used by application ingestion; discovery-source bases are separate.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/storage/reconcile/file_registration.py"
+      ]
+    },
+    {
+      "repository": "host",
       "source": "src/LiuXin_alpha/storage/storage_manager/database_domain_repositories.py",
       "name": "DatabaseCompositeRepository",
       "variants": 1,
@@ -33903,12 +33954,15 @@
         "_StorageManagerState"
       ],
       "methods": [
+        "_claim_location",
+        "_identify_asset",
         "_ingest_store_object_natively_or_fallback",
         "adopt_location",
         "ingest_identified_stream",
         "ingest_prepared_store_object",
         "ingest_store_object",
-        "ingest_stream"
+        "ingest_stream",
+        "register_observed_location"
       ],
       "attributes": [],
       "host_aliases": [],
@@ -50560,6 +50614,7 @@
       ],
       "host_aliases": [
         "LiuXin_alpha.core.storage_audit_jobs.JobRunContext",
+        "LiuXin_alpha.core.worker_gateway.JobRunContext",
         "LiuXin_alpha.core.workflow_context.JobRunContext",
         "LiuXin_alpha.core.workflow_delivery.JobRunContext",
         "LiuXin_alpha.jobs.api.JobRunContext",
@@ -55147,6 +55202,7 @@
       "methods": [],
       "attributes": [],
       "host_aliases": [
+        "LiuXin_alpha.ingest.native_disk.StoragePreconditionFailed",
         "LiuXin_alpha.ingest.stores.StoragePreconditionFailed",
         "LiuXin_alpha.storage.api.StoragePreconditionFailed",
         "LiuXin_alpha.storage.api.StorePreconditionFailed",
@@ -55377,6 +55433,7 @@
       ],
       "host_aliases": [
         "LiuXin_alpha.ingest.models.Digest",
+        "LiuXin_alpha.ingest.native_disk.Digest",
         "LiuXin_alpha.ingest.stores.Digest",
         "LiuXin_alpha.ingest.web.acquisition.Digest",
         "LiuXin_alpha.library.library.Digest",

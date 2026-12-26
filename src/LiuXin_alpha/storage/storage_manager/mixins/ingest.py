@@ -675,6 +675,141 @@ class DigitalAssetIngestMixin(_StorageManagerState):
         except storage_errors.StoreUnsupportedOperation:
             return fallback(selected_operation_id)
 
+    def _identify_asset(
+        self,
+        store_ref: storage_models.StoreUUID,
+        size_bytes: int,
+        observed: tuple[storage_models.Digest, ...],
+        metadata: manager_api.DigitalAssetMetadata,
+    ) -> tuple[manager_api.DigitalAssetRecord, bool]:
+        """
+        Find the Asset with these bytes, or declare it under its Store's policies.
+
+        Example:
+            >>> manager._identify_asset(store_ref, 3, digests, metadata)  # doctest: +SKIP
+
+
+        :param store_ref: Store whose placement policies a new Asset takes.
+        :param size_bytes: Measured size.
+        :param observed: Measured digests.
+        :param metadata: Description used only for a new Asset.
+        :return: The Asset, and whether this created it.
+        """
+        with self._lock:
+            existing = self._find_asset_locked(observed, size_bytes)
+        asset_created = existing is None
+        replication_policy_id, backup_policy_id = self._placement_policy_ids(store_ref)
+        asset_record = (
+            self.declare_digital_asset(
+                manager_api.DigitalAssetDeclaration(
+                    size_bytes,
+                    observed,
+                    metadata,
+                    replication_policy_id=replication_policy_id,
+                    backup_policy_id=backup_policy_id,
+                )
+            )
+            if existing is None
+            else existing
+        )
+        if existing is not None:
+            asset_record = self._capture_first_placement_policies(
+                asset_record,
+                replication_policy_id,
+                backup_policy_id,
+            )
+        return asset_record, asset_created
+
+    def _claim_location(
+        self,
+        asset_record: manager_api.DigitalAssetRecord,
+        location: storage_models.Location,
+        size_bytes: int,
+        observed: tuple[storage_models.Digest, ...],
+        replica_mode: manager_api.ReplicaMode,
+    ) -> tuple[manager_api.ReplicaRecord, bool]:
+        """
+        Record that a Location holds an Asset, or reuse the record which says so.
+
+        Example:
+            >>> manager._claim_location(asset, location, 3, digests, mode)  # doctest: +SKIP
+
+
+        :param asset_record: Asset whose bytes were measured there.
+        :param location: Address of those bytes.
+        :param size_bytes: Measured size.
+        :param observed: Measured digests.
+        :param replica_mode: Mode for a new Replica; a reused one keeps its own.
+        :return: The Replica, and whether this created it.
+        :raises StoragePreconditionFailed: Another Asset already claims the Location.
+        """
+        with self._lock:
+            conflicting = self._live_replica_at_locked(location)
+        if conflicting is not None:
+            if conflicting.digital_asset_id != asset_record.digital_asset_id:
+                raise storage_errors.StoragePreconditionFailed(
+                    "Location is already claimed by another Digital Asset."
+                )
+            replica_record = conflicting
+            replica_created = False
+        else:
+            replica_record = self._add_replica(
+                manager_api.ReplicaDeclaration(
+                    asset_record.digital_asset_id,
+                    location,
+                    replica_mode,
+                    manager_api.ReplicaObservation(
+                        manager_api.ReplicaState.PRESENT,
+                        observed_size_bytes=size_bytes,
+                        observed_digests=observed,
+                        checked_at=datetime.now(UTC),
+                    ),
+                )
+            )
+            replica_created = True
+        return replica_record, replica_created
+
+    def register_observed_location(
+        self,
+        location: storage_models.Location,
+        *,
+        size_bytes: int,
+        digests: tuple[storage_models.Digest, ...],
+        metadata: manager_api.DigitalAssetMetadata | None = None,
+        replica_mode: manager_api.ReplicaMode = manager_api.ReplicaMode.UNMANAGED,
+    ) -> tuple[manager_api.DigitalAssetRecord, manager_api.ReplicaRecord, bool, bool]:
+        """
+        Record existing bytes from measurements already made, without reading them.
+
+        This is :meth:`adopt_location` for a caller which has hashed the file itself and
+        must not make the catalogue's owner do it. The caller answers for the
+        measurements. Everything happens in one metadata transaction.
+
+        Example:
+            >>> manager.register_observed_location(location, size_bytes=3, digests=digests)  # doctest: +SKIP
+
+
+        :param location: Address of the measured bytes, in an attached Store.
+        :param size_bytes: Measured size.
+        :param digests: Measured digests, including SHA-256.
+        :param metadata: Description used only for a new Asset.
+        :param replica_mode: Mode for a new Replica; a reused one keeps its own.
+        :return: The Asset, its Replica, and whether each was created.
+        :raises StoragePreconditionFailed: Another Asset already claims the Location.
+        """
+        self.get_store_configuration(location.store_ref)
+        with self._metadata_transaction():
+            asset_record, asset_created = self._identify_asset(
+                location.store_ref,
+                size_bytes,
+                digests,
+                manager_api.DigitalAssetMetadata() if metadata is None else metadata,
+            )
+            replica_record, replica_created = self._claim_location(
+                asset_record, location, size_bytes, digests, replica_mode
+            )
+        return asset_record, replica_record, asset_created, replica_created
+
     @override
     def adopt_location(
         self,
@@ -753,31 +888,9 @@ class DigitalAssetIngestMixin(_StorageManagerState):
                 raise storage_errors.StoragePreconditionFailed(
                     "Adopted source changed while hashing"
                 )
-            with self._lock:
-                existing = self._find_asset_locked(observed, info.size)
-            asset_created = existing is None
-            replication_policy_id, backup_policy_id = self._placement_policy_ids(
-                location.store_ref
+            asset_record, asset_created = self._identify_asset(
+                location.store_ref, info.size, observed, normalized_metadata
             )
-            asset_record = (
-                self.declare_digital_asset(
-                    manager_api.DigitalAssetDeclaration(
-                        info.size,
-                        observed,
-                        normalized_metadata,
-                        replication_policy_id=replication_policy_id,
-                        backup_policy_id=backup_policy_id,
-                    )
-                )
-                if existing is None
-                else existing
-            )
-            if existing is not None:
-                asset_record = self._capture_first_placement_policies(
-                    asset_record,
-                    replication_policy_id,
-                    backup_policy_id,
-                )
         else:
             asset_record = self.get_digital_asset_record(digital_asset_id)
             observed = self._calculate_location_digests(
@@ -796,30 +909,9 @@ class DigitalAssetIngestMixin(_StorageManagerState):
             self._require_same_identity(asset_record, info.size, observed)
             asset_created = False
 
-        with self._lock:
-            conflicting = self._live_replica_at_locked(location)
-        if conflicting is not None:
-            if conflicting.digital_asset_id != asset_record.digital_asset_id:
-                raise storage_errors.StoragePreconditionFailed(
-                    "Location is already claimed by another Digital Asset."
-                )
-            replica_record = conflicting
-            replica_created = False
-        else:
-            replica_record = self._add_replica(
-                manager_api.ReplicaDeclaration(
-                    asset_record.digital_asset_id,
-                    location,
-                    replica_mode,
-                    manager_api.ReplicaObservation(
-                        manager_api.ReplicaState.PRESENT,
-                        observed_size_bytes=info.size,
-                        observed_digests=observed,
-                        checked_at=datetime.now(UTC),
-                    ),
-                )
-            )
-            replica_created = True
+        replica_record, replica_created = self._claim_location(
+            asset_record, location, info.size, observed, replica_mode
+        )
         if verify:
             report = self.verify_replica(replica_record.replica_id)
             replica_record = self.get_replica_record(replica_record.replica_id)

@@ -1,0 +1,309 @@
+"""Kill the owning process while it fills a Store, and prove no file is lost or repeated.
+
+One case scans a real folder; the other crawls a real local web server with the native
+HTML reader. The owner, its worker and its HTTP server run in another process, which
+``tests/support/core_crash.py`` stops at a named step. Run through
+``scripts/run_core_torture_tests.py --scope sync``.
+"""
+
+import random
+import threading
+import time
+from collections import Counter
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+
+from LiuXin_alpha.core.commands import CoreCommand
+from LiuXin_alpha.core.proxies.remote import RemoteProxyError
+from LiuXin_alpha.core.store_sync_workflow import MAX_FILES
+from tests.core.test_core_crash_recovery import (
+    BACKEND,
+    ROUNDS,
+    SEED,
+    assert_cache_matches,
+    finished,
+    patiently,
+    retry,
+)
+from tests.core.test_core_crash_recovery import library as library
+from tests.core.test_core_crash_recovery import pytestmark as pytestmark
+from tests.core.test_core_crash_recovery import template as template
+from tests.core.test_store_sync_workflow import KINDS, OPTIONS
+from tests.support.core_crash import (
+    AFTER_COMMIT_HOLDS,
+    SYNC,
+    SYNC_BEFORE_COMMIT_HOLDS,
+)
+
+FILES = 2 * MAX_FILES + 3
+STORM_FILES = 40 * MAX_FILES
+SYNCHRONISE = "synchronise"
+
+
+class Source:
+    """A Store to scan, and what the catalogue should say about it afterwards."""
+
+    def __init__(self, mode, root, names):
+        self.mode, self.root, self.names = mode, root, names
+
+    def start(self, client, identity=SYNCHRONISE):
+        command = CoreCommand(
+            "sync.store.start",
+            {
+                "sync_kwargs": {
+                    **OPTIONS,
+                    "mode": self.mode,
+                    "store_root_uri": self.root,
+                    "store_kind": KINDS[self.mode],
+                    "max_http_requests_per_hour": 3_600_000.0,
+                }
+            },
+            command_id=identity,
+        )
+        return patiently(lambda: client.execute_command(command)).result
+
+    def recorded(self, library):
+        """Read committed files of this Store, with what identifies their contents."""
+        if self.mode == "local":
+            return Counter(
+                library.rows(
+                    "SELECT r.asset_replica_storage_key, a.digital_asset_size_bytes "
+                    "FROM asset_replicas r JOIN digital_assets a ON "
+                    "a.digital_asset_id=r.asset_replica_digital_asset_id "
+                    "JOIN stores s ON s.store_id=r.asset_replica_store_id "
+                    "WHERE s.store_name='Shelf'"
+                )
+            )
+        return Counter(
+            library.rows(
+                "SELECT f.file_storage_key, count(l.file_store_link_id) FROM files f "
+                "JOIN stores s ON s.store_id=f.file_store_id "
+                "LEFT JOIN file_store_links l ON l.file_store_link_file_id=f.file_id "
+                "WHERE s.store_name='Shelf' GROUP BY f.file_id, f.file_storage_key"
+            )
+        )
+
+    def expected(self, count=None):
+        """Name the first files a scan records, as ``recorded`` reads them."""
+        return Counter(
+            (name, len(name) if self.mode == "local" else 1)
+            for name in self.names[:count]
+        )
+
+    def assert_complete(self, library):
+        library.assert_sound()
+        assert self.recorded(library) == self.expected()
+        stores = library.rows("SELECT store_id FROM stores WHERE store_name='Shelf'")
+        assert len(stores) == 1
+        if self.mode == "local":
+            # An Asset nothing refers to would be half of a file.
+            assets = library.rows("SELECT count(*) FROM digital_assets")
+            assert assets == library.rows("SELECT count(*) FROM asset_replicas")
+
+
+@contextmanager
+def source(mode, root, count):
+    names = [f"shelf{number // 50}/file{number:04}.epub" for number in range(count)]
+    if mode == "local":
+        for name in names:
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_bytes(name.encode())
+        yield Source(mode, str(root), names)
+        return
+
+    page = "".join(f'<a href="{name}">book</a>' for name in names).encode()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            found = self.path == "/library/"
+            self.send_response(200 if found else 404)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(page) if found else 0))
+            self.end_headers()
+            self.wfile.write(page if found else b"")
+
+        def log_message(self, *_):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield Source(
+                mode, f"http://127.0.0.1:{server.server_port}/library/", names
+            )
+        finally:
+            server.shutdown()
+
+
+# A PostgreSQL catalogue has no files table, so only local Stores can be synchronised.
+@pytest.fixture(params=("local",) if BACKEND == "PostgreSQL" else ("local", "native"))
+def shelf(request, tmp_path):
+    with source(request.param, tmp_path / "shelf", FILES) as made:
+        yield made
+
+
+def report_of(outcome):
+    """Read a finished job's report without the times of this attempt."""
+    return {
+        key: value
+        for key, value in outcome["execution"]["result"].items()
+        if not any(part in key for part in ("duration", "timestamp", "uuid"))
+    }
+
+
+HOLDS = [
+    # The first batch is durable; the second is caught at each step in turn. A
+    # file is a step of its own, so this stops half-way through that batch.
+    *(
+        (hold, MAX_FILES + 5 if hold == "mid_batch" else 2, MAX_FILES)
+        for hold in SYNC_BEFORE_COMMIT_HOLDS
+    ),
+    *((hold, 2, 2 * MAX_FILES) for hold in AFTER_COMMIT_HOLDS),
+    ("after_success", 1, FILES),
+]
+
+
+@pytest.mark.parametrize("hold,visit,durable", HOLDS, ids=[hold for hold, *_ in HOLDS])
+def test_killed_owner_leaves_whole_batches_and_continues_after_them(
+    library, shelf, hold, visit, durable
+):
+    with library.owner(hold=hold, visit=visit) as owner:
+        shelf.start(owner.client())
+        owner.wait_held()
+        # From outside the process: whole batches, each with a receipt, or nothing.
+        assert shelf.recorded(library) == shelf.expected(durable)
+        before = library.receipts(SYNC)
+        assert len(before) == -(-durable // MAX_FILES)
+        owner.kill()
+    assert shelf.recorded(library) == shelf.expected(durable)
+    assert library.receipts(SYNC) == before
+    library.expire_leases()
+
+    with library.owner() as owner:
+        client = owner.client()
+        shelf.start(client)
+        outcome = finished(client, SYNCHRONISE)
+        assert outcome["job_state"] == "succeeded", outcome
+        report = report_of(outcome)
+        assert_cache_matches(client, library)
+        owner.stop()
+
+    shelf.assert_complete(library)
+    after = library.receipts(SYNC)
+    assert {identity: after[identity] for identity in before} == before
+    assert len(after) == 3
+    # The interrupted attempt's work is counted as this sync's, because it was.
+    inserted = "inserted_replicas" if shelf.mode == "local" else "inserted_files"
+    assert report[inserted] == FILES and report["errors"] == []
+    states = [run["state"] for run in library.runs()]
+    assert states == (
+        ["succeeded"] if hold == "after_success" else ["aborted", "succeeded"]
+    )
+
+
+def test_random_kills_finish_with_every_file_once(library, tmp_path):
+    """Kill the owner at random moments of a long sync, while clients browse it."""
+    chance = random.Random(SEED)
+    with source("local", tmp_path / "shelf", STORM_FILES) as shelf:
+        grown = [0]
+        for number in range(ROUNDS):
+            with library.owner() as owner:
+                client = owner.client()
+                if not number:
+                    shelf.start(client)
+                stopped, errors = threading.Event(), []
+
+                def browse(owner=owner, stopped=stopped, errors=errors):
+                    mine = owner.client()
+                    while not stopped.is_set():
+                        try:
+                            mine.query("metadata.search", {"limit": 5})
+                        except RemoteProxyError as error:
+                            # Only the kill may break a connection; it sets this first.
+                            if error.code != "capacity_exhausted" and not stopped.wait(
+                                0.5
+                            ):
+                                errors.append(error)
+                                return
+
+                threads = [
+                    threading.Thread(target=browse, daemon=True) for _ in range(3)
+                ]
+                for thread in threads:
+                    thread.start()
+                time.sleep(chance.uniform(0.3, 2.5))
+                stopped.set()
+                owner.kill()
+                for thread in threads:
+                    thread.join(30)
+                assert not errors, errors
+            recorded = shelf.recorded(library)
+            count = recorded.total()
+            assert recorded == shelf.expected(count)
+            assert count % MAX_FILES == 0 or count == STORM_FILES
+            assert len(library.receipts(SYNC)) * MAX_FILES == count
+            assert count >= grown[-1]
+            grown.append(count)
+            library.assert_sound()
+            library.expire_leases()
+
+        with library.owner() as owner:
+            client = owner.client()
+            while (outcome := finished(client, SYNCHRONISE))["job_state"] == "held":
+                retry(client, outcome["current_job_id"])
+            assert outcome["job_state"] == "succeeded", outcome
+            assert report_of(outcome)["inserted_replicas"] == STORM_FILES
+            # A new sync of the same folder finds nothing to do and writes nothing.
+            receipts = library.receipts(SYNC)
+            shelf.start(client, "tomorrow")
+            again = report_of(finished(client, "tomorrow"))
+            assert again["reused_replicas"] == STORM_FILES
+            assert library.receipts(SYNC) == receipts
+            owner.stop()
+        shelf.assert_complete(library)
+
+
+def test_two_syncs_of_one_store_and_an_import_share_the_owner(library, tmp_path):
+    """Different jobs fill one catalogue at once; neither duplicates nor blocks."""
+    from tests.core.test_core_crash_recovery import apply_command
+
+    with source("local", tmp_path / "shelf", FILES) as shelf:
+        with library.owner() as owner:
+            client = owner.client()
+            shelf.start(client, "one")
+            client.execute_command(apply_command(library))
+            shelf.start(client, "two")
+            reports = []
+            for identity in ("one", "two"):
+                outcome = finished(client, identity)
+                assert outcome["job_state"] == "succeeded", outcome
+                reports.append(report_of(outcome))
+            assert finished(client)["job_state"] == "succeeded"
+            assert sum(report["inserted_replicas"] for report in reports) == FILES
+            assert sum(report["reused_replicas"] for report in reports) == FILES
+            assert_cache_matches(client, library)
+            owner.stop()
+        shelf.assert_complete(library)
+        assert len(library.books()) == 3
+
+
+def test_remote_store_needs_a_files_table_and_is_refused_before_a_crawl(
+    library, tmp_path
+):
+    with source("native", tmp_path / "shelf", FILES) as shelf:
+        with library.owner() as owner:
+            client = owner.client()
+            shelf.start(client)
+            outcome = finished(client, SYNCHRONISE)
+            owner.stop()
+        if BACKEND == "PostgreSQL":
+            assert outcome["job_state"] == "failed"
+            assert "no files table" in library.runs()[-1]["error_text"]
+            stores = library.rows("SELECT store_id FROM stores WHERE store_name='Shelf'")
+            assert stores == []
+        else:
+            assert outcome["job_state"] == "succeeded", outcome
+            shelf.assert_complete(library)

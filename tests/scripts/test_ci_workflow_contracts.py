@@ -465,6 +465,7 @@ def test_core_concurrency_gate_covers_every_scope_and_driver_and_keeps_evidence(
         "contention",
         "lifecycle",
         "crash",
+        "sync",
     }
     assert "postgres" in job["services"]
     assert run["env"]["LIUXIN_TEST_POSTGRES_URL"].startswith("postgresql://")

@@ -22,8 +22,8 @@ scheduling is not reproducible from a seed alone.
 
 The default matrix uses SQLite, schema-backed caching, local and HTTP clients,
 and both topologies. `--backend`, `--cache`, `--transport`, and `--topology` select
-individual cells or `all`. `--scope contention`, `lifecycle` or `crash` runs only
-the chosen group for focused follow-up; the default runs all three. The backends are
+individual cells or `all`. `--scope contention`, `lifecycle`, `crash` or `sync` runs
+only the chosen group for focused follow-up; the default runs all four. The backends are
 SQLite, SQLite/APSW and PostgreSQL. PostgreSQL, and therefore `--backend all`, needs
 `LIUXIN_TEST_POSTGRES_URL` for a role which may create databases: each test gets a
 private one with a random name, and only those are dropped. A missing driver or server
@@ -103,16 +103,25 @@ sequences keep the gaps a rollback leaves.
 - Clients start, watch and cancel imports of the same files together. Only whole books
   remain, and one later run supplies exactly the rest.
 
+`--scope sync` runs `test_store_sync_crash_recovery.py`, which does the same for
+`sync store`, over a real folder and over a real local web server read by the native HTML
+crawler. The owner is killed before a
+batch is sent, half-way through its files, before its receipt, around the commit, before
+the worker hears back and after the job is finished. It is also killed at random moments of
+a 400-file sync while clients browse. Whole batches remain each time, and the next owner
+finishes with every file recorded once. Two syncs of one Store and an import also run
+together. PostgreSQL covers the folder only, as remote Stores need SQLite's `files` table.
+
 A test ends a dead worker's lease by editing the ledger, in place of waiting a minute.
 Killing a process does not test power loss.
 
-On PostgreSQL this scope also runs Core's other `test_*_postgres_live.py` files.
+On PostgreSQL the `crash` scope also runs Core's other `test_*_postgres_live.py` files.
 
 ## Required check
 
 The `Core Concurrency Torture` job in the
 [Tests workflow](../../.github/workflows/tests-on-push.yml) runs on every push and
-pull request, once per scope, and `Tests Passed` requires all three. It covers both
+pull request, once per scope, and `Tests Passed` requires all four. It covers both
 topologies on SQLite, SQLite/APSW and PostgreSQL, over local and HTTP clients, with eight
 clients and four rounds. Its logs, JUnit files and failing
 catalogues are uploaded even when it fails.

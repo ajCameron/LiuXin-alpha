@@ -33,6 +33,7 @@ from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.base_table_api
 )
 from LiuXin_alpha.caches.cache_plugins.schema_backed.common import (
     _column_type_map,
+    _current_rows,
     _default_value_column,
     _ensure_db,
 )
@@ -489,8 +490,8 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
         Read and repair only the selected database rows and their index buckets.
 
         Require the table's current database before ID conversion, including for
-        empty input. For each ID read get_row_from_id, remove old value-index entries,
-        and deep-copy/reindex a surviving row or evict an absent one. Insert new IDs
+        empty input. Read every ID together, then for each remove old value-index entries
+        and reindex a surviving row or evict an absent one. Insert new IDs
         with bisect into sorted row order. No full scan or field refresh is performed.
 
         The load flag is unchanged. Iteration order follows a set, and failures can
@@ -507,18 +508,18 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
         """
 
         db = _ensure_db(self.db)
-        for table_id in {int(value) for value in table_ids}:
-            row_id = int(table_id)
+        changed = {int(value) for value in table_ids}
+        current = _current_rows(db, self.table, changed)
+        for row_id in changed:
             old_row = self._rows_by_id.get(row_id)
-            row = db.get_row_from_id(self.table, row_id)
-            if row is None:
+            new_row = current.get(row_id)
+            if new_row is None:
                 if old_row is None:
                     continue
                 self._remove_row_from_indexes(row_id, old_row)
                 self._rows_by_id.pop(row_id, None)
                 self._row_order.remove(row_id)
                 continue
-            new_row = deepcopy(cast(dict[str, Any], row.row_dict))
             if old_row is not None:
                 self._remove_row_from_indexes(row_id, old_row)
             else:
