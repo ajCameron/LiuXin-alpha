@@ -18,7 +18,8 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from pathlib import Path, PurePosixPath
 from typing import Any, BinaryIO
-from urllib.parse import unquote, urlparse
+from urllib.parse import urlparse
+from urllib.request import url2pathname
 
 from LiuXin_alpha_plugins.api.storage.errors import (
     StoreIntegrityError,
@@ -133,7 +134,7 @@ def _artifact_source(manager: Any, artifact: Any) -> AbstractContextManager[Bina
         raise ValueError(
             "Pinned executor/dependencies require a managed Asset or local file URI"
         )
-    return Path(unquote(uri.path)).open("rb")
+    return Path(url2pathname(uri.path)).open("rb")
 
 
 def recreate_asset(

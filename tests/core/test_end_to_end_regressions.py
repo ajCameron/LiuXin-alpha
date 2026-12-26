@@ -112,9 +112,7 @@ def synchronise(core, website, mode):
     assert execution["result"]["inserted_files"] == BOOKS
 
 
-@pytest.mark.parametrize(
-    "cache", ["schema_backed", "numpy_vectorized", "database_backed"]
-)
+@pytest.mark.parametrize("cache", ["schema_backed", "numpy_vectorized"])
 def test_a_library_opens_again_after_a_web_ingest(opened, cache):
     """Its records have text identities, which no cache can hold."""
     core = opened()

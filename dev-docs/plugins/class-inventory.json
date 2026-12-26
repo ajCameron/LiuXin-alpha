@@ -4971,6 +4971,7 @@
         "get_column_headings",
         "get_interlink_rows",
         "get_interlinked_rows",
+        "get_interlinked_rows_bulk",
         "get_record_count",
         "get_row_from_id",
         "get_tables",
@@ -7675,7 +7676,8 @@
         "replace_database",
         "set_driver",
         "standard_init",
-        "update_columns"
+        "update_columns",
+        "vacuum"
       ],
       "attributes": [
         "_driver",
@@ -31868,6 +31870,7 @@
       "methods": [
         "__init__",
         "_acquire_rate_limit_slot",
+        "_check_health",
         "_relative_key_from_uri",
         "_request",
         "_validate_response",
