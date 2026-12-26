@@ -58,6 +58,11 @@ use an owner-controlled service view instead of constructing another Core.
 The Rust provider also honors Core's completion fence and transaction boundary. No Rust native
 binary rebuild is needed for these Python adapter changes.
 
+In-process callers may also use `core.library` directly, without the command lock, while a
+worker publishes into the owner's graph. The SQL drivers therefore guard their schema caches with
+a lock of their own, and SQLite connections do not cache prepared statements: Python's `sqlite3`
+gives one cached statement to every thread running the same SQL, which corrupts their rows.
+
 ## Discovery and client lifetime
 
 Discovery and credentials are private to the current OS account. The directory is

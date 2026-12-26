@@ -22,6 +22,7 @@ from LiuXin_alpha.utils.logging import default_log
 from LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver._state import (
     SQLDriverMixinState,
     driver_operations,
+    guards_schema_caches,
 )
 
 
@@ -133,6 +134,7 @@ class MetadataMethodMixin(SQLDriverMixinState):
             if owned:
                 conn.close()
 
+    @guards_schema_caches
     def _invalidate_schema_caches(self) -> None:
         """
         Clear table/column caches, declared-type entries and the cached schema version.
@@ -155,6 +157,7 @@ class MetadataMethodMixin(SQLDriverMixinState):
             pass
 
     # Either uses the data from self.tables_and_columns, or gets the data while populating it
+    @guards_schema_caches
     def direct_get_tables(self, force_refresh: bool = False) -> list[str]:
         """
         Return cached table/view names, rebuilding when a known schema version changes.
@@ -274,6 +277,7 @@ class MetadataMethodMixin(SQLDriverMixinState):
 
         return t
 
+    @guards_schema_caches
     def direct_get_tables_and_columns(
         self, force_refresh: bool = False
     ) -> dict[str, list[str]]:

@@ -514,6 +514,9 @@ class DatabaseDriver(
                     timeout=5.0,
                     detect_types=0,
                     check_same_thread=False,
+                    # A cached statement is shared by threads which run the same SQL
+                    # on this connection at once, and they corrupt each other's rows.
+                    cached_statements=0,
                 )
 
                 # Aggregator allows sets of unicode to be stored directly as the result of queries
