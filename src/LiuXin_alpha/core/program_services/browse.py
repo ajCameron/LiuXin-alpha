@@ -238,7 +238,7 @@ def _work_summaries(
 ) -> list[dict[str, Any]]:
     """Enrich only the visible Work page using the selected source's batch reads.
 
-    Cache adapters without grouped traversal retain their own scalar reads.
+    Sources without grouped traversal retain their own scalar reads.
     Author/Series compatibility failures still use the existing fallback;
     failures in the authoritative tag family propagate.
     """

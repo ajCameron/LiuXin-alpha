@@ -323,8 +323,7 @@ class DatabaseMetadataReadSource:
         """Read a page's relationships through the retained database source.
 
         Physical tables use bounded link/destination batches. Older adapters
-        and views retain scalar reads. No cache source is bypassed: this is an
-        optional capability of the database read source only.
+        and views retain scalar reads. The cache source answers this from its cache.
         """
         macros = getattr(self.database, "macros", None)
         batch = getattr(macros, "get_linked_rows_bulk", None)
@@ -806,6 +805,38 @@ class CacheMetadataReadSource:
                 type_filter=type_filter,
             )
         return tuple(self._row_from_mapping(record) for record in result.records)
+
+    def get_interlinked_rows_bulk(
+        self,
+        primary_table: str,
+        primary_ids: Sequence[int],
+        secondary_table: str,
+    ) -> dict[int, tuple[Any, ...]]:
+        """Read a page's relationships from the cache, one group for each owner.
+
+        A route the cache does not hold is read from the database, in batches, when
+        fallback is allowed; otherwise it is empty, as it is for a single row.
+        """
+        requested = tuple(dict.fromkeys(primary_ids))
+        groups: dict[int, tuple[Any, ...]] = {}
+        complete = True
+        try:
+            for owner in requested:
+                found = self.cache.related(
+                    str(primary_table), (int(owner),), str(secondary_table)
+                )
+                complete = complete and found.complete
+                groups[owner] = tuple(
+                    self._row_from_mapping(record) for record in found.records
+                )
+        except KeyError:
+            complete = False
+            groups = dict.fromkeys(requested, ())
+        if complete or not self.allow_database_fallback:
+            return groups
+        return DatabaseMetadataReadSource(self.database).get_interlinked_rows_bulk(
+            primary_table, requested, secondary_table
+        )
 
     def _row_from_mapping(self, row: Any) -> Row:
         """

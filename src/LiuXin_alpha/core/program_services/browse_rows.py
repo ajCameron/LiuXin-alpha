@@ -214,24 +214,23 @@ def _ranked_candidates(
     :return: Unsorted (rank, table, row ID) candidates.
     """
     ranked: list[tuple[int, str, Any]] = []
-    heading_getter = getattr(
-        runtime.services.read_source,
-        "get_column_headings",
-        None,
-    )
+    source = runtime.services.read_source
+    # One schema read serves every table. A cache rebuilds its whole column map on each
+    # heading lookup, so asking table by table grows with the square of the schema.
+    schema: Mapping[str, Iterable[object]] = {}
+    schema_getter = getattr(source, "get_tables_and_columns", None)
+    if callable(schema_getter):
+        try:
+            schema = cast(Mapping[str, Iterable[object]], schema_getter())
+        except Exception:
+            schema = {}
+    heading_getter = getattr(source, "get_column_headings", None)
     for candidate in table_names(runtime):
         try:
-            headings = (
-                {
-                    str(value)
-                    for value in cast(
-                        Iterable[object],
-                        heading_getter(candidate),
-                    )
-                }
-                if callable(heading_getter)
-                else set()
-            )
+            columns = schema.get(candidate)
+            if columns is None and callable(heading_getter):
+                columns = cast(Iterable[object], heading_getter(candidate))
+            headings = {str(value) for value in columns or ()}
         except Exception:
             headings = set()
         id_candidates = sorted(
