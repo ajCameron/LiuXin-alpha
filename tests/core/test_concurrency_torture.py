@@ -4,15 +4,18 @@ Seeds reproduce input and delay choices, not OS thread scheduling. Assertions
 check durable invariants rather than assuming which client wins a race.
 """
 
+import http.client
+import json
 import os
 import random
 import sqlite3
 import threading
 import time
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import replace
 from shutil import copyfile
 from types import SimpleNamespace
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -27,6 +30,7 @@ from tests.core.test_native_metadata_completion import ERRORS, result, step
 from tests.databases.caches.test_metadata_api import (
     metadata_template as metadata_template,
 )
+from tests.support.core_crash import disposable_database
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("LIUXIN_CORE_TORTURE") != "1",
@@ -74,16 +78,42 @@ def race(actions, *, salt=0):
     return outcomes
 
 
+@pytest.fixture(scope="module")
+def postgres_template():
+    """Prepare one empty catalogue for tests to copy; None for SQLite."""
+    if BACKEND != "PostgreSQL":
+        yield None
+        return
+    url = os.environ.get("LIUXIN_TEST_POSTGRES_URL")
+    assert url, "PostgreSQL contention needs LIUXIN_TEST_POSTGRES_URL"
+    with disposable_database(url) as (name, private):
+        with Database(
+            metadata={"postgres_url": private, "schema": "library"},
+            db_type=BACKEND,
+            create=True,
+            repair_bootstrap_rows=False,
+            enable_storage_manager=False,
+            enable_maintenance=False,
+        ):
+            pass
+        yield url, name
+
+
 @pytest.fixture
-def clients(metadata_template, tmp_path):
+def clients(metadata_template, postgres_template, tmp_path):
     path = tmp_path / "contended.sqlite"
-    copyfile(metadata_template, path)
     with ExitStack() as stack:
+        if postgres_template is None:
+            copyfile(metadata_template, path)
+            location = {"database_path": str(path)}
+        else:
+            _, private = stack.enter_context(disposable_database(*postgres_template))
+            location = {"postgres_url": private, "schema": "library"}
         runtimes = []
         for _ in range(1):
             database = stack.enter_context(
                 Database(
-                    metadata={"database_path": str(path)},
+                    metadata=location,
                     db_type=BACKEND,
                     backup=False,
                     repair_bootstrap_rows=False,
@@ -124,6 +154,8 @@ def clients(metadata_template, tmp_path):
             for i in range(CLIENTS)
         ]
         yield actors, runtimes
+    if postgres_template is not None:
+        return
     # Check canonical persistence again after all services and connections close.
     with sqlite3.connect(path) as connection:
         register_search_functions(connection)
@@ -415,3 +447,215 @@ def test_shutdown_during_a_write_preserves_its_receipt_and_rejects_queued_work(
             reopened.execute_command(command).result["result"] == outcome[0]["result"]
         )
         assert reopened.query("metadata.search", {})["total_count"] == 2
+
+
+def titles(client, identities):
+    entities = client.query("metadata.read_many", {"entity_ids": identities})[
+        "entities"
+    ]
+    return [entity["work"]["work_title"] for entity in entities]
+
+
+def test_readers_never_see_half_a_batch_or_go_back_in_time(clients):
+    """Two Works always change together; every reader must always see them agree."""
+    actors, _ = clients
+    writer, *others = actors
+    pair = [
+        result(writer, "metadata.create", data={"title": "Epoch0"}) for _ in range(2)
+    ]
+    acknowledged, done = [0], threading.Event()
+    epochs = ROUNDS * 5
+
+    def write():
+        try:
+            for epoch in range(1, epochs + 1):
+                result(
+                    writer,
+                    "metadata.batch",
+                    operations=[
+                        step(
+                            f"work{number}",
+                            "metadata.update",
+                            entity_id=work,
+                            data={"title": f"Epoch{epoch}"},
+                        )
+                        for number, work in enumerate(pair)
+                    ],
+                )
+                acknowledged[0] = epoch
+        finally:
+            done.set()
+
+    def read(index):
+        client, last, seen = others[index], 0, 0
+        while not done.is_set() or not seen:
+            # Whatever was acknowledged before this question must be in its answer.
+            floor = acknowledged[0]
+            first, second = titles(client, pair)
+            assert first == second, (first, second)
+            epoch = int(first.removeprefix("Epoch"))
+            assert epoch >= max(floor, last), (epoch, floor, last)
+            last, seen = epoch, seen + 1
+            if index % 2:
+                # Search uses another index over the same published state.
+                found = client.query("metadata.search", {"query": "work.title:Epoch"})
+                assert found["total_count"] == 2
+        assert titles(client, pair) == [f"Epoch{epochs}"] * 2
+
+    race([write, *(lambda i=i: read(i) for i in range(len(others)))])
+
+
+def test_schema_changes_under_load_never_break_other_clients(clients):
+    """An administrator adds fields in process while others read and write."""
+    actors, runtimes = clients
+    owner = LocalCoreClient(runtimes[0])
+    work = result(actors[0], "metadata.create", data={"title": "Fielded"})
+    done = threading.Event()
+
+    def administer():
+        try:
+            for number in range(ROUNDS):
+                owner.command(
+                    "custom-fields.native.create",
+                    {"attachment": "works", "label": f"shelf{number}", "mode": "set"},
+                )
+        finally:
+            done.set()
+
+    def use(index):
+        client, count = actors[index], 0
+        while not done.is_set() or not count:
+            title = f"Schema{index}x{count}"
+            made = result(client, "metadata.create", data={"title": title})
+            assert titles(client, [work, made]) == ["Fielded", title]
+            definitions = client.query("custom-fields.native.definitions", {})
+            labels = [entry["label"] for entry in definitions]
+            assert labels == [f"shelf{number}" for number in range(len(labels))]
+            count += 1
+        return count
+
+    created = race([administer, *(lambda i=i: use(i) for i in range(CLIENTS))])[1:]
+    definitions = actors[0].query("custom-fields.native.definitions", {})
+    assert len(definitions) == ROUNDS
+    assert actors[0].query("metadata.search", {})["total_count"] == 1 + sum(created)
+
+
+@contextmanager
+def writer_daemon(runtime):
+    daemon = CoreHttpDaemon(
+        runtime, policy=CoreTransportPolicy.read_write("torture-writer")
+    )
+    daemon.start()
+    try:
+        yield daemon
+    finally:
+        daemon.stop()
+
+
+def test_lost_replies_leave_each_command_whole_and_resolvable(clients):
+    """Clients vanish after sending; repeating the command ID still runs it once."""
+    _, runtimes = clients
+    with writer_daemon(runtimes[0]) as daemon:
+        host = urlsplit(daemon.base_url).netloc
+        client = RemoteCoreClient(
+            endpoint=daemon.base_url, bearer_token="torture-writer", timeout_seconds=45
+        )
+        for round_number in range(ROUNDS):
+            commands = [
+                CoreCommand(
+                    "metadata.create", {"data": {"title": f"Lost{round_number}x{i}"}}
+                )
+                for i in range(CLIENTS)
+            ]
+
+            def vanish(command):
+                connection = http.client.HTTPConnection(host, timeout=30)
+                connection.request(
+                    "POST",
+                    "/rpc/command",
+                    body=json.dumps(
+                        {
+                            "name": command.name,
+                            "payload": command.payload,
+                            "command_id": command.command_id,
+                        }
+                    ),
+                    headers={
+                        "Authorization": "Bearer torture-writer",
+                        "Content-Type": "application/json",
+                    },
+                )
+                connection.close()
+
+            race(
+                [lambda command=command: vanish(command) for command in commands],
+                salt=round_number * 2,
+            )
+            # Some are still running, some have finished, some may never have begun.
+            receipts = race(
+                [
+                    lambda command=command: (
+                        patiently(lambda: client.execute_command(command)).result
+                    )
+                    for command in commands
+                ],
+                salt=round_number * 2 + 1,
+            )
+            assert all(receipt["persistence"] == "committed" for receipt in receipts)
+            assert len({receipt["result"] for receipt in receipts}) == CLIENTS
+            assert (
+                client.query("metadata.search", {})["total_count"]
+                == (round_number + 1) * CLIENTS
+            )
+
+
+def patiently(call):
+    """Repeat a call which the listener refused before running it."""
+    deadline = time.monotonic() + 45
+    while True:
+        try:
+            return call()
+        except RemoteProxyError as error:
+            if error.code != "capacity_exhausted" or time.monotonic() > deadline:
+                raise
+            time.sleep(0.01)
+
+
+def test_overload_refuses_work_before_it_starts(clients):
+    """More callers than the listener serves: a refusal means nothing happened."""
+    _, runtimes = clients
+    owner, callers = LocalCoreClient(runtimes[0]), max(20, CLIENTS * 3)
+    with writer_daemon(runtimes[0]) as daemon:
+
+        def insist(number):
+            client = RemoteCoreClient(
+                endpoint=daemon.base_url,
+                bearer_token="torture-writer",
+                timeout_seconds=45,
+            )
+            refusals = 0
+            for round_number in range(ROUNDS):
+                command = CoreCommand(
+                    "metadata.create",
+                    {"data": {"title": f"Over{round_number}x{number}"}},
+                )
+                deadline = time.monotonic() + 45
+                while True:
+                    try:
+                        receipt = client.execute_command(command).result
+                        break
+                    except RemoteProxyError as error:
+                        assert error.code == "capacity_exhausted", error
+                        assert time.monotonic() < deadline
+                        outcome = owner.query(
+                            "commands.outcome", {"command_id": command.command_id}
+                        )
+                        assert outcome["state"] == "not_found"
+                        refusals += 1
+                        time.sleep(0.01)
+                assert receipt["persistence"] == "committed"
+            return refusals
+
+        refusals = race([lambda n=n: insist(n) for n in range(callers)])
+    assert sum(refusals) > 0, "The listener was never saturated"
+    assert owner.query("metadata.search", {})["total_count"] == callers * ROUNDS

@@ -440,7 +440,7 @@ def test_database_ratchet_requires_all_backends_and_preserves_evidence():
     assert job["steps"][0]["with"]["fetch-depth"] == "0"
 
 
-def test_core_concurrency_gate_covers_both_drivers_and_preserves_evidence():
+def test_core_concurrency_gate_covers_every_scope_and_driver_and_keeps_evidence():
     """The torture tests skip themselves elsewhere, so this job must run them."""
     job = _workflow()["jobs"]["core-concurrency"]
     install = next(
@@ -458,8 +458,16 @@ def test_core_concurrency_gate_covers_both_drivers_and_preserves_evidence():
     assert "scripts/run_core_torture_tests.py" in command
     assert command[command.index("--backend") + 1] == "all"
     assert command[command.index("--topology") + 1] == "all"
-    # Neither a narrower scope nor one transport may satisfy the gate.
-    assert "--scope" not in command and "--transport" not in command
+    # Neither one scope nor one transport may satisfy the gate.
+    assert "--transport" not in command
+    assert "--scope ${{ matrix.scope }}" in run["run"]
+    assert set(job["strategy"]["matrix"]["scope"]) == {
+        "contention",
+        "lifecycle",
+        "crash",
+    }
+    assert "postgres" in job["services"]
+    assert run["env"]["LIUXIN_TEST_POSTGRES_URL"].startswith("postgresql://")
     assert int(command[command.index("--clients") + 1]) >= 8
     upload = job["steps"][-1]
     assert upload["if"] == "always()"
