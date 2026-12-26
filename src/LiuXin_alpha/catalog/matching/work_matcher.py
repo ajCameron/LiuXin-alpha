@@ -35,6 +35,7 @@ from .policy import (
     normalise_match_text,
     text_similarity,
 )
+from .row_index import candidate_rows
 
 
 class WorkMatcher:
@@ -489,7 +490,8 @@ class WorkMatcher:
         ID/alias rules still apply. Resolve identifier ownership first, which reads identifier rows
         even without supplied hints. A terminal match appears both as the sole candidate and as the
         terminal result; ambiguity or conflict returns no candidates. Only absence of a terminal
-        decision causes a full Work-row scan and descriptive evaluation.
+        decision causes a title lookup (or, without an index, a full Work-row scan) and descriptive
+        evaluation.
 
         Example:
             >>> possible, terminal = matcher._evaluated_candidates(candidate)  # doctest: +SKIP
@@ -511,10 +513,44 @@ class WorkMatcher:
             return (), identifier_decision
         results = tuple(
             result
-            for row in repository._all_rows()
+            for row in self._title_candidates(repository, data)
             if (result := self._evaluate_row(row, candidate, data)) is not None
         )
         return results, None
+
+    def _title_candidates(
+        self, repository: Any, data: RowMapping
+    ) -> tuple[RowMapping, ...]:
+        """
+        Read only the Work rows whose titles could qualify, or every row when no index is available.
+
+        A row qualifies only with a title equal to the candidate's after
+        normalisation, or at least ``approximate_text_threshold`` similar, so the
+        title index (:mod:`.row_index`) returns exactly the rows the full scan
+        could keep; :meth:`_evaluate_row` still decides each one. Without a
+        title nothing can qualify and no row is read.
+
+        Example:
+            >>> WorkMatcher(None, None)._title_candidates(None, {})
+            ()
+
+
+        :param repository: Work repository.
+        :param data: Normalised candidate fields.
+        :return: Candidate rows in ascending ID order.
+        """
+        title = self._candidate_title(data)
+        if title is None:
+            return ()
+        rows = candidate_rows(
+            repository,
+            "work-titles",
+            lambda index: index.similar_ids(
+                title, self.policy.approximate_text_threshold
+            ),
+            texts=lambda row: [value for _, value in self._row_titles(row)],
+        )
+        return repository._all_rows() if rows is None else rows
 
     def candidates(
         self,

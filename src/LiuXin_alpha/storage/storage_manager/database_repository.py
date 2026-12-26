@@ -502,6 +502,7 @@ class DatabaseStorageMetadataRepository:
             remove=self.remove_replica,
             key_of=lambda record: record.replica_id,
             ids_at_location=self.lookups.replica_ids_at,
+            ids_for_asset=self.lookups.replica_ids_for_asset,
         )
 
     def composite_records(

@@ -362,6 +362,7 @@ class DatabaseStorageUnitOfWorkFactory(persistence_api.StorageUnitOfWorkFactoryA
             remove=self.repository.remove_replica,
             key_of=lambda record: record.replica_id,
             ids_at_location=self.repository.lookups.replica_ids_at,
+            ids_for_asset=self.repository.lookups.replica_ids_for_asset,
         )
 
     def composite_mapping(
