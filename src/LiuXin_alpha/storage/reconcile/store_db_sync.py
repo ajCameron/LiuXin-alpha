@@ -32,6 +32,13 @@ from urllib.parse import parse_qs, unquote, urlparse
 from LiuXin_alpha.constants.file_extensions import BOOK_EXTENSIONS
 from LiuXin_alpha.databases.row import Row
 from LiuXin_alpha.errors import InputIntegrityError
+from LiuXin_alpha.storage.reconcile.file_registration import (
+    BatchingSink,
+    FileSink,
+    FoundFile,
+    Registered,
+    register_files,
+)
 from LiuXin_alpha.storage.reconcile.models import UnmanagedDiskRegistrationReport
 from LiuXin_alpha.storage.store_backend_plugins.on_disk_existing_unmanaged_drive import (
     OnDiskUnmanagedStorageBackend,
@@ -378,6 +385,61 @@ def ensure_unmanaged_store_for_disk(
     return store_row, backend
 
 
+def build_rclone_http_backend(
+    remote_url: str,
+    *,
+    store_name: Optional[str] = None,
+    store_uuid: str | None = None,
+    max_http_requests_per_hour: float | None = None,
+    apply_rclone_tpslimit: bool = True,
+    rclone_tpslimit_burst: int = 1,
+    enforce_global_rate_limit: bool = True,
+    rclone_exe: str = "rclone",
+    rclone_args: Optional[Sequence[str]] = None,
+    timeout_s: float | None = 60.0,
+    max_inventory_entries: int = 100_000,
+    max_json_token_chars: int = 8 * 1024 * 1024,
+) -> RcloneHttpReadOnlyStorageBackend:
+    """
+    Construct an rclone-backed Store without a catalogue, and without listing it.
+
+    The options are those of :func:`ensure_rclone_http_readonly_store`.
+
+    Example:
+        >>> build_rclone_http_backend("https://example.test/books/", store_name="Books").configuration.store_name
+        'Books'
+
+
+    :param remote_url: Remote selector, normalized here.
+    :param store_name: Display name, or falsey to derive one from the root.
+    :param store_uuid: Identity already recorded for this Store, or None for a new one.
+    :return: Backend ready to list files.
+    """
+    root = _normalize_remote_root(remote_url)
+    effective_max_http_requests_per_hour = (
+        get_default_rclone_http_requests_per_hour()
+        if max_http_requests_per_hour is None
+        else max_http_requests_per_hour
+    )
+
+    backend_name = store_name or safe_path_to_name(root)
+    options = RcloneBackendOptions(
+        rclone_exe=rclone_exe,
+        rclone_args=tuple(rclone_args or ()),
+        timeout_s=timeout_s,
+        max_http_requests_per_hour=effective_max_http_requests_per_hour,
+        apply_rclone_tpslimit=bool(apply_rclone_tpslimit),
+        rclone_tpslimit_burst=max(1, int(rclone_tpslimit_burst)),
+        enforce_global_rate_limit=bool(enforce_global_rate_limit),
+        max_inventory_entries=max_inventory_entries,
+        max_json_token_chars=max_json_token_chars,
+    )
+    backend = RcloneHttpReadOnlyStorageBackend(
+        url=root, name=backend_name, uuid=store_uuid, options=options
+    )
+    return backend
+
+
 def ensure_rclone_http_readonly_store(
     db,
     remote_url: str,
@@ -423,25 +485,32 @@ def ensure_rclone_http_readonly_store(
     """
     _ensure_schema_support(db)
     root = _normalize_remote_root(remote_url)
-    effective_max_http_requests_per_hour = (
-        get_default_rclone_http_requests_per_hour()
-        if max_http_requests_per_hour is None
-        else max_http_requests_per_hour
-    )
 
-    backend_name = store_name or safe_path_to_name(root)
-    options = RcloneBackendOptions(
-        rclone_exe=rclone_exe,
-        rclone_args=tuple(rclone_args or ()),
-        timeout_s=timeout_s,
-        max_http_requests_per_hour=effective_max_http_requests_per_hour,
-        apply_rclone_tpslimit=bool(apply_rclone_tpslimit),
-        rclone_tpslimit_burst=max(1, int(rclone_tpslimit_burst)),
-        enforce_global_rate_limit=bool(enforce_global_rate_limit),
-        max_inventory_entries=max_inventory_entries,
-        max_json_token_chars=max_json_token_chars,
-    )
-    backend = RcloneHttpReadOnlyStorageBackend(url=root, name=backend_name, options=options)
+    def build(store_uuid: str | None) -> RcloneHttpReadOnlyStorageBackend:
+        """Construct this Store under an existing or a new identity."""
+        return build_rclone_http_backend(
+            root,
+            store_name=store_name,
+            store_uuid=store_uuid,
+            max_http_requests_per_hour=max_http_requests_per_hour,
+            apply_rclone_tpslimit=apply_rclone_tpslimit,
+            rclone_tpslimit_burst=rclone_tpslimit_burst,
+            enforce_global_rate_limit=enforce_global_rate_limit,
+            rclone_exe=rclone_exe,
+            rclone_args=rclone_args,
+            timeout_s=timeout_s,
+            max_inventory_entries=max_inventory_entries,
+            max_json_token_chars=max_json_token_chars,
+        )
+
+    # Constructing it validates the root, which must come before any database access.
+    backend = build(None)
+    store_rows = db.search("stores", "store_root_uri", root)
+    if store_rows and "store_uuid" in store_rows[0].allowed_columns:
+        persisted_uuid = store_rows[0]["store_uuid"]
+        if persisted_uuid not in (None, ""):
+            backend = build(str(persisted_uuid))
+    options = backend.options
 
     store_columns = _table_columns(db, "stores")
     policy_payload = {
@@ -460,17 +529,8 @@ def ensure_rclone_http_readonly_store(
     }
     policy_json = json.dumps(policy_payload, sort_keys=True)
 
-    store_rows = db.search("stores", "store_root_uri", root)
     if store_rows:
         store_row = store_rows[0]
-        persisted_uuid = store_row["store_uuid"] if "store_uuid" in store_row.allowed_columns else None
-        if persisted_uuid not in (None, ""):
-            backend = RcloneHttpReadOnlyStorageBackend(
-                url=root,
-                name=backend_name,
-                uuid=str(persisted_uuid),
-                options=options,
-            )
         updates = {
             "store_uuid": str(backend.store_ref),
             "store_name": backend.configuration.store_name,
@@ -603,75 +663,6 @@ def _build_file_payload(
         "file_modified_timestamp_ep_k": now_epk,
         "file_source_created_datestamp_ep_k": _epoch_ms_from_seconds(getattr(stat, "st_ctime", None)),
         "file_source_modified_datestamp_ep_k": _epoch_ms_from_seconds(getattr(stat, "st_mtime", None)),
-    }
-    return payload
-
-
-def _build_remote_file_payload(
-    *,
-    file_url: str,
-    storage_key: str,
-    size_bytes: int,
-    modified_at: datetime | None,
-    sha256: str | None,
-    store_id: int,
-    now_epk: int,
-    source_label: str,
-) -> dict[str, object]:
-    """
-    Assemble legacy ebook fields from supplied inventory observations without reading remote bytes.
-
-    A truthy supplied SHA-256 claim sets integrity ok without validating its syntax or content.
-    Name/MIME derive from the key, falling back to the URL as a POSIX path only for a falsey key. A
-    naive modified_at uses local timezone timestamp rules.
-
-    Example:
-        >>> payload = _build_remote_file_payload(file_url="remote:book.epub", storage_key="book.epub", size_bytes=3, modified_at=None, sha256=None, store_id=1, now_epk=0, source_label="remote")
-        >>> payload["file_integrity_status"]
-        'unchecked'
-
-
-    :param file_url: Constructed original remote address retained as provenance.
-    :param storage_key: Backend key stored unchanged and used for filename metadata.
-    :param size_bytes: Inventory-supplied size, without independent validation here.
-    :param modified_at: Inventory datetime converted to epoch milliseconds, or None.
-    :param sha256: Optional digest claim copied directly into the legacy hash field.
-    :param store_id: Legacy Store row identity.
-    :param now_epk: Registration wall-clock epoch milliseconds.
-    :param source_label: Provenance label retained verbatim.
-    :return: Unfiltered payload mapping; conversion errors propagate.
-    """
-    path_obj = pathlib.PurePosixPath(storage_key or pathlib.PurePosixPath(file_url).name)
-    name = path_obj.name
-    ext = path_obj.suffix.lower().lstrip(".")
-
-    mtime_epk = (
-        None if modified_at is None else int(modified_at.timestamp() * 1000.0)
-    )
-    mime_type, _ = mimetypes.guess_type(name)
-
-    payload = {
-        "file_store_id": store_id,
-        "file_storage_key": storage_key,
-        "file_name": name,
-        "file_base_name": path_obj.stem,
-        "file_extension": ext,
-        "file_mime_type": mime_type,
-        "file_role": "primary",
-        "file_media_category": "ebook",
-        "file_size_bytes": size_bytes,
-        "file_hash_sha256": sha256,
-        "file_integrity_status": "ok" if sha256 else "unchecked",
-        "file_last_seen_timestamp_ep_k": now_epk,
-        "file_last_integrity_check_timestamp_ep_k": now_epk if sha256 else None,
-        "file_acquired_timestamp_ep_k": now_epk,
-        "file_source": source_label,
-        "file_original_name": name,
-        "file_original_path": file_url,
-        "file_processed": 0,
-        "file_modified_timestamp_ep_k": now_epk,
-        "file_source_created_datestamp_ep_k": None,
-        "file_source_modified_datestamp_ep_k": mtime_epk,
     }
     return payload
 
@@ -986,6 +977,120 @@ def register_existing_disk_as_unmanaged_store(
     return report
 
 
+def list_rclone_store_files(
+    report: UnmanagedDiskRegistrationReport,
+    *,
+    backend: RcloneHttpReadOnlyStorageBackend,
+    make_sink: Callable[[Callable[[Registered], None]], FileSink],
+    ebook_extensions: Optional[Iterable[str]] = None,
+    capture_hashes: bool = False,
+    progress_callback: Optional[ProgressCallback] = None,
+) -> UnmanagedDiskRegistrationReport:
+    """
+    List an rclone remote and hand each ebook-suffixed file to a sink, using no catalogue.
+
+    An entry which cannot be described, or which the sink cannot record, becomes a report
+    error. A listing or sink which fails altogether raises.
+
+    Example:
+        >>> list_rclone_store_files(report, backend=backend, make_sink=make_sink)  # doctest: +SKIP
+
+
+    :param report: Report naming the Store, filled in as the listing proceeds.
+    :param backend: Remote to list.
+    :param make_sink: Builds the sink, given where to send each batch's counts.
+    :param ebook_extensions: Accepted lowercase suffixes; None chooses project defaults and an empty iterable selects none.
+    :param capture_hashes: Whether to retain exactly named sha256 inventory digest claims.
+    :param progress_callback: Best-effort synchronous observer receiving the live mutable report.
+    :return: The same report, finished.
+    """
+
+    def counted(done: Registered) -> None:
+        """Add one batch's counts and errors."""
+        report.inserted_files += done.inserted
+        report.updated_files += done.updated
+        report.unchanged_files += done.unchanged
+        report.linked_files += done.linked
+        report.errors.extend(done.errors)
+
+    _emit_progress(
+        progress_callback,
+        event="start",
+        report=report,
+        details={"mode": "rclone", "store_id": report.store_row_id, "store_root_uri": report.store_root_uri},
+    )
+
+    sink = make_sink(counted)
+    ebook_exts = _normalize_ebook_extensions(ebook_extensions)
+
+    for info in backend.iter_file_infos():
+        sink.tick()
+        location = info.location
+        report.scanned_files += 1
+        try:
+            storage_key = location.key
+            ext = pathlib.PurePosixPath(storage_key).suffix.lower().lstrip(".")
+            if ext not in ebook_exts:
+                report.skipped_non_ebook_files += 1
+                _emit_progress(
+                    progress_callback,
+                    event="scan",
+                    report=report,
+                    details={"path": storage_key, "is_ebook": False},
+                )
+                continue
+
+            report.ebook_candidates += 1
+            sha256: str | None = None
+            if capture_hashes and info.digest is not None:
+                if info.digest.algorithm == "sha256":
+                    sha256 = info.digest.value
+            root_uri = backend.configuration.store_root_uri
+            file_url = (
+                root_uri + storage_key
+                if root_uri.endswith(":")
+                else root_uri.rstrip("/") + "/" + storage_key
+            )
+
+            found = FoundFile(
+                storage_key,
+                file_url,
+                info.size,
+                None
+                if info.modified_at is None
+                else int(info.modified_at.timestamp() * 1000.0),
+                sha256,
+            )
+
+        except Exception as exc:
+            marker = getattr(location, "key", "<unknown>")
+            report.errors.append("{} :: {}".format(marker, repr(exc)))
+            _emit_progress(
+                progress_callback,
+                event="error",
+                report=report,
+                details={"path": marker, "error": repr(exc)},
+            )
+        else:
+            sink.add(found)
+            _emit_progress(
+                progress_callback,
+                event="scan",
+                report=report,
+                details={"path": storage_key, "is_ebook": True},
+            )
+    sink.flush()
+
+    report.finished_timestamp_ep_k = _now_ep_ms()
+    _emit_progress(
+        progress_callback,
+        event="done",
+        report=report,
+        details={"mode": "rclone", "store_id": report.store_row_id, "store_root_uri": report.store_root_uri},
+    )
+    return report
+
+
 def register_rclone_http_readonly_store_files(
     db,
     remote_url: str,
@@ -1045,7 +1150,7 @@ def register_rclone_http_readonly_store_files(
     :param progress_callback: Best-effort synchronous observer receiving the live mutable report.
     :return: Finished report after normal inventory completion, possibly with per-entry/bootstrap errors.
     """
-    tables, _, file_columns, link_columns = _ensure_schema_support(db)
+    _ensure_schema_support(db)
     store_row, backend = ensure_rclone_http_readonly_store(
         db,
         remote_url=remote_url,
@@ -1063,114 +1168,27 @@ def register_rclone_http_readonly_store_files(
     )
 
     store_id = int(store_row.row_id if store_row.row_id is not None else store_row["store_id"])
-    report = UnmanagedDiskRegistrationReport(
-        store_row_id=store_id,
-        store_root_uri=str(backend.url),
-        store_name=store_row["store_name"] if "store_name" in store_row.allowed_columns else backend.configuration.store_name,
-    )
-    _emit_progress(
-        progress_callback,
-        event="start",
-        report=report,
-        details={"mode": "rclone", "store_id": store_id, "store_root_uri": str(backend.url)},
-    )
-
-    existing_rows = db.search("files", "file_store_id", store_id)
-    existing_by_key: dict[str, Row] = {}
-    for row in existing_rows:
-        key = row["file_storage_key"]
-        if key is not None:
-            existing_by_key[str(key)] = row
-
-    linked_file_ids: set[int] = set()
-    if attach_store_links and "file_store_links" in tables and "file_store_link_store_id" in link_columns:
-        for link_row in db.search("file_store_links", "file_store_link_store_id", store_id):
-            file_id = link_row["file_store_link_file_id"]
-            if file_id is not None:
-                linked_file_ids.add(int(file_id))
-
-    ebook_exts = _normalize_ebook_extensions(ebook_extensions)
-
-    for info in backend.iter_file_infos():
-        location = info.location
-        report.scanned_files += 1
-        try:
-            storage_key = location.key
-            ext = pathlib.PurePosixPath(storage_key).suffix.lower().lstrip(".")
-            if ext not in ebook_exts:
-                report.skipped_non_ebook_files += 1
-                _emit_progress(
-                    progress_callback,
-                    event="scan",
-                    report=report,
-                    details={"path": storage_key, "is_ebook": False},
-                )
-                continue
-
-            report.ebook_candidates += 1
-            now_epk = _now_ep_ms()
-            sha256: str | None = None
-            if capture_hashes and info.digest is not None:
-                if info.digest.algorithm == "sha256":
-                    sha256 = info.digest.value
-            root_uri = backend.configuration.store_root_uri
-            file_url = (
-                root_uri + storage_key
-                if root_uri.endswith(":")
-                else root_uri.rstrip("/") + "/" + storage_key
-            )
-
-            payload = _build_remote_file_payload(
-                file_url=file_url,
-                storage_key=storage_key,
-                size_bytes=info.size,
-                modified_at=info.modified_at,
-                sha256=sha256,
+    report = list_rclone_store_files(
+        UnmanagedDiskRegistrationReport(
+            store_row_id=store_id,
+            store_root_uri=str(backend.url),
+            store_name=store_row["store_name"] if "store_name" in store_row.allowed_columns else backend.configuration.store_name,
+        ),
+        backend=backend,
+        make_sink=lambda counted: BatchingSink(
+            lambda files: register_files(
+                db,
+                files,
                 store_id=store_id,
-                now_epk=now_epk,
                 source_label=source_label,
-            )
-
-            existing = existing_by_key.get(storage_key)
-            if existing is None:
-                row = _insert_file_row(db, payload=payload, file_columns=file_columns)
-                existing_by_key[storage_key] = row
-                report.inserted_files += 1
-            else:
-                if _update_file_row(existing, payload=payload, file_columns=file_columns):
-                    report.updated_files += 1
-                else:
-                    report.unchanged_files += 1
-                row = existing
-
-            if attach_store_links and row.row_id is not None:
-                linked = _ensure_file_store_link(
-                    db,
-                    file_id=int(row.row_id),
-                    store_id=store_id,
-                    tables=tables,
-                    link_columns=link_columns,
-                    linked_file_ids=linked_file_ids,
-                )
-                if linked:
-                    report.linked_files += 1
-
-        except Exception as exc:
-            marker = getattr(location, "key", "<unknown>")
-            report.errors.append("{} :: {}".format(marker, repr(exc)))
-            _emit_progress(
-                progress_callback,
-                event="error",
-                report=report,
-                details={"path": marker, "error": repr(exc)},
-            )
-        else:
-            _emit_progress(
-                progress_callback,
-                event="scan",
-                report=report,
-                details={"path": storage_key, "is_ebook": True},
-            )
+                attach_store_links=attach_store_links,
+            ),
+            counted,
+        ),
+        ebook_extensions=ebook_extensions,
+        capture_hashes=capture_hashes,
+        progress_callback=progress_callback,
+    )
 
     if refresh_storage_manager and hasattr(db, "bootstrap_storage_manager"):
         try:
@@ -1178,20 +1196,15 @@ def register_rclone_http_readonly_store_files(
         except Exception as exc:
             report.errors.append("storage_manager_bootstrap_failed :: {!r}".format(exc))
 
-    report.finished_timestamp_ep_k = _now_ep_ms()
-    _emit_progress(
-        progress_callback,
-        event="done",
-        report=report,
-        details={"mode": "rclone", "store_id": store_id, "store_root_uri": str(backend.url)},
-    )
     return report
 
 
 __all__ = [
     "UnmanagedDiskRegistrationReport",
     "ensure_unmanaged_store_for_disk",
+    "build_rclone_http_backend",
     "ensure_rclone_http_readonly_store",
+    "list_rclone_store_files",
     "register_existing_disk_as_unmanaged_store",
     "register_rclone_http_readonly_store_files",
 ]

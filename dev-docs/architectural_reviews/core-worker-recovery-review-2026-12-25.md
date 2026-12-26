@@ -70,7 +70,16 @@ under load. Snapshots, ledgers and process logs are kept when a cell fails.
 **CR-02 resolved.** The same tests, and the gateway contract, run on live PostgreSQL in
 private databases, including two client processes and an owner restart.
 
-**CR-03 open**, and no longer blocked by the two above.
+**CR-03 resolved** for `sync store`, in all four modes. Its worker scans without a catalogue
+and sends bounded, claim-checked batches of facts; see
+[Store synchronisation](../core/worker-batches-and-lifecycle.md#store-synchronisation).
+Browsing during a sync, interrupted and resumed syncs, and random kills are covered on
+SQLite, SQLite/APSW and PostgreSQL. `ingest disk`, the persisted backup job and squashfs
+publishing still open the catalogue in their workers.
+
+Two slow paths showed up while measuring it, and are fixed with it. The metadata cache
+re-read each changed row through a connection of its own, and re-recording a known file
+loaded every Replica in the library.
 
 Running them found four defects, all fixed with them:
 

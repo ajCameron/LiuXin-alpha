@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TOKEN = "core-crash-test"
 WAIT = 120
 SUBMIT = "workers.batch.submit"
+SYNC = "workers.store-sync.record"
 APPLY = "ingest.metadata.apply.start"
 
 # Values which name a moment, a process or a random identity, not a book.
@@ -43,6 +44,13 @@ DELIVERY_HOLDS = ("accepted", "delivered")
 BEFORE_COMMIT_HOLDS = ("before_submit", "mid_book", "before_receipt", "before_commit")
 AFTER_COMMIT_HOLDS = ("after_commit", "before_acknowledgement")
 REPORT_HOLDS = ("mid_report", "after_report", "after_success")
+# A synchronisation batch passes the same steps, but holds several files.
+SYNC_BEFORE_COMMIT_HOLDS = (
+    "before_submit",
+    "mid_batch",
+    "before_receipt",
+    "before_commit",
+)
 
 
 # --- child -----------------------------------------------------------------------
@@ -59,6 +67,8 @@ def install_hold(point: str, visit: int, marker: Path) -> None:
     )
     from LiuXin_alpha.ingest.embedded_metadata import applying
     from LiuXin_alpha.jobs.repository import JobRepository
+    from LiuXin_alpha.storage.reconcile import file_registration
+    from LiuXin_alpha.storage.storage_manager.mixins import ingest as storage_ingest
 
     lock = threading.Lock()
     seen = 0
@@ -88,18 +98,18 @@ def install_hold(point: str, visit: int, marker: Path) -> None:
 
         setattr(owner, name, wrapped)
 
-    # Only a transaction holding a new worker receipt is the book being applied.
+    # Only a transaction holding a new worker receipt is the batch being applied.
     writing = threading.local()
 
-    def is_book(connection, command_id, operation, *rest):
-        return operation == SUBMIT
+    def is_batch(connection, command_id, operation, *rest):
+        return operation in (SUBMIT, SYNC)
 
-    wrap(command_journal, "insert", before="before_receipt", when=is_book)
+    wrap(command_journal, "insert", before="before_receipt", when=is_batch)
     insert = command_journal.insert
 
     def noted(connection, command_id, operation, *rest):
         insert(connection, command_id, operation, *rest)
-        if operation == SUBMIT:
+        if operation in (SUBMIT, SYNC):
             writing.connection = connection
 
     command_journal.insert = noted
@@ -118,11 +128,17 @@ def install_hold(point: str, visit: int, marker: Path) -> None:
         connection_type.commit = commit
 
     wrap(applying._BookWriter, "_attach_work_values", after="mid_book")
+    for owner, name in (
+        (storage_ingest.DigitalAssetIngestMixin, "register_observed_location"),
+        (file_registration, "_register_file"),
+    ):
+        wrap(owner, name, after="mid_batch")
     wrap(
         WorkerGateway,
-        "submit",
+        "deliver",
         before="before_submit",
         after="before_acknowledgement",
+        when=lambda gateway, command, *rest: command.name in (SUBMIT, SYNC),
     )
     wrap(workflow_delivery, "publish", before="accepted")
     wrap(command_outbox, "acknowledge", before="delivered")
@@ -418,15 +434,15 @@ class Library:
             for work, title in self.rows("SELECT work_id, work_title FROM works")
         )
 
-    def receipts(self) -> dict[str, dict]:
-        """Read committed book receipts by batch identity."""
+    def receipts(self, operation: str = SUBMIT) -> dict[str, dict]:
+        """Read committed receipts by batch identity."""
         if "application_command_outcomes" not in self.tables():
             return {}
         return {
             identity: json.loads(outcome)
             for identity, outcome in self.rows(
                 "SELECT command_id, outcome_json FROM application_command_outcomes "
-                f"WHERE operation='{SUBMIT}'"
+                f"WHERE operation='{operation}'"
             )
         }
 

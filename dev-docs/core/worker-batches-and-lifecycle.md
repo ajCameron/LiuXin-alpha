@@ -99,6 +99,43 @@ again. A job which added no book and failed at least one ends as `failed` and ke
 whole result. If any book was added, or all were only skipped, it ends as succeeded and
 its summary counts the failures.
 
+## Store synchronisation
+
+`sync store` runs the same way in all four modes: `local`, `rclone`, `wget` and `native`.
+The worker walks, hashes or crawls without a catalogue and sends what it found to the
+owner. See `core/store_sync_workflow.py`.
+
+- `workers.store-sync.begin` finds or declares the captured job's Store.
+- `workers.store-sync.record` takes up to 10 files as plain facts: address, source, size,
+  modification time and SHA-256. It records them and a receipt in one transaction, and
+  publishes before it replies, so new files are readable while the scan goes on.
+
+The owner takes the Store and its settings from the captured job, never from the worker. It
+refuses a stale or cancelled claim, another Store, an address outside the Store, and any
+fact a scanner would not produce. It does not read the files again: it trusts the worker's
+measurements, as it did when the worker wrote to the catalogue itself.
+
+Ten new files hold Core's lock for a tenth to a fifth of a second. A batch also ends after
+1 GiB of hashed content, or after two seconds of a crawl, so files do not wait long.
+
+A batch's identity is its sync request, its position and its facts. After a crash the job
+continues by itself: it scans again, and batches already recorded answer from their
+receipts. If the Store changed in between, those files are new facts and are recorded as
+such.
+
+Two kinds of batch leave nothing behind, not even a receipt:
+
+- One in which a file could not be recorded. The answer names the file, and the worker
+  sends the others again without it. A repaired file therefore needs only another sync.
+- One which changed nothing. Receipts are kept for good, so repeating a sync of an
+  unchanged Store writes nothing.
+
+PostgreSQL catalogues have no `files` table, so only `local` Stores can be synchronised
+there. Core refuses the other modes before crawling.
+
+As before, a sync which could not record every file ends as `failed`, with its whole report.
+A job run without an owning Core opens the library itself and records through the same code.
+
 ## Acceptance and boundaries
 
 Cover controls during ownership loss/saturation; lease expiry/idle races;

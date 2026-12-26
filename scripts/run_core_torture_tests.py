@@ -102,7 +102,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--scope",
-        choices=("all", "contention", "lifecycle", "crash"),
+        choices=("all", "contention", "lifecycle", "crash", "sync"),
         default="all",
     )
     parser.add_argument("--profile", choices=("smoke", "stress"), default="smoke")
@@ -229,20 +229,21 @@ def main():
             environment,
         )
     # Each of these kills real owning processes; none shares a catalogue.
-    for backend, seed in itertools.product(
-        choices(args.backend, BACKENDS) if args.scope in ("all", "crash") else (),
-        args.seeds,
+    crashes = {
+        "crash": "tests/core/test_core_crash_recovery.py",
+        "sync": "tests/core/test_store_sync_crash_recovery.py",
+    }
+    for (scope, path), backend, seed in itertools.product(
+        crashes.items(), choices(args.backend, BACKENDS), args.seeds
     ):
+        if args.scope not in ("all", scope):
+            continue
         env = {
             **environment,
             "LIUXIN_TORTURE_BACKEND": backend,
             "LIUXIN_TORTURE_SEED": str(seed),
         }
-        record(
-            f"crash-{backend}-seed{seed}",
-            ["tests/core/test_core_crash_recovery.py"],
-            env,
-        )
+        record(f"{scope}-{backend}-seed{seed}", [path], env)
     if args.scope in ("all", "crash") and args.backend in ("PostgreSQL", "all"):
         # No other job gives Core's live PostgreSQL tests a server.
         record(

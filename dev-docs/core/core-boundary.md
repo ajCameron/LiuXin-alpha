@@ -138,7 +138,7 @@ As of 2026-11-30:
 | --- | --- | --- |
 | Local clients | `core_client(runtime=...)` returns the `CoreRuntime` itself, so whoever holds it can reach Core's internals. CORE-05 left this open. | A restricted local adapter. **Done 2026-12-01:** it returns a `LocalCoreClient` (see the [refactor plan](refactor-plan-2026-12-01.md)) |
 | Who owns a catalogue | Each terminal or CLI session that opens a database builds its own Core over it (`SurfaceCoreSession.enclose_legacy_database`). Two sessions mean two Cores and two caches, and nothing stops this. | One owning Core; a second can't start, and other processes connect to the first |
-| Job workers | `sync store`, `ingest disk`, the persisted backup job and squashfs publishing open the catalogue in the worker process and write to it. The ingest metadata dry run opens it to read. The owning Core's cache sees those writes only when it next catches up from the [change log](../databases/change-log.md). | Workers get inputs from Core, return results, and Core writes them |
+| Job workers | `sync store` and the metadata import send facts to Core, which [writes them](worker-batches-and-lifecycle.md). `ingest disk`, the persisted backup job and squashfs publishing open the catalogue in the worker process and write to it. The ingest metadata dry run opens it to read. The owning Core's cache sees those writes only when it next catches up from the [change log](../databases/change-log.md). | Workers get inputs from Core, return results, and Core writes them |
 | CLI | The CLI's storage audit and ingest-run commands open `LibraryServices` directly; the audit also writes Store and file registrations. | Both go through Core |
 | Generic writes | The web read-write surface writes through `admin.row.create/update/delete` in 7 places. There is no named operation to attach a file to an Item; #234's apply step updates the `files` row itself. | Named operations |
 | Long operations | Some still run inside one command that holds the lock; [CORE-02](next_tasks.md) lists the rest. #234's apply step is one. That's why the metadata stream's loop (#235) lives in the terminal. | Core write jobs |
@@ -158,8 +158,8 @@ lands.
   stream; this also covers CORE-02's remaining long operations.
 - **CB-02, named operations for generic writes.** Start with attaching a file to an
   Item, then the web surface's `admin.row` writes.
-- **CB-03, workers stop opening the catalogue.** Start with `sync store`, the
-  largest writer, then `ingest disk`, the persisted backup job and publishing.
+- **CB-03, workers stop opening the catalogue.** Done for `sync store`, the
+  largest writer. Next are `ingest disk`, the persisted backup job and publishing.
   Each returns what it found, and Core applies it through a CB-01 job. The ingest
   metadata dry run changes too. Its worker would read the files and return their
   facts, and Core would do the name matching and planning. That fits Work

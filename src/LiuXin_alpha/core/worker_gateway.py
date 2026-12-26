@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass
@@ -16,12 +16,15 @@ from LiuXin_alpha.core.commands import CoreCommand, CoreCommandResult
 from LiuXin_alpha.core.errors import CoreDispatchError
 
 if TYPE_CHECKING:
+    from LiuXin_alpha_plugins.api.jobs.contracts import JobRunContext
+
     from LiuXin_alpha.core.api import CoreClientAPI
     from LiuXin_alpha.jobs.models import JobRun
 
 SUBMIT_ROUTE = "workers.batch.submit"
 APPLY_ROUTE = "ingest.metadata.apply.start"
 MAX_BATCH_BYTES = 256 * 1024
+_BUSY = ("busy", "capacity_exhausted")
 WORKFLOW = "run_ingest_metadata_apply_job"
 _clients: dict[str, Any] = {}
 # The Core whose own worker is running this workflow. A library UUID cannot select
@@ -51,6 +54,17 @@ class WorkerClaim:
     run_id: int
     worker_id: str
     lease_token: str
+
+    @classmethod
+    def of(cls, context: JobRunContext, library_uuid: str) -> WorkerClaim:
+        """Take the claim of the run this worker is executing."""
+        return cls(
+            library_uuid,
+            context.repository.ledger_uuid,
+            context.job_run_id,
+            context.worker_id,
+            context.lease_token,
+        )
 
 
 @dataclass(frozen=True)
@@ -85,9 +99,26 @@ class WorkerGateway:
     def submit(self, claim: WorkerClaim, batch: MetadataBookBatch) -> CoreCommandResult:
         payload = {"claim": asdict(claim), "batch": asdict(batch)}
         _decode(payload)
-        return self._client.execute_command(
+        return self.deliver(
             CoreCommand(SUBMIT_ROUTE, payload, command_id=batch.batch_id)
         )
+
+    def deliver(
+        self, command: CoreCommand, checkpoint: Callable[[], None] | None = None
+    ) -> CoreCommandResult:
+        """Send one submission; with a checkpoint, wait out an owner too busy to take it.
+
+        A busy owner refuses before it starts anything, so the same command may be sent
+        again. A worker which has done hours of work should not lose it to that.
+        """
+        while True:
+            try:
+                return self._client.execute_command(command)
+            except Exception as error:
+                if checkpoint is None or getattr(error, "code", None) not in _BUSY:
+                    raise
+                checkpoint()
+                time.sleep(0.1)
 
 
 @contextmanager
@@ -100,19 +131,52 @@ def worker_owner(runtime: Any | None) -> Iterator[None]:
         _owner.reset(token)
 
 
-def local_gateway(library_uuid: str) -> WorkerGateway:
+def find_gateway(library_uuid: str) -> WorkerGateway | None:
     """Use this worker's own Core, or a client bound in a separate worker process."""
     owner = _owner.get()
     if owner is not None:
         return WorkerGateway(owner)
     if library_uuid in _clients:
         return WorkerGateway(_clients[library_uuid])
-    raise CoreDispatchError("No installed worker gateway for this library")
+    return None
+
+
+def local_gateway(library_uuid: str) -> WorkerGateway:
+    """Require a gateway to the owner of this library."""
+    gateway = find_gateway(library_uuid)
+    if gateway is None:
+        raise CoreDispatchError("No installed worker gateway for this library")
+    return gateway
 
 
 def configure_worker_client(library_uuid: str, client: CoreClientAPI) -> None:
     """Bind an existing owner client in a separate worker process; never start Core."""
     _clients[library_uuid] = client
+
+
+def short_text(value: Any) -> bool:
+    """Recognise the bounded identities a claim or batch may carry."""
+    return isinstance(value, str) and bool(value.strip()) and len(value) <= 200
+
+
+def decode_claim(payload: Any) -> WorkerClaim:
+    """Rebuild a claim, raising an ordinary error for anything malformed."""
+    claim = WorkerClaim(**payload)
+    if type(claim.run_id) is not int or claim.run_id < 1:
+        raise ValueError
+    if not all(
+        map(
+            short_text,
+            (
+                claim.library_uuid,
+                claim.ledger_uuid,
+                claim.worker_id,
+                claim.lease_token,
+            ),
+        )
+    ):
+        raise ValueError
+    return claim
 
 
 def _decode(payload: Any) -> tuple[WorkerClaim, MetadataBookBatch]:
@@ -121,22 +185,12 @@ def _decode(payload: Any) -> tuple[WorkerClaim, MetadataBookBatch]:
     try:
         if set(payload) != {"claim", "batch"}:
             raise ValueError
-        claim = WorkerClaim(**payload["claim"])
+        claim = decode_claim(payload["claim"])
         batch = MetadataBookBatch(**payload["batch"])
-        if type(claim.run_id) is not int or claim.run_id < 1:
-            raise ValueError
         if type(batch.position) is not int or batch.position < 0:
             raise ValueError
-        for value in (
-            claim.library_uuid,
-            claim.ledger_uuid,
-            claim.worker_id,
-            claim.lease_token,
-            batch.application_id,
-            batch.plan_digest,
-        ):
-            if not isinstance(value, str) or not value.strip() or len(value) > 200:
-                raise ValueError
+        if not all(map(short_text, (batch.application_id, batch.plan_digest))):
+            raise ValueError
         if not isinstance(batch.store, dict) or not isinstance(batch.book, dict):
             raise ValueError
     except (TypeError, ValueError, KeyError) as error:
@@ -144,7 +198,10 @@ def _decode(payload: Any) -> tuple[WorkerClaim, MetadataBookBatch]:
     return claim, batch
 
 
-def _check_claim(runtime: Any, claim: WorkerClaim, batch: MetadataBookBatch) -> JobRun:
+def check_run(
+    runtime: Any, claim: WorkerClaim, workflow: str
+) -> tuple[JobRun, dict[str, Any]]:
+    """Require a live claim on a run of this workflow; return it and its captured options."""
     from LiuXin_alpha.jobs.models import JobRunState, now_ep_k
 
     service = runtime._durable_jobs
@@ -166,12 +223,40 @@ def _check_claim(runtime: Any, claim: WorkerClaim, batch: MetadataBookBatch) -> 
     ):
         raise CoreDispatchError("Worker execution deadline exceeded")
     intent = json.loads(run.payload_json)
-    options = intent.get("kwargs", {})
     if (
         run.job_kind != "core.workflow.v1"
-        or intent.get("function") != WORKFLOW
+        or intent.get("function") != workflow
         or intent.get("library_uuid") != claim.library_uuid
-        or options.get("application_id") != batch.application_id
+    ):
+        raise CoreDispatchError("Worker claim is for other work")
+    return run, intent.get("kwargs", {})
+
+
+def run_context(runtime: Any, claim: WorkerClaim, run: JobRun) -> JobRunContext:
+    """Rebuild the claimed run's context, so its cancellation also stops the owner."""
+    from LiuXin_alpha.jobs.handler_api import JobRunContext
+    from LiuXin_alpha.jobs.models import now_ep_k
+
+    assert run.started_timestamp_ep_k is not None
+    return JobRunContext(
+        repository=runtime._durable_jobs.repository,
+        job_definition_id=run.job_definition_id,
+        job_run_id=claim.run_id,
+        worker_id=claim.worker_id,
+        started_timestamp_ep_k=run.started_timestamp_ep_k,
+        lease_token=claim.lease_token,
+        deadline_monotonic=None
+        if run.timeout_s is None
+        else time.monotonic()
+        + run.timeout_s
+        - (now_ep_k() - run.started_timestamp_ep_k) / 1000,
+    )
+
+
+def _check_claim(runtime: Any, claim: WorkerClaim, batch: MetadataBookBatch) -> JobRun:
+    run, options = check_run(runtime, claim, WORKFLOW)
+    if (
+        options.get("application_id") != batch.application_id
         or options.get("plan_digest") != batch.plan_digest
         or batch.position >= len(options.get("book_digests", []))
         or options["book_digests"][batch.position] != digest([batch.store, batch.book])
@@ -187,8 +272,6 @@ def submit(runtime: Any, command: CoreCommand) -> dict[str, Any]:
     from LiuXin_alpha.core.program_services.ingest import _ingest_storage
     from LiuXin_alpha.core.workflow_context import workflow_context
     from LiuXin_alpha.ingest.embedded_metadata.applying import apply_plan
-    from LiuXin_alpha.jobs.handler_api import JobRunContext
-    from LiuXin_alpha.jobs.models import now_ep_k
 
     unavailable = capability_reason(runtime)
     if unavailable:
@@ -197,22 +280,6 @@ def submit(runtime: Any, command: CoreCommand) -> dict[str, Any]:
     if command.command_id != batch.batch_id:
         raise CoreDispatchError("Worker batch requires its stable command ID")
     run = _check_claim(runtime, claim, batch)
-    deadline = None
-    if run.timeout_s is not None:
-        deadline = (
-            time.monotonic()
-            + run.timeout_s
-            - (now_ep_k() - run.started_timestamp_ep_k) / 1000
-        )
-    context = JobRunContext(
-        repository=runtime._durable_jobs.repository,
-        job_definition_id=run.job_definition_id,
-        job_run_id=claim.run_id,
-        worker_id=claim.worker_id,
-        started_timestamp_ep_k=run.started_timestamp_ep_k,
-        lease_token=claim.lease_token,
-        deadline_monotonic=deadline,
-    )
     semantic = CoreCommand(SUBMIT_ROUTE, asdict(batch), command_id=batch.batch_id)
 
     def apply(owner: Any, request: CoreCommand) -> dict[str, Any]:
@@ -242,7 +309,9 @@ def submit(runtime: Any, command: CoreCommand) -> dict[str, Any]:
         return result
 
     try:
-        with workflow_context(context, claim.library_uuid):
+        with workflow_context(
+            run_context(runtime, claim, run), claim.library_uuid
+        ):
             receipt = runtime.services.metadata.batch(commit)
     except _BookNotWritten as failure:
         return {
@@ -261,6 +330,7 @@ def submit(runtime: Any, command: CoreCommand) -> dict[str, Any]:
 
 def install(runtime: Any) -> None:
     """Install before starting workers/HTTP; submit must remain admitted during drain."""
+    from LiuXin_alpha.core import store_sync_workflow
     from LiuXin_alpha.core.metadata_apply_workflow import start
 
     if getattr(runtime, "_durable_jobs", None) is not None:
@@ -282,6 +352,7 @@ def install(runtime: Any) -> None:
         capability_check=capability_reason,
         summary="Queue application of a reviewed metadata plan.",
     )
+    store_sync_workflow.install(runtime)
 
 
 def capability_reason(runtime: Any) -> str | None:

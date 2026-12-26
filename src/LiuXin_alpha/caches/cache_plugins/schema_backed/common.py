@@ -9,7 +9,9 @@ returns a reference; the calling cache decides whether to retain it.
 from __future__ import annotations
 
 import dataclasses
-from typing import Any, Optional
+from collections.abc import Iterable, Mapping
+from copy import deepcopy
+from typing import Any, Optional, cast
 
 from LiuXin_alpha.databases.api import DatabaseAPI
 from LiuXin_alpha_plugins.api.database.schema import StorageTableSpec
@@ -79,6 +81,38 @@ def _sort_key(value: Any) -> tuple[int, str]:
     if value is None:
         return (1, "")
     return (0, str(value))
+
+
+def _current_rows(
+    db: DatabaseAPI, table: str, row_ids: Iterable[int]
+) -> dict[int, dict[str, Any]]:
+    """
+    Read selected rows as they are now, in one query where the database allows it.
+
+    Reading each row alone opens a connection for each, which took most of the time
+    of a write touching many rows.
+
+    Example:
+        >>> _current_rows(database, "works", {7, 9})  # doctest: +SKIP
+        {7: {"work_id": 7, "work_title": "Dune"}}
+
+
+    :param db: Attached database.
+    :param table: Physical table to read.
+    :param row_ids: Row IDs to read; duplicates collapse.
+    :return: Independent row dictionaries by ID, leaving out rows which are gone.
+    """
+    wanted = sorted({int(row_id) for row_id in row_ids})
+    read = getattr(getattr(db, "macros", None), "get_rows_by_ids", None)
+    if callable(read):
+        found = cast(Mapping[int, Mapping[str, Any]], read(table, wanted))
+        return {row_id: dict(row) for row_id, row in found.items()}
+    rows = {row_id: db.get_row_from_id(table, row_id) for row_id in wanted}
+    return {
+        row_id: deepcopy(cast(dict[str, Any], row.row_dict))
+        for row_id, row in rows.items()
+        if row is not None
+    }
 
 
 def _ensure_db(

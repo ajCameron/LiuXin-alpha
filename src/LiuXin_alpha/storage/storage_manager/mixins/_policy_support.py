@@ -135,7 +135,9 @@ class _StorageManagerPolicySupportMixin(_StorageManagerState):
         Fill absent Asset policy references from supplied placement defaults only when no nondeleted
         Replica claim exists.
 
-        The lock protects the claim scan and delegation. Existing explicit references take
+        The lock protects the claim scan and delegation. A mapping that offers ``ids_for_asset``
+        names this Asset's Replica rows, so only those are read; otherwise every Replica is
+        checked. Existing explicit references take
         precedence, and unchanged choices return the original supplied Asset object. A change calls
         set_digital_asset_policies with the supplied revision, so that method owns
         reference/recreation validation and persistence. Tombstones alone do not prevent capture;
@@ -152,10 +154,20 @@ class _StorageManagerPolicySupportMixin(_StorageManagerState):
         """
 
         with self._lock:
+            narrow = getattr(self._replicas, "ids_for_asset", None)
+            candidates = None if narrow is None else narrow(asset.digital_asset_id)
+            if candidates is None:
+                records = iter(self._replicas.values())
+            else:
+                records = (
+                    record
+                    for replica_id in candidates
+                    if (record := self._replicas.get(replica_id)) is not None
+                )
             has_replica = any(
                 replica.digital_asset_id == asset.digital_asset_id
                 and replica.state is not manager_api.ReplicaState.DELETED
-                for replica in self._replicas.values()
+                for replica in records
             )
             if has_replica:
                 return asset

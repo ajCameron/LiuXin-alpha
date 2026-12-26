@@ -2884,7 +2884,7 @@ class CoreRuntime(CoreAPI):
         return submit_workflow(
             self,
             function_name="run_sync_store_job",
-            kwargs=sync_kwargs,
+            kwargs={**sync_kwargs, "sync_id": command.command_id},
             label=label or "Synchronize store",
             timeout=manager_timeout,
             backend=backend,

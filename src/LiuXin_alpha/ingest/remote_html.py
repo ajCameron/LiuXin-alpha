@@ -189,6 +189,158 @@ def _upsert_remote_store_row(
     return Row.from_idless_row_dict(db, row_dict=row_dict, table="stores")
 
 
+def build_wget_html_backend(
+    remote_url: str,
+    *,
+    store_name: Optional[str] = None,
+    store_uuid: str | None = None,
+    max_http_requests_per_hour: float | None = None,
+    wget_exe: str = "wget",
+    wget_args: Optional[Sequence[str]] = None,
+    timeout_s: float | None = 300.0,
+    recurse: bool = True,
+    max_depth: int | None = None,
+    no_parent: bool = True,
+    span_hosts: bool = False,
+    respect_robots: bool = True,
+    user_agent: str | None = None,
+    no_verbose: bool = True,
+    max_observed_urls: int = 100_000,
+    max_output_chars: int = 8 * 1024 * 1024,
+) -> WgetHtmlReadOnlyStorageBackend:
+    """
+    Construct a wget-backed Store without a catalogue, and without crawling.
+
+    The options are those of :func:`ensure_wget_html_readonly_store`.
+
+    Example:
+        >>> build_wget_html_backend('https://example.test/books/', store_name='Books').configuration.store_name
+        'Books'
+
+
+    :param remote_url: HTTP(S) root, normalized here.
+    :param store_name: Display name, or falsey to derive one from the root.
+    :param store_uuid: Identity already recorded for this Store, or None for a new one.
+    :return: Backend ready to discover files.
+    :raises ValueError: Root, options or identity is invalid.
+    """
+    root = _normalize_remote_root(remote_url)
+    effective_max_http_requests_per_hour = (
+        get_default_crawler_http_requests_per_hour()
+        if max_http_requests_per_hour is None
+        else max_http_requests_per_hour
+    )
+
+    backend_name = store_name or safe_path_to_name(root)
+    options = WgetBackendOptions(
+        wget_exe=wget_exe,
+        wget_args=tuple(wget_args or ()),
+        timeout_s=timeout_s,
+        max_http_requests_per_hour=effective_max_http_requests_per_hour,
+        recurse=bool(recurse),
+        max_depth=max_depth,
+        no_parent=bool(no_parent),
+        span_hosts=bool(span_hosts),
+        respect_robots=bool(respect_robots),
+        user_agent=user_agent,
+        no_verbose=bool(no_verbose),
+        max_observed_urls=max_observed_urls,
+        max_output_chars=max_output_chars,
+    )
+    backend = WgetHtmlReadOnlyStorageBackend(
+        url=root,
+        name=backend_name,
+        uuid=store_uuid,
+        options=options,
+    )
+    return backend
+
+
+def build_native_html_backend(
+    remote_url: str,
+    *,
+    store_name: Optional[str] = None,
+    store_uuid: str | None = None,
+    max_http_requests_per_hour: float | None = None,
+    timeout_s: float | None = 30.0,
+    recurse: bool = True,
+    max_depth: int | None = None,
+    no_parent: bool = True,
+    span_hosts: bool = False,
+    respect_robots: bool = True,
+    user_agent: str | None = None,
+    max_html_bytes: int = 2_000_000,
+    max_pages: int = 10_000,
+    max_observed_urls: int = 100_000,
+) -> NativeHtmlReadOnlyStorageBackend:
+    """
+    Construct a native-HTTP Store without a catalogue, and without fetching its root.
+
+    The options are those of :func:`ensure_native_html_readonly_store`.
+
+    Example:
+        >>> build_native_html_backend('https://example.test/books/', store_name='Books').configuration.store_name
+        'Books'
+
+
+    :param remote_url: HTTP(S) root, normalized here.
+    :param store_name: Display name, or falsey to derive one from the root.
+    :param store_uuid: Identity already recorded for this Store, or None for a new one.
+    :return: Backend ready to discover files.
+    :raises ValueError: Root, options or identity is invalid.
+    """
+    root = _normalize_remote_root(remote_url)
+    effective_max_http_requests_per_hour = (
+        get_default_crawler_http_requests_per_hour()
+        if max_http_requests_per_hour is None
+        else max_http_requests_per_hour
+    )
+
+    backend_name = store_name or safe_path_to_name(root)
+    options = NativeHtmlBackendOptions(
+        timeout_s=timeout_s,
+        max_http_requests_per_hour=effective_max_http_requests_per_hour,
+        recurse=bool(recurse),
+        max_depth=max_depth,
+        no_parent=bool(no_parent),
+        span_hosts=bool(span_hosts),
+        respect_robots=bool(respect_robots),
+        user_agent=user_agent,
+        max_html_bytes=max(1024, int(max_html_bytes)),
+        max_pages=max_pages,
+        max_observed_urls=max_observed_urls,
+    )
+    backend = NativeHtmlReadOnlyStorageBackend(
+        url=root,
+        name=backend_name,
+        uuid=store_uuid,
+        options=options,
+    )
+    return backend
+
+
+def _persisted_store_uuid(db, root: str) -> str | None:
+    """
+    Find the identity already recorded for a root, so its Store keeps it.
+
+    Example:
+        >>> _persisted_store_uuid(database, 'https://example.test/books/')  # doctest: +SKIP
+
+
+    :param db: Database holding Store rows.
+    :param root: Normalized root address.
+    :return: The first matching row's UUID, or None when there is none to keep.
+    """
+    rows = db.search("stores", "store_root_uri", root)
+    if (
+        not rows
+        or "store_uuid" not in rows[0].allowed_columns
+        or rows[0]["store_uuid"] in (None, "")
+    ):
+        return None
+    return str(rows[0]["store_uuid"])
+
+
 def ensure_wget_html_readonly_store(
     db,
     remote_url: str,
@@ -244,42 +396,25 @@ def ensure_wget_html_readonly_store(
     :raises ValueError: Root, options, or persisted backend identity is invalid.
     """
     root = _normalize_remote_root(remote_url)
-    effective_max_http_requests_per_hour = (
-        get_default_crawler_http_requests_per_hour()
-        if max_http_requests_per_hour is None
-        else max_http_requests_per_hour
-    )
-
-    backend_name = store_name or safe_path_to_name(root)
-    existing_rows = db.search("stores", "store_root_uri", root)
-    persisted_uuid = (
-        None
-        if not existing_rows
-        or "store_uuid" not in existing_rows[0].allowed_columns
-        or existing_rows[0]["store_uuid"] in (None, "")
-        else str(existing_rows[0]["store_uuid"])
-    )
-    options = WgetBackendOptions(
+    backend = build_wget_html_backend(
+        root,
+        store_name=store_name,
+        store_uuid=_persisted_store_uuid(db, root),
+        max_http_requests_per_hour=max_http_requests_per_hour,
         wget_exe=wget_exe,
-        wget_args=tuple(wget_args or ()),
+        wget_args=wget_args,
         timeout_s=timeout_s,
-        max_http_requests_per_hour=effective_max_http_requests_per_hour,
-        recurse=bool(recurse),
+        recurse=recurse,
         max_depth=max_depth,
-        no_parent=bool(no_parent),
-        span_hosts=bool(span_hosts),
-        respect_robots=bool(respect_robots),
+        no_parent=no_parent,
+        span_hosts=span_hosts,
+        respect_robots=respect_robots,
         user_agent=user_agent,
-        no_verbose=bool(no_verbose),
+        no_verbose=no_verbose,
         max_observed_urls=max_observed_urls,
         max_output_chars=max_output_chars,
     )
-    backend = WgetHtmlReadOnlyStorageBackend(
-        url=root,
-        name=backend_name,
-        uuid=persisted_uuid,
-        options=options,
-    )
+    options = backend.options
     policy_json = json.dumps(
         {
             "backend": "wget_html_readonly",
@@ -364,40 +499,23 @@ def ensure_native_html_readonly_store(
     :raises ValueError: Root, options, numeric conversion, or persisted identity is invalid.
     """
     root = _normalize_remote_root(remote_url)
-    effective_max_http_requests_per_hour = (
-        get_default_crawler_http_requests_per_hour()
-        if max_http_requests_per_hour is None
-        else max_http_requests_per_hour
-    )
-
-    backend_name = store_name or safe_path_to_name(root)
-    existing_rows = db.search("stores", "store_root_uri", root)
-    persisted_uuid = (
-        None
-        if not existing_rows
-        or "store_uuid" not in existing_rows[0].allowed_columns
-        or existing_rows[0]["store_uuid"] in (None, "")
-        else str(existing_rows[0]["store_uuid"])
-    )
-    options = NativeHtmlBackendOptions(
+    backend = build_native_html_backend(
+        root,
+        store_name=store_name,
+        store_uuid=_persisted_store_uuid(db, root),
+        max_http_requests_per_hour=max_http_requests_per_hour,
         timeout_s=timeout_s,
-        max_http_requests_per_hour=effective_max_http_requests_per_hour,
-        recurse=bool(recurse),
+        recurse=recurse,
         max_depth=max_depth,
-        no_parent=bool(no_parent),
-        span_hosts=bool(span_hosts),
-        respect_robots=bool(respect_robots),
+        no_parent=no_parent,
+        span_hosts=span_hosts,
+        respect_robots=respect_robots,
         user_agent=user_agent,
-        max_html_bytes=max(1024, int(max_html_bytes)),
+        max_html_bytes=max_html_bytes,
         max_pages=max_pages,
         max_observed_urls=max_observed_urls,
     )
-    backend = NativeHtmlReadOnlyStorageBackend(
-        url=root,
-        name=backend_name,
-        uuid=persisted_uuid,
-        options=options,
-    )
+    options = backend.options
     policy_json = json.dumps(
         {
             "backend": "native_html_readonly",
@@ -621,6 +739,8 @@ def register_native_html_readonly_store_files(
 
 
 __all__ = [
+    "build_native_html_backend",
+    "build_wget_html_backend",
     "ensure_wget_html_readonly_store",
     "ensure_native_html_readonly_store",
     "register_wget_html_readonly_store_files",

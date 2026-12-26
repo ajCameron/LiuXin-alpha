@@ -288,14 +288,19 @@ def run_sync_store_job(
     crawler_incremental_db_writes: bool = True,
     progress_output: bool = True,
     progress_every: int = 100,
+    sync_id: str | None = None,
 ) -> dict[str, Any]:
     """
-    Dispatch one store scan to its local, rclone, wget, or native-HTML reconciler.
+    Scan one Store, by disk, rclone, wget or native HTML, and record its files.
+
+    A job run for an owning Core uses no catalogue: it sends what it finds to that
+    Core, as described in :mod:`LiuXin_alpha.core.store_sync_workflow`. Otherwise it
+    opens the library itself and records there.
 
     Mode matching strips and lowercases the token. Backend-specific options are
     forwarded only on the corresponding branch; unused options are not rejected.
-    This wrapper does not independently validate paths, rates, or timeouts, and
-    does not interpret report errors as job failure. Optional progress writes
+    This does not independently validate paths, rates, or timeouts, and does not
+    interpret report errors as job failure. Optional progress writes
     flushed lines to stdout for the job runner to capture.
 
     Example:
@@ -331,10 +336,13 @@ def run_sync_store_job(
     :param crawler_incremental_db_writes: Wget/native request to persist observations incrementally.
     :param progress_output: Whether to install the stdout progress callback.
     :param progress_every: Scan/observation reporting interval, clamped to at least one when used.
+    :param sync_id: Identity of this request, shared by each attempt at it, which lets
+        an interrupted job recognise what it already recorded.
     :return: Recursively unpacked dictionary report from the chosen reconciler.
     :raises ValueError: For an unknown mode after normalization.
     :raises TypeError: If the returned report does not convert to a dictionary.
     """
+    options = dict(locals())
 
     def progress(event: str, report: Any, details: Mapping[str, Any]) -> None:
         """
@@ -383,101 +391,48 @@ def run_sync_store_job(
                 flush=True,
             )
 
+    from LiuXin_alpha.core.store_sync_workflow import (
+        OpenedCatalogue,
+        OwnedCatalogue,
+        sync_identity,
+        sync_mode,
+        synchronise,
+    )
+    from LiuXin_alpha.core.worker_gateway import WorkerClaim, find_gateway
+    from LiuXin_alpha.core.workflow_context import (
+        Cancellation,
+        checkpoint,
+        expected_library_uuid,
+    )
+
+    sync_mode(options)
     callback = progress if progress_output else None
-    normalized = str(mode or "").strip().lower()
-    if normalized not in {"rclone", "wget", "native", "local"}:
-        raise ValueError(f"Unknown sync mode: {mode!r}")
-
-    from LiuXin_alpha.ingest.remote_html import (
-        register_native_html_readonly_store_files,
-        register_wget_html_readonly_store_files,
-    )
-    from LiuXin_alpha.storage.reconcile import (
-        register_rclone_http_readonly_store_files,
-    )
-
-    with _open_library_services(
-        database_path=database_path,
-        db_type=db_type,
-        database_metadata=database_metadata,
-        database_provider=database_provider,
-    ) as lifecycle:
-        library = lifecycle.library
-        if normalized == "rclone":
-            report = register_rclone_http_readonly_store_files(
-                library.db,
-                remote_url=store_root_uri,
-                store_name=store_name,
-                store_kind=store_kind,
-                max_http_requests_per_hour=max_http_requests_per_hour,
-                rclone_args=rclone_args,
-                ebook_extensions=ebook_extensions,
-                source_label=source_label,
-                capture_hashes=capture_hashes,
-                attach_store_links=attach_store_links,
-                refresh_storage_manager=refresh_storage_manager,
-                progress_callback=callback,
-            )
-        elif normalized == "wget":
-            report = register_wget_html_readonly_store_files(
-                library.db,
-                remote_url=store_root_uri,
-                store_name=store_name,
-                store_kind=store_kind,
-                max_http_requests_per_hour=max_http_requests_per_hour,
-                wget_args=wget_args,
-                timeout_s=crawler_timeout_s,
-                recurse=crawler_recurse,
-                max_depth=crawler_max_depth,
-                no_parent=crawler_no_parent,
-                span_hosts=crawler_span_hosts,
-                respect_robots=crawler_respect_robots,
-                user_agent=crawler_user_agent,
-                no_verbose=wget_no_verbose,
-                ebook_extensions=ebook_extensions,
-                source_label=source_label,
-                attach_store_links=attach_store_links,
-                refresh_storage_manager=refresh_storage_manager,
-                incremental_db_writes=bool(crawler_incremental_db_writes),
-                progress_callback=callback,
-            )
-        elif normalized == "native":
-            report = register_native_html_readonly_store_files(
-                library.db,
-                remote_url=store_root_uri,
-                store_name=store_name,
-                store_kind=store_kind,
-                max_http_requests_per_hour=max_http_requests_per_hour,
-                timeout_s=crawler_timeout_s,
-                recurse=crawler_recurse,
-                max_depth=crawler_max_depth,
-                no_parent=crawler_no_parent,
-                span_hosts=crawler_span_hosts,
-                respect_robots=crawler_respect_robots,
-                user_agent=crawler_user_agent,
-                ebook_extensions=ebook_extensions,
-                source_label=source_label,
-                attach_store_links=attach_store_links,
-                refresh_storage_manager=refresh_storage_manager,
-                incremental_db_writes=bool(crawler_incremental_db_writes),
-                progress_callback=callback,
-            )
-        else:
-            from LiuXin_alpha.core.workflow_context import checkpoint
-            from LiuXin_alpha.ingest.native_disk import register_native_disk
-
-            report = register_native_disk(
-                library,
+    context, library_uuid = Cancellation().context, expected_library_uuid()
+    gateway = None if library_uuid is None else find_gateway(library_uuid)
+    if context is not None and library_uuid is not None and gateway is not None:
+        report = synchronise(
+            OwnedCatalogue(
+                gateway,
+                WorkerClaim.of(context, library_uuid),
+                sync_identity(options),
+                context.raise_if_cancel_requested,
+            ),
+            options,
+            checkpoint=context.raise_if_cancel_requested,
+            progress=callback,
+        )
+    else:
+        with _open_library_services(
+            database_path=database_path,
+            db_type=db_type,
+            database_metadata=database_metadata,
+            database_provider=database_provider,
+        ) as lifecycle:
+            report = synchronise(
+                OpenedCatalogue(lifecycle.library, options),
+                options,
                 checkpoint=checkpoint,
-                disk_path=store_root_uri,
-                store_name=store_name,
-                ebook_extensions=ebook_extensions,
-                source_label=source_label,
-                compute_hash=compute_hash,
-                follow_symlinks=follow_symlinks,
-                attach_store_links=attach_store_links,
-                refresh_storage_manager=refresh_storage_manager,
-                progress_callback=callback,
+                progress=callback,
             )
 
     plain = _plain(report)

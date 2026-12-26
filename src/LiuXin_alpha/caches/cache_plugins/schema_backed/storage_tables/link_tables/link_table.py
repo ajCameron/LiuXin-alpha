@@ -60,6 +60,7 @@ from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_ap
 from LiuXin_alpha.caches.cache_plugins.schema_backed.common import (
     _CachedLinkRecord,
     _column_type_map,
+    _current_rows,
     _ensure_db,
 )
 from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.single_table import (
@@ -688,13 +689,15 @@ class SchemaBackedLinkTable(
         db = self._require_attachment()
         sources: set[int] = set()
         destinations: set[int] = set()
-        for row_id in sorted({int(value) for value in row_ids}):
+        changed = sorted({int(value) for value in row_ids})
+        current = _current_rows(db, self.table, changed)
+        for row_id in changed:
             old = self._by_row_id.get(row_id)
             if old is not None:
                 self._unindex_record(old)
                 sources.add(old.src_id)
                 destinations.add(old.dst_id)
-            row = db.get_row_from_id(self.table, row_id)
+            row = current.get(row_id)
             if row is None:
                 continue
             if old is not None:
@@ -702,9 +705,7 @@ class SchemaBackedLinkTable(
             else:
                 sequence = self._next_sequence
                 self._next_sequence += 1
-            record = self._record_from_row(
-                cast(Mapping[str, Any], row.row_dict), sequence
-            )
+            record = self._record_from_row(row, sequence)
             if record is None:
                 continue
             self._index_record(record)

@@ -330,7 +330,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scope: [contention, lifecycle, crash]
+        scope: [contention, lifecycle, crash, sync]
     services:
       postgres:
         image: postgres:16

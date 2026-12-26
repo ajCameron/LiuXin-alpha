@@ -131,13 +131,7 @@ def run(
     if digest(plan) != plan_digest:
         raise CoreDispatchError("Reviewed plan changed after submission")
     gateway = local_gateway(library_uuid)
-    claim = WorkerClaim(
-        library_uuid,
-        context.repository.ledger_uuid,
-        context.job_run_id,
-        context.worker_id,
-        context.lease_token,
-    )
+    claim = WorkerClaim.of(context, library_uuid)
     report = ApplyReport(store=plan["store"], plan_path=plan_path)
     created = 0
     with RunLog(log_path_for(Path(report_path))) as log:

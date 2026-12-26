@@ -964,6 +964,7 @@ An extracted supporting value is not counted as an extracted plugin base.
 | [Host.core.readonly.ReadOnlyCoreClient](../../src/LiuXin_alpha/core/readonly.py) | internal | **host-owned** | Application assembly, persistence or client/service boundary; not a plugin superclass. Retain in the application; revisit only with an explicit new extension-family design. |
 | [Host.core.runtime.CoreRuntime](../../src/LiuXin_alpha/core/runtime.py) | internal | **host-owned** | Application assembly, persistence or client/service boundary; not a plugin superclass. Retain in the application; revisit only with an explicit new extension-family design. |
 | [Host.core.settings.ResolvedSystemProfile](../../src/LiuXin_alpha/core/settings.py) | internal | **host-owned** | Application assembly, persistence or client/service boundary; not a plugin superclass. Retain in the application; revisit only with an explicit new extension-family design. |
+| [Host.core.store_sync_workflow.SyncCatalogue](../../src/LiuXin_alpha/core/store_sync_workflow.py) | internal | **host-owned** | Application assembly, persistence or client/service boundary; not a plugin superclass. Retain in the application; revisit only with an explicit new extension-family design. |
 | [Host.core.transport.bounds.DeadlineReader](../../src/LiuXin_alpha/core/transport/bounds.py) | internal | **host-owned** | Application assembly, persistence or client/service boundary; not a plugin superclass. Retain in the application; revisit only with an explicit new extension-family design. |
 
 ## Database drivers and support
@@ -1296,6 +1297,7 @@ An extracted supporting value is not counted as an extracted plugin base.
 | [Host.ingest.embedded_metadata.applying._NameWriter](../../src/LiuXin_alpha/ingest/embedded_metadata/applying.py) | internal | **host-owned** | Borrowed callable/stream helper used by application ingestion; discovery-source bases are separate. Retain in the application; revisit only with an explicit new extension-family design. |
 | [Host.ingest.mixed_application.TextOutput](../../src/LiuXin_alpha/ingest/mixed_application.py) | internal | **host-owned** | Borrowed callable/stream helper used by application ingestion; discovery-source bases are separate. Retain in the application; revisit only with an explicit new extension-family design. |
 | [Host.ingest.provider_records._Writer](../../src/LiuXin_alpha/ingest/provider_records.py) | internal | **host-owned** | Borrowed callable/stream helper used by application ingestion; discovery-source bases are separate. Retain in the application; revisit only with an explicit new extension-family design. |
+| [Host.storage.reconcile.file_registration.FileSink](../../src/LiuXin_alpha/storage/reconcile/file_registration.py) | internal | **host-owned** | Borrowed callable/stream helper used by application ingestion; discovery-source bases are separate. Retain in the application; revisit only with an explicit new extension-family design. |
 
 ## Invocation services
 
