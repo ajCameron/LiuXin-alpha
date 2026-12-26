@@ -9,7 +9,7 @@ import json
 import shutil
 from dataclasses import asdict, replace
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from LiuXin_alpha_plugins.api.jobs.errors import JobLeaseLost
@@ -54,7 +54,7 @@ def retry(catalogue, finished, *, state="succeeded"):
     )
     assert catalogue.worker.run_once()
     last = catalogue.last()
-    assert last.state == state, last.error_text
+    assert last.state == state, (last.error_text, last.result_json)
     return SimpleNamespace(run=last, result=json.loads(last.result_json or "null"))
 
 
@@ -403,6 +403,164 @@ def test_backup_progress_joins_one_transaction(catalogue, backup):
         api.batch(failing)
     assert repository.load_checkpoint(workflow) == saved
     assert len(list(repository.iter_workflow_declarations())) == 1
+
+
+# --- publishing ------------------------------------------------------------------------
+
+
+@pytest.fixture
+def publishing(catalogue, tmp_path):
+    """Three legacy file rows in a local Store, one without a recorded digest."""
+    root = tmp_path / "legacy"
+    root.mkdir()
+    storage, macros = (
+        catalogue.runtime._library_services.storage,
+        catalogue.runtime.database.macros,
+    )
+    storage.add_store("Legacy", "filesystem", root, read_only=False)
+    (store,) = macros.get_rows("stores")
+    macros.update_row("stores", store["store_id"], {"store_root_uri": str(root)})
+    files = []
+    for name in "abc":
+        data = name.encode() * 1000
+        (root / f"{name}.epub").write_bytes(data)
+        row = {
+            "file_store_id": store["store_id"],
+            "file_storage_key": f"{name}.epub",
+            "file_name": f"{name}.epub",
+            "file_size_bytes": len(data),
+        }
+        if name != "c":
+            row["file_hash_sha256"] = hashlib.sha256(data).hexdigest()
+        files.append(macros.insert_row("files", row))
+    archive = tmp_path / "pack.sqsh"
+    return SimpleNamespace(
+        root=root,
+        archive=archive,
+        files=files,
+        payload={"file_ids": files, "archive": str(archive), "store_name": "Pack"},
+        store=lambda: next(
+            row for row in macros.get_rows("stores") if row["store_name"] == "Pack"
+        ),
+    )
+
+
+PACKED = {key: data for key, data in CONTENTS.items() if key != "d.epub"}
+
+
+@archiver
+def test_files_are_published_as_a_locked_store(catalogue, publishing):
+    report = run(
+        catalogue, "backup.squashfs.publish-files.start", publishing.payload
+    ).result
+    assert report["errors"] == [] == report["hash_mismatches"]
+    assert (report["verified_files"], report["duplicated_files"]) == (3, 3)
+    assert (report["digital_assets_registered"], report["replicas_registered"]) == (
+        3,
+        6,
+    )
+    assert members(publishing.archive) == PACKED
+    store = publishing.store()
+    assert store["store_kind"] == "squashfs_readonly"
+    packed = replicas(catalogue, "Pack")
+    assert packed.keys() == PACKED.keys()
+    assert {row["asset_replica_presence_status"] for row in packed.values()} == {
+        "verified"
+    }
+    # The owner can read the new Store at once.
+    storage = catalogue.runtime._library_services.storage
+    lent = storage.get_store(UUID(store["store_uuid"]))
+    assert lent.read_bytes(lent.location("a.epub")) == b"a" * 1000
+    again = run(
+        catalogue,
+        "backup.squashfs.publish-store.start",
+        {"store_id": store["store_id"]},
+        state="failed",
+    )
+    assert "already a published" in again.run.error_text
+
+
+@archiver
+def test_source_changed_since_it_was_chosen_stops_the_archive(
+    catalogue, publishing, monkeypatch
+):
+    step, source = ClaimedWork.step, publishing.root / "a.epub"
+
+    def changing(work, name, **arguments):
+        if name == "publish.plan" and not catalogue.last().attempt_number > 1:
+            source.write_bytes(b"changed")
+        return step(work, name, **arguments)
+
+    monkeypatch.setattr(ClaimedWork, "step", changing)
+    failed = run(
+        catalogue,
+        "backup.squashfs.publish-files.start",
+        publishing.payload,
+        state="failed",
+    )
+    assert "changed size" in failed.result["errors"][0]
+    assert not publishing.archive.exists()
+    assert json.loads(publishing.store()["store_scratch"])["squashfs_state"] == "failed"
+    source.write_bytes(b"a" * 1000)
+    retry(catalogue, failed)
+    assert members(publishing.archive) == PACKED
+
+
+@archiver
+def test_publication_cut_off_before_its_replicas_is_finished_by_a_retry(
+    catalogue, publishing, monkeypatch
+):
+    step, lost = ClaimedWork.step, []
+
+    def losing(work, name, **arguments):
+        if name == "publish.refresh" and not lost:
+            lost.append(name)
+            raise KeyboardInterrupt
+        return step(work, name, **arguments)
+
+    monkeypatch.setattr(ClaimedWork, "step", losing)
+    catalogue.runtime.execute_command(
+        CoreCommand("backup.squashfs.publish-files.start", publishing.payload)
+    )
+    with pytest.raises(KeyboardInterrupt):
+        catalogue.work()
+    assert publishing.store()["store_kind"] == "squashfs_readonly"
+    assert replicas(catalogue, "Pack") == {}
+    last = catalogue.last()
+    if last.state == "running":
+        catalogue.repository.mark_failed(
+            last.job_run_id,
+            worker_id=last.worker_id,
+            lease_token=last.lease_token,
+            error_text="lost",
+        )
+    report = retry(catalogue, SimpleNamespace(run=last)).result
+    assert report["replicas_registered"] == 6
+    assert replicas(catalogue, "Pack").keys() == PACKED.keys()
+
+
+@archiver
+def test_outcomes_must_match_the_files_chosen_when_they_are_recorded(
+    catalogue, publishing
+):
+    held = Held(catalogue, "backup.squashfs.publish-files.start", publishing.payload)
+    held.work.step("publish.declare", measured=[[publishing.files[2], "0" * 64]])
+    files = held.work.step("publish.plan")["files"]
+    assert files[2]["sha256"] == "0" * 64
+    verified = [
+        member | {"state": "verified", "archive_sha256": "0" * 64, "archive_size": 1}
+        for member in files
+    ]
+    before = catalogue.stored()
+    for changed in (
+        verified[:2],
+        verified + verified[:1],
+        [verified[0] | {"archive_path": "other.epub"}, *verified[1:]],
+        [verified[0] | {"file_id": 99}, *verified[1:]],
+    ):
+        with pytest.raises(CoreHandlerError, match="changed while"):
+            held.work.step("publish.record", files=changed, build={"file_count": 3})
+    assert catalogue.stored() == before
 
 
 # --- what the owner accepts --------------------------------------------------------------

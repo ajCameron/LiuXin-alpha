@@ -1300,6 +1300,7 @@ An extracted supporting value is not counted as an extracted plugin base.
 | [Host.ingest.mixed_application.TextOutput](../../src/LiuXin_alpha/ingest/mixed_application.py) | internal | **host-owned** | Borrowed callable/stream helper used by application ingestion; discovery-source bases are separate. Retain in the application; revisit only with an explicit new extension-family design. |
 | [Host.ingest.provider_records._Writer](../../src/LiuXin_alpha/ingest/provider_records.py) | internal | **host-owned** | Borrowed callable/stream helper used by application ingestion; discovery-source bases are separate. Retain in the application; revisit only with an explicit new extension-family design. |
 | [Host.storage.reconcile.file_registration.FileSink](../../src/LiuXin_alpha/storage/reconcile/file_registration.py) | internal | **host-owned** | Borrowed callable/stream helper used by application ingestion; discovery-source bases are separate. Retain in the application; revisit only with an explicit new extension-family design. |
+| [Host.storage.reconcile.squashfs_db_sync.SquashfsPublicationRecords](../../src/LiuXin_alpha/storage/reconcile/squashfs_db_sync.py) | internal | **host-owned** | Borrowed callable/stream helper used by application ingestion; discovery-source bases are separate. Retain in the application; revisit only with an explicit new extension-family design. |
 
 ## Invocation services
 

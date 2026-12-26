@@ -111,7 +111,7 @@ the worker hears back and after the job is finished. It is also killed at random
 a 400-file sync while clients browse. Whole batches remain each time, and the next owner
 finishes with every file recorded once. Two syncs of one Store and an import also run
 together. The same scope kills the owner during folder imports with managed copies and
-during saved backups, at each step they ask of it. PostgreSQL covers the folder only, as remote Stores need SQLite's `files` table.
+during saved backups and squashfs publishing, at each step they ask of it. PostgreSQL covers the folder only, as remote Stores need SQLite's `files` table.
 
 A test ends a dead worker's lease by editing the ledger, in place of waiting a minute.
 Killing a process does not test power loss.

@@ -157,6 +157,7 @@ for these through `workers.step`; see `core/claimed_work.py`.
 | --- | --- | --- |
 | `ingest disk` with managed copies | choose the destination; plan a copy; record a checked copy | the destination |
 | saved backup | load; keep the builder's settings; save progress; register the archive | sources or an output which live in a Store |
+| squashfs publishing | list files without a digest; declare the Store and its files; read the plan; record the archive; make the Store usable; register its Replicas | none: it reads local files |
 | unsaved squashfs backup | none | the same |
 | Provider acquisition | none | the destination |
 | Provider refresh | none | none |
@@ -170,10 +171,14 @@ owned and every source has a known digest, or if only registering the finished a
 remains. An archive sealed without a record of it waits for a person. Starting a failed
 backup tries the failed step again.
 
+A squashfs publication records its archive only if the files chosen for it are still the
+same. Once recorded, a crash can only have lost its Replicas, and the job registers them by
+itself. Before that, an archive may exist which nothing accounts for, so a person decides.
+
 PostgreSQL catalogues have no `backup_presence_links` table, so Core refuses a saved backup
 there before building anything. Unsaved squashfs backups work on every database.
 
-Still opening the catalogue in their workers: squashfs publishing, web ingest, the metadata
+Still opening the catalogue in their workers: web ingest, the metadata
 import's planning, and the long storage and database operations in `core/workflow_operations.py`.
 
 ## Acceptance and boundaries

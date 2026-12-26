@@ -911,14 +911,29 @@ def test_source_paths_and_designation_lifecycle(
 
     designations = sync._collect_designations(mini_db, store_id=store_id)
     assert [item.archive_path for item in designations] == ["retargeted.epub"]
-    assert sync._validate_snapshot_consistency(designations) == []
+
+    def drift() -> list[str]:
+        """
+        Measure the planned sources again.
+
+        Example:
+            >>> drift()  # doctest: +SKIP
+            []
+
+
+        :return: One line for each source which differs from its snapshot.
+        """
+        plan = sync.plan_squashfs_publication(mini_db, store_id=store_id)
+        return sync._measure_sources(plan.files, lambda: None)
+
+    assert drift() == []
 
     first_path.write_bytes(b"OTHER")
-    hash_errors = sync._validate_snapshot_consistency(designations)
+    hash_errors = drift()
     assert "changed hash" in hash_errors[0]
 
     first_path.write_bytes(b"LONGER-PAYLOAD")
-    size_errors = sync._validate_snapshot_consistency(designations)
+    size_errors = drift()
     assert "changed size" in size_errors[0]
 
 

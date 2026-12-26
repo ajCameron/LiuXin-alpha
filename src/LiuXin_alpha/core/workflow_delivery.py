@@ -121,6 +121,21 @@ class WorkflowHandler(JobHandlerAPI):
                     payload["kwargs"]["workflow_id"]
                 )
             return can_continue(saved)
+        if payload["function"] in (
+            "run_publish_open_squashfs_store_job",
+            "run_publish_squashfs_files_job",
+        ):
+            from LiuXin_alpha.core import claimed_work, squashfs_publish_steps
+            from LiuXin_alpha.core.worker_gateway import step_storage
+
+            owner = self._owner()
+            if owner is None:
+                return False
+            options = claimed_work.bound_options(payload["function"], payload["kwargs"])
+            with owner._command_lock:
+                return squashfs_publish_steps.can_continue(
+                    claimed_work.StepOwner(owner.database, step_storage(owner), options)
+                )
         # These read or register idempotently, so an interrupted run can rerun;
         # a metadata plan only reads the catalogue and rewrites its plan file.
         return payload["function"] in {
