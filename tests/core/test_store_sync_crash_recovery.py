@@ -470,21 +470,23 @@ def test_killed_backup_continues_from_its_saved_progress(
     assert len(library.rows("SELECT * FROM backup_workflow_outputs")) == 1
 
 
-@pytest.mark.skipif(
-    BACKEND == "PostgreSQL", reason="needs the files table, which PostgreSQL lacks"
-)
-@pytest.mark.skipif(shutil.which("mksquashfs") is None, reason="needs squashfs-tools")
-@pytest.mark.parametrize(
-    "hold,held",
-    (
+# Publishing needs the files table too.
+PUBLISH_HOLDS = (
+    ((None, False),)
+    if BACKEND == "PostgreSQL"
+    else (
         ("after publish.declare", True),
         ("before publish.record", True),
         # The archive is recorded, so only its Replicas can be missing.
         ("after publish.record", False),
         ("before publish.adopt", False),
         ("after publish.adopt", False),
-    ),
+    )
 )
+
+
+@pytest.mark.skipif(shutil.which("mksquashfs") is None, reason="needs squashfs-tools")
+@pytest.mark.parametrize("hold,held", PUBLISH_HOLDS)
 def test_killed_publication_registers_its_archive_once(library, tmp_path, hold, held):
     archive, root = tmp_path / "pack.sqsh", tmp_path / "legacy"
     root.mkdir()
@@ -492,6 +494,24 @@ def test_killed_publication_registers_its_archive_once(library, tmp_path, hold, 
         (root / f"{name}.epub").write_bytes(name.encode() * 1000)
     with library.owner(hold=hold) as owner:
         client = owner.client()
+
+        def publish(files):
+            client.execute_command(
+                CoreCommand(
+                    "backup.squashfs.publish-files.start",
+                    {"file_ids": files, "archive": str(archive), "store_name": "Pack"},
+                    command_id="publish",
+                )
+            )
+
+        if hold is None:
+            publish([1])
+            follow(library, client, "publish", state="failed")
+            assert "missing required tables" in library.runs()[-1]["error_text"]
+            assert not archive.exists()
+            assert library.rows("SELECT * FROM stores WHERE store_name='Pack'") == []
+            owner.stop()
+            return
 
         def insert(table, values):
             made = client.command(
@@ -521,13 +541,7 @@ def test_killed_publication_registers_its_archive_once(library, tmp_path, hold, 
             )
             for name in "abc"
         ]
-        client.execute_command(
-            CoreCommand(
-                "backup.squashfs.publish-files.start",
-                {"file_ids": files, "archive": str(archive), "store_name": "Pack"},
-                command_id="publish",
-            )
-        )
+        publish(files)
         owner.wait_held()
         owner.kill()
     library.expire_leases()

@@ -986,6 +986,7 @@ def unhashed_sources(db, file_ids: Iterable[int]) -> list[tuple[int, pathlib.Pat
     :return: File IDs with their resolved paths.
     :raises InputIntegrityError: A file row is missing or cannot be resolved.
     """
+    _ensure_schema_support(db)
     found: list[tuple[int, pathlib.Path]] = []
     stores: dict[int, Row] = {}
     for file_id in dict.fromkeys(int(value) for value in file_ids):
