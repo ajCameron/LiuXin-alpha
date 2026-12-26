@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import socket
 import threading
@@ -107,6 +108,25 @@ class DeadlineReader:
         self.reader.close()
 
 
+def _refused_connection() -> bytes:
+    """Answer a connection beyond the socket bound as other refusals are answered."""
+    body = json.dumps(
+        {
+            "ok": False,
+            "error_code": "capacity_exhausted",
+            "error": "Core HTTP connection capacity exhausted; retry later.",
+        }
+    ).encode()
+    return (
+        b"HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\n"
+        b"Content-Length: " + str(len(body)).encode() + b"\r\n"
+        b"Connection: close\r\nRetry-After: 1\r\n\r\n" + body
+    )
+
+
+_REFUSED_CONNECTION = _refused_connection()
+
+
 class BoundedHTTPServer(ThreadingHTTPServer):
     """Bound sockets before parsing and reserve capacity from application handlers.
 
@@ -195,9 +215,11 @@ class BoundedHTTPServer(ThreadingHTTPServer):
         if not self._admission.acquire(blocking=False):
             try:
                 request.settimeout(0.05)
-                request.sendall(
-                    b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\nRetry-After: 1\r\n\r\n"
-                )
+                request.sendall(_REFUSED_CONNECTION)
+                # Closing over unread input resets the connection, which could
+                # destroy this answer and leave the caller unsure what happened.
+                request.shutdown(socket.SHUT_WR)
+                request.recv(65536)
             except OSError:
                 pass
             finally:
