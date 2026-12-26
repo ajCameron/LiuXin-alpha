@@ -82,6 +82,7 @@ class DurableJobService:
         self._worker: JobWorker | None = None
         self._thread: threading.Thread | None = None
         self._closed = False
+        self._submitted = threading.Event()
         # Weak reference to the Core which owns this service, set when it installs
         # its worker gateway. The service must not keep a dropped Core alive.
         self.owner: Callable[[], object | None] = lambda: None
@@ -145,13 +146,21 @@ class DurableJobService:
         thread.start()
         self._worker, self._thread = worker, thread
 
+    def wake(self) -> None:
+        """Have the worker look for new work now, instead of at its next regular check."""
+        self._submitted.set()
+
     def _poll_work(self, worker: JobWorker) -> None:
         """Use the same worker registry for audits and maintenance outbox deliveries."""
         next_publication = 0.0
         next_submission = 0.0
         recovery_cursor = 0
         while not worker._stop.is_set():
-            if self._workflow_polling and time.monotonic() >= next_submission:
+            submitted = self._submitted.is_set()
+            self._submitted.clear()
+            if self._workflow_polling and (
+                submitted or time.monotonic() >= next_submission
+            ):
                 try:
                     from LiuXin_alpha.core.workflow_delivery import publish
 
@@ -184,7 +193,7 @@ class DurableJobService:
                 break
             try:
                 if not worker.run_once():
-                    worker._stop.wait(0.25)
+                    self._submitted.wait(0.25)
             except Exception as error:
                 from LiuXin_alpha.utils.logging import default_log
 
@@ -322,6 +331,7 @@ class DurableJobService:
                 request_key=request_key,
             )
             self._start_worker()
+            self.wake()
             return self._job_id(run.job_run_id)
 
     def _view(self, run: JobRun) -> DurableJobView:
@@ -518,6 +528,7 @@ class DurableJobService:
             self._closed = True
             if self._worker is not None:
                 self._worker.stop()
+                self.wake()
             thread = self._thread
         if thread is not None and thread is not threading.current_thread():
             thread.join(timeout=None if wait else 0.25)
