@@ -136,6 +136,46 @@ there. Core refuses the other modes before crawling.
 As before, a sync which could not record every file ends as `failed`, with its whole report.
 A job run without an owning Core opens the library itself and records through the same code.
 
+`ingest disk` and remote HTML ingest scan in exactly the same way.
+
+## Claimed steps and lent Stores
+
+Other jobs need the catalogue for a few small things between long pieces of work. They ask
+for these through `workers.step`; see `core/claimed_work.py`.
+
+- **Each kind of job declares its steps in code.** A step has a name and plain arguments. It
+  is not a way to send SQL or name a function, and a job cannot use another job's steps.
+- **The owner checks the claim before and after a writing step.** It reads the job's options
+  from the captured job, runs the step in one transaction, and publishes before it replies.
+  A job which has lost its claim or been cancelled changes nothing.
+- **Steps leave no receipts.** Each may be repeated safely.
+- **Stores are lent, not opened.** For file contents, a job asks for a Store by identity. The
+  owner checks the claim and lends its own Store, and the job reads and writes there without
+  holding Core's lock. This works only inside Core's own process, where durable workers run.
+
+| Job | Steps | Stores |
+| --- | --- | --- |
+| `ingest disk` with managed copies | choose the destination; plan a copy; record a checked copy | the destination |
+| saved backup | load; keep the builder's settings; save progress; register the archive | sources or an output which live in a Store |
+| unsaved squashfs backup | none | the same |
+| Provider acquisition | none | the destination |
+| Provider refresh | none | none |
+
+A managed copy is read back and compared before it is recorded. One left by a lost worker is
+found at the same address and used if it matches. A damaged copy is marked corrupt and
+reported, and is never overwritten.
+
+A saved backup continues by itself after a crash if nothing was staged yet, if its staging is
+owned and every source has a known digest, or if only registering the finished archive
+remains. An archive sealed without a record of it waits for a person. Starting a failed
+backup tries the failed step again.
+
+PostgreSQL catalogues have no `backup_presence_links` table, so Core refuses a saved backup
+there before building anything. Unsaved squashfs backups work on every database.
+
+Still opening the catalogue in their workers: squashfs publishing, web ingest, the metadata
+import's planning, and the long storage and database operations in `core/workflow_operations.py`.
+
 ## Acceptance and boundaries
 
 Cover controls during ownership loss/saturation; lease expiry/idle races;

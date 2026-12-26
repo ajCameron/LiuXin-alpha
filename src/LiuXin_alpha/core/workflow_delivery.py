@@ -110,30 +110,24 @@ class WorkflowHandler(JobHandlerAPI):
         if payload["function"] == "run_provider_refresh_job":
             return True
         if payload["function"] == "run_persisted_backup_job":
-            from LiuXin_alpha.core.workflow_jobs import _open_library_services
             from LiuXin_alpha.storage.backup import BackupWorkflowRepository
-            from LiuXin_alpha.storage.backup.recovery import can_resume_staging
+            from LiuXin_alpha.storage.backup.recovery import can_continue
 
-            kwargs = payload["kwargs"]
-            with use_preferences(CapturedPreferences(**payload["preferences"])):
-                with _open_library_services(
-                    database_path=kwargs["database_path"],
-                    db_type=kwargs["db_type"],
-                    database_metadata=kwargs.get("database_metadata"),
-                    database_provider=kwargs.get("database_provider", "python"),
-                ) as services:
-                    if str(services.library.db.uuid) != self.library_uuid:
-                        return False
-                    checkpoint = BackupWorkflowRepository(
-                        services.library.db
-                    ).load_checkpoint(kwargs["workflow_id"])
-                    return can_resume_staging(checkpoint)
+            owner: Any = self._owner()
+            if owner is None:
+                return False  # Only the catalogue's owner can say what was saved.
+            with owner._command_lock:
+                saved = BackupWorkflowRepository(owner.database).load_checkpoint(
+                    payload["kwargs"]["workflow_id"]
+                )
+            return can_continue(saved)
         # These read or register idempotently, so an interrupted run can rerun;
         # a metadata plan only reads the catalogue and rewrites its plan file.
         return payload["function"] in {
             "run_ingest_metadata_apply_job",
             "run_sync_store_job",
             "run_ingest_disk_job",
+            "run_ingest_remote_html_job",
             "run_ingest_metadata_plan_job",
             "run_metadata_identify_job",
             "run_metadata_cover_job",

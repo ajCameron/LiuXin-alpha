@@ -9,12 +9,12 @@ claiming fresh physical verification or complete consistency among persisted evi
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from collections.abc import Iterator
 from typing import Any
 from uuid import UUID
 
-from LiuXin_alpha.databases.row import Row
 from LiuXin_alpha.storage.api import (
     BackupArtifactRegistration,
     BackupSourceDeclaration,
@@ -32,6 +32,7 @@ from LiuXin_alpha.storage.api import (
     WorkflowID,
     WorkflowStatus,
 )
+from LiuXin_alpha.storage.backup._rows import BackupRows
 
 
 class BackupWorkflowRepository(BackupWorkflowRepositoryAPI):
@@ -71,6 +72,7 @@ class BackupWorkflowRepository(BackupWorkflowRepositoryAPI):
         :return: None after storing the original database reference.
         """
         self.db = db
+        self._rows = BackupRows(db)
 
     def save_workflow_declaration(
         self,
@@ -134,16 +136,11 @@ class BackupWorkflowRepository(BackupWorkflowRepositoryAPI):
             None,
         )
         if workflow_id is None:
-            row = Row.from_idless_row_dict(
-                self.db,
-                row_dict=row_values,
-                table="backup_workflows",
-            )
-            workflow_id = int(row["backup_workflow_id"])
+            workflow_id = self._rows.insert("backup_workflows", row_values)
         else:
             workflow_id = int(workflow_id)
             row = self._require_row("backup_workflows", workflow_id)
-            self._update_row(row, row_values)
+            self._rows.update("backup_workflows", row, row_values)
             if not callable(replace_sources):
                 self._delete_sources(workflow_id)
 
@@ -153,17 +150,7 @@ class BackupWorkflowRepository(BackupWorkflowRepositoryAPI):
                 {
                     "backup_workflow_source_workflow_id": workflow_id,
                     "backup_workflow_source_ordinal": ordinal,
-                    "backup_workflow_source_kind": source.source_kind.value,
-                    # The complete typed source lives in this versioned JSON
-                    # envelope. Legacy scalar columns remain indexing aids.
-                    "backup_workflow_source_identifier": _encode_source(source),
-                    "backup_workflow_source_archive_path": source.archive_path,
-                    "backup_workflow_source_expected_size": source.expected_size,
-                    "backup_workflow_source_expected_hash": (
-                        None
-                        if source.expected_digest is None
-                        else _encode_digest(source.expected_digest)
-                    ),
+                    **_source_values(source),
                     "backup_workflow_source_file_id": None,
                     "backup_workflow_source_asset_replica_id": source.source_replica_id,
                     "backup_workflow_source_store_id": None,
@@ -173,9 +160,7 @@ class BackupWorkflowRepository(BackupWorkflowRepositoryAPI):
             replace_sources(workflow_id, source_rows)
         else:
             for values in source_rows:
-                Row.from_idless_row_dict(
-                    self.db, row_dict=values, table="backup_workflow_sources"
-                )
+                self._rows.insert("backup_workflow_sources", values)
         return workflow_id
 
     def load_workflow_declaration(
@@ -275,7 +260,7 @@ class BackupWorkflowRepository(BackupWorkflowRepositoryAPI):
             rows = (
                 self._all_rows("backup_workflows")
                 if status is None
-                else self.db.search(
+                else self._rows.search(
                     "backup_workflows",
                     "backup_workflow_status",
                     WorkflowStatus(status).value,
@@ -348,19 +333,15 @@ class BackupWorkflowRepository(BackupWorkflowRepositoryAPI):
             ),
             "backup_workflow_state_last_error": checkpoint.last_error,
         }
-        existing = self.db.search(
+        existing = self._rows.search(
             "backup_workflow_state",
             "backup_workflow_state_workflow_id",
             workflow_id,
         )
         if existing:
-            self._update_row(existing[0], values)
+            self._rows.update("backup_workflow_state", existing[0], values)
         else:
-            Row.from_idless_row_dict(
-                self.db,
-                row_dict=values,
-                table="backup_workflow_state",
-            )
+            self._rows.insert("backup_workflow_state", values)
         self._update_workflow_status(
             workflow_id,
             checkpoint.status,
@@ -491,13 +472,9 @@ class BackupWorkflowRepository(BackupWorkflowRepositoryAPI):
         }
         existing = self._workflow_rows("backup_workflow_outputs", workflow_id)
         if existing:
-            self._update_row(existing[-1], values)
+            self._rows.update("backup_workflow_outputs", existing[-1], values)
         else:
-            Row.from_idless_row_dict(
-                self.db,
-                row_dict=values,
-                table="backup_workflow_outputs",
-            )
+            self._rows.insert("backup_workflow_outputs", values)
 
     def record_backup_presence(
         self,
@@ -537,7 +514,7 @@ class BackupWorkflowRepository(BackupWorkflowRepositoryAPI):
         """
         workflow_id = int(workflow_id)
         store_id = self._store_id_for_uuid(registration.backup_store_ref)
-        existing = self.db.search(
+        existing = self._rows.search(
             "backup_presence_links",
             "backup_presence_link_backup_store_id",
             store_id,
@@ -548,25 +525,24 @@ class BackupWorkflowRepository(BackupWorkflowRepositoryAPI):
                 == archive_path
             ):
                 return False
-        Row.from_idless_row_dict(
-            self.db,
-            row_dict={
-                "backup_presence_link_backup_store_id": store_id,
-                "backup_presence_link_workflow_id": workflow_id,
-                "backup_presence_link_source_identifier": _encode_source(source),
-                "backup_presence_link_source_kind": source.source_kind.value,
-                "backup_presence_link_source_file_id": None,
-                "backup_presence_link_source_asset_replica_id": source.source_replica_id,
-                "backup_presence_link_source_store_id": None,
-                "backup_presence_link_archive_path": archive_path,
-                "backup_presence_link_type": "packed_presence",
-                "backup_presence_link_output_url": _encode_reference(
-                    registration.artifact_reference
-                ),
-                "backup_presence_link_is_protected": int(protected),
-                "backup_presence_link_is_immutable": int(immutable),
+        self._rows.insert(
+            "backup_presence_links",
+            {
+            "backup_presence_link_backup_store_id": store_id,
+            "backup_presence_link_workflow_id": workflow_id,
+            "backup_presence_link_source_identifier": _encode_source(source),
+            "backup_presence_link_source_kind": source.source_kind.value,
+            "backup_presence_link_source_file_id": None,
+            "backup_presence_link_source_asset_replica_id": source.source_replica_id,
+            "backup_presence_link_source_store_id": None,
+            "backup_presence_link_archive_path": archive_path,
+            "backup_presence_link_type": "packed_presence",
+            "backup_presence_link_output_url": _encode_reference(
+                registration.artifact_reference
+            ),
+            "backup_presence_link_is_protected": int(protected),
+            "backup_presence_link_is_immutable": int(immutable),
             },
-            table="backup_presence_links",
         )
         return True
 
@@ -593,13 +569,13 @@ class BackupWorkflowRepository(BackupWorkflowRepositoryAPI):
         :return: True after database deletion, false when absent; a nonterminal default request raises StorePreconditionFailed.
         """
         workflow_id = int(workflow_id)
-        row = self.db.get_row_from_id("backup_workflows", workflow_id)
+        row = self._rows.get("backup_workflows", workflow_id)
         if row is None:
             return False
         status = WorkflowStatus(str(_value(row, "backup_workflow_status")))
         if require_terminal and not status.terminal:
             raise StorePreconditionFailed("workflow is not terminal.")
-        self.db.delete(row)
+        self._rows.delete("backup_workflows", row)
         return True
 
     def _delete_sources(self, workflow_id: int) -> None:
@@ -616,12 +592,12 @@ class BackupWorkflowRepository(BackupWorkflowRepositoryAPI):
         :param workflow_id: Workflow identifier used to search its source rows.
         :return: None after all returned source rows are deleted.
         """
-        for row in self.db.search(
+        for row in self._rows.search(
             "backup_workflow_sources",
             "backup_workflow_source_workflow_id",
             workflow_id,
         ):
-            self.db.delete(row)
+            self._rows.delete("backup_workflow_sources", row)
 
     def _update_workflow_status(
         self,
@@ -632,7 +608,7 @@ class BackupWorkflowRepository(BackupWorkflowRepositoryAPI):
         """
         Require the workflow row and write only its lifecycle value and error text.
 
-        The existing row is updated through the shared Row/mapping helper. Checkpoint rows are not
+        The existing row is updated through the shared row helper. Checkpoint rows are not
         touched, and there is no cross-row consistency check or transaction.
 
         Example:
@@ -644,7 +620,8 @@ class BackupWorkflowRepository(BackupWorkflowRepositoryAPI):
         :param last_error: Error text or None to retain without normalization.
         :return: None after the row update; lookup, attribute, or persistence errors propagate.
         """
-        self._update_row(
+        self._rows.update(
+            "backup_workflows",
             self._require_row("backup_workflows", workflow_id),
             {
                 "backup_workflow_status": status.value,
@@ -666,7 +643,7 @@ class BackupWorkflowRepository(BackupWorkflowRepositoryAPI):
         :param store_uuid: Public Store UUID stringified for the database search.
         :return: Int-converted store_id from the first matching row.
         """
-        rows = self.db.search("stores", "store_uuid", str(store_uuid))
+        rows = self._rows.search("stores", "store_uuid", str(store_uuid))
         if not rows:
             raise KeyError(f"No database Store row for UUID {store_uuid}.")
         return int(_value(rows[0], "store_id"))
@@ -689,7 +666,7 @@ class BackupWorkflowRepository(BackupWorkflowRepositoryAPI):
             "backup_workflow_state": "backup_workflow_state",
             "backup_workflow_outputs": "backup_workflow_output",
         }[table]
-        return self.db.search(table, f"{prefix}_workflow_id", workflow_id)
+        return self._rows.search(table, f"{prefix}_workflow_id", workflow_id)
 
     def _require_row(self, table: str, row_id: int):
         """
@@ -706,37 +683,10 @@ class BackupWorkflowRepository(BackupWorkflowRepositoryAPI):
         :param row_id: Value converted to int before lookup.
         :return: Original database row, or KeyError when lookup returns None.
         """
-        row = self.db.get_row_from_id(table, int(row_id))
+        row = self._rows.get(table, int(row_id))
         if row is None:
             raise KeyError(f"Unknown {table} row id: {row_id}.")
         return row
-
-    def _update_row(self, row, values: dict[str, Any]) -> None:
-        """
-        Apply changes through a Row's allowed columns or a copied mapping's driver update.
-
-        Presence of allowed_columns selects attribute-based handling: assign only admitted keys and
-        call sync once even if nothing changed. Otherwise copy row into a dict, merge all values,
-        and delegate to driver_wrapper.update_row. Attribute/callable conformance is not separately
-        checked, and partial in-memory mutation or adapter writes can precede errors.
-
-        Example:
-            >>> repository._update_row(row, {"backup_workflow_last_error": None})  # doctest: +SKIP
-
-
-        :param row: Mutable Row-like object with allowed_columns/sync, or a mapping accepted by the driver wrapper.
-        :param values: Field changes; unknown columns are skipped only for the Row-like branch.
-        :return: None after the selected persistence call returns.
-        """
-        if hasattr(row, "allowed_columns"):
-            for key, value in values.items():
-                if key in row.allowed_columns:
-                    row[key] = value
-            row.sync()
-            return
-        updated = dict(row)
-        updated.update(values)
-        self.db.driver_wrapper.update_row(updated)
 
     def _all_rows(self, table: str) -> list[Any]:
         """
@@ -941,6 +891,34 @@ def _encode_source(source: BackupSourceDeclaration) -> str:
     )
 
 
+def _source_values(source: BackupSourceDeclaration) -> dict[str, Any]:
+    """
+    Describe one source in the columns which :func:`_decode_source` reads.
+
+    The complete typed source lives in the identifier's versioned JSON envelope. The
+    scalar columns beside it remain indexing aids.
+
+    Example:
+        >>> source = BackupSourceDeclaration(BackupSourceKind.LOCAL_PATH, "/books/a")
+        >>> _source_values(source)["backup_workflow_source_kind"]
+        'local_path'
+
+
+    :param source: Source to describe.
+    :return: Column values.
+    """
+    digest = source.expected_digest
+    return {
+        "backup_workflow_source_kind": source.source_kind.value,
+        "backup_workflow_source_identifier": _encode_source(source),
+        "backup_workflow_source_archive_path": source.archive_path,
+        "backup_workflow_source_expected_size": source.expected_size,
+        "backup_workflow_source_expected_hash": (
+            None if digest is None else _encode_digest(digest)
+        ),
+    }
+
+
 def _decode_source(row: Any) -> BackupSourceDeclaration:
     """
     Reconstruct one source from its identifier envelope and scalar row evidence.
@@ -1075,4 +1053,130 @@ def _report_from_json(payload: dict[str, Any]) -> BackupSourceStagingReport:
     )
 
 
-__all__ = ["BackupWorkflowRepository"]
+def checkpoint_to_json(
+    checkpoint: BackupWorkflowCheckpoint, *, reports_from: int = 0
+) -> dict[str, Any]:
+    """
+    Describe a checkpoint's progress, without the plan it belongs to.
+
+    Reports only accumulate, so a caller which has already saved some sends the rest.
+
+    Example:
+        >>> checkpoint_to_json(checkpoint)["status"]  # doctest: +SKIP
+        'running'
+
+
+    :param checkpoint: State to describe.
+    :param reports_from: How many reports to leave out.
+    :return: JSON-compatible fields.
+    """
+    output = checkpoint.output_artifact_reference
+    return {
+        "status": checkpoint.status.value,
+        "next_source_index": checkpoint.next_source_index,
+        "staged_source_count": checkpoint.staged_source_count,
+        "completed_steps": [step.value for step in checkpoint.completed_steps],
+        "reports_from": reports_from,
+        "source_reports": [
+            _report_to_json(report)
+            for report in checkpoint.source_reports[reports_from:]
+        ],
+        "output": None if output is None else _encode_reference(output),
+        "last_error": checkpoint.last_error,
+    }
+
+
+def checkpoint_from_json(
+    saved: BackupWorkflowCheckpoint, payload: dict[str, Any]
+) -> BackupWorkflowCheckpoint:
+    """
+    Rebuild a checkpoint from its progress, its plan and the reports already saved.
+
+    Example:
+        >>> checkpoint_from_json(saved, checkpoint_to_json(checkpoint)) == checkpoint  # doctest: +SKIP
+        True
+
+
+    :param saved: Last saved checkpoint of the same workflow.
+    :param payload: Progress from :func:`checkpoint_to_json`.
+    :return: The complete checkpoint.
+    :raises StorePreconditionFailed: The payload leaves out reports nobody saved.
+    """
+    start = int(payload["reports_from"])
+    if not 0 <= start <= len(saved.source_reports):
+        raise StorePreconditionFailed("checkpoint leaves out unsaved reports.")
+    output = payload["output"]
+    return dataclasses.replace(
+        saved,
+        status=WorkflowStatus(payload["status"]),
+        next_source_index=int(payload["next_source_index"]),
+        staged_source_count=int(payload["staged_source_count"]),
+        completed_steps=tuple(
+            BackupWorkflowStepKind(value) for value in payload["completed_steps"]
+        ),
+        source_reports=(
+            *saved.source_reports[:start],
+            *(_report_from_json(item) for item in payload["source_reports"]),
+        ),
+        output_artifact_reference=None if output is None else _decode_reference(output),
+        last_error=payload["last_error"],
+    )
+
+
+def declaration_to_json(declaration: BackupWorkflowDeclaration) -> dict[str, Any]:
+    """
+    Describe a plan exactly, for a process which cannot read it from the catalogue.
+
+    Example:
+        >>> declaration_to_json(declaration)["workflow_name"]  # doctest: +SKIP
+        'nightly'
+
+
+    :param declaration: Plan to describe.
+    :return: JSON-compatible fields.
+    """
+    staging = declaration.staging_target
+    return {
+        "workflow_name": declaration.workflow_name,
+        "workflow_kind": declaration.workflow_kind.value,
+        "output_target": _encode_reference(declaration.output_target),
+        "staging_target": None if staging is None else _encode_reference(staging),
+        "verify_after_build": declaration.verify_after_build,
+        "cleanup_staging_after_success": declaration.cleanup_staging_after_success,
+        "options": [list(option) for option in declaration.options],
+        "sources": [_source_values(source) for source in declaration.sources],
+    }
+
+
+def declaration_from_json(payload: dict[str, Any]) -> BackupWorkflowDeclaration:
+    """
+    Rebuild a plan from :func:`declaration_to_json`.
+
+    Example:
+        >>> declaration_from_json(declaration_to_json(declaration)) == declaration  # doctest: +SKIP
+        True
+
+
+    :param payload: Described plan.
+    :return: The plan.
+    """
+    staging = payload["staging_target"]
+    return BackupWorkflowDeclaration(
+        workflow_name=payload["workflow_name"],
+        workflow_kind=BackupWorkflowKind(payload["workflow_kind"]),
+        output_target=_decode_reference(payload["output_target"]),
+        staging_target=None if staging is None else _decode_reference(staging),
+        verify_after_build=payload["verify_after_build"],
+        cleanup_staging_after_success=payload["cleanup_staging_after_success"],
+        options=tuple((name, value) for name, value in payload["options"]),
+        sources=tuple(_decode_source(source) for source in payload["sources"]),
+    )
+
+
+__all__ = [
+    "BackupWorkflowRepository",
+    "checkpoint_from_json",
+    "checkpoint_to_json",
+    "declaration_from_json",
+    "declaration_to_json",
+]

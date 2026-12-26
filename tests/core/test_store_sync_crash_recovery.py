@@ -1,12 +1,14 @@
-"""Kill the owning process while it fills a Store, and prove no file is lost or repeated.
+"""Kill the owning process while a job uses it, and prove no work is lost or repeated.
 
-One case scans a real folder; the other crawls a real local web server with the native
-HTML reader. The owner, its worker and its HTTP server run in another process, which
+Scans come first: one case reads a real folder; the other crawls a real local web server
+with the native HTML reader. Folder copies and saved backups follow. The owner, its worker and its HTTP server run in another process, which
 ``tests/support/core_crash.py`` stops at a named step. Run through
 ``scripts/run_core_torture_tests.py --scope sync``.
 """
 
+import hashlib
 import random
+import shutil
 import threading
 import time
 from collections import Counter
@@ -92,11 +94,14 @@ class Source:
             for name in self.names[:count]
         )
 
-    def assert_complete(self, library):
+    def assert_complete_with_copies(self, library):
         library.assert_sound()
         assert self.recorded(library) == self.expected()
         stores = library.rows("SELECT store_id FROM stores WHERE store_name='Shelf'")
         assert len(stores) == 1
+
+    def assert_complete(self, library):
+        self.assert_complete_with_copies(library)
         if self.mode == "local":
             # An Asset nothing refers to would be half of a file.
             assets = library.rows("SELECT count(*) FROM digital_assets")
@@ -131,9 +136,7 @@ def source(mode, root, count):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            yield Source(
-                mode, f"http://127.0.0.1:{server.server_port}/library/", names
-            )
+            yield Source(mode, f"http://127.0.0.1:{server.server_port}/library/", names)
         finally:
             server.shutdown()
 
@@ -302,8 +305,165 @@ def test_remote_store_needs_a_files_table_and_is_refused_before_a_crawl(
         if BACKEND == "PostgreSQL":
             assert outcome["job_state"] == "failed"
             assert "no files table" in library.runs()[-1]["error_text"]
-            stores = library.rows("SELECT store_id FROM stores WHERE store_name='Shelf'")
+            stores = library.rows(
+                "SELECT store_id FROM stores WHERE store_name='Shelf'"
+            )
             assert stores == []
         else:
             assert outcome["job_state"] == "succeeded", outcome
             shelf.assert_complete(library)
+
+
+# --- folder copies and backups ---------------------------------------------------------
+
+
+def follow(library, client, identity, *, state="succeeded"):
+    outcome = finished(client, identity)
+    assert outcome["job_state"] == state, (outcome, library.runs()[-1]["error_text"])
+    return outcome
+
+
+@pytest.mark.parametrize(
+    "hold,visit,recorded",
+    (
+        ("after copies.destination", 1, 0),
+        ("before copies.record", 5, 4),  # Copied, checked, and not yet known.
+        ("after copies.record", 5, 5),
+        ("before copies.plan", 12, 11),
+    ),
+)
+def test_killed_folder_import_makes_every_copy_once(
+    library, tmp_path, hold, visit, recorded
+):
+    managed = tmp_path / "managed"
+
+    def copies():
+        return library.rows(
+            "SELECT r.asset_replica_storage_key, r.asset_replica_presence_status "
+            "FROM asset_replicas r JOIN stores s ON s.store_id=r.asset_replica_store_id "
+            "WHERE s.store_name='Managed'"
+        )
+
+    with source("local", tmp_path / "shelf", FILES) as shelf:
+
+        def start(client):
+            payload = {
+                "disk_path": shelf.root,
+                "store_name": "Shelf",
+                "folder_options": {"copy_root": str(managed), "copy_name": "Managed"},
+            }
+            command = CoreCommand("ingest.disk.start", payload, command_id="import")
+            patiently(lambda: client.execute_command(command))
+
+        with library.owner(hold=hold, visit=visit) as owner:
+            start(owner.client())
+            owner.wait_held()
+            assert len(copies()) == recorded
+            owner.kill()
+        library.expire_leases()
+        with library.owner() as owner:
+            client = owner.client()
+            start(client)
+            report = follow(library, client, "import")["execution"]["result"]
+            assert_cache_matches(client, library)
+            owner.stop()
+        shelf.assert_complete_with_copies(library)
+        assert report["errors"] == []
+        assert report["inserted_replicas"] == FILES
+        assert report["reused_copies"] == recorded
+        assert report["copied_assets"] == FILES - recorded
+        assert len(copies()) == len(set(copies())) == FILES
+        assert {status for _, status in copies()} == {"verified"}
+        contents = [path.read_bytes() for path in managed.rglob("*") if path.is_file()]
+        assert sorted(contents) == sorted(name.encode() for name in shelf.names)
+
+
+# A PostgreSQL catalogue has no table for what an archive contains, so a saved backup is
+# refused there before any archive is built.
+BACKUP_HOLDS = (
+    (("after backup.load", 0, False),)
+    if BACKEND == "PostgreSQL"
+    else (
+        ("before backup.prepare", 1, False),
+        ("after backup.prepare", 1, False),
+        ("before backup.save", 2, False),
+        ("after backup.save", 2, False),
+        # The archive exists and nothing says who made it, so a person decides.
+        ("before backup.save", 4, True),
+        ("after backup.save", 4, False),
+        ("before backup.finish", 1, False),
+        ("after backup.finish", 1, False),
+    )
+)
+
+
+@pytest.mark.skipif(shutil.which("mksquashfs") is None, reason="needs squashfs-tools")
+@pytest.mark.parametrize("hold,visit,held", BACKUP_HOLDS)
+def test_killed_backup_continues_from_its_saved_progress(
+    library, tmp_path, hold, visit, held
+):
+    archive, sources = tmp_path / "nightly.sqsh", []
+    for name in "abc":
+        path = tmp_path / f"{name}.epub"
+        path.write_bytes(name.encode() * 1000)
+        sources.append(
+            {
+                "source_kind": "local_path",
+                "source_identifier": str(path),
+                "archive_path": path.name,
+                "expected_size": 1000,
+                "expected_digest": {
+                    "algorithm": "sha256",
+                    "value": hashlib.sha256(path.read_bytes()).hexdigest(),
+                },
+            }
+        )
+    with library.owner(hold=hold, visit=visit) as owner:
+        client = owner.client()
+        saved = client.command(
+            "backup.workflow.save",
+            {
+                "workflow_spec": {
+                    "workflow_name": "nightly",
+                    "workflow_kind": "squashfs_pack",
+                    "output_target": str(archive),
+                    "staging_target": str(tmp_path / "stage"),
+                    "sources": sources,
+                }
+            },
+        )
+        start = CoreCommand(
+            "backup.workflow.start",
+            {"workflow_id": saved["workflow_id"]},
+            command_id="backup",
+        )
+        client.execute_command(start)
+        if not visit:
+            follow(library, client, "backup", state="failed")
+            assert "what an archive contains" in library.runs()[-1]["error_text"]
+            assert not archive.exists() and not (tmp_path / "stage").exists()
+            owner.stop()
+            return
+        owner.wait_held()
+        owner.kill()
+    library.expire_leases()
+    with library.owner() as owner:
+        client = owner.client()
+        if held:
+            waiting = follow(library, client, "backup", state="held")
+            assert archive.is_file()
+            archive.unlink()
+            retry(client, waiting["current_job_id"])
+        result = follow(library, client, "backup")["execution"]["result"]
+        assert result["registered_output"]["presence_links_created"] == 3
+        assert result["state"]["staged_source_count"] == 3
+        owner.stop()
+    library.assert_sound()
+    assert archive.is_file()
+    assert library.rows(
+        "SELECT backup_workflow_state_status FROM backup_workflow_state"
+    ) == [("complete",)]
+    stores = library.rows("SELECT store_id FROM stores WHERE store_name='nightly'")
+    assert len(stores) == 1
+    assert len(library.rows("SELECT * FROM backup_presence_links")) == 3
+    assert len(library.rows("SELECT * FROM backup_workflow_outputs")) == 1

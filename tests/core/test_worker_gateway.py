@@ -10,6 +10,7 @@ import pytest
 
 from LiuXin_alpha.core import CoreRuntime
 from LiuXin_alpha.core.commands import CoreCommand
+from LiuXin_alpha.core.claimed_work import STEP_ROUTE
 from LiuXin_alpha.core.store_sync_workflow import BEGIN_ROUTE, RECORD_ROUTE
 from LiuXin_alpha.core.worker_gateway import (
     APPLY_ROUTE,
@@ -145,7 +146,7 @@ def test_install_without_catalogue_identity_registers_unavailable_routes():
     install(runtime)
     assert {
         call.args[0] for call in runtime.register_command_handler.call_args_list
-    } == {APPLY_ROUTE, SUBMIT_ROUTE, BEGIN_ROUTE, RECORD_ROUTE}
+    } == {APPLY_ROUTE, SUBMIT_ROUTE, BEGIN_ROUTE, RECORD_ROUTE, STEP_ROUTE}
     assert capability_reason(runtime) is not None
 
 
@@ -444,6 +445,7 @@ import sys
 from dataclasses import replace
 from unittest.mock import patch
 from LiuXin_alpha.core.proxies.remote import RemoteCoreClient, RemoteProxyError
+from LiuXin_alpha.core.claimed_work import STEP_ROUTE
 from LiuXin_alpha.core.store_sync_workflow import BEGIN_ROUTE, RECORD_ROUTE
 from LiuXin_alpha.core.worker_gateway import (
     MetadataBookBatch, WorkerClaim, configure_worker_client, local_gateway, _owner,

@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
+from uuid import UUID
 from weakref import ref
 
 from LiuXin_alpha.core.commands import CoreCommand, CoreCommandResult
@@ -120,6 +121,26 @@ class WorkerGateway:
                 checkpoint()
                 time.sleep(0.1)
 
+    def lend_store(
+        self, claim: WorkerClaim, store_ref: UUID, functions: tuple[str, ...]
+    ) -> Any:
+        """Lend a claimed job a Store, so it can move file contents outside Core's lock.
+
+        The Store is a live object, so this needs a worker inside the owner's process.
+        """
+        from LiuXin_alpha.core.runtime import CoreRuntime
+
+        runtime: Any = self._client
+        # Not hasattr: a remote client answers to any name.
+        if not isinstance(runtime, CoreRuntime):
+            raise CoreDispatchError(
+                "Stores can only be lent to workers in Core's own process",
+                code="capability_unavailable",
+            )
+        with runtime._command_lock:
+            check_run(runtime, claim, *functions)
+            return step_storage(runtime)().get_store(store_ref)
+
 
 @contextmanager
 def worker_owner(runtime: Any | None) -> Iterator[None]:
@@ -199,9 +220,12 @@ def _decode(payload: Any) -> tuple[WorkerClaim, MetadataBookBatch]:
 
 
 def check_run(
-    runtime: Any, claim: WorkerClaim, workflow: str
-) -> tuple[JobRun, dict[str, Any]]:
-    """Require a live claim on a run of this workflow; return it and its captured options."""
+    runtime: Any, claim: WorkerClaim, *functions: str
+) -> tuple[JobRun, str, dict[str, Any]]:
+    """Require a live claim on a run of one of these jobs.
+
+    Return the run, which job it is, and its captured options.
+    """
     from LiuXin_alpha.jobs.models import JobRunState, now_ep_k
 
     service = runtime._durable_jobs
@@ -225,11 +249,11 @@ def check_run(
     intent = json.loads(run.payload_json)
     if (
         run.job_kind != "core.workflow.v1"
-        or intent.get("function") != workflow
+        or intent.get("function") not in functions
         or intent.get("library_uuid") != claim.library_uuid
     ):
         raise CoreDispatchError("Worker claim is for other work")
-    return run, intent.get("kwargs", {})
+    return run, intent["function"], intent.get("kwargs", {})
 
 
 def run_context(runtime: Any, claim: WorkerClaim, run: JobRun) -> JobRunContext:
@@ -254,7 +278,7 @@ def run_context(runtime: Any, claim: WorkerClaim, run: JobRun) -> JobRunContext:
 
 
 def _check_claim(runtime: Any, claim: WorkerClaim, batch: MetadataBookBatch) -> JobRun:
-    run, options = check_run(runtime, claim, WORKFLOW)
+    run, _, options = check_run(runtime, claim, WORKFLOW)
     if (
         options.get("application_id") != batch.application_id
         or options.get("plan_digest") != batch.plan_digest
@@ -273,9 +297,7 @@ def submit(runtime: Any, command: CoreCommand) -> dict[str, Any]:
     from LiuXin_alpha.core.workflow_context import workflow_context
     from LiuXin_alpha.ingest.embedded_metadata.applying import apply_plan
 
-    unavailable = capability_reason(runtime)
-    if unavailable:
-        raise CoreDispatchError(unavailable, code="capability_unavailable")
+    require_capability(runtime)
     claim, batch = _decode(command.payload)
     if command.command_id != batch.batch_id:
         raise CoreDispatchError("Worker batch requires its stable command ID")
@@ -330,7 +352,7 @@ def submit(runtime: Any, command: CoreCommand) -> dict[str, Any]:
 
 def install(runtime: Any) -> None:
     """Install before starting workers/HTTP; submit must remain admitted during drain."""
-    from LiuXin_alpha.core import store_sync_workflow
+    from LiuXin_alpha.core import claimed_work, store_sync_workflow
     from LiuXin_alpha.core.metadata_apply_workflow import start
 
     if getattr(runtime, "_durable_jobs", None) is not None:
@@ -353,6 +375,21 @@ def install(runtime: Any) -> None:
         summary="Queue application of a reviewed metadata plan.",
     )
     store_sync_workflow.install(runtime)
+    claimed_work.install(runtime)
+
+
+def require_capability(runtime: Any) -> None:
+    """Refuse a worker's request where this Core cannot take one."""
+    unavailable = capability_reason(runtime)
+    if unavailable:
+        raise CoreDispatchError(unavailable, code="capability_unavailable")
+
+
+def step_storage(runtime: Any) -> Callable[[], Any]:
+    """Find the owner's StorageManager only when a step needs it."""
+    from LiuXin_alpha.core.program_services.ingest import _ingest_storage
+
+    return lambda: _ingest_storage(runtime)
 
 
 def capability_reason(runtime: Any) -> str | None:

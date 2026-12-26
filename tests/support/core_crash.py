@@ -59,6 +59,7 @@ SYNC_BEFORE_COMMIT_HOLDS = (
 def install_hold(point: str, visit: int, marker: Path) -> None:
     """Block the thread which reaches ``point`` for the ``visit``-th time, for good."""
     from LiuXin_alpha.core import workflow_delivery
+    from LiuXin_alpha.core.claimed_work import ClaimedWork
     from LiuXin_alpha.core.worker_gateway import WorkerGateway
     from LiuXin_alpha.databases import command_journal, command_outbox
     from LiuXin_alpha.databases.connection_hooks import SQLiteCompletionConnection
@@ -140,6 +141,16 @@ def install_hold(point: str, visit: int, marker: Path) -> None:
         after="before_acknowledgement",
         when=lambda gateway, command, *rest: command.name in (SUBMIT, SYNC),
     )
+    # A job's own steps are named after what they ask of the owner.
+    step = ClaimedWork.step
+
+    def stepping(work, name, **arguments):
+        reach(f"before {name}")
+        answer = step(work, name, **arguments)
+        reach(f"after {name}")
+        return answer
+
+    ClaimedWork.step = stepping
     wrap(workflow_delivery, "publish", before="accepted")
     wrap(command_outbox, "acknowledge", before="delivered")
     wrap(JobRepository, "mark_succeeded", before="after_report", after="after_success")

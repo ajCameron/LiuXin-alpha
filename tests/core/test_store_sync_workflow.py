@@ -94,8 +94,7 @@ def remote(monkeypatch):
     from tests.storage.reconcile.test_native_html_store_db_sync import _html_result
 
     listing = [
-        {"Path": name, "Name": name.split("/")[-1], "Size": len(name)}
-        for name in NAMES
+        {"Path": name, "Name": name.split("/")[-1], "Size": len(name)} for name in NAMES
     ]
     monkeypatch.setattr(
         rclone, "run_rclone_json", lambda args, **_: [dict(entry) for entry in listing]
@@ -542,14 +541,11 @@ def test_facts_no_scanner_would_send_are_refused(catalogue, held, changes):
     assert catalogue.stored() == before
 
 
-def test_batch_cannot_name_a_store_the_job_did_not_capture(
-    catalogue, held, tmp_path
-):
+def test_batch_cannot_name_a_store_the_job_did_not_capture(catalogue, held, tmp_path):
     other = tmp_path / "other"
     other.mkdir()
-    _, created = None, catalogue.runtime._library_services.storage.add_store(
-        "Other", "filesystem", other, read_only=True
-    )
+    storage = catalogue.runtime._library_services.storage
+    created = storage.add_store("Other", "filesystem", other, read_only=True)
     store = {**held.store, "store_uuid": str(created.store_uuid)}
     with pytest.raises(CoreHandlerError, match="another Store"):
         catalogue.runtime.execute_command(
