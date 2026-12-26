@@ -19,6 +19,7 @@ import threading
 import uuid
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import AbstractContextManager, ExitStack, nullcontext
+from functools import partial
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
@@ -1283,6 +1284,8 @@ class CoreRuntime(CoreAPI):
                         registration.description.remote_capabilities,
                     ),
                 ):
+                    # The journal's reservation and outcome surround the whole handler.
+                    handler = partial(self._run_deferring, registration, token)
                     if registration.description.recovery == "transactional":
                         result = command_recovery.execute(
                             self,
@@ -1294,11 +1297,11 @@ class CoreRuntime(CoreAPI):
                         result = command_recovery.observe(
                             self,
                             command,
-                            registration.handler,
+                            handler,
                             registration.description.remote_capabilities,
                         )
                     else:
-                        result = registration.handler(self, command)
+                        result = handler(self, command)
             except Exception as exc:
                 error_code, error_details = core_error_details(exc)
                 self.emit_event(
@@ -1352,6 +1355,61 @@ class CoreRuntime(CoreAPI):
             result=result,
             correlation_id=command.correlation_id,
         )
+
+    def _run_deferring(
+        self,
+        registration: _CommandRegistration,
+        token: str,
+        runtime: CoreRuntime,
+        command: CoreCommand,
+    ) -> object:
+        """
+        Run a command handler, including any slow work it deferred.
+
+        Example:
+            >>> runtime._run_deferring(registration, "cache.refresh", runtime, command)  # doctest: +SKIP
+
+
+        :param registration: The captured handler and whether it holds the command lock.
+        :param token: Normalized route.
+        :param runtime: This runtime, passed on to the handler.
+        :param command: The command being run.
+        :return: The handler's final result, with the command lock held again.
+        """
+        result = registration.handler(runtime, command)
+        if isinstance(result, OutsideLock):
+            return self._resume(result, registration.serialized, token)
+        return result
+
+    def _resume(self, deferred: OutsideLock, serialized: bool, token: str) -> object:
+        """
+        Do deferred work with the command lock released, then finish holding it.
+
+        A nested call still runs under its caller's hold on the lock.
+
+        Example:
+            >>> runtime._resume(OutsideLock(lambda: 2, str), True, "route")  # doctest: +SKIP
+            '2'
+
+
+        :param deferred: The slow work, and the step which uses its result.
+        :param serialized: Whether this call holds the command lock.
+        :param token: Normalized route, rechecked before the shared graph is used.
+        :return: The finished result, or the work's own when nothing is left to do.
+        :raises CoreShutdownError: If shutdown began while the lock was released.
+        """
+        if serialized:
+            self._command_lock.release()
+        try:
+            value = deferred.work()
+        finally:
+            if serialized:
+                self._command_lock.acquire()
+        if deferred.finish is None:
+            return value
+        self._lifecycle.check_admission(token)
+        self._check_catalogue_ownership(token)
+        return deferred.finish(value)
 
     def _write_completed_payload(
         self, token: str, command: CoreCommand
@@ -1478,6 +1536,8 @@ class CoreRuntime(CoreAPI):
 
                 with use_preferences(preferences), authority_scope(capabilities):
                     result = registration.handler(self, query)
+                    if isinstance(result, OutsideLock) and result.finish is not None:
+                        result = self._resume(result, registration.serialized, token)
                 if isinstance(result, OutsideLock):
                     # The handler resolved everything it needs from the shared
                     # graph. Its remaining I/O must not make other clients wait.

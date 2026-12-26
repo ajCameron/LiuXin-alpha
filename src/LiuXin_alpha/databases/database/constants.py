@@ -27,6 +27,8 @@ HELPER_TABLES = frozenset(
         "normalized_identities",
         "application_command_outcomes",
         "application_command_outbox",
+        # Provider record each entity was made from (databases/entity_sources.py)
+        "entity_sources",
         "maintenance_metadata",
         "maintenance_plugins",
         "maintenance_subscriptions",
@@ -66,6 +68,8 @@ OPTIONAL_HELPER_TABLES = frozenset(
         "search_index_metadata",
         "application_command_outcomes",
         "application_command_outbox",
+        # Installed by the first promotion of a Provider record.
+        "entity_sources",
         "maintenance_metadata",
         "maintenance_plugins",
         "maintenance_subscriptions",

@@ -3351,6 +3351,11 @@
       "tests/databases/test_normalized_identity_connections.py::test_declarations_are_read_as_the_transaction_sees_them[PostgreSQL]",
       "tests/databases/test_normalized_identity_connections.py::test_declarations_are_read_as_the_transaction_sees_them[SQLite]",
       "tests/databases/test_normalized_identity_connections.py::test_declarations_are_read_as_the_transaction_sees_them[SQLite_apsw]"
+    ],
+    "provider-entity-sources": [
+      "tests/databases/test_entity_sources.py::test_links_read_back_in_write_order",
+      "tests/databases/test_entity_sources.py::test_sqlite_deletes_remove_links_and_install_repairs_the_trigger",
+      "tests/databases/test_entity_sources.py::test_the_same_link_cannot_be_written_twice"
     ]
   }
 }

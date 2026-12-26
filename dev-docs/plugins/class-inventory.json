@@ -5577,6 +5577,8 @@
         "plugin_preferences_query",
         "plugins_change",
         "plugins_query",
+        "providers_promote",
+        "providers_promote_preview",
         "providers_query",
         "providers_start",
         "read_source_refresh",
@@ -6100,6 +6102,8 @@
         "Protocol"
       ],
       "methods": [
+        "providers_promote",
+        "providers_promote_preview",
         "providers_query",
         "providers_start"
       ],
@@ -6715,6 +6719,8 @@
         "_resolve_library_database_path",
         "_resolve_library_db_type",
         "_resolve_target",
+        "_resume",
+        "_run_deferring",
         "_safe_float",
         "_serialize_job_execution",
         "_serialize_managed_job",
@@ -9306,6 +9312,38 @@
       "sdk_targets": [],
       "evidence": [
         "host:src/LiuXin_alpha/databases/driver_wrapper/driver_wrapper_view_mixin.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/databases/entity_sources.py",
+      "name": "EntitySource",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__post_init__",
+        "to_dict"
+      ],
+      "attributes": [
+        "created_ms",
+        "entity_id",
+        "entity_type",
+        "external_id",
+        "origin",
+        "provider_id",
+        "record_kind",
+        "revision"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.databases.entity_sources.EntitySource",
+      "family": "Database host internals",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Database facade, schema, connection implementation or wrapper owned by the application; the low-level driver base is separate.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/databases/entity_sources.py"
       ]
     },
     {
@@ -15858,6 +15896,31 @@
       "sdk_targets": [],
       "evidence": [
         "host:src/LiuXin_alpha/ingest/mixed_application.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/ingest/provider_records.py",
+      "name": "_Writer",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__init__",
+        "_agent",
+        "_attach",
+        "write"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.ingest.provider_records._Writer",
+      "family": "Ingest host internals",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Borrowed callable/stream helper used by application ingestion; discovery-source bases are separate.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/ingest/provider_records.py"
       ]
     },
     {
@@ -52231,6 +52294,7 @@
         "code"
       ],
       "host_aliases": [
+        "LiuXin_alpha.core.program_services.provider_promotion.ProviderError",
         "LiuXin_alpha.core.program_services.providers.ProviderError",
         "LiuXin_alpha.plugins.management.service.ProviderError",
         "LiuXin_alpha.providers.api.ProviderError",
@@ -52550,6 +52614,7 @@
         "year"
       ],
       "host_aliases": [
+        "LiuXin_alpha.metadata.providers.promotion.PartialDate",
         "LiuXin_alpha.providers.api.PartialDate",
         "LiuXin_alpha.providers.api.models.PartialDate"
       ],
@@ -52750,7 +52815,9 @@
         "provider_id"
       ],
       "host_aliases": [
+        "LiuXin_alpha.core.program_services.provider_promotion.ProviderRecordRef",
         "LiuXin_alpha.core.program_services.providers.ProviderRecordRef",
+        "LiuXin_alpha.ingest.provider_records.ProviderRecordRef",
         "LiuXin_alpha.metadata.providers.files.ProviderRecordRef",
         "LiuXin_alpha.providers.api.ProviderRecordRef",
         "LiuXin_alpha.providers.api.models.ProviderRecordRef",
@@ -52815,7 +52882,10 @@
         "source_uri"
       ],
       "host_aliases": [
+        "LiuXin_alpha.core.program_services.provider_promotion.SourceRecord",
+        "LiuXin_alpha.ingest.provider_records.SourceRecord",
         "LiuXin_alpha.metadata.providers.files.SourceRecord",
+        "LiuXin_alpha.metadata.providers.promotion.SourceRecord",
         "LiuXin_alpha.providers.api.SourceRecord",
         "LiuXin_alpha.providers.api.models.SourceRecord",
         "LiuXin_alpha.providers.opds.SourceRecord"

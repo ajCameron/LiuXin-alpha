@@ -33,6 +33,7 @@ from LiuXin_alpha.core.program_services import (
     plugin_preferences,
     plugins,
     preferences,
+    provider_promotion,
     providers,
     row_admin,
     row_queries,
@@ -99,6 +100,10 @@ class CoreProgramAPI:
     plugins_query = staticmethod(plugins.plugins_query)
     plugins_change = staticmethod(plugins.plugins_change)
     providers_start = staticmethod(providers.providers_start)
+    providers_promote_preview = staticmethod(
+        provider_promotion.providers_promote_preview
+    )
+    providers_promote = staticmethod(provider_promotion.providers_promote)
     jobs_events = staticmethod(discovery.jobs_events)
     jobs_result = staticmethod(discovery.jobs_result)
     jobs_log_read = staticmethod(discovery.jobs_log_read)
