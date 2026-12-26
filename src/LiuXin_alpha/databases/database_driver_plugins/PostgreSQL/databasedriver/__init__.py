@@ -964,6 +964,24 @@ class DatabaseDriver(
             self._invalidate_schema_caches()
             raise
 
+    @contextmanager
+    def schema_write_scope(self) -> Iterator[None]:
+        """Reuse one fingerprint while a write transaction is open, without a veto.
+
+        A write sees the schema as it was when the write began. Changes which
+        another connection commits meanwhile are found by the next scope or
+        independent read, and must not fail a write which would otherwise commit.
+        Nested reads and writes join it.
+        """
+        if self._schema_read_version.get() is not None:
+            yield
+            return
+        token = self._schema_read_version.set((self.direct_get_schema_version(),))
+        try:
+            yield
+        finally:
+            self._schema_read_version.reset(token)
+
     def direct_get_schema_version(self) -> str | None:
         """
         Hash ordered schema/table/column/data-type catalog text on a short connection.

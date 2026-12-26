@@ -117,6 +117,10 @@ class SQLBaseDriver(SQLDriverMixinState):
         """
         return nullcontext()
 
+    def schema_write_scope(self) -> AbstractContextManager[None]:
+        """Leave schema lookups unchanged while writing; see schema_read_scope()."""
+        return nullcontext()
+
     def zero_prop_cache(self) -> None:
         """
         Invoke the internal cache invalidation and metadata refresh routine.

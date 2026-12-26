@@ -23,6 +23,7 @@ from LiuXin_alpha.jobs.models import JobRunState
 from LiuXin_alpha.jobs.worker import JobWorker
 from tests.core.test_metadata_workflow_boundary import public_client
 from tests.core.test_workflow_delivery import delivery_service
+from tests.databases.caches.test_metadata_api import MODES
 from tests.databases.caches.test_metadata_api import metadata_db as metadata_db
 from tests.databases.caches.test_metadata_api import (
     metadata_template as metadata_template,
@@ -315,6 +316,51 @@ def test_real_books_and_receipts_survive_replay(tmp_path):
         for position, book in enumerate(plan["books"][1:], 1):
             gateway.submit(claim, replace(batch, position=position, book=book))
         assert len(runtime.catalog.works.list()) == 3
+
+
+# "database_backed" passes too, but takes over a minute just to open with storage.
+@pytest.mark.parametrize(
+    "cache_type", [mode for mode in MODES if mode != "database_backed"]
+)
+@pytest.mark.parametrize("route", ["gateway", "command"])
+def test_books_are_applied_whatever_cache_core_uses(tmp_path, cache_type, route):
+    """Storage must read the open transaction, not a cache which that has outdated."""
+    from LiuXin_alpha.core.factory import create_core
+    from tests.ingest.test_embedded_metadata_apply import _catalogue, _plan
+
+    database = _catalogue(tmp_path)
+    path = tmp_path / "reviewed.json"
+    plan = _plan(database, path)
+    with create_core(
+        database_path=database,
+        start_jobs=False,
+        durable_job_path=tmp_path / "jobs.sqlite",
+        enable_maintenance=False,
+        cache_type=cache_type,
+    ) as runtime:
+        if route == "command":
+            books = runtime.command(
+                "ingest.metadata.apply",
+                {"plan_path": str(path), "books_in_result": True},
+            )["books"]
+        else:
+            runtime.command(APPLY_ROUTE, {"plan_path": str(path)})
+            publish(runtime._durable_jobs)
+            claim, batch = claim_batch(runtime)
+            books = [
+                WorkerGateway(runtime)
+                .submit(claim, replace(batch, position=position, book=book))
+                .result["book"]
+                for position, book in enumerate(plan["books"])
+            ]
+        assert [(book["outcome"], book["reason"]) for book in books] == [
+            ("created", "")
+        ] * len(plan["books"])
+        # The attached files are visible through the same storage once committed.
+        for book in books:
+            for item, asset in zip(book["item_ids"], book["file_ids"], strict=True):
+                links = runtime.library.storage._item_targets
+                assert links[(item, "primary_payload")] == ("digital_asset", asset)
 
 
 def test_factory_installed_gateway_runs_real_durable_application(tmp_path, monkeypatch):

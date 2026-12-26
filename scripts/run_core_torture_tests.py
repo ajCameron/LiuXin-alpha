@@ -1,4 +1,4 @@
-"""Run isolated Core contention cells; retain failures and enforce hard deadlines."""
+"""Run isolated Core contention and crash cells; retain failures and enforce hard deadlines."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+BACKENDS = ("SQLite", "SQLite_apsw", "PostgreSQL")
 
 
 def positive(value):
@@ -100,11 +101,16 @@ def run_cell(name, arguments, environment, artifacts, timeout):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--scope", choices=("all", "contention", "lifecycle"), default="all"
+        "--scope",
+        choices=("all", "contention", "lifecycle", "crash"),
+        default="all",
     )
     parser.add_argument("--profile", choices=("smoke", "stress"), default="smoke")
     parser.add_argument(
-        "--backend", choices=("SQLite", "SQLite_apsw", "all"), default="SQLite"
+        "--backend",
+        choices=(*BACKENDS, "all"),
+        default="SQLite",
+        help="PostgreSQL, and so all, needs LIUXIN_TEST_POSTGRES_URL",
     )
     parser.add_argument(
         "--cache",
@@ -130,6 +136,12 @@ def main():
     rounds = args.rounds or (3 if args.profile == "smoke" else 25)
     if clients < 2:
         parser.error("contention requires at least two clients")
+    if (
+        args.backend in ("PostgreSQL", "all")
+        and args.scope != "lifecycle"
+        and not os.environ.get("LIUXIN_TEST_POSTGRES_URL")
+    ):
+        parser.error("this backend needs LIUXIN_TEST_POSTGRES_URL")
     artifacts = args.artifacts.resolve()
     # Refuse accidental overwriting of previous failure evidence.
     artifacts.mkdir(parents=True, exist_ok=False)
@@ -140,7 +152,9 @@ def main():
         "src/LiuXin_alpha/caches",
         "src/LiuXin_alpha/databases",
         "src/LiuXin_alpha/jobs",
+        "src/LiuXin_alpha/storage",
         "tests/core",
+        "tests/support",
     ):
         for path in sorted((ROOT / directory).rglob("*.py")):
             sources[str(path.relative_to(ROOT))] = hashlib.sha256(
@@ -176,7 +190,7 @@ def main():
         (artifacts / "report.json").write_text(json.dumps(report, indent=2) + "\n")
 
     matrix = itertools.product(
-        choices(args.backend, ("SQLite", "SQLite_apsw")),
+        choices(args.backend, BACKENDS),
         choices(
             args.cache, ("none", "schema_backed", "database_backed", "numpy_vectorized")
         ),
@@ -185,7 +199,7 @@ def main():
         args.seeds,
     )
     for backend, cache, transport, topology, seed in (
-        () if args.scope == "lifecycle" else matrix
+        matrix if args.scope in ("all", "contention") else ()
     ):
         env = {
             **environment,
@@ -201,7 +215,7 @@ def main():
             env,
         )
     # Existing deterministic interleavings complement the new catalogue storms.
-    if args.scope != "contention":
+    if args.scope in ("all", "lifecycle"):
         record(
             "lifecycle-and-jobs",
             [
@@ -212,6 +226,31 @@ def main():
                 "tests/core/test_event_delivery.py",
                 "tests/core/test_resource_bounds.py",
             ],
+            environment,
+        )
+    # Each of these kills real owning processes; none shares a catalogue.
+    for backend, seed in itertools.product(
+        choices(args.backend, BACKENDS) if args.scope in ("all", "crash") else (),
+        args.seeds,
+    ):
+        env = {
+            **environment,
+            "LIUXIN_TORTURE_BACKEND": backend,
+            "LIUXIN_TORTURE_SEED": str(seed),
+        }
+        record(
+            f"crash-{backend}-seed{seed}",
+            ["tests/core/test_core_crash_recovery.py"],
+            env,
+        )
+    if args.scope in ("all", "crash") and args.backend in ("PostgreSQL", "all"):
+        # No other job gives Core's live PostgreSQL tests a server.
+        record(
+            "postgres-live",
+            sorted(
+                str(path.relative_to(ROOT))
+                for path in (ROOT / "tests/core").glob("test_*_postgres_live.py")
+            ),
             environment,
         )
     return 0 if all(cell["passed"] for cell in report["cells"]) else 1

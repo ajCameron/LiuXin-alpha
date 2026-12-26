@@ -101,6 +101,10 @@ concurrent, timed-out and failed shutdown; and duplicate, stale and cancelled
 batches through local and HTTP clients. The pilot worker must not open catalogue
 connections. Record platform-specific acceptance separately from portable tests.
 
+Recorded 2026-12-26: killing the owner at each step of a real application, and the gateway
+contract itself, pass on SQLite, SQLite/APSW and live PostgreSQL. See
+[crash recovery](concurrency-torture.md#crash-recovery). Not run on Windows.
+
 This is not full worker migration, lock-free snapshots, distributed discovery or
 certification of shared SQLite across Windows/WSL/network filesystems. Lifecycle
 changes do not imply a catalogue schema migration.

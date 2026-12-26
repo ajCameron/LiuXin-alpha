@@ -2104,6 +2104,7 @@
         "_reload_data_locked",
         "_require_catch_up",
         "_run_full_refresh",
+        "_schema_scope",
         "_transaction_is_open",
         "capabilities",
         "catch_up",
@@ -7842,6 +7843,7 @@
         "exists",
         "get_connection",
         "schema_read_scope",
+        "schema_write_scope",
         "user_version"
       ],
       "attributes": [],
@@ -7982,6 +7984,7 @@
         "refresh",
         "reopen",
         "schema_read_scope",
+        "schema_write_scope",
         "simple_print_progress_handler",
         "zero_prop_cache"
       ],

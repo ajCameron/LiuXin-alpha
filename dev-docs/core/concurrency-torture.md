@@ -22,10 +22,12 @@ scheduling is not reproducible from a seed alone.
 
 The default matrix uses SQLite, schema-backed caching, local and HTTP clients,
 and both topologies. `--backend`, `--cache`, `--transport`, and `--topology` select
-individual cells or `all`. `--scope contention` or `--scope lifecycle` runs only
-the chosen group for focused follow-up; the default runs both. The supported
-database backends here are SQLite and SQLite/APSW; this is not PostgreSQL acceptance. Missing APSW fails its selected
-cell rather than silently reducing coverage.
+individual cells or `all`. `--scope contention`, `lifecycle` or `crash` runs only
+the chosen group for focused follow-up; the default runs all three. The backends are
+SQLite, SQLite/APSW and PostgreSQL. PostgreSQL, and therefore `--backend all`, needs
+`LIUXIN_TEST_POSTGRES_URL` for a role which may create databases: each test gets a
+private one with a random name, and only those are dropped. A missing driver or server
+fails rather than silently reducing coverage.
 
 Each cell has a separate child process and a hard deadline (`--timeout`, default
 300 seconds, including fixture setup). Pytest emits thread dumps for a long test;
@@ -58,6 +60,14 @@ use the runner to get the hard deadline and retained evidence.
 - A real write is held inside its transaction while shutdown starts. Shutdown
   must wait for it, new work must be rejected, and a fresh connection/runtime
   must find its committed receipt without duplicating the effect.
+- Two Works always change in one batch while clients read them. No reader may see them
+  disagree, see an older value than it saw before, or miss a write which was already
+  acknowledged when it asked.
+- An administrator adds custom fields, changing the schema, while other clients read
+  and write.
+- Clients send a command and drop the connection. Repeating its ID gives one effect.
+- More callers than the listener serves insist until they succeed. Every refusal says
+  `capacity_exhausted` and has no effect.
 - After closure, SQLite integrity and foreign-key checks must pass.
 
 The runner also includes the existing job-wait, durable-storage-audit, service
@@ -66,13 +76,45 @@ cancellation, lease/ownership, blocked-wait, observer-overflow, admission limits
 and shutdown interleavings;
 the new catalogue storms complement them.
 
+## Crash recovery
+
+`--scope crash` runs `test_core_crash_recovery.py`. The owner is a separate process with
+its own HTTP server and durable worker. `tests/support/core_crash.py` stops it at a named
+step, the parent looks at the catalogue through its own connection, and then kills it.
+The next owner must finish the job, and the result is compared with a run which was never
+interrupted: every row on SQLite, and every book, link and row count on PostgreSQL, whose
+sequences keep the gaps a rollback leaves.
+
+- The kill points are: before delivery, before delivery is acknowledged, before a book is
+  submitted, inside a half-written book, before its receipt, before and after the real
+  commit, before the worker hears back, inside a half-written report, and before and
+  after the job is marked finished.
+- Before the commit there is no trace of the book or its receipt; after it there are both.
+  A receipt is never rewritten. The dead worker's claim is refused when it comes back.
+- A job which keeps killing its owner stops after four attempts and waits for a person.
+- A report which cannot be written neither undoes nor repeats a book.
+- Two worker processes and many threads submit the same books under one live claim: each
+  goes in once and every caller hears the same answer. Nine kinds of wrong claim or
+  changed content are refused.
+- Five processes race to replace a dead owner; one wins.
+- An owner is killed at random moments while clients write and an import runs. Every
+  acknowledged write survives; every other one either happened once or did not happen, and
+  its ID says which.
+- Clients start, watch and cancel imports of the same files together. Only whole books
+  remain, and one later run supplies exactly the rest.
+
+A test ends a dead worker's lease by editing the ledger, in place of waiting a minute.
+Killing a process does not test power loss.
+
+On PostgreSQL this scope also runs Core's other `test_*_postgres_live.py` files.
+
 ## Required check
 
 The `Core Concurrency Torture` job in the
 [Tests workflow](../../.github/workflows/tests-on-push.yml) runs on every push and
-pull request, and `Tests Passed` requires it. It covers both topologies on
-SQLite and SQLite/APSW, over local and HTTP clients, with eight clients and four
-rounds, plus the lifecycle and job group. Its logs, JUnit files and failing
+pull request, once per scope, and `Tests Passed` requires all three. It covers both
+topologies on SQLite, SQLite/APSW and PostgreSQL, over local and HTTP clients, with eight
+clients and four rounds. Its logs, JUnit files and failing
 catalogues are uploaded even when it fails.
 
 Elsewhere these tests skip themselves, so the full suite does not run them twice.
@@ -82,8 +124,8 @@ Elsewhere these tests skip themselves, so the full suite does not run them twice
 `shared` gives every client its own adapter to one Core and database connection.
 `independent` first checks that a second Core over the same catalogue is refused,
 then gives clients separate adapters, or separate HTTP listeners, on the owner. See
-[ownership and hosting](ownership-and-hosting.md). Neither is an independent-process
-crash or distributed-systems test; `test_core_ownership.py` covers separate processes.
+[ownership and hosting](ownership-and-hosting.md). Neither uses separate processes; the
+crash scope and `test_core_ownership.py` do.
 
 HTTP tokens identify deployment roles, not individual people. This suite checks
 authority separation; it does not establish per-user identity, record ownership,
@@ -98,8 +140,9 @@ reply was refused however small it was. Replies are now encoded into a bounded
 temporary file before their headers are sent, and reserve only the memory they use.
 The wire format and the 8 MiB response limit are unchanged.
 
-Real exhaustion still returns a structured 503 `capacity_exhausted` with
-`Retry-After`. A result over the wire limits returns `response_limit` with its
+The listener serves twelve application requests at once over sixteen connections, and
+does not queue the rest. Exceeding either limit returns a structured 503
+`capacity_exhausted` with `Retry-After`: nothing ran, so repeat the same command ID. A result over the wire limits returns `response_limit` with its
 `command_id`, because the command may have committed.
 
 ## Progress and shutdown
@@ -110,8 +153,7 @@ nested calls while draining, and worker publication.
 
 ## Not covered yet
 
-PostgreSQL, native Windows, separate processes, long-duration fairness and resource growth,
-and power-loss recovery.
+Native Windows, long-duration fairness and resource growth, and power-loss recovery.
 
 Keep the existing large-catalogue load and soak suite for capacity and latency
 measurements.

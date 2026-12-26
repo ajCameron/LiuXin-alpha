@@ -109,7 +109,9 @@ def test_http_rejects_excess_connections_before_spawning_threads():
         while daemon._server._admission._value and time.monotonic() < deadline:
             time.sleep(0.01)
         with socket.create_connection(daemon.server_address, timeout=2) as excess:
-            assert b"503 Service Unavailable" in excess.recv(4096)
+            answer = excess.recv(4096)
+            assert b"503 Service Unavailable" in answer
+            assert b'"error_code": "capacity_exhausted"' in answer
         assert not runtime.execute_command.called
     finally:
         for sock in sockets:
