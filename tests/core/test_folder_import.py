@@ -4,9 +4,21 @@ from unittest.mock import Mock
 
 import pytest
 
+from LiuXin_alpha.core.claimed_work import OpenedWork, bound_options
 from LiuXin_alpha.core.factory import create_core
-from LiuXin_alpha.ingest.folder import import_folder
+from LiuXin_alpha.core.folder_import_steps import import_disk
+from LiuXin_alpha.ingest.folder import FolderCopies
 from LiuXin_alpha.ingest.native_disk import register_native_disk
+
+
+def import_folder(library, *, checkpoint, **options):
+    """Run an import on a library this process owns, as a job without a Core does."""
+    options = bound_options(
+        "run_ingest_disk_job",
+        {"database_path": "unused", "db_type": "SQLite", **options},
+    )
+    work = OpenedWork("run_ingest_disk_job", options, library, checkpoint)
+    return import_disk(work, options)
 
 
 @pytest.fixture
@@ -112,10 +124,7 @@ def test_copy_failure_keeps_registration_and_reports_error(
     source = tmp_path / "source"
     source.mkdir()
     (source / "book.epub").write_bytes(b"book")
-    monkeypatch.setattr(
-        "LiuXin_alpha.ingest.folder.restore_asset",
-        Mock(side_effect=OSError("disk full")),
-    )
+    monkeypatch.setattr(FolderCopies, "_copy", Mock(side_effect=OSError("disk full")))
     report = import_folder(
         catalog.library,
         disk_path=str(source),

@@ -14,7 +14,6 @@ from collections.abc import Iterator
 from urllib.parse import unquote, urlparse
 from uuid import UUID, uuid4
 
-from LiuXin_alpha.databases.row import Row
 from LiuXin_alpha.storage.api import (
     BackupArtifactRegistration,
     BackupArtifactRegistryAPI,
@@ -25,6 +24,7 @@ from LiuXin_alpha.storage.api import (
     StoreIntegrityError,
     StoreUnsupportedOperation,
 )
+from LiuXin_alpha.storage.backup._rows import BackupRows
 from LiuXin_alpha.storage.backup.backup_workflow_repository import (
     BackupWorkflowRepository,
 )
@@ -65,6 +65,7 @@ class BackupArtifactRegistry(BackupArtifactRegistryAPI):
         :return: None after retaining dependencies and creating BackupWorkflowRepository over the same database.
         """
         self.db = db
+        self._rows = BackupRows(db)
         self.storage_manager = storage_manager
         self.repository = BackupWorkflowRepository(db)
 
@@ -140,14 +141,17 @@ class BackupArtifactRegistry(BackupArtifactRegistryAPI):
         )
 
         self.repository.record_result(workflow_id, result)
-        output_rows = self.db.search(
+        output_rows = self._rows.search(
             "backup_workflow_outputs",
             "backup_workflow_output_workflow_id",
             workflow_id,
         )
         output_row = output_rows[-1]
-        output_row["backup_workflow_output_store_id"] = store_id
-        output_row.sync()
+        self._rows.update(
+            "backup_workflow_outputs",
+            output_row,
+            {"backup_workflow_output_store_id": store_id},
+        )
 
         links_created = 0
         if link_sources:
@@ -193,7 +197,7 @@ class BackupArtifactRegistry(BackupArtifactRegistryAPI):
         :param workflow_id: Int-convertible workflow ID whose Store-associated output is requested.
         :return: Reconstructed registration with current Store-wide link count, or None when no output has a Store association.
         """
-        rows = self.db.search(
+        rows = self._rows.search(
             "backup_workflow_outputs",
             "backup_workflow_output_workflow_id",
             int(workflow_id),
@@ -206,7 +210,7 @@ class BackupArtifactRegistry(BackupArtifactRegistryAPI):
         if not rows:
             return None
         output = rows[-1]
-        store = self.db.get_row_from_id(
+        store = self._rows.get(
             "stores",
             int(output["backup_workflow_output_store_id"]),
         )
@@ -214,7 +218,7 @@ class BackupArtifactRegistry(BackupArtifactRegistryAPI):
             raise StoreIntegrityError(
                 "registered backup output has no stable Store UUID."
             )
-        links = self.db.search(
+        links = self._rows.search(
             "backup_presence_links",
             "backup_presence_link_backup_store_id",
             int(store["store_id"]),
@@ -341,15 +345,15 @@ class BackupArtifactRegistry(BackupArtifactRegistryAPI):
         :return: Original reused Store row or newly inserted Row with a stable UUID; schema/persistence errors propagate.
         """
         root_uri = artifact_path.as_uri()
-        existing = self.db.search("stores", "store_root_uri", root_uri)
+        existing = self._rows.search("stores", "store_root_uri", root_uri)
         if not existing:
             # Read historical rows written before root URIs were canonical.
-            existing = self.db.search("stores", "store_root_uri", str(artifact_path))
+            existing = self._rows.search("stores", "store_root_uri", str(artifact_path))
         if existing:
             row = existing[0]
             if row["store_uuid"] in (None, ""):
-                row["store_uuid"] = str(uuid4())
-                row.sync()
+                self._rows.update("stores", row, {"store_uuid": str(uuid4())})
+                return self._rows.get("stores", int(row["store_id"]))
             return row
 
         store_ref = uuid4()
@@ -376,11 +380,10 @@ class BackupArtifactRegistry(BackupArtifactRegistryAPI):
                 '{"created_by_backup_workflow_id":%d}' % workflow_id
             ),
         }
-        return Row.from_idless_row_dict(
-            self.db,
-            row_dict={key: value for key, value in values.items() if key in allowed},
-            table="stores",
+        store_id = self._rows.insert(
+            "stores", {key: value for key, value in values.items() if key in allowed}
         )
+        return self._rows.get("stores", store_id)
 
     def _attach_to_manager(
         self,

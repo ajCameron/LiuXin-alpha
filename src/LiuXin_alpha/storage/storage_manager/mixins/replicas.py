@@ -214,6 +214,96 @@ class ReplicaLifecycleMixin(_StorageManagerState):
             replica_record = self.get_replica_record(replica_record.replica_id)
         return replica_record
 
+    def plan_replica_copy(
+        self,
+        source: storage_models.Location,
+        destination_store_ref: storage_models.StoreUUID,
+        *,
+        mode: manager_api.ReplicaMode = manager_api.ReplicaMode.ACTIVE,
+    ) -> tuple[
+        manager_api.DigitalAssetRecord,
+        manager_api.ReplicaRecord | None,
+        storage_models.Location,
+    ]:
+        """
+        Say where a copy of a registered file belongs, or which copy already exists there.
+
+        This is the first half of :meth:`replicate_digital_asset`, for a caller which moves
+        the bytes itself and then calls :meth:`record_replica_copy`. It reserves nothing.
+
+        Example:
+            >>> asset, existing, location = manager.plan_replica_copy(source, store_uuid)  # doctest: +SKIP
+
+
+        :param source: Address of the registered file.
+        :param destination_store_ref: Store which should hold the copy.
+        :param mode: Mode the copy should have.
+        :return: The Asset, a copy believed readable if there is one, and the copy's address.
+        :raises StoragePreconditionFailed: Nothing is registered at ``source``.
+        """
+        with self._lock:
+            claimed = self._live_replica_at_locked(source)
+        if claimed is None:
+            raise storage_errors.StoragePreconditionFailed(
+                "No Digital Asset is registered at the source Location."
+            )
+        asset = self.get_digital_asset_record(claimed.digital_asset_id)
+        for replica in self.iter_replica_records(
+            digital_asset_id=asset.digital_asset_id,
+            store_ref=destination_store_ref,
+            mode=mode,
+        ):
+            if replica.observation.state in (
+                manager_api.ReplicaState.PRESENT,
+                manager_api.ReplicaState.UNVERIFIED,
+                manager_api.ReplicaState.VERIFIED,
+            ):
+                return asset, replica, replica.location
+        store = self._require_writable_destination(
+            destination_store_ref, mode, expected_size=asset.size_bytes
+        )
+        return asset, None, self._allocate_asset_location(store, asset)
+
+    def record_replica_copy(
+        self,
+        digital_asset_id: manager_api.DigitalAssetID,
+        location: storage_models.Location,
+        observation: manager_api.ReplicaObservation,
+        *,
+        mode: manager_api.ReplicaMode = manager_api.ReplicaMode.ACTIVE,
+    ) -> manager_api.ReplicaRecord:
+        """
+        Record what was found at an Asset's copy: a new Replica, or new evidence for one.
+
+        The caller answers for the observation; no bytes are read.
+
+        Example:
+            >>> manager.record_replica_copy(asset_id, location, observation)  # doctest: +SKIP
+
+
+        :param digital_asset_id: Asset the bytes were compared with.
+        :param location: Address of the copy.
+        :param observation: What the caller found there.
+        :param mode: Mode for a new Replica; a known one keeps its own.
+        :return: The new or updated Replica.
+        :raises StoragePreconditionFailed: Another Asset claims the address.
+        """
+        with self._lock:
+            claimed = self._live_replica_at_locked(location)
+        if claimed is None:
+            return self._add_replica(
+                manager_api.ReplicaDeclaration(
+                    digital_asset_id, location, mode, observation
+                )
+            )
+        if claimed.digital_asset_id != digital_asset_id:
+            raise storage_errors.StoragePreconditionFailed(
+                "Location is already claimed by another Digital Asset."
+            )
+        return self._update_replica_observation(
+            claimed.replica_id, observation, if_revision=claimed.revision
+        )
+
     @override
     def verify_replica(
         self,

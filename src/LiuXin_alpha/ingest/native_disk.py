@@ -55,10 +55,8 @@ def disk_root(disk_path: str | os.PathLike[str]) -> Path:
     return root
 
 
-def declare_disk_store(
-    manager: Any, root: Path, store_name: str | None
-) -> tuple[UUID, str]:
-    """Find the Store at this root, or add it read-only; return its identity and name."""
+def find_disk_store(manager: Any, root: Path) -> UUID | None:
+    """Find the one Store at this root, if there is one."""
     matching = [
         store
         for store in manager.iter_stores()
@@ -69,9 +67,15 @@ def declare_disk_store(
         raise ValueError(
             "Multiple Stores name this disk root; reconcile their identities first"
         )
-    if matching:
-        store_ref = matching[0].store_ref
-    else:
+    return UUID(str(matching[0].store_ref)) if matching else None
+
+
+def declare_disk_store(
+    manager: Any, root: Path, store_name: str | None
+) -> tuple[UUID, str]:
+    """Find the Store at this root, or add it read-only; return its identity and name."""
+    store_ref = find_disk_store(manager, root)
+    if store_ref is None:
         store_ref = manager.add_store(
             store_name or root.name or "Disk",
             "filesystem",
@@ -256,7 +260,7 @@ def register_native_disk(
         )
     root = disk_root(disk_path)
     checkpoint()
-    manager = library.storage
+    manager: Any = None if preview_only else library.storage
     store_ref, name = (
         (None, root.name)
         if preview_only

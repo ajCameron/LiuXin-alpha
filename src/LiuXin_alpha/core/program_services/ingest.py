@@ -97,6 +97,7 @@ def ingest_disk_start(
             else None
         ),
         "source_label": str(payload.get("source_label") or "on_disk_unmanaged_import"),
+        "sync_id": command.command_id,
         "compute_hash": boolean(payload, "compute_hash", True),
         "follow_symlinks": boolean(payload, "follow_symlinks", False),
         "attach_store_links": boolean(payload, "attach_store_links", True),
@@ -363,6 +364,7 @@ def ingest_remote_html_start(
         "db_type": _database_type(runtime),
         "kind": kind,
         "options": _mapping(payload, "options"),
+        "sync_id": command.command_id,
     }
     return _job_submit(
         runtime,

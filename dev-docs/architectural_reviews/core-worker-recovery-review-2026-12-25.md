@@ -74,8 +74,18 @@ private databases, including two client processes and an owner restart.
 and sends bounded, claim-checked batches of facts; see
 [Store synchronisation](../core/worker-batches-and-lifecycle.md#store-synchronisation).
 Browsing during a sync, interrupted and resumed syncs, and random kills are covered on
-SQLite, SQLite/APSW and PostgreSQL. `ingest disk`, the persisted backup job and squashfs
-publishing still open the catalogue in their workers.
+SQLite, SQLite/APSW and PostgreSQL.
+
+**The other workers** are following through
+[claimed steps](../core/worker-batches-and-lifecycle.md#claimed-steps-and-lent-stores).
+`ingest disk`, remote HTML ingest, Provider jobs and both backup jobs no longer open the
+catalogue. Squashfs publishing, web ingest, metadata planning and the long storage and
+database operations still do.
+
+Moving the saved backup job showed that it had never been able to run through Core on
+SQLite. The builder adds its workspace to the plan, and saving progress was then refused
+because the plan differed; past that, the first save waited for a lock its own thread held.
+Both are fixed, and real backups now run in the tests.
 
 Two slow paths showed up while measuring it, and are fixed with it. The metadata cache
 re-read each changed row through a connection of its own, and re-recording a known file

@@ -175,15 +175,14 @@ def run_ingest_disk_job(
     attach_store_links: bool = True,
     refresh_storage_manager: bool = True,
     folder_options: dict[str, Any] | None = None,
+    sync_id: str | None = None,
 ) -> dict[str, Any]:
     """
-    Open an existing library, register an unmanaged disk inventory, and unpack its report.
+    Register a folder's files, and copy them into a managed Store if asked.
 
-    Scanning, hashing, database writes, and optional storage refresh belong to
-    the library operation. Optional folder choices add verified managed copies
-    or a counts-only preview; no rollback boundary is introduced. Report conversion
-    happens before the library closes;
-    the top-level dictionary check happens afterward.
+    This scans, hashes and copies by itself, and asks the catalogue's owner to record
+    what it did, a few files at a time. ``folder_options`` choose managed copies or a
+    counts-only preview.
 
     Example:
         >>> report = run_ingest_disk_job(  # doctest: +SKIP
@@ -202,11 +201,15 @@ def run_ingest_disk_job(
     :param compute_hash: Whether the local scanner should compute file hashes.
     :param follow_symlinks: Whether the scanner may follow filesystem symlinks.
     :param attach_store_links: Whether registered files should receive store links.
-    :param refresh_storage_manager: Whether registration should refresh loaded storage state.
+    :param refresh_storage_manager: Retained for callers; the owner's Stores are current.
+    :param folder_options: Managed-copy or preview choices; None only registers.
+    :param sync_id: Identity of this request, shared by each attempt at it, which lets
+        an interrupted job recognise what it already recorded.
     :return: Recursively unpacked registration report, possibly containing per-file errors.
     :raises TypeError: If the completed report does not convert to a dictionary.
     """
 
+    options = dict(locals())
     import time
 
     last_progress = 0.0
@@ -222,36 +225,11 @@ def run_ingest_disk_job(
                 flush=True,
             )
 
-    plain: Any = None
-    with _open_library_services(
-        database_path=database_path,
-        db_type=db_type,
-        database_metadata=database_metadata,
-        database_provider=database_provider,
-        create=False,
-    ) as lifecycle:
-        library = lifecycle.library
-        from LiuXin_alpha.core.workflow_context import checkpoint
-        from LiuXin_alpha.ingest.folder import import_folder
-        from LiuXin_alpha.ingest.native_disk import register_native_disk
+    from LiuXin_alpha.core.claimed_work import open_work
+    from LiuXin_alpha.core.folder_import_steps import import_disk
 
-        operation = register_native_disk if folder_options is None else import_folder
-        extra = {} if folder_options is None else {"folder_options": folder_options}
-        report = operation(
-            library,
-            checkpoint=checkpoint,
-            progress_callback=progress,
-            disk_path=disk_path,
-            store_name=store_name,
-            ebook_extensions=ebook_extensions,
-            source_label=source_label,
-            compute_hash=compute_hash,
-            follow_symlinks=follow_symlinks,
-            attach_store_links=attach_store_links,
-            refresh_storage_manager=refresh_storage_manager,
-            **extra,
-        )
-        plain = _plain(report)
+    with open_work("run_ingest_disk_job", options) as work:
+        plain = _plain(import_disk(work, options, progress))
     if not isinstance(plain, dict):
         raise TypeError("Ingest report did not serialize to an object")
     return cast(dict[str, Any], plain)
@@ -391,49 +369,17 @@ def run_sync_store_job(
                 flush=True,
             )
 
-    from LiuXin_alpha.core.store_sync_workflow import (
-        OpenedCatalogue,
-        OwnedCatalogue,
-        sync_identity,
-        sync_mode,
-        synchronise,
-    )
-    from LiuXin_alpha.core.worker_gateway import WorkerClaim, find_gateway
-    from LiuXin_alpha.core.workflow_context import (
-        Cancellation,
-        checkpoint,
-        expected_library_uuid,
-    )
+    from LiuXin_alpha.core.claimed_work import open_work
+    from LiuXin_alpha.core.store_sync_workflow import sync_mode, synchronise
 
     sync_mode(options)
-    callback = progress if progress_output else None
-    context, library_uuid = Cancellation().context, expected_library_uuid()
-    gateway = None if library_uuid is None else find_gateway(library_uuid)
-    if context is not None and library_uuid is not None and gateway is not None:
+    with open_work("run_sync_store_job", options) as work:
         report = synchronise(
-            OwnedCatalogue(
-                gateway,
-                WorkerClaim.of(context, library_uuid),
-                sync_identity(options),
-                context.raise_if_cancel_requested,
-            ),
+            work.catalogue(options),
             options,
-            checkpoint=context.raise_if_cancel_requested,
-            progress=callback,
+            checkpoint=work.checkpoint,
+            progress=progress if progress_output else None,
         )
-    else:
-        with _open_library_services(
-            database_path=database_path,
-            db_type=db_type,
-            database_metadata=database_metadata,
-            database_provider=database_provider,
-        ) as lifecycle:
-            report = synchronise(
-                OpenedCatalogue(lifecycle.library, options),
-                options,
-                checkpoint=checkpoint,
-                progress=callback,
-            )
 
     plain = _plain(report)
     if not isinstance(plain, dict):
@@ -449,13 +395,15 @@ def run_ingest_remote_html_job(
     database_provider: str = "python",
     kind: str,
     options: Mapping[str, Any],
+    sync_id: str | None = None,
 ) -> dict[str, Any]:
     """
-    Select a remote HTML library registration method and invoke it with copied keyword options.
+    Crawl a remote HTML Store and record its files, as ``sync store`` does.
 
     Kind matching strips, lowercases, and changes hyphens to underscores. Only
-    ``wget_html`` and ``native_html`` are supported. Option names/values are not
-    filtered here; the selected method owns validation and network/database work.
+    ``wget_html`` and ``native_html`` are supported. ``options`` are the keyword
+    arguments of ``Library.register_wget_html_store`` or ``register_native_html_store``,
+    with the same defaults.
 
     Example:
         >>> run_ingest_remote_html_job(database_path="unused", db_type="SQLite", kind="other", options={})
@@ -469,32 +417,21 @@ def run_ingest_remote_html_job(
     :param database_provider: Whole-database factory selector, independent of db_type.
     :param db_type: Library database driver selector.
     :param kind: Wget/native HTML registration token, with hyphenated spellings accepted.
-    :param options: Keyword arguments shallow-copied into the chosen registration call.
-    :return: Unpacked dictionary report after the library handle closes.
+    :param options: Crawl and registration choices for that kind.
+    :param sync_id: Identity of this request, shared by each attempt at it.
+    :return: Unpacked dictionary report.
     :raises ValueError: If the kind does not select a supported registration method.
     :raises TypeError: For invalid keyword arguments or a report that is not dictionary-shaped.
     """
 
-    token = str(kind).strip().lower().replace("-", "_")
-    methods = {
-        "wget_html": "register_wget_html_store",
-        "native_html": "register_native_html_store",
-    }
-    method_name = methods.get(token)
-    if method_name is None:
-        raise ValueError(f"Unsupported remote HTML ingest kind: {kind!r}")
-    plain: Any = None
-    with _open_library_services(
-        database_path=database_path,
-        db_type=db_type,
-        database_metadata=database_metadata,
-        database_provider=database_provider,
-        create=False,
-    ) as lifecycle:
-        library = lifecycle.library
-        method = getattr(library, method_name)
-        report = method(**dict(options))
-        plain = _plain(report)
+    captured = dict(locals())
+    from LiuXin_alpha.core.claimed_work import open_work
+    from LiuXin_alpha.core.store_sync_workflow import html_scan, synchronise
+
+    scan = html_scan(captured)
+    with open_work("run_ingest_remote_html_job", captured) as work:
+        report = synchronise(work.catalogue(scan), scan, checkpoint=work.checkpoint)
+    plain = _plain(report)
     if not isinstance(plain, dict):
         raise TypeError("Remote ingest report did not serialize to an object")
     return cast(dict[str, Any], plain)
@@ -862,7 +799,10 @@ def run_squashfs_backup_job(
     staging_root: str | None = None,
 ) -> dict[str, Any]:
     """
-    Decode backup intent, apply explicit execution overrides, and run it with an existing library's storage manager.
+    Decode backup intent, apply explicit execution overrides, and build the archive.
+
+    This writes nothing to the catalogue. It borrows a Store only for sources or an
+    output which live in one.
 
     The function's verification/cleanup defaults override conflicting values in
     the mapping; omission does not preserve those mapped flags. A supplied staging
@@ -888,6 +828,8 @@ def run_squashfs_backup_job(
     :raises TypeError: If mapping decoding fails or the result does not convert to a dictionary.
     """
 
+    options = dict(locals())
+    from LiuXin_alpha.core.claimed_work import LentStores, open_work
     from LiuXin_alpha.storage.api import BackupWorkflowDeclaration
     from LiuXin_alpha.storage.backup import SquashfsBackupWorkflow
 
@@ -906,21 +848,10 @@ def run_squashfs_backup_job(
             ),
         )
 
-    plain: Any = None
-    with _open_library_services(
-        database_path=database_path,
-        db_type=db_type,
-        database_metadata=database_metadata,
-        database_provider=database_provider,
-        create=False,
-    ) as lifecycle:
-        library = lifecycle.library
-        workflow = SquashfsBackupWorkflow.from_declaration(
-            spec,
-            storage_manager=library.storage,
-        )
-        result = workflow.run_to_completion()
-        plain = _plain(result)
+    with open_work("run_squashfs_backup_job", options) as work:
+        stores: Any = LentStores(work)
+        workflow = SquashfsBackupWorkflow.from_declaration(spec, storage_manager=stores)
+        plain = _plain(workflow.run_to_completion())
     if not isinstance(plain, dict):
         raise TypeError("Backup result did not serialize to an object")
     return cast(dict[str, Any], plain)
@@ -1075,16 +1006,14 @@ def run_persisted_backup_job(
     workflow_id: int,
 ) -> dict[str, Any]:
     """
-    Resume a saved backup, checkpoint each returned step, and register only a complete artifact.
+    Resume a saved backup, save its progress after each step, and register only a complete artifact.
 
-    Saves each returned step in a serialized catalogue transaction. Cooperative
+    The job builds the archive; the catalogue's owner saves its progress. Cooperative
     cancellation/deadline checks precede the next step. Exceptions between an
     external effect and checkpoint save remain uncertain; they do not imply rollback.
 
     Complete results are registered with source links. Other terminal results are
     recorded in the repository and classified by the durable workflow handler.
-    A registration that does not unpack to a dictionary becomes ``None`` in the
-    response rather than raising a serialization error.
 
     Example:
         >>> result = run_persisted_backup_job(  # doctest: +SKIP
@@ -1098,82 +1027,14 @@ def run_persisted_backup_job(
     :param db_type: Library database driver selector.
     :param workflow_id: Workflow row ID, integer-coerced for repository and registration calls.
     :return: Workflow ID, unpacked last checkpoint state, and optional registered-output dictionary.
-    :raises RuntimeError: If no result payload was assembled before leaving the library context.
     """
 
-    from LiuXin_alpha.storage.api import BackupWorkflowResult, WorkflowStatus
-    from LiuXin_alpha.storage.backup import (
-        BackupArtifactRegistry,
-        BackupWorkflowRepository,
-        SquashfsBackupWorkflow,
-    )
+    options = dict(locals())
+    from LiuXin_alpha.core.backup_workflow_steps import run_saved_backup
+    from LiuXin_alpha.core.claimed_work import open_work
 
-    result_payload: dict[str, Any] | None = None
-    with _open_library_services(
-        database_path=database_path,
-        db_type=db_type,
-        database_metadata=database_metadata,
-        database_provider=database_provider,
-        create=False,
-    ) as lifecycle:
-        library = lifecycle.library
-        repository = BackupWorkflowRepository(library.db)
-        checkpoint = repository.load_checkpoint(int(workflow_id))
-        if checkpoint.status is WorkflowStatus.COMPLETE:
-            state = checkpoint
-            result = BackupWorkflowResult(
-                checkpoint.declaration,
-                checkpoint.status,
-                workflow_id=checkpoint.workflow_id,
-                output_artifact_reference=checkpoint.output_artifact_reference,
-                source_reports=checkpoint.source_reports,
-                completed_steps=checkpoint.completed_steps,
-                final_checkpoint=checkpoint,
-            )
-        else:
-            workflow = SquashfsBackupWorkflow.from_checkpoint(
-                checkpoint, storage_manager=library.storage
-            )
-            state = workflow.progress()
-            with library.db.macros.transaction(serialized=True):
-                repository.save_checkpoint(int(workflow_id), state)
-            while not state.status.terminal:
-                from LiuXin_alpha.core.workflow_context import (
-                    checkpoint as check_cancel,
-                )
-
-                check_cancel()
-                state = workflow.run_next()
-                with library.db.macros.transaction(serialized=True):
-                    repository.save_checkpoint(int(workflow_id), state)
-            result = workflow.run_to_completion()
-
-        registered: dict[str, Any] | None = None
-        if result.status is WorkflowStatus.COMPLETE:
-            with library.db.macros.transaction(serialized=True):
-                registration = BackupArtifactRegistry(
-                    library.db,
-                    storage_manager=library.storage,
-                ).register_artifact(
-                    int(workflow_id),
-                    result,
-                    link_sources=True,
-                )
-            registered_plain = _plain(registration)
-            if isinstance(registered_plain, dict):
-                registered = cast(dict[str, Any], registered_plain)
-        else:
-            with library.db.macros.transaction(serialized=True):
-                repository.record_result(int(workflow_id), result)
-
-        result_payload = {
-            "workflow_id": int(workflow_id),
-            "state": _plain(state),
-            "registered_output": registered,
-        }
-    if result_payload is None:
-        raise RuntimeError("Backup workflow did not produce a result.")
-    return result_payload
+    with open_work("run_persisted_backup_job", options) as work:
+        return run_saved_backup(work, int(workflow_id))
 
 
 def run_metadata_identify_job(

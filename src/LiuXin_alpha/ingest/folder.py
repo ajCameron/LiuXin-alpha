@@ -1,13 +1,42 @@
-"""Import a local folder without removing originals, optionally retaining managed copies."""
+"""Import a local folder without removing originals, optionally retaining managed copies.
 
+Copying has two sides. Whoever owns the catalogue says where a copy belongs and records
+that it exists. :class:`FolderCopies` moves and checks the bytes in between, and may do so
+in a job which has no catalogue.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 from urllib.parse import unquote, urlparse
 from uuid import UUID
 
-from LiuXin_alpha.ingest.native_disk import register_native_disk
-from LiuXin_alpha.storage.api import ReplicaMode, ReplicaState
-from LiuXin_alpha.storage.workflows.recreation import restore_asset
+from LiuXin_alpha.storage.api import (
+    Digest,
+    Location,
+    ReplicaMode,
+    ReplicaObservation,
+    ReplicaState,
+    StorageError,
+    StoreAlreadyExists,
+    StoreNotFound,
+)
+from LiuXin_alpha.storage.operation_context import checked_reader
+from LiuXin_alpha.storage.reconcile.file_registration import FoundFile, Registered
+
+_FOLDER_OPTIONS = {"copy_store_uuid", "copy_root", "copy_name", "preview_only"}
+
+
+def check_folder_options(options: dict[str, Any]) -> None:
+    """Refuse choices this import does not understand."""
+    unknown = set(options) - _FOLDER_OPTIONS
+    if unknown:
+        raise ValueError(f"Unknown folder import options: {sorted(unknown)}")
+    if not isinstance(options.get("preview_only", False), bool):
+        raise ValueError("preview_only must be a boolean")
 
 
 def _local_root(value: str) -> Path | None:
@@ -24,7 +53,25 @@ def _separate_roots(source: Path, destination: Path) -> None:
         raise ValueError("Source and destination folders must not overlap")
 
 
-def prepare_destination(manager: Any, source: Path, options: dict) -> UUID | None:
+def chosen_store(manager: Any, options: dict[str, Any]) -> UUID | None:
+    """Find the Store these choices name, whether it existed or was made for them."""
+    if options.get("copy_store_uuid"):
+        return UUID(str(options["copy_store_uuid"]))
+    if options.get("copy_root"):
+        root = _local_root(str(options["copy_root"]))
+        for configuration in manager.iter_store_configurations():
+            if _local_root(configuration.store_root_uri) == root:
+                return UUID(str(configuration.store_uuid))
+    return None
+
+
+def prepare_destination(
+    manager: Any, source: Path, options: dict[str, Any], *, resumed: bool = False
+) -> UUID | None:
+    """Check or create the Store for managed copies.
+
+    A resumed import finds the new Store its earlier attempt created, copies and all.
+    """
     reference = options.get("copy_store_uuid")
     new_root = options.get("copy_root")
     if reference and new_root:
@@ -36,6 +83,8 @@ def prepare_destination(manager: Any, source: Path, options: dict) -> UUID | Non
         if root is None:
             raise ValueError("New destinations must be local folders")
         _separate_roots(source, root)
+        if resumed and (created := chosen_store(manager, options)) is not None:
+            return created
         if root.exists() and (not root.is_dir() or any(root.iterdir())):
             raise ValueError("A new managed store requires an empty or new folder")
         for configuration in manager.iter_store_configurations():
@@ -65,81 +114,147 @@ def prepare_destination(manager: Any, source: Path, options: dict) -> UUID | Non
     return destination
 
 
-def import_folder(library: Any, *, folder_options: dict, **scan_options) -> dict:
-    unknown = set(folder_options) - {
-        "copy_store_uuid",
-        "copy_root",
-        "copy_name",
-        "preview_only",
-    }
-    if unknown:
-        raise ValueError(f"Unknown folder import options: {sorted(unknown)}")
-    if not isinstance(folder_options.get("preview_only", False), bool):
-        raise ValueError("preview_only must be a boolean")
-    source = Path(scan_options["disk_path"]).expanduser().resolve(strict=True)
-    if not source.is_dir():
-        raise NotADirectoryError(source)
-    manager = library.storage
-    destination = prepare_destination(manager, source, folder_options)
-    copied = 0
-    reused = 0
-    completed = set()
-    checkpoint = scan_options["checkpoint"]
-    progress = scan_options.pop("progress_callback", None)
+class CopySteps(Protocol):
+    """What the catalogue's owner does for a copy."""
 
-    def retain_copy(event, report, details):
-        nonlocal copied, reused
-        if event != "registered" or destination is None:
-            return
-        checkpoint()
-        asset_id = details["asset_id"]
-        if asset_id in completed:
-            return
-        for replica in manager.iter_replica_records(
-            digital_asset_id=asset_id, store_ref=destination, mode=ReplicaMode.ACTIVE
-        ):
-            if replica.observation.state in (
-                ReplicaState.PRESENT,
-                ReplicaState.UNVERIFIED,
-                ReplicaState.VERIFIED,
-            ):
-                manager.verify_replica(replica.replica_id)
-                if (
-                    manager.get_replica_record(replica.replica_id).observation.state
-                    is ReplicaState.VERIFIED
-                ):
-                    reused += 1
-                    completed.add(asset_id)
-                    return
-        restore_asset(
-            manager,
-            asset_id,
-            destination=destination,
-            source_replica_id=details["replica_id"],
-            checkpoint=checkpoint,
+    def plan(self, keys: list[str]) -> list[dict[str, Any]]:
+        """Say where each registered file's copy is, or belongs."""
+
+    def record(self, copies: list[dict[str, Any]]) -> None:
+        """Record what was found at some copies, all together."""
+
+
+def plan_copies(
+    manager: Any, store_ref: UUID, destination: UUID, keys: list[str]
+) -> list[dict[str, Any]]:
+    """Say where each registered file's copy is, or belongs."""
+    plans = []
+    for key in keys:
+        asset, existing, location = manager.plan_replica_copy(
+            Location(store_ref, key), destination
         )
-        copied += 1
-        completed.add(asset_id)
+        plans.append(
+            {
+                "key": key,
+                "asset_id": int(asset.digital_asset_id),
+                "exists": existing is not None,
+                "copy_key": location.key,
+            }
+        )
+    return plans
 
-    def report_progress(event, report, details):
-        retain_copy(event, report, details)
-        if progress is not None:
-            progress(
-                event,
-                report,
-                {**details, "copied_assets": copied, "reused_copies": reused},
-            )
 
-    report = register_native_disk(
-        library,
-        **scan_options,
-        preview_only=bool(folder_options.get("preview_only", False)),
-        progress_callback=report_progress,
-    ).to_dict()
-    report.update(
-        copied_assets=copied,
-        reused_copies=reused,
-        destination_store_uuid=str(destination) if destination else "",
-        preview_only=bool(folder_options.get("preview_only", False)),
-    )
-    return report
+def record_copies(
+    manager: Any, destination: UUID, copies: list[dict[str, Any]]
+) -> None:
+    """Record what was found at some copies."""
+    for copy in copies:
+        sha256 = copy["sha256"]
+        asset = manager.get_digital_asset_record(copy["asset_id"])
+        if copy["state"] == ReplicaState.VERIFIED.value and (
+            copy["size"] != asset.size_bytes
+            or Digest("sha256", sha256) not in asset.digests
+        ):
+            raise ValueError("A verified copy must match its Digital Asset")
+        manager.record_replica_copy(
+            copy["asset_id"],
+            Location(destination, copy["copy_key"]),
+            ReplicaObservation(
+                ReplicaState(copy["state"]),
+                observed_size_bytes=copy["size"],
+                observed_digests=() if sha256 is None else (Digest("sha256", sha256),),
+                checked_at=datetime.now(UTC),
+                failure_reason=copy["problem"],
+            ),
+        )
+
+
+class FolderCopies:
+    """Copy registered files into a managed Store, and check every copy by reading it.
+
+    A copy which exists and still matches is kept. A copy left by an interrupted attempt,
+    which nothing recorded, is found at the same address and used if it matches.
+    """
+
+    def __init__(
+        self,
+        steps: CopySteps,
+        store: Callable[[], Any],
+        source: Path,
+        checkpoint: Callable[[], None],
+    ):
+        self._steps, self._store = steps, store
+        self._source, self._checkpoint = source, checkpoint
+        self._done: set[int] = set()
+        self.copied = self.reused = 0
+
+    def after(self, files: tuple[FoundFile, ...], recorded: Registered) -> None:
+        """Copy files which have just been registered; a failure is that file's error."""
+        for found in files:
+            if found.key in recorded.failed:
+                continue
+            self._checkpoint()
+            try:
+                self._copy(found)
+            except (OSError, StorageError, ValueError) as error:
+                recorded.errors.append(f"{found.key}: {type(error).__name__}: {error}")
+
+    def _copy(self, found: FoundFile) -> None:
+        plan = self._steps.plan([found.key])[0]
+        if plan["asset_id"] in self._done:
+            return
+        store = self._store()
+        if plan["exists"]:
+            finding = self._inspect(store, plan, found)
+            self._steps.record([finding])
+            if finding["state"] == ReplicaState.VERIFIED.value:
+                self.reused += 1
+                self._done.add(plan["asset_id"])
+                return
+            # That copy is now known to be bad, so the owner allocates another.
+            plan = self._steps.plan([found.key])[0]
+            if plan["exists"]:
+                raise ValueError("An existing managed copy could not be verified")
+        assert found.sha256 is not None
+        location = store.location(plan["copy_key"])
+        with (self._source / found.key).open("rb") as source:
+            try:
+                store.put(
+                    location,
+                    checked_reader(source),
+                    expected_size=found.size,
+                    expected_digest=Digest("sha256", found.sha256),
+                )
+            except StoreAlreadyExists:
+                pass  # An interrupted attempt may have left it; the check decides.
+        finding = self._inspect(store, plan, found)
+        if finding["state"] != ReplicaState.VERIFIED.value:
+            raise ValueError(f"Managed copy did not verify: {finding['problem']}")
+        self._steps.record([finding])
+        self.copied += 1
+        self._done.add(plan["asset_id"])
+
+    def _inspect(
+        self, store: Any, plan: dict[str, Any], found: FoundFile
+    ) -> dict[str, Any]:
+        """Read a copy back and compare it with the file it should equal."""
+        finding = {
+            "asset_id": plan["asset_id"],
+            "copy_key": plan["copy_key"],
+            "size": None,
+            "sha256": None,
+        }
+        location = store.location(plan["copy_key"])
+        try:
+            finding["size"] = store.stat(location).size
+            finding["sha256"] = store.compute_digest(location, "sha256").value
+        except StoreNotFound as error:
+            return finding | {"state": "missing", "problem": str(error) or "missing"}
+        except StorageError as error:
+            return finding | {
+                "state": "unavailable",
+                "problem": str(error) or type(error).__name__,
+            }
+        if (finding["size"], finding["sha256"]) == (found.size, found.sha256):
+            return finding | {"state": "verified", "problem": None}
+        return finding | {"state": "corrupt", "problem": "copy differs from its source"}

@@ -300,17 +300,17 @@ def run_acquire(
     store_uuid: str,
     **kwargs: Any,
 ) -> dict[str, Any]:
-    from LiuXin_alpha.core.workflow_jobs import _open_library_services
+    """Copy a Provider's file into a borrowed Store. The catalogue is not changed."""
+    from LiuXin_alpha.core.claimed_work import open_work
 
-    with _open_library_services(
-        database_path=database_path,
-        db_type=db_type,
-        database_metadata=database_metadata,
-        database_provider=database_provider,
-        storage_startup_on_add=True,
-    ) as services:
-        store = services.library.storage.get_store(UUID(store_uuid))
-        return acquire(store=store, **kwargs)
+    connection = {
+        "database_path": database_path,
+        "db_type": db_type,
+        "database_metadata": database_metadata,
+        "database_provider": database_provider,
+    }
+    with open_work("run_provider_acquire_job", connection) as work:
+        return acquire(store=work.store(UUID(store_uuid)), **kwargs)
 
 
 def run_refresh(
@@ -325,20 +325,13 @@ def run_refresh(
     configuration_revision: str,
     plugin_preferences: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    from LiuXin_alpha.core.workflow_jobs import _open_library_services
-
-    with _open_library_services(
-        database_path=database_path,
-        db_type=db_type,
-        database_metadata=database_metadata,
-        database_provider=database_provider,
-    ):
-        checkpoint()
-        result = ProviderSources(Path(source_directory)).refresh(
-            provider_id,
-            configuration_revision,
-            operation_id=workflow_id,
-            preferences=plugin_preferences,
-            check=checkpoint,
-        )
-        return {"state": "complete", **result}
+    """Rebuild a Provider's local source, which needs nothing from the catalogue."""
+    checkpoint()
+    result = ProviderSources(Path(source_directory)).refresh(
+        provider_id,
+        configuration_revision,
+        operation_id=workflow_id,
+        preferences=plugin_preferences,
+        check=checkpoint,
+    )
+    return {"state": "complete", **result}

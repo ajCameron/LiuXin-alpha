@@ -5316,6 +5316,33 @@
     },
     {
       "repository": "host",
+      "source": "src/LiuXin_alpha/core/claimed_work.py",
+      "name": "Work",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "catalogue",
+        "checkpoint",
+        "step",
+        "store"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.core.claimed_work.Work",
+      "family": "Core application services",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Application assembly, persistence or client/service boundary; not a plugin superclass.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/core/claimed_work.py"
+      ]
+    },
+    {
+      "repository": "host",
       "source": "src/LiuXin_alpha/core/collaborators.py",
       "name": "CoreLibrary",
       "variants": 1,
@@ -15899,6 +15926,31 @@
       "sdk_targets": [],
       "evidence": [
         "host:src/LiuXin_alpha/ingest/embedded_metadata/applying.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/ingest/folder.py",
+      "name": "CopySteps",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "plan",
+        "record"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.ingest.folder.CopySteps",
+      "family": "Ingest host internals",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Borrowed callable/stream helper used by application ingestion; discovery-source bases are separate.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/ingest/folder.py"
       ]
     },
     {
@@ -31395,7 +31447,6 @@
         "_delete_sources",
         "_require_row",
         "_store_id_for_uuid",
-        "_update_row",
         "_update_workflow_status",
         "_workflow_rows",
         "delete_workflow",
@@ -34119,6 +34170,8 @@
         "forget_replica",
         "get_replica_record",
         "iter_replica_records",
+        "plan_replica_copy",
+        "record_replica_copy",
         "replicate_digital_asset",
         "verify_composite_digital_asset",
         "verify_digital_asset",
@@ -54868,6 +54921,7 @@
       "methods": [],
       "attributes": [],
       "host_aliases": [
+        "LiuXin_alpha.ingest.folder.StoreAlreadyExists",
         "LiuXin_alpha.storage.api.StorageAlreadyExists",
         "LiuXin_alpha.storage.api.StoreAlreadyExists",
         "LiuXin_alpha.storage.api.errors.StorageAlreadyExists",
@@ -54938,6 +54992,7 @@
       "methods": [],
       "attributes": [],
       "host_aliases": [
+        "LiuXin_alpha.ingest.folder.StorageError",
         "LiuXin_alpha.storage.api.StorageError",
         "LiuXin_alpha.storage.api.StoreError",
         "LiuXin_alpha.storage.api.errors.StorageError",
@@ -55124,6 +55179,7 @@
       "methods": [],
       "attributes": [],
       "host_aliases": [
+        "LiuXin_alpha.ingest.folder.StoreNotFound",
         "LiuXin_alpha.storage.api.StorageNotFound",
         "LiuXin_alpha.storage.api.StoreNotFound",
         "LiuXin_alpha.storage.api.errors.StorageNotFound",
@@ -55432,6 +55488,7 @@
         "value"
       ],
       "host_aliases": [
+        "LiuXin_alpha.ingest.folder.Digest",
         "LiuXin_alpha.ingest.models.Digest",
         "LiuXin_alpha.ingest.native_disk.Digest",
         "LiuXin_alpha.ingest.stores.Digest",
@@ -55650,6 +55707,7 @@
         "LiuXin_alpha.core.acquisition_ranges.Location",
         "LiuXin_alpha.core.collaborators.Location",
         "LiuXin_alpha.core.program_services.stores.Location",
+        "LiuXin_alpha.ingest.folder.Location",
         "LiuXin_alpha.ingest.models.Location",
         "LiuXin_alpha.ingest.native_disk.Location",
         "LiuXin_alpha.ingest.stores.Location",

@@ -354,7 +354,10 @@ jobs:
         uses: ./.github/actions/plugin-sdk
 
       - name: Install Core concurrency dependencies
-        run: python -m pip install ".[test,postgres]" apsw
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y squashfs-tools
+          python -m pip install ".[test,postgres]" apsw
       - name: Run concurrent clients against one owning Core
         env:
           PYTHONPATH: src

@@ -1,4 +1,7 @@
-"""Synchronise a Store: find its files in a worker, record them through the owner.
+"""Scan a Store: find its files in a worker, record them through the owner.
+
+``sync store``, ``ingest disk`` and remote HTML ingest all scan this way. Each captures
+its options in its own form, which ``SCANS`` puts into one.
 
 Walking, hashing and crawling take minutes or hours and use no catalogue. The worker
 sends what it found as small batches of plain facts. The owner checks the job's claim,
@@ -28,8 +31,10 @@ from LiuXin_alpha.core.worker_gateway import (
     check_run,
     decode_claim,
     digest,
+    require_capability,
     run_context,
     short_text,
+    step_storage,
 )
 from LiuXin_alpha.storage.reconcile.file_registration import (
     BatchingSink,
@@ -40,7 +45,6 @@ from LiuXin_alpha.storage.reconcile.file_registration import (
 
 BEGIN_ROUTE = "workers.store-sync.begin"
 RECORD_ROUTE = "workers.store-sync.record"
-WORKFLOW = "run_sync_store_job"
 MODES = ("local", "rclone", "wget", "native")
 
 # One batch holds Core's lock while it is written: a tenth to a fifth of a second for
@@ -91,6 +95,71 @@ class SyncCatalogue(Protocol):
         """Record some of its files, all in one transaction."""
 
 
+# --- the jobs which scan ---------------------------------------------------------------
+
+
+def disk_scan(options: Mapping[str, Any]) -> dict[str, Any]:
+    """Read ``ingest disk`` options as a scan of a local Store."""
+    return {**options, "mode": "local", "store_root_uri": options["disk_path"]}
+
+
+def html_scan(options: Mapping[str, Any]) -> dict[str, Any]:
+    """Read remote HTML ingest options as a crawl, with that kind's own defaults."""
+    from LiuXin_alpha.library.library import Library
+
+    kind = str(options["kind"]).strip().lower().replace("-", "_")
+    method = {
+        "wget_html": Library.register_wget_html_store,
+        "native_html": Library.register_native_html_store,
+    }.get(kind)
+    if method is None:
+        raise ValueError(f"Unsupported remote HTML ingest kind: {options['kind']!r}")
+    bound = signature(method).bind(None, **options["options"])
+    bound.apply_defaults()
+    chosen = bound.arguments
+    crawl = (
+        "timeout_s",
+        "recurse",
+        "max_depth",
+        "no_parent",
+        "span_hosts",
+        "respect_robots",
+        "user_agent",
+    )
+    return {
+        "mode": kind.removesuffix("_html"),
+        "store_root_uri": chosen["remote_url"],
+        "store_kind": f"{kind}_readonly",
+        **{
+            name: chosen[name]
+            for name in (
+                "store_name",
+                "source_label",
+                "ebook_extensions",
+                "attach_store_links",
+                "max_http_requests_per_hour",
+            )
+        },
+        **{f"crawler_{name}": chosen[name] for name in crawl},
+        "crawler_incremental_db_writes": True,
+        "wget_args": tuple(chosen.get("wget_args") or ()),
+        "wget_no_verbose": chosen.get("no_verbose", True),
+        "backend_options": {
+            name: chosen[name]
+            for name in ("wget_exe", "max_html_bytes")
+            if name in chosen
+        },
+        "sync_id": options["sync_id"],
+    }
+
+
+SCANS: dict[str, Callable[[Mapping[str, Any]], Mapping[str, Any]]] = {
+    "run_sync_store_job": lambda options: options,
+    "run_ingest_disk_job": disk_scan,
+    "run_ingest_remote_html_job": html_scan,
+}
+
+
 # --- what is done to the catalogue, by whoever owns it --------------------------------
 
 
@@ -119,6 +188,7 @@ def _remote_settings(options: Mapping[str, Any], rate: float | None) -> dict[str
         "span_hosts": options["crawler_span_hosts"],
         "respect_robots": options["crawler_respect_robots"],
         "user_agent": options["crawler_user_agent"],
+        **options.get("backend_options", {}),
     }
     if mode == "wget":
         settings |= {
@@ -445,18 +515,6 @@ def _synchronise_disk(
 # --- the owner -----------------------------------------------------------------------
 
 
-def _storage(runtime: Any) -> Callable[[], Any]:
-    from LiuXin_alpha.core.program_services.ingest import _ingest_storage
-
-    return lambda: _ingest_storage(runtime)
-
-
-def _require_capability(runtime: Any) -> None:
-    unavailable = capability_reason(runtime)
-    if unavailable:
-        raise CoreDispatchError(unavailable, code="capability_unavailable")
-
-
 class _NothingToKeep(Exception):
     """Leave the owner's transaction with a batch which must not, or need not, commit."""
 
@@ -465,18 +523,16 @@ class _NothingToKeep(Exception):
 
 
 def _captured_run(runtime: Any, claim: WorkerClaim) -> tuple[Any, dict[str, Any]]:
-    """Check the claim and read its job's options, with the defaults the worker used."""
-    from LiuXin_alpha.core.workflow_jobs import run_sync_store_job
+    """Check the claim and read its job's scan, with the defaults the worker used."""
+    from LiuXin_alpha.core.claimed_work import bound_options
 
-    run, captured = check_run(runtime, claim, WORKFLOW)
-    options = signature(run_sync_store_job).bind(**captured)
-    options.apply_defaults()
-    return run, options.arguments
+    run, function, captured = check_run(runtime, claim, *SCANS)
+    return run, dict(SCANS[function](bound_options(function, captured)))
 
 
 def begin(runtime: Any, command: CoreCommand) -> dict[str, Any]:
     """Declare the claimed job's Store and make it usable before replying."""
-    _require_capability(runtime)
+    require_capability(runtime)
     payload = command.payload
     try:
         if set(payload) != {"claim", "crawl_rate"}:
@@ -488,7 +544,7 @@ def begin(runtime: Any, command: CoreCommand) -> dict[str, Any]:
     except (TypeError, ValueError, KeyError) as error:
         raise CoreDispatchError("Invalid Store synchronisation request") from error
     _, options = _captured_run(runtime, claim)
-    store = declare_store(runtime.database, _storage(runtime), options, rate)
+    store = declare_store(runtime.database, step_storage(runtime), options, rate)
     if sync_mode(options) != "local":
         # These rows are written outside the metadata API and the storage manager.
         runtime.services.reconcile({"source": "store_sync"})
@@ -571,7 +627,7 @@ def record(runtime: Any, command: CoreCommand) -> dict[str, Any]:
     from LiuXin_alpha.core import command_recovery
     from LiuXin_alpha.core.workflow_context import workflow_context
 
-    _require_capability(runtime)
+    require_capability(runtime)
     claim, batch = _decode_batch(command.payload)
     if command.command_id != batch.batch_id:
         raise CoreDispatchError("Worker batch requires its stable command ID")
@@ -581,7 +637,7 @@ def record(runtime: Any, command: CoreCommand) -> dict[str, Any]:
     def apply(owner: Any, request: CoreCommand) -> dict[str, Any]:
         done = record_files(
             owner.database,
-            _storage(owner),
+            step_storage(owner),
             options,
             SyncedStore(**batch.store),
             tuple(FoundFile(**fact) for fact in batch.files),

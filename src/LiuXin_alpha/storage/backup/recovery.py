@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 from LiuXin_alpha.storage.api import BackupWorkflowCheckpoint, WorkflowStatus
 
 
@@ -24,3 +26,19 @@ def can_resume_staging(checkpoint: BackupWorkflowCheckpoint) -> bool:
         )
         and len(checkpoint.source_reports) == checkpoint.next_source_index
     )
+
+
+def can_continue(checkpoint: BackupWorkflowCheckpoint) -> bool:
+    """Say whether a backup may go on by itself after its job's process died.
+
+    Besides owned staging, that is safe before anything was staged and after the archive
+    is complete, when only its registration can be missing. An archive which may have been
+    sealed without a record of it waits for a person.
+    """
+    if checkpoint.status is WorkflowStatus.COMPLETE:
+        return True
+    if checkpoint.status is WorkflowStatus.DRAFT:
+        if not checkpoint.declaration.option_map().get("staging_workspace"):
+            return True
+        checkpoint = dataclasses.replace(checkpoint, status=WorkflowStatus.RUNNING)
+    return can_resume_staging(checkpoint)
