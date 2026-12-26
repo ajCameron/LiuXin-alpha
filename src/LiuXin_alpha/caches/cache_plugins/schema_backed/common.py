@@ -157,6 +157,20 @@ def _canonical_field_key(table_name: str, column_name: str) -> str:
     return f"{table_name}.{column_name}"
 
 
+def _is_cacheable(spec: StorageTableSpec) -> bool:
+    """
+    Decide whether a cache may hold a table: a main table identified by whole numbers.
+
+    Caches key every row by an integer. Workflow tables such as ``remote_files`` use
+    text identities, so their readers go to the database instead. An identity whose
+    type is not declared is taken to be an integer.
+    """
+    if not spec.is_main_table or spec.id_column is None:
+        return False
+    declared = _column_type_map(spec).get(spec.id_column) or ""
+    return not any(kind in declared.upper() for kind in ("CHAR", "TEXT", "UUID"))
+
+
 @dataclasses.dataclass(slots=True)
 class _CachedLinkRecord:
     """
@@ -189,5 +203,6 @@ __all__ = [
     "_column_type_map",
     "_default_value_column",
     "_ensure_db",
+    "_is_cacheable",
     "_sort_key",
 ]

@@ -107,6 +107,7 @@ from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.single_table_a
 from LiuXin_alpha.caches.cache_plugins.numpy_vectorized.link_table import (
     NumpyVectorizedLinkTable,
 )
+from LiuXin_alpha.caches.cache_plugins.schema_backed.common import _is_cacheable
 from LiuXin_alpha.databases.row import Row
 
 try:
@@ -5058,7 +5059,7 @@ class NumpyVectorizedStorageCache(_DefaultStorageCacheAPI):
         self._main_tables = {
             table_name: NumpyVectorizedMainTableCache(spec, db)
             for table_name, spec in schema.tables.items()
-            if spec.is_main_table and spec.id_column is not None
+            if _is_cacheable(spec)
         }
 
         link_tables: dict[tuple[str, str], NumpyVectorizedLinkTable] = {}
