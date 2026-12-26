@@ -78,8 +78,8 @@ SQLite, SQLite/APSW and PostgreSQL.
 
 **The other workers** are following through
 [claimed steps](../core/worker-batches-and-lifecycle.md#claimed-steps-and-lent-stores).
-`ingest disk`, remote HTML ingest, Provider jobs and both backup jobs no longer open the
-catalogue. Squashfs publishing, web ingest, metadata planning and the long storage and
+`ingest disk`, remote HTML ingest, Provider jobs, both backup jobs and squashfs publishing
+no longer open the catalogue. Web ingest, metadata planning and the long storage and
 database operations still do.
 
 Moving the saved backup job showed that it had never been able to run through Core on

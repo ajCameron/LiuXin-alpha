@@ -79,11 +79,17 @@ class Step:
 
 
 def _steps() -> dict[str, dict[str, Step]]:
-    from LiuXin_alpha.core import backup_workflow_steps, folder_import_steps
+    from LiuXin_alpha.core import (
+        backup_workflow_steps,
+        folder_import_steps,
+        squashfs_publish_steps,
+    )
 
     return {
         "run_ingest_disk_job": folder_import_steps.STEPS,
         "run_persisted_backup_job": backup_workflow_steps.STEPS,
+        "run_publish_open_squashfs_store_job": squashfs_publish_steps.STEPS,
+        "run_publish_squashfs_files_job": squashfs_publish_steps.STEPS,
     }
 
 

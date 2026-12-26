@@ -873,10 +873,10 @@ def run_publish_open_squashfs_store_job(
     refresh_storage_manager: bool = True,
 ) -> dict[str, Any]:
     """
-    Publish an existing designated SquashFS store using a fresh library handle.
+    Publish an existing designated SquashFS store.
 
-    The library owns source checks, archive construction, store state, and optional
-    file-row duplication. This wrapper coerces option types but does not validate
+    The job checks sources and builds and verifies the archive. The catalogue's owner
+    says what belongs in it and records the outcome. This wrapper coerces option types but does not validate
     IDs/ranges or roll back side effects if report conversion/closure fails. Report
     errors remain data unless the delegated strict policy raises them.
 
@@ -902,26 +902,12 @@ def run_publish_open_squashfs_store_job(
     :raises TypeError: If the completed report does not convert to a dictionary.
     """
 
-    plain: Any = None
-    with _open_library_services(
-        database_path=database_path,
-        db_type=db_type,
-        database_metadata=database_metadata,
-        database_provider=database_provider,
-        create=False,
-    ) as lifecycle:
-        library = lifecycle.library
-        report = library.publish_open_squashfs_store(
-            store_id=int(store_id),
-            output_archive=output_archive,
-            compression=str(compression),
-            deterministic=bool(deterministic),
-            force=bool(force),
-            duplicate_verified_files=bool(duplicate_verified_files),
-            strict=bool(strict),
-            refresh_storage_manager=bool(refresh_storage_manager),
-        )
-        plain = _plain(report)
+    options = dict(locals())
+    from LiuXin_alpha.core.claimed_work import open_work
+    from LiuXin_alpha.core.squashfs_publish_steps import publish
+
+    with open_work("run_publish_open_squashfs_store_job", options) as work:
+        plain = _plain(publish(work, options))
     if not isinstance(plain, dict):
         raise TypeError("SquashFS publish report did not serialize to an object")
     return cast(dict[str, Any], plain)
@@ -943,7 +929,7 @@ def run_publish_squashfs_files_job(
     refresh_storage_manager: bool = True,
 ) -> dict[str, Any]:
     """
-    Ask the library to ensure an open SquashFS store, designate file IDs, and publish the archive.
+    Declare an open SquashFS store for some files, and publish the archive.
 
     File IDs are integer-coerced without deduplication or local range validation.
     The delegated convenience flow enables verified-file duplication. Designation
@@ -972,26 +958,12 @@ def run_publish_squashfs_files_job(
     :raises TypeError: If the completed report does not convert to a dictionary.
     """
 
-    plain: Any = None
-    with _open_library_services(
-        database_path=database_path,
-        db_type=db_type,
-        database_metadata=database_metadata,
-        database_provider=database_provider,
-        create=False,
-    ) as lifecycle:
-        library = lifecycle.library
-        report = library.publish_squashfs_archive_from_file_ids(
-            file_ids=[integer_value(value, "file_ids") for value in file_ids],
-            archive_path=str(archive),
-            store_name=store_name,
-            compression=str(compression),
-            deterministic=bool(deterministic),
-            force=bool(force),
-            strict=bool(strict),
-            refresh_storage_manager=bool(refresh_storage_manager),
-        )
-        plain = _plain(report)
+    options = dict(locals())
+    from LiuXin_alpha.core.claimed_work import open_work
+    from LiuXin_alpha.core.squashfs_publish_steps import publish
+
+    with open_work("run_publish_squashfs_files_job", options) as work:
+        plain = _plain(publish(work, options))
     if not isinstance(plain, dict):
         raise TypeError("SquashFS publish report did not serialize to an object")
     return cast(dict[str, Any], plain)

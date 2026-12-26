@@ -27,17 +27,21 @@ import re
 import tempfile
 import time
 
-from contextlib import contextmanager
-from collections.abc import Iterable, Mapping, Sequence
-from typing import Optional
+from contextlib import contextmanager, suppress
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from datetime import UTC, datetime
+from typing import Any, Optional, Protocol
 from uuid import UUID, uuid4
 
 from LiuXin_alpha.databases.row import Row
 from LiuXin_alpha.errors import InputIntegrityError
 from LiuXin_alpha.storage.api import (
+    Digest,
     DigitalAssetMetadata,
     Location,
     ReplicaMode,
+    ReplicaObservation,
+    ReplicaState,
 )
 from LiuXin_alpha.storage.reconcile.models import (
     SquashfsArchivePublishReport,
@@ -156,12 +160,99 @@ class _SquashfsDesignation:
     archive_path: str
     source_row: Row
     source_path: pathlib.Path
-    snapshot_sha256: str
-    snapshot_size_bytes: int
+    snapshot_sha256: Optional[str]
+    snapshot_size_bytes: Optional[int]
     snapshot_mtime_ns: Optional[int]
     current_sha256: Optional[str]
     current_size_bytes: Optional[int]
     link_row: Row
+
+
+@dataclasses.dataclass
+class SquashfsMember:
+    """
+    Describe one file of a publication: what was planned, then what was found.
+
+    It holds plain values only, so a job which has no catalogue can work with it.
+
+    Example:
+        >>> SquashfsMember(7, 9, "books/a.epub", "/books/a.epub").state
+        'designated'
+
+
+    :ivar file_id: Source file row.
+    :ivar link_id: Designation row which put it in this archive.
+    :ivar archive_path: Address inside the archive.
+    :ivar source_path: Local file to read.
+    :ivar sha256: Digest when designated, or None if it was not recorded.
+    :ivar size: Size when designated, likewise.
+    :ivar mtime_ns: Modification time when designated, likewise.
+    :ivar source_sha256: Digest of the source just before building.
+    :ivar source_size: Size of the source just before building.
+    :ivar archive_sha256: Digest of the member read back from the archive.
+    :ivar archive_size: Size of that member.
+    :ivar state: Designation state reached.
+    """
+
+    file_id: int
+    link_id: int
+    archive_path: str
+    source_path: str
+    sha256: Optional[str] = None
+    size: Optional[int] = None
+    mtime_ns: Optional[int] = None
+    source_sha256: Optional[str] = None
+    source_size: Optional[int] = None
+    archive_sha256: Optional[str] = None
+    archive_size: Optional[int] = None
+    state: str = LINK_STATE_DESIGNATED
+
+
+@dataclasses.dataclass
+class SquashfsPublicationPlan:
+    """
+    Name an archive to build and the files which belong in it.
+
+    Example:
+        >>> SquashfsPublicationPlan(1, "Pack", "/archives/pack.sqsh", []).published
+        False
+
+
+    :ivar store_id: Store row the archive will become.
+    :ivar store_name: Its name.
+    :ivar archive_path: Resolved local archive path.
+    :ivar files: Members in address order.
+    :ivar published: Whether this archive is already recorded as complete.
+    """
+
+    store_id: int
+    store_name: str
+    archive_path: str
+    files: list[SquashfsMember]
+    published: bool = False
+
+
+class SquashfsPublicationRecords(Protocol):
+    """
+    Keep a publication's records, wherever the catalogue is.
+
+    Example:
+        >>> records.fail("publish_failed")  # doctest: +SKIP
+    """
+
+    def record(
+        self, files: Sequence[SquashfsMember], build: Mapping[str, object]
+    ) -> tuple[int, int]:
+        """Record the archive and its members; count rows added and already there."""
+
+    def fail(self, detail: str) -> None:
+        """Mark the Store as failed, as far as possible."""
+
+    def refresh(self) -> None:
+        """Make the recorded Store usable."""
+
+    def adopt(self) -> tuple[int, int]:
+        """Register verified members as Replicas; count new Assets and Replicas."""
 
 
 def _now_ep_ms() -> int:
@@ -635,7 +726,8 @@ def _db_transaction(db):
     For ordinary Exceptions from begin/body/commit, attempt rollback and re-raise. Ignore ordinary
     rollback/close failures, always attempting close after acquisition. BaseException subclasses
     bypass the explicit rollback handler. This context owns this connection, not external file
-    publication or another manager transaction.
+    publication or another manager transaction. When this thread already has a macro
+    transaction open, yield its connection instead, and leave committing to its owner.
 
     Example:
         >>> with _db_transaction(db) as connection:  # doctest: +SKIP
@@ -645,6 +737,12 @@ def _db_transaction(db):
     :param db: Database whose driver supplies a fresh transaction connection.
     :return: Context manager yielding the connection; it commits or attempts rollback/close on exit.
     """
+    active = getattr(
+        getattr(db, "macros", None), "current_transaction_connection", lambda: None
+    )()
+    if active is not None:
+        yield active
+        return
     conn = db.driver.get_connection()
     try:
         conn.execute("BEGIN IMMEDIATE")
@@ -874,6 +972,35 @@ def _resolve_source_file_path(db, *, file_row: Row, store_cache: dict[int, Row])
     return target
 
 
+def unhashed_sources(db, file_ids: Iterable[int]) -> list[tuple[int, pathlib.Path]]:
+    """
+    Find the local files whose rows have no usable SHA-256, so a caller can read them first.
+
+    Example:
+        >>> unhashed_sources(db, [7, 9])  # doctest: +SKIP
+        [(9, PosixPath('/books/b.epub'))]
+
+
+    :param db: Database supplying file and Store rows.
+    :param file_ids: Files about to be designated.
+    :return: File IDs with their resolved paths.
+    :raises InputIntegrityError: A file row is missing or cannot be resolved.
+    """
+    found: list[tuple[int, pathlib.Path]] = []
+    stores: dict[int, Row] = {}
+    for file_id in dict.fromkeys(int(value) for value in file_ids):
+        row = db.get_row_from_id("files", file_id)
+        if row is None:
+            raise InputIntegrityError(
+                "Cannot designate missing file row: file_id={}".format(file_id)
+            )
+        if _normalize_sha256(_coerce_text(row["file_hash_sha256"])) is None:
+            found.append(
+                (file_id, _resolve_source_file_path(db, file_row=row, store_cache=stores))
+            )
+    return found
+
+
 def _coerce_designation_item(item) -> tuple[int, Optional[str]]:
     """
     Extract file identity and optional member target from supported designation shapes.
@@ -1057,6 +1184,7 @@ def designate_files_for_squashfs_store(
     store_id: int,
     designations: Iterable[object],
     replace_existing: bool = False,
+    measured: Mapping[int, str] | None = None,
 ) -> SquashfsDesignationReport:
     """
     Write source snapshots and relative member targets into an open Store's designation links.
@@ -1078,6 +1206,8 @@ def designate_files_for_squashfs_store(
     :param store_id: Identity of a declaration whose kind must be open SquashFS.
     :param designations: Iterable of supported ID, Row, pair, or mapping values.
     :param replace_existing: Whether an existing file designation may refresh its snapshot or change target.
+    :param measured: SHA-256 by file ID, for files whose row has none and which the caller
+        has already read.
     :return: Finished designation counter report after normal completion; failures propagate.
     """
     _, _, _, link_columns = _ensure_schema_support(db)
@@ -1126,7 +1256,7 @@ def designate_files_for_squashfs_store(
         source_mtime_ns = _coerce_int(getattr(source_stat, "st_mtime_ns", None))
         source_hash = _normalize_sha256(_coerce_text(source_file["file_hash_sha256"]))
         if source_hash is None:
-            source_hash = _sha256_file(source_path)
+            source_hash = (measured or {}).get(file_id) or _sha256_file(source_path)
 
         if archive_path is None:
             archive_path = _coerce_text(source_file["file_storage_key"]) or _coerce_text(source_file["file_name"])
@@ -1225,7 +1355,9 @@ def designate_files_for_squashfs_store(
     return report
 
 
-def _collect_designations(db, *, store_id: int) -> list[_SquashfsDesignation]:
+def _collect_designations(
+    db, *, store_id: int, measure: bool = True
+) -> list[_SquashfsDesignation]:
     """
     Resolve and sort designation entries, filling missing legacy snapshot fields from fallback
     metadata.
@@ -1241,6 +1373,7 @@ def _collect_designations(db, *, store_id: int) -> list[_SquashfsDesignation]:
 
     :param db: Database supplying designation, source, and Store Rows.
     :param store_id: Target Store identity.
+    :param measure: Whether to read a source to fill a gap in its snapshot; otherwise leave it None.
     :return: Mutable designation records sorted by archive path, with current hash/size initially None.
     """
     link_rows = _designation_link_rows_for_store(db, store_id=store_id)
@@ -1298,12 +1431,12 @@ def _collect_designations(db, *, store_id: int) -> list[_SquashfsDesignation]:
 
         if snapshot_hash is None:
             snapshot_hash = _normalize_sha256(_coerce_text(source_row["file_hash_sha256"]))
-        if snapshot_hash is None:
+        if snapshot_hash is None and measure:
             snapshot_hash = _sha256_file(source_path)
 
-        if snapshot_size is None:
+        if snapshot_size is None and measure:
             snapshot_size = int(source_path.stat().st_size)
-        if snapshot_mtime_ns is None:
+        if snapshot_mtime_ns is None and measure:
             snapshot_mtime_ns = _coerce_int(getattr(source_path.stat(), "st_mtime_ns", None))
 
         out.append(
@@ -1313,7 +1446,7 @@ def _collect_designations(db, *, store_id: int) -> list[_SquashfsDesignation]:
                 source_row=source_row,
                 source_path=source_path,
                 snapshot_sha256=snapshot_hash,
-                snapshot_size_bytes=int(snapshot_size),
+                snapshot_size_bytes=None if snapshot_size is None else int(snapshot_size),
                 snapshot_mtime_ns=snapshot_mtime_ns,
                 current_sha256=None,
                 current_size_bytes=None,
@@ -1325,46 +1458,46 @@ def _collect_designations(db, *, store_id: int) -> list[_SquashfsDesignation]:
     return out
 
 
-def _validate_snapshot_consistency(designations: list[_SquashfsDesignation]) -> list[str]:
+def _measure_sources(
+    files: Sequence[SquashfsMember], checkpoint: Callable[[], None]
+) -> list[str]:
     """
-    Stat and hash each current source, recording observations and reporting snapshot size/hash
-    drift.
+    Read each source, fill gaps in its snapshot, and describe any which changed since it.
 
-    Populate current fields before comparing. A size mismatch suppresses the additional
-    hash-mismatch message for that item; mtime is not compared. Stat and hash are separate
-    observations with no file lock. I/O failures propagate after earlier records may already be
-    updated.
+    A size difference suppresses the hash message for that file; mtime is not compared. Reading
+    does not stop a source changing later, so the archive's own members are checked as well.
 
     Example:
-        >>> errors = _validate_snapshot_consistency(items)  # doctest: +SKIP
+        >>> errors = _measure_sources(files, lambda: None)  # doctest: +SKIP
 
 
-    :param designations: Mutable records carrying expected snapshot hash/size and source paths.
-    :return: Drift diagnostic strings, possibly empty; successful checking does not freeze later source bytes.
+    :param files: Members to measure, updated in place.
+    :param checkpoint: Raises to stop between files.
+    :return: One line for each source which changed.
     """
     errors: list[str] = []
-    for item in designations:
-        live_stat = item.source_path.stat()
-        live_size = int(live_stat.st_size)
-        live_hash = _sha256_file(item.source_path)
-        item.current_size_bytes = live_size
-        item.current_sha256 = live_hash
-
-        if live_size != int(item.snapshot_size_bytes):
-            errors.append(
-                "file_id={} archive_path={!r} changed size (designated={} live={})".format(
-                    item.file_id, item.archive_path, item.snapshot_size_bytes, live_size
+    for item in files:
+        checkpoint()
+        path = pathlib.Path(item.source_path)
+        observed = path.stat()
+        item.source_size, item.source_sha256 = observed.st_size, _sha256_file(path)
+        if item.sha256 is None:
+            item.sha256 = item.source_sha256
+        if item.size is None:
+            item.size = item.source_size
+        if item.mtime_ns is None:
+            item.mtime_ns = observed.st_mtime_ns
+        for what, designated, live in (
+            ("size", item.size, item.source_size),
+            ("hash", item.sha256.lower(), item.source_sha256.lower()),
+        ):
+            if designated != live:
+                errors.append(
+                    "file_id={} archive_path={!r} changed {} (designated={} live={})".format(
+                        item.file_id, item.archive_path, what, designated, live
+                    )
                 )
-            )
-            continue
-
-        if live_hash.lower() != item.snapshot_sha256.lower():
-            errors.append(
-                "file_id={} archive_path={!r} changed hash (designated={} live={})".format(
-                    item.file_id, item.archive_path, item.snapshot_sha256, live_hash
-                )
-            )
-
+                break
     return errors
 
 
@@ -1697,107 +1830,6 @@ def _best_effort_mark_store_failed(db, *, store_row: Row, detail: str) -> None:
         return
 
 
-def _register_verified_digital_asset_replicas(
-    db,
-    *,
-    locked_store_id: int,
-    outcomes: Sequence[Mapping[str, object]],
-) -> tuple[int, int]:
-    """
-    Adopt verified source/archive locations as two Replicas of one Digital Asset within a
-    serialized database macro transaction. Reserve the shared metadata writer before the
-    nested StorageManager units begin; an ordinary outer transaction cannot be upgraded.
-
-    Process only outcomes marked should_duplicate; require designation context, source/target Store
-    UUIDs, and a database StorageManager. Adopt the source as ACTIVE and the same Asset in the
-    archive as ARCHIVE, both with verification enabled. No derivation edges are created. Manager
-    maps may mutate before rollback, so the publication caller attempts a reload after failure.
-
-    Example:
-        >>> assets, replicas = _register_verified_digital_asset_replicas(db, locked_store_id=1, outcomes=outcomes)  # doctest: +SKIP
-
-
-    :param db: Database supplying storage manager, row lookup, and macros.transaction.
-    :param locked_store_id: Archive Store row ID used to resolve its durable UUID.
-    :param outcomes: Verification mappings; falsey should_duplicate entries are skipped.
-    :return: New source Asset count and new source/archive Replica count after transaction completion.
-    """
-
-    manager = getattr(db, "storage", None)
-    if manager is None:
-        raise InputIntegrityError(
-            "SquashFS publication cannot register Digital Asset replicas: "
-            "the database has no StorageManager."
-        )
-    locked_store_row = db.get_row_from_id("stores", int(locked_store_id))
-    locked_store_uuid = (
-        None
-        if locked_store_row is None
-        else _coerce_text(locked_store_row["store_uuid"])
-    )
-    if locked_store_uuid is None:
-        raise InputIntegrityError(
-            "Locked SquashFS Store {} has no durable store_uuid.".format(
-                locked_store_id
-            )
-        )
-
-    asset_count = 0
-    replica_count = 0
-    with db.macros.transaction(serialized=True):
-        for outcome in outcomes:
-            if not bool(outcome.get("should_duplicate")):
-                continue
-            item = outcome["designation"]
-            if not isinstance(item, _SquashfsDesignation):
-                raise InputIntegrityError(
-                    "SquashFS verification outcome has no designation context."
-                )
-            source_store_id = _coerce_int(item.source_row["file_store_id"])
-            source_storage_key = _coerce_text(item.source_row["file_storage_key"])
-            if source_store_id is None or source_storage_key is None:
-                raise InputIntegrityError(
-                    "Source file {} has no resolvable Store location.".format(
-                        item.file_id
-                    )
-                )
-            source_store_row = db.get_row_from_id("stores", source_store_id)
-            source_store_uuid = (
-                None
-                if source_store_row is None
-                else _coerce_text(source_store_row["store_uuid"])
-            )
-            if source_store_uuid is None:
-                raise InputIntegrityError(
-                    "Source Store {} has no durable store_uuid.".format(
-                        source_store_id
-                    )
-                )
-
-            metadata = DigitalAssetMetadata(
-                original_name=(
-                    _coerce_text(item.source_row["file_name"])
-                    or pathlib.PurePosixPath(source_storage_key).name
-                ),
-            )
-            source_result = manager.adopt_location(
-                Location(UUID(source_store_uuid), source_storage_key),
-                metadata=metadata,
-                replica_mode=ReplicaMode.ACTIVE,
-                verify=True,
-            )
-            archive_result = manager.adopt_location(
-                Location(UUID(locked_store_uuid), item.archive_path),
-                digital_asset_id=source_result.asset_record.digital_asset_id,
-                replica_mode=ReplicaMode.ARCHIVE,
-                verify=True,
-            )
-            asset_count += int(source_result.asset_created)
-            replica_count += int(source_result.replica_created)
-            replica_count += int(archive_result.replica_created)
-    return asset_count, replica_count
-
-
 def _add_reproducibility_metadata_to_scratch(
     scratch_json: str,
     *,
@@ -1848,6 +1880,714 @@ def _add_reproducibility_metadata_to_scratch(
     return _encode_json_object(scratch_payload)
 
 
+def plan_squashfs_publication(
+    db, *, store_id: int, output_archive: Optional[str | pathlib.Path] = None
+) -> SquashfsPublicationPlan:
+    """
+    Read what an archive should contain, without reading any of its files.
+
+    Example:
+        >>> plan = plan_squashfs_publication(db, store_id=1)  # doctest: +SKIP
+
+
+    :param db: Borrowed database providing Store, file and designation rows.
+    :param store_id: Open-kind Store in open or failed state, or one already published.
+    :param output_archive: Archive path, or None for the Store's root.
+    :return: Members with the snapshots their designations recorded.
+    :raises InputIntegrityError: The Store cannot be published, or has no designated files.
+    """
+    _ensure_schema_support(db)
+    store_row = _get_store_row(db, store_id=int(store_id))
+    kind = _coerce_text(store_row["store_kind"])
+    state = _current_store_state(store_row)
+    published = state == STORE_STATE_LOCKED and not _is_open_store_kind(kind)
+    if not published and not _is_open_store_kind(kind):
+        raise InputIntegrityError(
+            "Store {} is not an open SquashFS store (kind={!r}).".format(
+                store_id, store_row["store_kind"]
+            )
+        )
+    if not published and state not in {STORE_STATE_OPEN, STORE_STATE_FAILED}:
+        raise InputIntegrityError(
+            "Store {} is in state {!r}; expected one of: {}.".format(
+                store_id,
+                state,
+                ", ".join(sorted({STORE_STATE_OPEN, STORE_STATE_FAILED})),
+            )
+        )
+    root_uri = output_archive or _coerce_text(store_row["store_root_uri"])
+    if root_uri is None:
+        raise InputIntegrityError("Store {} has no store_root_uri.".format(store_id))
+    return SquashfsPublicationPlan(
+        store_id=int(store_id),
+        store_name=str(store_row["store_name"] or ""),
+        archive_path=str(pathlib.Path(root_uri).expanduser().resolve()),
+        files=[]
+        if published
+        else [
+            SquashfsMember(
+                file_id=item.file_id,
+                link_id=_link_id(item.link_row),
+                archive_path=item.archive_path,
+                source_path=str(item.source_path),
+                sha256=item.snapshot_sha256,
+                size=item.snapshot_size_bytes,
+                mtime_ns=item.snapshot_mtime_ns,
+            )
+            for item in _collect_designations(db, store_id=int(store_id), measure=False)
+        ],
+        published=published,
+    )
+
+
+def _link_id(link_row: Row) -> int:
+    """
+    Read a designation row's identity.
+
+    Example:
+        >>> _link_id(row)  # doctest: +SKIP
+        9
+
+
+    :param link_row: Designation row.
+    :return: Its integer ID.
+    """
+    return int(link_row.row_id or link_row["file_store_link_id"])
+
+
+def _build_archive(
+    plan: SquashfsPublicationPlan,
+    *,
+    compression: str,
+    deterministic: bool,
+    force: bool,
+) -> dict[str, object]:
+    """
+    Build the planned archive from a temporary manifest.
+
+    Example:
+        >>> build = _build_archive(plan, compression="zstd", deterministic=False, force=False)  # doctest: +SKIP
+
+
+    :param plan: Archive path and members.
+    :param compression: Compression selector forwarded to the archive builder.
+    :param deterministic: Whether to request the builder's deterministic configuration.
+    :param force: Whether the builder may replace an existing archive.
+    :return: The builder's report.
+    """
+    with tempfile.TemporaryDirectory(prefix="liuxin-squashfs-manifest-") as scratch:
+        manifest = pathlib.Path(scratch) / "manifest.json"
+        members = [
+            {"source": item.source_path, "archive_path": item.archive_path}
+            for item in plan.files
+        ]
+        manifest.write_text(
+            json.dumps({"files": members}, ensure_ascii=False, indent=2, sort_keys=True),
+            encoding="utf-8",
+        )
+        report = build_squashfs_from_manifest(
+            manifest_path=manifest,
+            output_archive=pathlib.Path(plan.archive_path),
+            compression=compression,
+            deterministic=deterministic,
+            force=force,
+        )
+    return dataclasses.asdict(report)
+
+
+def _verify_members(
+    plan: SquashfsPublicationPlan,
+    report: SquashfsArchivePublishReport,
+    checkpoint: Callable[[], None],
+) -> None:
+    """
+    Read every member back from the archive and compare it with its source.
+
+    Example:
+        >>> _verify_members(plan, report, lambda: None)  # doctest: +SKIP
+
+
+    :param plan: Built archive and its members, whose states and digests this fills in.
+    :param report: Publication report which counts and names the outcomes.
+    :param checkpoint: Raises to stop between members.
+    """
+    archive = SquashfsReadOnlyStorageBackend(
+        url=plan.archive_path, name=plan.store_name or None
+    )
+    for item in plan.files:
+        checkpoint()
+        location = archive.locate(item.archive_path)
+        if not archive.exists(location):
+            item.state = LINK_STATE_MISSING
+            report.errors.append(
+                "file_id={} archive_path={!r} :: missing_in_archive".format(
+                    item.file_id, item.archive_path
+                )
+            )
+            continue
+        status = archive.stat(location)
+        if status.digest is not None and status.digest.algorithm == "sha256":
+            item.archive_sha256, item.archive_size = status.digest.value, status.size
+        else:
+            payload = archive.read_bytes(location)
+            item.archive_sha256 = hashlib.sha256(payload).hexdigest()
+            item.archive_size = len(payload)
+        expected = item.source_sha256 or item.sha256 or ""
+        if item.archive_sha256.lower() == expected.lower():
+            item.state = LINK_STATE_VERIFIED
+            report.verified_files += 1
+            continue
+        item.state = LINK_STATE_HASH_MISMATCH
+        report.hash_mismatches.append(
+            "file_id={} archive_path={!r} expected={} got={}".format(
+                item.file_id, item.archive_path, expected, item.archive_sha256
+            )
+        )
+
+
+def run_squashfs_publication(
+    plan: SquashfsPublicationPlan,
+    records: SquashfsPublicationRecords,
+    *,
+    compression: str = "zstd",
+    deterministic: bool = False,
+    force: bool = False,
+    strict: bool = False,
+    refresh: bool = True,
+    checkpoint: Callable[[], None] = lambda: None,
+) -> SquashfsArchivePublishReport:
+    """
+    Build and check a planned archive, recording it through ``records``.
+
+    This needs no catalogue. Everything it learns goes to ``records``, which may be in another
+    process. A plan which is already published only has its Replicas registered, which finishes
+    a publication interrupted at that point.
+
+    Example:
+        >>> report = run_squashfs_publication(plan, records)  # doctest: +SKIP
+
+
+    :param plan: Archive path and members.
+    :param records: Keeper of the publication's records.
+    :param compression: Compression selector forwarded to the archive builder.
+    :param deterministic: Whether to request the builder's deterministic configuration.
+    :param force: Whether the builder may replace an existing archive.
+    :param strict: Whether a reportable failure raises.
+    :param refresh: Whether to make the Store usable and register its Replicas afterwards.
+    :param checkpoint: Raises to stop between files; what was built stays.
+    :return: Finished report, possibly with errors or mismatches.
+    """
+    report = SquashfsArchivePublishReport(
+        store_row_id=plan.store_id,
+        store_root_uri=plan.archive_path,
+        store_name=plan.store_name,
+        designated_files=len(plan.files),
+    )
+    if not plan.published:
+        drift = _measure_sources(plan.files, checkpoint)
+        if drift:
+            report.errors.extend(drift)
+            report.finished_timestamp_ep_k = _now_ep_ms()
+            records.fail("snapshot_consistency_failed")
+            if strict:
+                raise InputIntegrityError(
+                    "Snapshot consistency failed for {} designated file(s).".format(
+                        len(drift)
+                    )
+                )
+            return report
+        try:
+            _publish(
+                plan,
+                records,
+                report,
+                build_options={
+                    "compression": compression,
+                    "deterministic": deterministic,
+                    "force": force,
+                },
+                strict=strict,
+                checkpoint=checkpoint,
+            )
+        except Exception as exc:
+            report.errors.append("publish_failed :: {!r}".format(exc))
+            report.finished_timestamp_ep_k = _now_ep_ms()
+            records.fail("publish_failed")
+            if strict:
+                raise
+    if refresh:
+        _make_usable(records, report)
+    report.finished_timestamp_ep_k = _now_ep_ms()
+    if strict and report.errors:
+        raise InputIntegrityError(
+            "SquashFS publish reported errors ({}). First error: {}".format(
+                len(report.errors), report.errors[0]
+            )
+        )
+    return report
+
+
+def _publish(
+    plan: SquashfsPublicationPlan,
+    records: SquashfsPublicationRecords,
+    report: SquashfsArchivePublishReport,
+    *,
+    build_options: Mapping[str, object],
+    strict: bool,
+    checkpoint: Callable[[], None],
+) -> None:
+    """
+    Build, check and record one archive, filling in its report.
+
+    Example:
+        >>> _publish(plan, records, report, build_options=options, strict=False, checkpoint=check)  # doctest: +SKIP
+
+
+    :param plan: Archive path and measured members.
+    :param records: Keeper of the publication's records.
+    :param report: Report to fill in.
+    :param build_options: Archive builder choices.
+    :param strict: Whether an unverified member raises before anything is recorded.
+    :param checkpoint: Raises to stop between files.
+    """
+    checkpoint()
+    build = _build_archive(plan, **build_options)  # type: ignore[arg-type]
+    report.build_report = build
+    report.packed_files = int(str(build["file_count"]))
+    report.reproducibility_metadata = {
+        key: build.get(key)
+        for key in (
+            "manifest_sha256",
+            "output_sha256",
+            "mksquashfs_version",
+            "mksquashfs_executable",
+            "build_flags",
+            "compression",
+            "deterministic",
+        )
+    }
+    _verify_members(plan, report, checkpoint)
+    if strict and (report.errors or report.hash_mismatches):
+        raise InputIntegrityError(
+            "Publication verification failed (errors={}, hash_mismatches={}).".format(
+                len(report.errors), len(report.hash_mismatches)
+            )
+        )
+    added, known = records.record(plan.files, build)
+    report.duplicated_files += added
+    report.skipped_existing_duplicates += known
+
+
+def _make_usable(
+    records: SquashfsPublicationRecords, report: SquashfsArchivePublishReport
+) -> None:
+    """
+    Load the recorded Store and register its verified members, noting any failure.
+
+    Example:
+        >>> _make_usable(records, report)  # doctest: +SKIP
+
+
+    :param records: Keeper of the publication's records.
+    :param report: Report which receives counts and errors.
+    """
+    try:
+        records.refresh()
+    except Exception as exc:
+        report.errors.append("storage_manager_bootstrap_failed :: {!r}".format(exc))
+        return
+    if report.errors or report.hash_mismatches:
+        return
+    try:
+        assets, replicas = records.adopt()
+    except Exception as exc:
+        report.errors.append("storage_replica_registration_failed :: {!r}".format(exc))
+        # A rolled-back registration can leave a manager's own maps ahead of the rows.
+        with suppress(Exception):
+            records.refresh()
+        return
+    report.digital_assets_registered += assets
+    report.replicas_registered += replicas
+
+
+def record_squashfs_publication(
+    db,
+    plan: SquashfsPublicationPlan,
+    files: Sequence[SquashfsMember],
+    build: Mapping[str, object],
+    *,
+    duplicate_verified_files: bool = True,
+) -> tuple[int, int]:
+    """
+    Record a built archive, its members' outcomes and their rows, all in one transaction.
+
+    The Store is locked only if every member verified. The designations are read again, and one
+    which has changed since the plan refuses the whole record.
+
+    Example:
+        >>> added, known = record_squashfs_publication(db, plan, files, build)  # doctest: +SKIP
+
+
+    :param db: Borrowed database, whose open transaction this joins.
+    :param plan: Archive which was built.
+    :param files: Every planned member, with its outcome.
+    :param build: The builder's report.
+    :param duplicate_verified_files: Whether verified members also get file rows here.
+    :return: Member rows added, and those already there.
+    :raises InputIntegrityError: The outcomes do not match the current designations.
+    """
+    _, _, file_columns, link_columns = _ensure_schema_support(db)
+    store_id = int(plan.store_id)
+    store_row = _get_store_row(db, store_id=store_id)
+    designated = {
+        _link_id(item.link_row): item
+        for item in _collect_designations(db, store_id=store_id, measure=False)
+    }
+    outcomes = {item.link_id: item for item in files}
+    if len(outcomes) != len(files) or {
+        link_id: (item.file_id, item.archive_path)
+        for link_id, item in designated.items()
+    } != {
+        link_id: (item.file_id, item.archive_path) for link_id, item in outcomes.items()
+    }:
+        raise InputIntegrityError("Designated files changed while the archive was built.")
+    existing_rows_by_key: dict[str, object] = {
+        key: row
+        for row in db.search("files", "file_store_id", store_id)
+        if (key := _coerce_text(row["file_storage_key"])) is not None
+    }
+    archive_path = plan.archive_path
+    build_report = dict(build)
+    final_store_state = (
+        STORE_STATE_LOCKED
+        if all(item.state == LINK_STATE_VERIFIED for item in files)
+        else STORE_STATE_FAILED
+    )
+    added = known = 0
+    with _db_transaction(db) as tx_conn:
+        now_epk = _now_ep_ms()
+        store_id_column = db.driver_wrapper.get_id_column("stores")
+        link_id_column = db.driver_wrapper.get_id_column("file_store_links")
+
+        # Store state: open/failed -> building -> locked/failed
+        building_scratch = _store_scratch_with_state(
+            _coerce_text(store_row["store_scratch"]),
+            next_state=STORE_STATE_BUILDING,
+            now_epk=now_epk,
+            detail="publish_started",
+        )
+        _update_row_in_tx(
+            tx_conn,
+            table="stores",
+            id_column=store_id_column,
+            row_id=int(store_id),
+            updates={
+                "store_kind": OPEN_SQUASHFS_STORE_KIND,
+                "store_access_protocol": "squashfs",
+                "store_root_uri": archive_path,
+                "store_operational_role": "backup",
+                "store_operational_role": "archive",
+                "store_operational_role": "backup",
+                "store_is_read_only": 0,
+                "store_online_status": "offline",
+                "store_supports_random_read": 0,
+                "store_supports_random_write": 1,
+                "store_supports_delete": 1,
+                "store_modified_timestamp_ep_k": now_epk,
+                "store_scratch": building_scratch,
+            },
+        )
+
+        for link_id, item in outcomes.items():
+            link_row = designated[link_id].link_row
+            detail = (
+                "missing_in_archive" if item.state == LINK_STATE_MISSING else item.state
+            )
+
+            base_policy = _policy_with_state(
+                _coerce_text(link_row["file_store_link_policy"]),
+                next_state=LINK_STATE_BUILDING,
+                now_epk=now_epk,
+                detail="publish_started",
+            )
+            base_policy = _policy_with_state(
+                _dump_policy_json(base_policy),
+                next_state=item.state,
+                now_epk=now_epk,
+                detail=detail,
+            )
+            base_policy["archive_path"] = item.archive_path
+            base_policy["source_hash_sha256"] = item.sha256
+            base_policy["source_size_bytes"] = item.size
+            base_policy["source_mtime_ns"] = item.mtime_ns
+            base_policy["source_snapshot"] = {
+                "hash_sha256": item.sha256,
+                "size_bytes": item.size,
+                "mtime_ns": item.mtime_ns,
+                "path": item.source_path,
+                "taken_timestamp_ep_k": _coerce_int(
+                    _parse_policy_json(_coerce_text(link_row["file_store_link_policy"]))
+                    .get("source_snapshot", {})
+                    .get("taken_timestamp_ep_k")
+                )
+                or now_epk,
+            }
+            for name, value in (
+                ("live_source_hash_sha256", item.source_sha256),
+                ("live_source_size_bytes", item.source_size),
+                ("archive_hash_sha256", item.archive_sha256),
+                ("archive_size_bytes", item.archive_size),
+            ):
+                if value is not None:
+                    base_policy[name] = value
+            base_policy["updated_timestamp_ep_k"] = now_epk
+
+            _update_row_in_tx(
+                tx_conn,
+                table="file_store_links",
+                id_column=link_id_column,
+                row_id=link_id,
+                updates={"file_store_link_policy": _dump_policy_json(base_policy)},
+            )
+
+            if item.state != LINK_STATE_VERIFIED or not duplicate_verified_files:
+                continue
+
+            inserted, skipped, _child_file_id = _duplicate_verified_file_row(
+                tx_conn,
+                source_row=designated[link_id].source_row,
+                source_path=pathlib.Path(item.source_path),
+                locked_store_id=store_id,
+                archive_path=item.archive_path,
+                archive_hash=str(item.archive_sha256),
+                archive_size=int(item.archive_size or 0),
+                file_columns=file_columns,
+                link_columns=link_columns,
+                existing_rows_by_key=existing_rows_by_key,
+            )
+            added += inserted
+            known += skipped
+        if final_store_state == STORE_STATE_LOCKED:
+            final_scratch = _store_scratch_with_state(
+                building_scratch,
+                next_state=STORE_STATE_LOCKED,
+                now_epk=now_epk,
+                detail="publish_complete",
+            )
+            final_scratch = _add_reproducibility_metadata_to_scratch(
+                final_scratch,
+                build_report=build_report,
+                now_epk=now_epk,
+                published_state=STORE_STATE_LOCKED,
+            )
+            store_updates = {
+                "store_kind": LOCKED_SQUASHFS_STORE_KIND,
+                "store_access_protocol": "squashfs",
+                "store_root_uri": archive_path,
+                "store_is_read_only": 1,
+                "store_online_status": "online",
+                "store_supports_folders": 1,
+                "store_supports_hierarchical_list": 1,
+                "store_supports_random_read": 1,
+                "store_supports_random_write": 0,
+                "store_supports_delete": 0,
+                "store_supports_immutable_objects": 1,
+                "store_modified_timestamp_ep_k": now_epk,
+                "store_last_seen_online_timestamp_ep_k": now_epk,
+                "store_last_healthcheck_ok_timestamp_ep_k": now_epk,
+                "store_scratch": final_scratch,
+            }
+        else:
+            final_scratch = _store_scratch_with_state(
+                building_scratch,
+                next_state=STORE_STATE_FAILED,
+                now_epk=now_epk,
+                detail="publish_verification_failed",
+            )
+            final_scratch = _add_reproducibility_metadata_to_scratch(
+                final_scratch,
+                build_report=build_report,
+                now_epk=now_epk,
+                published_state=STORE_STATE_FAILED,
+            )
+            store_updates = {
+                "store_kind": OPEN_SQUASHFS_STORE_KIND,
+                "store_access_protocol": "squashfs",
+                "store_root_uri": archive_path,
+                "store_is_read_only": 0,
+                "store_online_status": "offline",
+                "store_supports_random_read": 0,
+                "store_supports_random_write": 1,
+                "store_supports_delete": 1,
+                "store_modified_timestamp_ep_k": now_epk,
+                "store_scratch": final_scratch,
+            }
+
+        _update_row_in_tx(
+            tx_conn,
+            table="stores",
+            id_column=store_id_column,
+            row_id=int(store_id),
+            updates=store_updates,
+        )
+    return added, known
+
+
+def fail_squashfs_publication(db, *, store_id: int, detail: str) -> None:
+    """
+    Mark a Store whose publication stopped, as far as its state allows.
+
+    Example:
+        >>> fail_squashfs_publication(db, store_id=1, detail="publish_failed")  # doctest: +SKIP
+
+
+    :param db: Borrowed database.
+    :param store_id: Store which was being published.
+    :param detail: Reason kept in its history.
+    """
+    _best_effort_mark_store_failed(
+        db, store_row=_get_store_row(db, store_id=int(store_id)), detail=detail
+    )
+
+
+def adopt_squashfs_members(db, manager, *, store_id: int) -> tuple[int, int]:
+    """
+    Register a published archive's verified members, from the digests recorded with them.
+
+    Each source and its member are two Replicas of one Digital Asset. Both were read in full
+    while the archive was published, so neither is read again. Repeating this adds nothing.
+
+    Example:
+        >>> assets, replicas = adopt_squashfs_members(db, db.storage, store_id=1)  # doctest: +SKIP
+
+
+    :param db: Borrowed database providing the recorded designations.
+    :param manager: StorageManager which knows both Stores.
+    :param store_id: Published archive's Store.
+    :return: New Asset and Replica counts.
+    :raises InputIntegrityError: A Store or address needed for a Replica is missing.
+    """
+    if manager is None:
+        raise InputIntegrityError(
+            "SquashFS publication cannot register Digital Asset replicas: "
+            "the database has no StorageManager."
+        )
+    archive_uuid = _store_uuid(db, store_id=int(store_id))
+    assets = replicas = 0
+    with db.macros.transaction(serialized=True):
+        for item in _collect_designations(db, store_id=int(store_id), measure=False):
+            policy = _parse_policy_json(
+                _coerce_text(item.link_row["file_store_link_policy"])
+            )
+            key = _coerce_text(item.source_row["file_storage_key"])
+            source_store_id = _coerce_int(item.source_row["file_store_id"])
+            sha256 = _coerce_text(policy.get("archive_hash_sha256"))
+            size = _coerce_int(policy.get("archive_size_bytes"))
+            if policy.get("state") != LINK_STATE_VERIFIED or sha256 is None:
+                continue
+            if source_store_id is None or key is None or size is None:
+                raise InputIntegrityError(
+                    "Source file {} has no resolvable Store location.".format(item.file_id)
+                )
+            digest = Digest("sha256", sha256)
+            source = Location(_store_uuid(db, store_id=source_store_id), key)
+            asset, _, asset_created, source_created = manager.register_observed_location(
+                source,
+                size_bytes=size,
+                digests=(digest,),
+                metadata=DigitalAssetMetadata(
+                    original_name=_coerce_text(item.source_row["file_name"])
+                    or pathlib.PurePosixPath(key).name
+                ),
+                replica_mode=ReplicaMode.ACTIVE,
+            )
+            member = Location(archive_uuid, item.archive_path)
+            known = any(
+                replica.location == member
+                for replica in manager.iter_replica_records(
+                    digital_asset_id=asset.digital_asset_id
+                )
+            )
+            for location, mode in (
+                (source, ReplicaMode.ACTIVE),
+                (member, ReplicaMode.ARCHIVE),
+            ):
+                manager.record_replica_copy(
+                    asset.digital_asset_id,
+                    location,
+                    ReplicaObservation(
+                        ReplicaState.VERIFIED,
+                        observed_size_bytes=size,
+                        observed_digests=(digest,),
+                        checked_at=datetime.now(UTC),
+                    ),
+                    mode=mode,
+                )
+            assets += asset_created
+            replicas += source_created + (not known)
+    return assets, replicas
+
+
+def _store_uuid(db, *, store_id: int) -> UUID:
+    """
+    Read a Store's durable identity.
+
+    Example:
+        >>> _store_uuid(db, store_id=1)  # doctest: +SKIP
+
+
+    :param db: Database providing the Store row.
+    :param store_id: Store to look up.
+    :return: Its UUID; a Store without one raises InputIntegrityError.
+    """
+    value = _coerce_text(_get_store_row(db, store_id=store_id)["store_uuid"])
+    if value is None:
+        raise InputIntegrityError("Store {} has no durable store_uuid.".format(store_id))
+    return UUID(value)
+
+
+class _DatabaseRecords:
+    """
+    Keep a publication's records directly in a borrowed database.
+
+    Example:
+        >>> records = _DatabaseRecords(db, plan, duplicate=True)  # doctest: +SKIP
+    """
+
+    def __init__(
+        self, db: Any, plan: SquashfsPublicationPlan, *, duplicate: bool
+    ) -> None:
+        self._db, self._plan, self._duplicate = db, plan, duplicate
+
+    def record(
+        self, files: Sequence[SquashfsMember], build: Mapping[str, object]
+    ) -> tuple[int, int]:
+        """Record the archive and its members in one transaction."""
+        return record_squashfs_publication(
+            self._db,
+            self._plan,
+            files,
+            build,
+            duplicate_verified_files=self._duplicate,
+        )
+
+    def fail(self, detail: str) -> None:
+        """Mark the Store as failed, as far as possible."""
+        fail_squashfs_publication(self._db, store_id=self._plan.store_id, detail=detail)
+
+    def refresh(self) -> None:
+        """Rebuild the database's StorageManager from its rows."""
+        self._db.bootstrap_storage_manager(clear_existing=True, strict=True)
+
+    def adopt(self) -> tuple[int, int]:
+        """Register verified members, unless they were not to be duplicated."""
+        if not self._duplicate:
+            return 0, 0
+        return adopt_squashfs_members(
+            self._db, getattr(self._db, "storage", None), store_id=self._plan.store_id
+        )
+
+
 def publish_open_squashfs_store(
     db,
     *,
@@ -1895,393 +2635,22 @@ def publish_open_squashfs_store(
     :param refresh_storage_manager: Whether available strict manager bootstrap and subsequent eligible replica registration are attempted.
     :return: Finished publication report on a non-raising path, possibly with errors or hash mismatches.
     """
-    _, _, file_columns, link_columns = _ensure_schema_support(db)
-
-    store_row = _get_store_row(db, store_id=int(store_id))
-    if not _is_open_store_kind(_coerce_text(store_row["store_kind"])):
-        raise InputIntegrityError(
-            "Store {} is not an open SquashFS store (kind={!r}).".format(store_id, store_row["store_kind"])
-        )
-    current_store_state = _current_store_state(store_row)
-    if current_store_state not in {STORE_STATE_OPEN, STORE_STATE_FAILED}:
-        raise InputIntegrityError(
-            "Store {} is in state {!r}; expected one of: {}.".format(
-                store_id, current_store_state, ", ".join(sorted({STORE_STATE_OPEN, STORE_STATE_FAILED}))
-            )
-        )
-
-    if output_archive is None:
-        root_uri = _coerce_text(store_row["store_root_uri"])
-        if root_uri is None:
-            raise InputIntegrityError("Store {} has no store_root_uri.".format(store_id))
-        archive_path = pathlib.Path(root_uri).expanduser().resolve()
-    else:
-        archive_path = pathlib.Path(output_archive).expanduser().resolve()
-
-    designations = _collect_designations(db, store_id=int(store_id))
-    report = SquashfsArchivePublishReport(
-        store_row_id=int(store_id),
-        store_root_uri=str(archive_path),
-        store_name=str(store_row["store_name"] or ""),
-        designated_files=len(designations),
+    plan = plan_squashfs_publication(
+        db, store_id=store_id, output_archive=output_archive
     )
-    designation_results: list[dict[str, object]] = []
-
-    # Guard against source drift before we build the archive.
-    snapshot_errors = _validate_snapshot_consistency(designations)
-    if snapshot_errors:
-        report.errors.extend(snapshot_errors)
-        report.finished_timestamp_ep_k = _now_ep_ms()
-        _best_effort_mark_store_failed(db, store_row=store_row, detail="snapshot_consistency_failed")
-        if strict:
-            raise InputIntegrityError(
-                "Snapshot consistency failed for {} designated file(s).".format(len(snapshot_errors))
-            )
-        return report
-
-    manifest_path: Optional[pathlib.Path] = None
-    try:
-        manifest_payload = [{"source": str(item.source_path), "archive_path": item.archive_path} for item in designations]
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            prefix="liuxin-squashfs-manifest-",
-            suffix=".json",
-            encoding="utf-8",
-            delete=False,
-        ) as handle:
-            json.dump({"files": manifest_payload}, handle, ensure_ascii=False, indent=2, sort_keys=True)
-            manifest_path = pathlib.Path(handle.name)
-
-        build_report = build_squashfs_from_manifest(
-            manifest_path=manifest_path,
-            output_archive=archive_path,
-            compression=compression,
-            deterministic=deterministic,
-            force=force,
-        )
-        report.build_report = dataclasses.asdict(build_report)
-        report.packed_files = int(build_report.file_count)
-        report.reproducibility_metadata = {
-            "manifest_sha256": report.build_report.get("manifest_sha256"),
-            "output_sha256": report.build_report.get("output_sha256"),
-            "mksquashfs_version": report.build_report.get("mksquashfs_version"),
-            "mksquashfs_executable": report.build_report.get("mksquashfs_executable"),
-            "build_flags": report.build_report.get("build_flags"),
-            "compression": report.build_report.get("compression"),
-            "deterministic": report.build_report.get("deterministic"),
-        }
-        report.store_root_uri = str(archive_path)
-
-        archive_backend = SquashfsReadOnlyStorageBackend(url=str(archive_path), name=_coerce_text(store_row["store_name"]))
-        existing_target_rows = db.search("files", "file_store_id", int(store_id))
-        existing_rows_by_key: dict[str, object] = {}
-        for existing in existing_target_rows:
-            key = _coerce_text(existing["file_storage_key"])
-            if key is None:
-                continue
-            existing_rows_by_key[key] = existing
-
-        for item in designations:
-            archive_location = archive_backend.locate(item.archive_path)
-            if not archive_backend.exists(archive_location):
-                detail = "missing_in_archive"
-                report.errors.append(
-                    "file_id={} archive_path={!r} :: {}".format(item.file_id, item.archive_path, detail)
-                )
-                designation_results.append(
-                    {
-                        "designation": item,
-                        "state": LINK_STATE_MISSING,
-                        "detail": detail,
-                        "archive_hash": None,
-                        "archive_size": None,
-                        "should_duplicate": False,
-                    }
-                )
-                continue
-
-            status = archive_backend.stat(archive_location)
-            archive_hash = (
-                status.digest.value
-                if status.digest is not None
-                and status.digest.algorithm == "sha256"
-                else None
-            )
-            archive_size = status.size
-            if not archive_hash:
-                payload = archive_backend.read_bytes(archive_location)
-                archive_hash = hashlib.sha256(payload).hexdigest()
-                archive_size = len(payload)
-
-            expected_hash = item.current_sha256 or item.snapshot_sha256
-            if archive_hash.lower() != expected_hash.lower():
-                detail = "hash_mismatch"
-                report.hash_mismatches.append(
-                    "file_id={} archive_path={!r} expected={} got={}".format(
-                        item.file_id,
-                        item.archive_path,
-                        expected_hash,
-                        archive_hash,
-                    )
-                )
-                designation_results.append(
-                    {
-                        "designation": item,
-                        "state": LINK_STATE_HASH_MISMATCH,
-                        "detail": detail,
-                        "archive_hash": archive_hash,
-                        "archive_size": archive_size,
-                        "should_duplicate": False,
-                    }
-                )
-                continue
-
-            report.verified_files += 1
-            designation_results.append(
-                {
-                    "designation": item,
-                    "state": LINK_STATE_VERIFIED,
-                    "detail": "verified",
-                    "archive_hash": archive_hash,
-                    "archive_size": archive_size,
-                    "should_duplicate": bool(duplicate_verified_files),
-                }
-            )
-
-        final_store_state = STORE_STATE_LOCKED
-        if report.errors or report.hash_mismatches:
-            final_store_state = STORE_STATE_FAILED
-
-        if strict and (report.errors or report.hash_mismatches):
-            raise InputIntegrityError(
-                "Publication verification failed (errors={}, hash_mismatches={}).".format(
-                    len(report.errors), len(report.hash_mismatches)
-                )
-            )
-
-        with _db_transaction(db) as tx_conn:
-            now_epk = _now_ep_ms()
-            store_id_column = db.driver_wrapper.get_id_column("stores")
-            link_id_column = db.driver_wrapper.get_id_column("file_store_links")
-
-            # Store state: open/failed -> building -> locked/failed
-            building_scratch = _store_scratch_with_state(
-                _coerce_text(store_row["store_scratch"]),
-                next_state=STORE_STATE_BUILDING,
-                now_epk=now_epk,
-                detail="publish_started",
-            )
-            _update_row_in_tx(
-                tx_conn,
-                table="stores",
-                id_column=store_id_column,
-                row_id=int(store_id),
-                updates={
-                    "store_kind": OPEN_SQUASHFS_STORE_KIND,
-                    "store_access_protocol": "squashfs",
-                    "store_root_uri": str(archive_path),
-                    "store_operational_role": "backup",
-                    "store_operational_role": "archive",
-                    "store_operational_role": "backup",
-                    "store_is_read_only": 0,
-                    "store_online_status": "offline",
-                    "store_supports_random_read": 0,
-                    "store_supports_random_write": 1,
-                    "store_supports_delete": 1,
-                    "store_modified_timestamp_ep_k": now_epk,
-                    "store_scratch": building_scratch,
-                },
-            )
-
-            for outcome in designation_results:
-                item = outcome["designation"]
-                final_link_state = str(outcome["state"])
-                detail = _coerce_text(outcome["detail"])
-                archive_hash = _coerce_text(outcome["archive_hash"])
-                archive_size = _coerce_int(outcome["archive_size"])
-
-                base_policy = _policy_with_state(
-                    _coerce_text(item.link_row["file_store_link_policy"]),
-                    next_state=LINK_STATE_BUILDING,
-                    now_epk=now_epk,
-                    detail="publish_started",
-                )
-                base_policy = _policy_with_state(
-                    _dump_policy_json(base_policy),
-                    next_state=final_link_state,
-                    now_epk=now_epk,
-                    detail=detail,
-                )
-                base_policy["archive_path"] = item.archive_path
-                base_policy["source_hash_sha256"] = item.snapshot_sha256
-                base_policy["source_size_bytes"] = int(item.snapshot_size_bytes)
-                base_policy["source_mtime_ns"] = item.snapshot_mtime_ns
-                base_policy["source_snapshot"] = {
-                    "hash_sha256": item.snapshot_sha256,
-                    "size_bytes": int(item.snapshot_size_bytes),
-                    "mtime_ns": item.snapshot_mtime_ns,
-                    "path": str(item.source_path),
-                    "taken_timestamp_ep_k": _coerce_int(
-                        _parse_policy_json(_coerce_text(item.link_row["file_store_link_policy"]))
-                        .get("source_snapshot", {})
-                        .get("taken_timestamp_ep_k")
-                    )
-                    or now_epk,
-                }
-                if item.current_sha256 is not None:
-                    base_policy["live_source_hash_sha256"] = item.current_sha256
-                if item.current_size_bytes is not None:
-                    base_policy["live_source_size_bytes"] = int(item.current_size_bytes)
-                if archive_hash is not None:
-                    base_policy["archive_hash_sha256"] = archive_hash
-                if archive_size is not None:
-                    base_policy["archive_size_bytes"] = int(archive_size)
-                base_policy["updated_timestamp_ep_k"] = now_epk
-
-                _update_row_in_tx(
-                    tx_conn,
-                    table="file_store_links",
-                    id_column=link_id_column,
-                    row_id=int(item.link_row.row_id or item.link_row["file_store_link_id"]),
-                    updates={"file_store_link_policy": _dump_policy_json(base_policy)},
-                )
-
-                if not bool(outcome["should_duplicate"]):
-                    continue
-
-                inserted, skipped, _child_file_id = _duplicate_verified_file_row(
-                    tx_conn,
-                    source_row=item.source_row,
-                    source_path=item.source_path,
-                    locked_store_id=int(store_id),
-                    archive_path=item.archive_path,
-                    archive_hash=str(archive_hash),
-                    archive_size=int(archive_size),
-                    file_columns=file_columns,
-                    link_columns=link_columns,
-                    existing_rows_by_key=existing_rows_by_key,
-                )
-                if inserted:
-                    report.duplicated_files += 1
-                if skipped:
-                    report.skipped_existing_duplicates += 1
-            if final_store_state == STORE_STATE_LOCKED:
-                final_scratch = _store_scratch_with_state(
-                    building_scratch,
-                    next_state=STORE_STATE_LOCKED,
-                    now_epk=now_epk,
-                    detail="publish_complete",
-                )
-                final_scratch = _add_reproducibility_metadata_to_scratch(
-                    final_scratch,
-                    build_report=report.build_report,
-                    now_epk=now_epk,
-                    published_state=STORE_STATE_LOCKED,
-                )
-                store_updates = {
-                    "store_kind": LOCKED_SQUASHFS_STORE_KIND,
-                    "store_access_protocol": "squashfs",
-                    "store_root_uri": str(archive_path),
-                    "store_is_read_only": 1,
-                    "store_online_status": "online",
-                    "store_supports_folders": 1,
-                    "store_supports_hierarchical_list": 1,
-                    "store_supports_random_read": 1,
-                    "store_supports_random_write": 0,
-                    "store_supports_delete": 0,
-                    "store_supports_immutable_objects": 1,
-                    "store_modified_timestamp_ep_k": now_epk,
-                    "store_last_seen_online_timestamp_ep_k": now_epk,
-                    "store_last_healthcheck_ok_timestamp_ep_k": now_epk,
-                    "store_scratch": final_scratch,
-                }
-            else:
-                final_scratch = _store_scratch_with_state(
-                    building_scratch,
-                    next_state=STORE_STATE_FAILED,
-                    now_epk=now_epk,
-                    detail="publish_verification_failed",
-                )
-                final_scratch = _add_reproducibility_metadata_to_scratch(
-                    final_scratch,
-                    build_report=report.build_report,
-                    now_epk=now_epk,
-                    published_state=STORE_STATE_FAILED,
-                )
-                store_updates = {
-                    "store_kind": OPEN_SQUASHFS_STORE_KIND,
-                    "store_access_protocol": "squashfs",
-                    "store_root_uri": str(archive_path),
-                    "store_is_read_only": 0,
-                    "store_online_status": "offline",
-                    "store_supports_random_read": 0,
-                    "store_supports_random_write": 1,
-                    "store_supports_delete": 1,
-                    "store_modified_timestamp_ep_k": now_epk,
-                    "store_scratch": final_scratch,
-                }
-
-            _update_row_in_tx(
-                tx_conn,
-                table="stores",
-                id_column=store_id_column,
-                row_id=int(store_id),
-                updates=store_updates,
-            )
-    except Exception as exc:
-        report.errors.append("publish_failed :: {!r}".format(exc))
-        report.finished_timestamp_ep_k = _now_ep_ms()
-        _best_effort_mark_store_failed(db, store_row=store_row, detail="publish_failed")
-        if strict:
-            raise
-
-    finally:
-        if manifest_path is not None:
-            try:
-                manifest_path.unlink(missing_ok=True)
-            except Exception:
-                pass
-
-    if refresh_storage_manager and hasattr(db, "bootstrap_storage_manager"):
-        try:
-            db.bootstrap_storage_manager(clear_existing=True, strict=True)
-        except Exception as exc:
-            report.errors.append(
-                "storage_manager_bootstrap_failed :: {!r}".format(exc)
-            )
-        else:
-            try:
-                if not report.errors and not report.hash_mismatches:
-                    assets, replicas = _register_verified_digital_asset_replicas(
-                        db,
-                        locked_store_id=int(store_id),
-                        outcomes=designation_results,
-                    )
-                    report.digital_assets_registered += assets
-                    report.replicas_registered += replicas
-            except Exception as exc:
-                report.errors.append(
-                    "storage_replica_registration_failed :: {!r}".format(exc)
-                )
-                # Registration is database-atomic, but manager maps are
-                # mutated as calls proceed. Reload after rollback to discard
-                # those views.
-                try:
-                    db.bootstrap_storage_manager(
-                        clear_existing=True,
-                        strict=True,
-                    )
-                except Exception:
-                    pass
-
-    report.finished_timestamp_ep_k = _now_ep_ms()
-    if strict and report.errors:
+    if plan.published:
         raise InputIntegrityError(
-            "SquashFS publish reported errors ({}). First error: {}".format(
-                len(report.errors), report.errors[0]
-            )
+            "Store {} is already a published SquashFS archive.".format(store_id)
         )
-    return report
+    return run_squashfs_publication(
+        plan,
+        _DatabaseRecords(db, plan, duplicate=duplicate_verified_files),
+        compression=compression,
+        deterministic=deterministic,
+        force=force,
+        strict=strict,
+        refresh=refresh_storage_manager and hasattr(db, "bootstrap_storage_manager"),
+    )
 
 
 def publish_squashfs_archive_from_file_ids(
@@ -2341,6 +2710,15 @@ def publish_squashfs_archive_from_file_ids(
 
 
 __all__ = [
+    "SquashfsMember",
+    "SquashfsPublicationPlan",
+    "SquashfsPublicationRecords",
+    "adopt_squashfs_members",
+    "fail_squashfs_publication",
+    "plan_squashfs_publication",
+    "record_squashfs_publication",
+    "run_squashfs_publication",
+    "unhashed_sources",
     "OPEN_SQUASHFS_STORE_KIND",
     "LOCKED_SQUASHFS_STORE_KIND",
     "SQUASHFS_DESIGNATION_LINK_TYPE",

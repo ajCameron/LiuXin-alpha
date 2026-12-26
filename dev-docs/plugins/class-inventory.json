@@ -33301,6 +33301,33 @@
     },
     {
       "repository": "host",
+      "source": "src/LiuXin_alpha/storage/reconcile/squashfs_db_sync.py",
+      "name": "SquashfsPublicationRecords",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "adopt",
+        "fail",
+        "record",
+        "refresh"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.storage.reconcile.squashfs_db_sync.SquashfsPublicationRecords",
+      "family": "Ingest host internals",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Borrowed callable/stream helper used by application ingestion; discovery-source bases are separate.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/storage/reconcile/squashfs_db_sync.py"
+      ]
+    },
+    {
+      "repository": "host",
       "source": "src/LiuXin_alpha/storage/storage_manager/database_domain_repositories.py",
       "name": "DatabaseCompositeRepository",
       "variants": 1,
@@ -55534,6 +55561,7 @@
         "LiuXin_alpha.storage.drivers.sqlite.Digest",
         "LiuXin_alpha.storage.drivers.tar.Digest",
         "LiuXin_alpha.storage.drivers.zip.Digest",
+        "LiuXin_alpha.storage.reconcile.squashfs_db_sync.Digest",
         "LiuXin_alpha.storage.store_backend_plugins.on_disk_calibre_like.on_disk_calibre_like_storage_backend.Digest",
         "LiuXin_alpha.storage.store_backend_plugins.on_disk_flat.on_disk_flat_storage_backend.Digest",
         "LiuXin_alpha.storage.store_backend_plugins.rar_build.rar_build_storage_backend.Digest",
