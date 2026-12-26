@@ -7843,6 +7843,7 @@
         "exists",
         "get_connection",
         "schema_read_scope",
+        "schema_write_scope",
         "user_version"
       ],
       "attributes": [],
@@ -7983,6 +7984,7 @@
         "refresh",
         "reopen",
         "schema_read_scope",
+        "schema_write_scope",
         "simple_print_progress_handler",
         "zero_prop_cache"
       ],

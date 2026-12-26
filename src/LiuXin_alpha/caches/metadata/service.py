@@ -708,9 +708,11 @@ class MetadataAPI:
                     "Metadata cache is detached or attached to another database"
                 )
 
-    def _schema_scope(self) -> AbstractContextManager[object]:
+    def _schema_scope(
+        self, name: str = "schema_read_scope"
+    ) -> AbstractContextManager[object]:
         """
-        Reuse the driver's verified schema fingerprint during composed reads and writes.
+        Reuse the driver's schema fingerprint during composed reads or one write.
 
         Without it PostgreSQL fingerprints the schema on a new connection for every
         row, which made one imported book hold Core's lock for most of a minute.
@@ -719,10 +721,11 @@ class MetadataAPI:
             PostgreSQL hydration shares a validated schema fingerprint across row reads.
 
 
-        :return: Driver schema-read scope when available, otherwise a no-op context.
+        :param name: Driver scope: the read scope verifies the schema again on exit,
+            while ``schema_write_scope`` never fails a write.
+        :return: The driver's scope when available, otherwise a no-op context.
         """
-        driver = getattr(self._database, "driver", None)
-        scope = getattr(driver, "schema_read_scope", None)
+        scope = getattr(getattr(self._database, "driver", None), name, None)
         return (
             cast(AbstractContextManager[object], scope())
             if callable(scope)
@@ -962,16 +965,13 @@ class MetadataAPI:
             publication_error = None
             completed: tuple[ResultT, bool] | None = None
             try:
-                # One schema check covers the whole unit; children join it. It ends
-                # inside the transaction, before this unit's own DDL can commit.
-                with (
-                    macros.transaction(
-                        require_outermost=not pending, serialized=not pending
-                    ),
-                    self._schema_scope(),
+                with macros.transaction(
+                    require_outermost=not pending, serialized=not pending
                 ):
                     self._check_revisions(expected)
-                    completed = operation()
+                    # One schema check covers the whole write; children join it.
+                    with self._schema_scope("schema_write_scope"):
+                        completed = operation()
             except CommittedTransactionError as exc:
                 # Only our own completed operation has a result to preserve.
                 # A failure raised by an unrelated operation inside the callback

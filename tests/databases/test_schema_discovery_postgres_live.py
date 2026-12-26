@@ -114,6 +114,26 @@ def test_nested_scope_reuses_version_but_independent_reads_probe(driver, probes)
     assert probes["fingerprints"] == 5
 
 
+def test_write_scope_checks_once_and_outside_ddl_never_fails_it(
+    driver, wrapper, probes
+):
+    """A write keeps the schema it began with; the next read finds the new one."""
+    wrapper.get_tables()
+    driver.conn.rollback()
+    probes.clear()
+    with driver.schema_write_scope():
+        version = driver.direct_get_schema_version()
+        with closing(driver.get_connection()) as other:
+            with other:
+                other.execute("CREATE TABLE outside (outside_id INTEGER)").close()
+        with driver.schema_write_scope(), driver.schema_read_scope():
+            assert driver.direct_get_schema_version() == version
+        assert "outside" not in wrapper.get_tables()
+        assert probes["fingerprints"] == 1
+    assert driver.direct_get_schema_version() != version
+    assert "outside" in wrapper.get_tables()
+
+
 def test_external_ddl_is_visible_on_next_discovery(driver, wrapper):
     before = wrapper.get_schema_spec(force_refresh=True)
     driver.direct_get_declared_types_for_table("works")

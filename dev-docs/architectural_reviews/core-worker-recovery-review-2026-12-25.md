@@ -78,9 +78,10 @@ Running them found four defects, all fixed with them:
   and the job still reported success. Storage read the shared cache inside the import's
   own transaction. It now reads any open transaction directly.
 - On PostgreSQL one book took about 50 seconds, holding Core's lock, because every row
-  fingerprinted the whole schema on a new connection: 2,335 times for one book. Metadata
-  writes and cache catch-up now check once per unit, as composed reads already did. The
-  same book takes 1.4 seconds.
+  fingerprinted the whole schema on a new connection: 2,335 times for one book. A metadata
+  write now checks once, when it begins, and cache catch-up verifies once, as composed
+  reads already did. The same book takes 1.3 seconds and 25 checks. A schema change made
+  elsewhere during a write is found by the next read and does not fail the write.
 - Beyond sixteen connections the HTTP listener sent a bare 503, so a client could not tell
   a harmless refusal from a failure. It is now structured like the others.
 - No CI job ran Core's live PostgreSQL tests. The crash scope does.

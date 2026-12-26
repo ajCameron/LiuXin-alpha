@@ -63,5 +63,5 @@ def test_one_book_checks_the_schema_a_bounded_number_of_times(tmp_path, monkeypa
                 "ingest.metadata.apply", {"plan_path": str(library.plan)}
             )
         assert result["summary"]["outcomes"] == {"created": books}
-        # 15 to 26 per book when written, and not one per row.
+        # 14 to 25 per book when written, and not one per row.
         assert 0 < checks["schema"] <= 40 * books, checks
