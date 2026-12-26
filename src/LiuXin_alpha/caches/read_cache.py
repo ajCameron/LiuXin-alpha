@@ -355,13 +355,9 @@ class ReadCache(CacheAPI):
         self._change_cursor = None
         self._query_engine.reset()
         try:
-            scope = None
-            if final_state == CacheState.READY:
-                driver = getattr(self.database, "driver", None)
-                scope = getattr(driver, "schema_read_scope", None)
             with (
-                cast(AbstractContextManager[object], scope())
-                if callable(scope)
+                self._schema_scope()
+                if final_state == CacheState.READY
                 else nullcontext()
             ):
                 if final_state == CacheState.READY:
@@ -383,6 +379,26 @@ class ReadCache(CacheAPI):
         self._change_cursor = cursor
         self._state = final_state
         self._advance_generation()
+
+    def _schema_scope(self) -> AbstractContextManager[object]:
+        """
+        Check the schema once around several reads, where the driver supports it.
+
+        Example:
+            ``with cache._schema_scope(): storage.reload_data()`` fingerprints a
+            PostgreSQL schema on entry and exit instead of once per row.
+
+
+        :return: The driver's schema-read scope, or a no-op context.
+        """
+        scope = getattr(
+            getattr(self.database, "driver", None), "schema_read_scope", None
+        )
+        return (
+            cast(AbstractContextManager[object], scope())
+            if callable(scope)
+            else nullcontext()
+        )
 
     def _log_schema(self) -> str | None:
         """
@@ -612,7 +628,7 @@ class ReadCache(CacheAPI):
         try:
             # One short read transaction: every refresh borrows its connection,
             # so the rows and the log come from one committed state.
-            with self._read_snapshot():
+            with self._schema_scope(), self._read_snapshot():
                 after, changed = self._apply_logged_changes(cursor)
         except Exception:
             self._reload_data_locked()
@@ -966,15 +982,16 @@ class ReadCache(CacheAPI):
         try:
             if self._recovered_or_caught_up():
                 return
-            for table in sorted(self._dirty_tables):
-                self.storage.reload_main_table(table)
-            for table in sorted(self._dirty_ids):
-                if table not in self._dirty_tables:
-                    self.storage.reload_ids(table, self._dirty_ids[table])
-            for source, target in sorted(self._dirty_links):
-                self.storage.reload_link_table(source, target)
-            for field in sorted(self._dirty_fields):
-                self.storage.reload_field(field)
+            with self._schema_scope():
+                for table in sorted(self._dirty_tables):
+                    self.storage.reload_main_table(table)
+                for table in sorted(self._dirty_ids):
+                    if table not in self._dirty_tables:
+                        self.storage.reload_ids(table, self._dirty_ids[table])
+                for source, target in sorted(self._dirty_links):
+                    self.storage.reload_link_table(source, target)
+                for field in sorted(self._dirty_fields):
+                    self.storage.reload_field(field)
         except Exception as exc:
             self._full_reload_required = True
             self._advance_generation()

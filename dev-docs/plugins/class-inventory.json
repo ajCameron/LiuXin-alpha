@@ -2104,6 +2104,7 @@
         "_reload_data_locked",
         "_require_catch_up",
         "_run_full_refresh",
+        "_schema_scope",
         "_transaction_is_open",
         "capabilities",
         "catch_up",

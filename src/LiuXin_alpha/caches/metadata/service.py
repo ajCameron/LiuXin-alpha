@@ -710,7 +710,10 @@ class MetadataAPI:
 
     def _schema_scope(self) -> AbstractContextManager[object]:
         """
-        Reuse the driver's verified schema fingerprint during composed reads.
+        Reuse the driver's verified schema fingerprint during composed reads and writes.
+
+        Without it PostgreSQL fingerprints the schema on a new connection for every
+        row, which made one imported book hold Core's lock for most of a minute.
 
         Example:
             PostgreSQL hydration shares a validated schema fingerprint across row reads.
@@ -959,8 +962,13 @@ class MetadataAPI:
             publication_error = None
             completed: tuple[ResultT, bool] | None = None
             try:
-                with macros.transaction(
-                    require_outermost=not pending, serialized=not pending
+                # One schema check covers the whole unit; children join it. It ends
+                # inside the transaction, before this unit's own DDL can commit.
+                with (
+                    macros.transaction(
+                        require_outermost=not pending, serialized=not pending
+                    ),
+                    self._schema_scope(),
                 ):
                     self._check_revisions(expected)
                     completed = operation()
