@@ -9,6 +9,7 @@ from pathlib import Path
 
 from LiuXin_alpha.plugins.management.models import PluginManagementError
 from LiuXin_alpha.plugins.management.policy import PluginPolicy
+from LiuXin_alpha.utils.durable_files import sync_file
 
 
 def digest(value):
@@ -30,8 +31,7 @@ def sync_directory(path):
 def sync_tree(path):
     for root, _directories, files in os.walk(path, topdown=False):
         for name in files:
-            with open(Path(root) / name, "rb") as stream:
-                os.fsync(stream.fileno())
+            sync_file(Path(root) / name)
         sync_directory(root)
 
 

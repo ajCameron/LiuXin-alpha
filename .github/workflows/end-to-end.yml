@@ -71,9 +71,12 @@ jobs:
           PROFILE: ${{ inputs.profile && '--profile' || '' }}
           # There is no squashfs builder for Windows, so its stages can't run there.
           EXCUSED: ${{ runner.os == 'Windows' && 'archive,publish' || '' }}
+          # The pinned plugin SDK can't finish a Provider's index on Windows yet.
+          SKIPPED: ${{ runner.os == 'Windows' && 'provider' || '' }}
         run: >-
           python scripts/run_end_to_end.py --books "$BOOKS"
-          --work "$RUNNER_TEMP/end-to-end" --may-be-unavailable "$EXCUSED" $PROFILE
+          --work "$RUNNER_TEMP/end-to-end" --may-be-unavailable "$EXCUSED"
+          --skip "$SKIPPED" $PROFILE
 
       - name: Show what LiuXin printed
         if: failure()

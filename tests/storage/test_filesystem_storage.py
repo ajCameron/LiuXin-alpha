@@ -386,3 +386,22 @@ def test_filesystem_store_reads_undecodable_directory_entry_bytes(
     assert store.read_file(location) == POSIX_BAD_BYTES_PAYLOAD
     assert uri is not None and "%FF" in uri and "%80" in uri and "%FE" in uri
     assert store.location_from_uri(uri) == location
+
+
+def test_only_a_probe_walks_the_whole_store(tmp_path, monkeypatch) -> None:
+    """Every write asks for status first, so that must not cost more as a Store fills."""
+    driver = FilesystemStorageDriver(tmp_path, address_space_uuid=uuid4())
+    driver.startup()
+    (tmp_path / "one.epub").write_bytes(b"one")
+    walked = []
+    inventory = FilesystemStorageDriver.iter_inventory
+
+    def counted(self):
+        walked.append(self)
+        return inventory(self)
+
+    monkeypatch.setattr(FilesystemStorageDriver, "iter_inventory", counted)
+    status = driver.status()
+    assert status.available and status.writable and status.free_bytes
+    assert status.object_count is None and not walked
+    assert driver.probe().object_count == 1 and len(walked) == 1

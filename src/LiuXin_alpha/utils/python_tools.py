@@ -18,7 +18,6 @@ import sys
 import uuid
 import json
 
-from datetime import datetime
 
 from collections import defaultdict, OrderedDict
 from copy import deepcopy
@@ -236,7 +235,7 @@ def get_unique_id() -> str:
         described above.
     """
 
-    return six_unicode(uuid.uuid4()) + six_unicode(datetime.now())
+    return six_unicode(uuid.uuid4())
 
 
 def regex_dict_str_rekey(re_key_dict: dict[str, str], start_str: str) -> str:

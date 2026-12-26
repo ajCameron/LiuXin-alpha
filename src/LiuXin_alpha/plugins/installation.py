@@ -8,6 +8,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from LiuXin_alpha.utils.durable_files import sync_file
+
 
 def _discard(path: Path) -> None:
     """Do not undo a committed publication because temporary-file cleanup failed."""
@@ -34,8 +36,7 @@ def _stage(source: Path, directory: Path) -> Path:
     try:
         os.close(descriptor)
         shutil.copyfile(source, staged)
-        with staged.open("rb") as stream:
-            os.fsync(stream.fileno())
+        sync_file(staged)
         return staged
     except BaseException:
         _discard(staged)

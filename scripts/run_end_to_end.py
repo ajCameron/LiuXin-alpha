@@ -830,7 +830,10 @@ def recreate(run: Run) -> dict[str, Any]:
     from LiuXin_alpha.storage import api
 
     windows = sys.platform == "win32"
-    program = Path(tool("sort.exe" if windows else "sort")).resolve()
+    if windows:  # Git may put another sort, which needs its own libraries, first.
+        program = Path(os.environ["SystemRoot"], "System32", "sort.exe")
+    else:
+        program = Path(tool("sort")).resolve()
     spare = UUID(str(run.store("Spare")["store_uuid"]))
 
     def keep(data: bytes) -> Any:

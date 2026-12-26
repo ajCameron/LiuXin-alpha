@@ -75,6 +75,7 @@ from LiuXin_alpha.storage.drivers.archive_common import (
     probe_archive_parent_writable,
     safe_archive_name,
 )
+from LiuXin_alpha.utils.durable_files import sync_file
 from LiuXin_alpha_plugins.storage.driver_bases import StorageDriverBase
 
 
@@ -1898,8 +1899,7 @@ class WritableZipStorageDriver(ZipStorageDriver):
                             backend=self.backend_label,
                             target=f"{self._archive_path}::{key}",
                         )
-            with candidate.open("rb") as handle:
-                os.fsync(handle.fileno())
+            sync_file(candidate)
             validator = ZipStorageDriver(
                 candidate,
                 address_space_uuid=self._checker.address_space_uuid,
@@ -2087,8 +2087,7 @@ def _create_empty_zip(target: pathlib.Path) -> None:
         candidate = pathlib.Path(name)
         with zipfile.ZipFile(candidate, "w"):
             pass
-        with candidate.open("rb") as handle:
-            os.fsync(handle.fileno())
+        sync_file(candidate)
         try:
             os.link(candidate, target)
         except FileExistsError:

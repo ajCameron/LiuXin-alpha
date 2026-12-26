@@ -77,6 +77,7 @@ from LiuXin_alpha.storage.drivers.archive_common import (
     probe_archive_parent_writable,
     safe_archive_name,
 )
+from LiuXin_alpha.utils.durable_files import sync_file
 from LiuXin_alpha_plugins.storage.driver_bases import StorageDriverBase
 
 
@@ -1747,8 +1748,7 @@ class WritableTarStorageDriver(TarStorageDriver):
                     info.gname = ""
                     with source.open() as input_stream:
                         archive.addfile(info, input_stream)
-            with candidate.open("rb") as handle:
-                os.fsync(handle.fileno())
+            sync_file(candidate)
             validator = TarStorageDriver(
                 candidate,
                 address_space_uuid=self._checker.address_space_uuid,
@@ -1951,8 +1951,7 @@ def _create_empty_tar(
             deterministic=deterministic,
         ):
             pass
-        with candidate.open("rb") as handle:
-            os.fsync(handle.fileno())
+        sync_file(candidate)
         try:
             os.link(candidate, target)
         except FileExistsError:

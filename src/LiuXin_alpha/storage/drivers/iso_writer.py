@@ -70,6 +70,7 @@ from LiuXin_alpha.storage.drivers.iso import (
     _file_signature,
     _version_from_signature,
 )
+from LiuXin_alpha.utils.durable_files import sync_file
 
 
 DEFAULT_ISO_VOLUME_ID = "LIUXIN"
@@ -2694,8 +2695,7 @@ def _fsync_path_and_parent(path: pathlib.Path) -> None:
     :return: None after required synchronization and closure succeed.
     """
 
-    with path.open("rb") as image:
-        os.fsync(image.fileno())
+    sync_file(path)
     if not hasattr(os, "O_DIRECTORY"):
         return
     descriptor = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)

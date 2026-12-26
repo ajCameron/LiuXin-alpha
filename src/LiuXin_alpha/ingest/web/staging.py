@@ -23,7 +23,9 @@ class WebStaging:
         except FileExistsError:
             pass
         info = self.root.lstat()
-        if not stat.S_ISDIR(info.st_mode) or info.st_mode & 0o077:
+        # Windows keeps no such mode; there the folder has its parent's permissions.
+        others = info.st_mode & 0o077 if os.name == "posix" else 0
+        if not stat.S_ISDIR(info.st_mode) or others:
             raise ValueError("web staging must be a private directory, not a symlink")
         if hasattr(os, "geteuid") and info.st_uid != os.geteuid():
             raise ValueError("web staging belongs to another user")
