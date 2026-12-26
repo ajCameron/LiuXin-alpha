@@ -137,21 +137,30 @@ class WgetHtmlReadOnlyStorageBackend(HttpReadOnlyStore, WgetHtmlDiscoverySource)
 
     def _probe_http_storage(self) -> None:
         """
-        Check wget version execution and force a fresh discovery attempt.
+        Check that wget runs and that the root answers one request.
 
-        Ignore the returned URL count: successful empty discovery satisfies this
-        callback. Version startup uses the source's fixed startup options, while
-        discovery uses configured crawl settings. Errors propagate without undoing
-        previous cache state; no ebook bytes are fetched through the HTTP driver.
+        This runs whenever the library opens, so it must not crawl the site. The
+        request uses the configured crawl settings without following any link.
 
         Example:
             >>> store._probe_http_storage()  # doctest: +SKIP
 
 
-        :return: None after version execution and forced discovery return normally.
+        :return: None after both commands succeed; their errors propagate.
         """
         WgetHtmlDiscoverySource.startup(self)
-        self.discover_urls(force=True)
+        root_only = WgetHtmlDiscoverySource(
+            self.url, options=dataclasses.replace(self.options, recurse=False)
+        )
+        self._run_wget(
+            root_only._build_wget_args(),
+            wget_exe=self.options.wget_exe,
+            extra_args=self.options.wget_args,
+            env=self.options.env,
+            timeout_s=self.options.timeout_s,
+            check=True,
+            max_output_chars=self.options.max_output_chars,
+        )
 
     @staticmethod
     def _open_http_request(

@@ -247,7 +247,9 @@ def create_core(
                             enable_storage_manager=storage,
                             enable_maintenance=False,
                             storage_startup_on_add=True,
-                            strict_storage_manager_bootstrap=True,
+                            # One offline Store must not stop an audit of the
+                            # others, or upkeep which reads no files at all.
+                            strict_storage_manager_bootstrap=False,
                             repair_bootstrap_rows=False,
                             preferences=preferences,
                         )
