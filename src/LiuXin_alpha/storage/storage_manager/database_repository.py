@@ -881,6 +881,29 @@ class DatabaseStorageMetadataRepository:
         except KeyError:
             raise KeyError(key) from None
 
+    def _reads_database(self, table: str) -> bool:
+        """
+        Report whether a record must come from the database rather than the shared cache.
+
+        Any transaction open on this thread decides it, including one a caller opened, such as
+        an import attaching files while it writes a book. The cache describes committed state,
+        and refuses to refresh once that transaction has changed anything it covers.
+
+        Example:
+            >>> repository._reads_database("digital_assets")  # doctest: +SKIP
+
+
+        :param table: Metadata table about to be read.
+        :return: True inside a transaction, or for a table the cache does not cover.
+        """
+
+        current = getattr(self.macros, "current_transaction_connection", None)
+        return (
+            getattr(self._transaction_reads, "authoritative", False)
+            or table not in self._cached_tables
+            or (callable(current) and current() is not None)
+        )
+
     def _record_row(
         self,
         table: str,
@@ -888,7 +911,7 @@ class DatabaseStorageMetadataRepository:
         row_id: int,
     ) -> Mapping[str, Any] | None:
         """
-        Serialized metadata units read macros directly, bypassing potentially stale shared caches.
+        Reads inside a transaction use macros directly, bypassing potentially stale shared caches.
         Otherwise read a covered cache or call macros.get_row with the explicit identity column.
         Cache misses return None without consulting macros, and cache errors remain visible.
         Cached record values are returned without copying.
@@ -903,11 +926,7 @@ class DatabaseStorageMetadataRepository:
         :return: The raw row mapping, or None for a missing provider value.
         """
 
-        if (
-            getattr(self._transaction_reads, "authoritative", False)
-            or self.cache is None
-            or table not in self._cached_tables
-        ):
+        if self.cache is None or self._reads_database(table):
             return cast(
                 Mapping[str, Any] | None,
                 self.macros.get_row(table, row_id, id_column=id_column),
@@ -922,7 +941,7 @@ class DatabaseStorageMetadataRepository:
         order_by: tuple[str, ...],
     ) -> tuple[Mapping[str, Any], ...]:
         """
-        Materialize ordered row references directly from macros during serialized metadata units;
+        Materialize ordered row references directly from macros inside a transaction;
         otherwise use macros or a covered cache query. The cache path creates one ascending
         CacheSort per requested column and returns record.values. Neither path independently
         deep-copies rows, retries failure, or ensures a cross-table snapshot.
@@ -936,11 +955,7 @@ class DatabaseStorageMetadataRepository:
         :return: A tuple of provider row mappings in the requested provider order.
         """
 
-        if (
-            getattr(self._transaction_reads, "authoritative", False)
-            or self.cache is None
-            or table not in self._cached_tables
-        ):
+        if self.cache is None or self._reads_database(table):
             return tuple(self.macros.get_rows(table, order_by=order_by))
         from LiuXin_alpha.caches.api import CacheQuery, CacheSort
 
