@@ -1,6 +1,7 @@
 """Exercise fenced batches, durable replay and the metadata application pilot."""
 
 import json
+import time
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from LiuXin_alpha.core import CoreRuntime
+from LiuXin_alpha.core.commands import CoreCommand
 from LiuXin_alpha.core.worker_gateway import (
     APPLY_ROUTE,
     MAX_BATCH_BYTES,
@@ -494,3 +496,121 @@ with (
         assert result["first"]["book"] == result["replayed"]["book"]
         assert result["first"]["book"]["outcome"] == "skipped"
         assert result["stale_rejected"]
+
+
+@pytest.fixture
+def importing(tmp_path, monkeypatch):
+    """Run real applications of two books, some of which cannot be written."""
+    from LiuXin_alpha.core.factory import create_core
+    from LiuXin_alpha.ingest.embedded_metadata import applying
+    from tests.ingest.test_embedded_metadata_apply import _catalogue, _plan
+
+    broken: set[str] = set()
+    write = applying._BookWriter._write
+
+    def sometimes(writer, api, book):
+        result = write(writer, api, book)
+        if book["title"] in broken:
+            raise RuntimeError("disk on fire")
+        return result
+
+    monkeypatch.setattr(applying._BookWriter, "_write", sometimes)
+    database = _catalogue(tmp_path)
+    path = tmp_path / "reviewed.json"
+    titles = [book["title"] for book in _plan(database, path)["books"]]
+    assert len(titles) == 2
+    with create_core(
+        database_path=database,
+        start_jobs=False,
+        durable_job_path=tmp_path / "jobs.sqlite",
+        enable_maintenance=False,
+        cache_type="schema_backed",
+    ) as runtime:
+        registry = JobHandlerRegistry()
+        registry.register(
+            WorkflowHandler(str(runtime.database.uuid), owner=lambda: runtime)
+        )
+        worker = JobWorker(
+            repository=runtime._durable_jobs.repository, handlers=registry
+        )
+
+        def work():
+            publish(runtime._durable_jobs)
+            assert worker.run_once()
+            return runtime._durable_jobs.repository.list_runs()[0]
+
+        runtime.execute_command(
+            CoreCommand(
+                APPLY_ROUTE,
+                {"plan_path": str(path), "books_in_result": True},
+                command_id="importing",
+            )
+        )
+        yield SimpleNamespace(runtime=runtime, broken=broken, titles=titles, work=work)
+
+
+def added(runtime):
+    """Count Works beyond the one this catalogue starts with."""
+    return runtime.query("metadata.search", {})["total_count"] - 1
+
+
+def test_job_whose_books_all_fail_is_failed_and_a_retry_adds_them(importing):
+    runtime = importing.runtime
+    importing.broken.update(importing.titles)
+    run = importing.work()
+    assert run.state == JobRunState.FAILED
+    assert "No books were added; 2 of 2 failed" in run.error_text
+    assert "RuntimeError: disk on fire" in run.error_text
+    # The whole result survives, so a surface can still show every book.
+    result = json.loads(run.result_json)
+    assert result["summary"]["outcomes"] == {"failed": 2}
+    report = json.loads(Path(result["report_path"]).read_text())
+    assert report["books"] == result["books"]
+    assert added(runtime) == 0
+    outcome = runtime.query("commands.outcome", {"command_id": "importing"})
+    assert outcome["job_state"] == "failed"
+
+    # With one cause removed the same job adds that book, once, and is a success.
+    importing.broken.remove(importing.titles[0])
+    retry = {
+        "job_id": outcome["current_job_id"],
+        "acknowledge_possible_effects": True,
+    }
+    runtime.command("jobs.retry", retry)  # Core starts its own worker for this.
+    deadline = time.monotonic() + 60
+    while (outcome := runtime.query("commands.outcome", {"command_id": "importing"}))[
+        "job_state"
+    ] not in ("succeeded", "failed"):
+        assert time.monotonic() < deadline, outcome
+        time.sleep(0.05)
+    assert outcome["job_state"] == "succeeded", outcome
+    assert outcome["attempt_number"] == 2
+    assert outcome["execution"]["result"]["summary"]["outcomes"] == {
+        "created": 1,
+        "failed": 1,
+    }
+    assert added(runtime) == 1
+
+
+def test_failed_batch_leaves_no_receipt_and_the_next_attempt_is_replayed(importing):
+    runtime = importing.runtime
+    publish(runtime._durable_jobs)
+    claim, batch = claim_batch(runtime)
+    gateway = WorkerGateway(runtime)
+    importing.broken.update(importing.titles)
+    refused = gateway.submit(claim, batch).result
+    assert refused["book"]["outcome"] == "failed"
+    assert refused["persistence"] == "none"
+    query = {"command_id": batch.batch_id}
+    assert runtime.query("commands.outcome", query)["state"] == "not_found"
+    assert added(runtime) == 0
+
+    importing.broken.clear()
+    created = gateway.submit(claim, batch).result
+    assert created["book"]["outcome"] == "created"
+    assert created["persistence"] == "committed"
+    # Only an effect is remembered: later trouble cannot change the answer.
+    importing.broken.update(importing.titles)
+    assert gateway.submit(claim, batch).result["book"] == created["book"]
+    assert runtime.query("commands.outcome", query)["state"] == "succeeded"
+    assert added(runtime) == 1

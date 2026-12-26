@@ -113,6 +113,7 @@ def run(
 ) -> dict[str, Any]:
     from LiuXin_alpha.core.workflow_context import Cancellation
     from LiuXin_alpha.ingest.embedded_metadata.applying import (
+        OUTCOME_FAILED,
         AppliedBook,
         ApplyReport,
         _not_attempted,
@@ -120,7 +121,7 @@ def run(
         write_report,
     )
     from LiuXin_alpha.ingest.embedded_metadata.run_log import RunLog, log_path_for
-    from LiuXin_alpha.jobs.handler_api import JobProgressUpdate
+    from LiuXin_alpha.jobs.handler_api import JobOutcomeFailure, JobProgressUpdate
 
     context = Cancellation().context
     if context is None:
@@ -180,6 +181,15 @@ def run(
         finally:
             write_report(report, Path(report_path))
         log.write("apply_finished", summary=report.summary())
-    return apply_result(
+    result = apply_result(
         report, Path(report_path), include_books=books_in_result, run_log_path=log.path
     )
+    failed = [book for book in report.books if book.outcome == OUTCOME_FAILED]
+    if failed and not created:
+        context.raise_if_cancel_requested()
+        raise JobOutcomeFailure(
+            f"No books were added; {len(failed)} of {len(report.books)} failed. "
+            f"First: {failed[0].title}: {failed[0].reason}. Retrying tries them again.",
+            result,
+        )
+    return result
