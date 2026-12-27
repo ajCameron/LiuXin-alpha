@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
 import bisect
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from copy import deepcopy
 from typing import Any, cast
 
@@ -755,6 +755,15 @@ class SchemaBackedLinkTable(
         Consumers hold the cache facade lock while traversing this snapshot index.
         """
         return self._by_src.keys()
+
+    def iter_links_from(self, src_id: int) -> Iterator[tuple[int, Mapping[str, Any]]]:
+        """
+        Yield each linked target with its stored link columns, which must not be changed.
+
+        Searches follow every link of every candidate, so nothing is copied or ordered.
+        """
+        for record in self._by_src.get(int(src_id), ()):
+            yield record.dst_id, record.row_dict
 
     def _records_for_src(
         self,

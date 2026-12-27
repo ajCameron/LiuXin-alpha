@@ -15,6 +15,9 @@ import pytest
 
 from LiuXin_alpha.core.factory import create_core
 from LiuXin_alpha.core.program_services import browse_rows
+from LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver import (
+    metadata_mixin,
+)
 from LiuXin_alpha.ingest.web.models import WebIngestOptions
 from LiuXin_alpha.ingest.web.repository import WebIngestRepository
 from tests.core.test_store_sync_workflow import KINDS, OPTIONS
@@ -238,3 +241,34 @@ def test_one_schema_read_serves_every_table(opened, monkeypatch):
     monkeypatch.setattr(type(source), "get_column_headings", None)
     assert sorted(browse_rows._ranked_candidates(core, row)) == expected
     assert ("works", 1) in {(table, identity) for _, table, identity in expected}
+
+
+def test_a_query_checks_the_schema_once(opened, monkeypatch):
+    """Each cached row once checked it again, so searches slowed as a library grew."""
+    core = opened(cache_type="schema_backed")
+    database = core.library.db
+    checks, driver = [], type(database.driver)
+    lookup = driver.direct_get_schema_version
+
+    def counted(self):
+        # The counter is only read where no earlier answer is known.
+        known = metadata_mixin._known_versions.get()
+        if known is None or id(self) not in known:
+            checks.append(self)
+        return lookup(self)
+
+    for number in range(20):
+        database.macros.insert_row("works", {"work_title": f"Work {number:02}"})
+    core.services.reconcile({"source": "test"})
+    monkeypatch.setattr(driver, "direct_get_schema_version", counted)
+
+    assert core.query("browse.works", {})["total_count"] == 20
+    assert core.query("metadata.search", {"query": "Work"})["total_count"] == 20
+    assert len(checks) <= 2
+
+    # A change made between queries, or within one, is still seen.
+    database.driver.conn.execute("CREATE TABLE extras (extra_id INTEGER PRIMARY KEY)")
+    with database.driver.schema_lookup_scope():
+        assert "extras" in database.driver.direct_get_tables()
+        database.driver.conn.execute("DROP TABLE extras")
+        assert "extras" not in database.driver.direct_get_tables(force_refresh=True)
