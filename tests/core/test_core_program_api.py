@@ -1120,7 +1120,9 @@ def test_named_workflows_submit_only_serializable_core_job_requests(db) -> None:
         job_manager=manager,  # type: ignore[arg-type]
         close_job_manager_on_shutdown=False,
     )
-    runtime._durable_jobs = SimpleNamespace(stop=lambda **kwargs: None)
+    runtime._durable_jobs = SimpleNamespace(
+        stop=lambda **kwargs: None, wake=lambda: None
+    )
     token = uuid.uuid4().hex
     try:
         runtime.command(

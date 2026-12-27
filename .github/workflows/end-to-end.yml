@@ -99,7 +99,7 @@ jobs:
     # The suite was never run here before, so for now it reports and does not fail.
     name: Windows Tests, report only (${{ matrix.part }})
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -109,7 +109,9 @@ jobs:
           - part: storage
             paths: tests/storage
           - part: catalogue
-            paths: tests/catalog tests/databases
+            paths: tests/catalog
+          - part: databases
+            paths: tests/databases
           - part: ingest
             paths: tests/ingest tests/jobs tests/library tests/plugins
     steps:
