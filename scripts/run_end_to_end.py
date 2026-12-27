@@ -11,7 +11,8 @@ fails if Core offers a kind of job which no stage used.
 Examples:
     python scripts/run_end_to_end.py
     python scripts/run_end_to_end.py --books 20000 --work /data/e2e --profile
-    python scripts/run_end_to_end.py --only create,sync,browse
+    python scripts/run_end_to_end.py --only build,create,sync,metadata,browse
+    python scripts/run_end_to_end.py --library large.sqlite --books 200 --profile
 
 ``report.json`` in the work directory holds the results, and ``output.txt`` what LiuXin
 printed. With ``--profile``, each stage also
@@ -414,9 +415,12 @@ def build(run: Run) -> dict[str, Any]:
 
 @stage
 def create(run: Run) -> None:
-    """Create the catalogue, close it, and open it again."""
-    run.open(create=True)
-    run.close()
+    """Create the catalogue, or copy the one given, and open it."""
+    if run.options.library is not None:
+        shutil.copyfile(run.options.library, run.work / "library.sqlite")
+    else:
+        run.open(create=True)
+        run.close()
     run.open()
 
 
@@ -502,7 +506,7 @@ def import_folder(run: Run) -> dict[str, Any]:
 @stage
 def metadata(run: Run) -> dict[str, Any]:
     """Plan and write the books' own metadata, in batches, as the import screen does."""
-    store = run.store("Originals")["store_id"]
+    store, before = run.store("Originals")["store_id"], len(run.rows("works"))
     totals: Counter[str] = Counter()
     seconds: Counter[str] = Counter()
     after, index, stream = None, 1, "end-to-end"
@@ -536,7 +540,7 @@ def metadata(run: Run) -> dict[str, Any]:
         after = planned["last_folder"]
         if not planned["summary"]["files_skipped"].get("over_limit"):
             break
-    check(len(run.rows("works")) == totals["works"], "Works are missing")
+    check(len(run.rows("works")) == before + totals["works"], "Works are missing")
     check(totals["works"] > 0, "No Works were made")
     return {**totals, **{name: round(value, 1) for name, value in seconds.items()}}
 
@@ -1094,6 +1098,23 @@ def reopen(run: Run) -> dict[str, Any]:
     return {**before, "open_s": round(opening, 2)}
 
 
+# These work on a catalogue whose books have no files.
+ON_A_LIBRARY = (
+    "build",
+    "create",
+    "sync",
+    "sync-again",
+    "import-folder",
+    "metadata",
+    "browse",
+    "convert",
+    "online-metadata",
+    "add-source",
+    "database",
+    "reopen",
+)
+
+
 def offered(run: Run) -> set[str]:
     """List every kind of job this Core accepts."""
     from LiuXin_alpha.core.workflow_operations import handlers
@@ -1172,6 +1193,12 @@ def main() -> int:
     parser.add_argument(
         "--work", type=Path, help="new or empty folder; kept afterwards"
     )
+    parser.add_argument(
+        "--library",
+        type=Path,
+        help="start from a copy of this catalogue, such as one made by "
+        "build_large_library.py; stages which need its files are left out",
+    )
     parser.add_argument("--only", help="comma-separated stages")
     parser.add_argument("--skip", default="", help="comma-separated stages")
     parser.add_argument(
@@ -1208,6 +1235,8 @@ def run_stages(options: argparse.Namespace, work: Path) -> int:
     """Run the chosen stages in order, then report."""
     names = options.only.split(",") if options.only else list(STAGES)
     names = [name for name in names if name not in options.skip.split(",")]
+    if options.library is not None and not options.only:
+        names = [name for name in names if name in ON_A_LIBRARY]
     say(f"{platform.platform()}, Python {platform.python_version()}, in {work}")
     run = Run(options, work)
     reader = Reader(lambda: run.core)
@@ -1228,7 +1257,7 @@ def run_stages(options: argparse.Namespace, work: Path) -> int:
         or (entry["status"] == "unavailable" and entry["stage"] in excused)
         for entry in entries
     )
-    whole = not options.only and not options.skip
+    whole = not (options.only or options.skip or options.library)
     if whole and missed and all(entry["status"] == "passed" for entry in entries):
         say(f"No stage used: {', '.join(sorted(missed))}")
         passed = False
