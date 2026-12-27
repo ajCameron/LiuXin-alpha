@@ -11,7 +11,10 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Iterable, Mapping
 from copy import deepcopy
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Any, Optional, cast
+from uuid import UUID
 
 from LiuXin_alpha.databases.api import DatabaseAPI
 from LiuXin_alpha_plugins.api.database.schema import StorageTableSpec
@@ -83,6 +86,41 @@ def _sort_key(value: Any) -> tuple[int, str]:
     return (0, str(value))
 
 
+_IMMUTABLE = frozenset(
+    {str, int, float, bool, bytes, type(None), datetime, date, Decimal, UUID}
+)
+
+
+def _copy_value[ValueT](value: ValueT) -> ValueT:
+    """
+    Copy a cached value, unless nobody could change it.
+
+    Example:
+        >>> _copy_value("Dune")
+        'Dune'
+
+
+    :param value: A value held by the cache.
+    :return: The value itself if immutable, otherwise a deep copy.
+    """
+    return value if type(value) in _IMMUTABLE else deepcopy(value)
+
+
+def _copy_row(row: Mapping[str, Any]) -> dict[str, Any]:
+    """
+    Copy a row so that changing the copy leaves the original alone.
+
+    Example:
+        >>> _copy_row({"work_id": 7, "work_title": "Dune"})
+        {'work_id': 7, 'work_title': 'Dune'}
+
+
+    :param row: Values by column.
+    :return: An independent dictionary.
+    """
+    return {column: _copy_value(value) for column, value in row.items()}
+
+
 def _current_rows(
     db: DatabaseAPI, table: str, row_ids: Iterable[int]
 ) -> dict[int, dict[str, Any]]:
@@ -109,7 +147,7 @@ def _current_rows(
         return {row_id: dict(row) for row_id, row in found.items()}
     rows = {row_id: db.get_row_from_id(table, row_id) for row_id in wanted}
     return {
-        row_id: deepcopy(cast(dict[str, Any], row.row_dict))
+        row_id: _copy_row(cast(dict[str, Any], row.row_dict))
         for row_id, row in rows.items()
         if row is not None
     }
@@ -190,7 +228,7 @@ class _CachedLinkRecord:
 
     src_id: int
     dst_id: int
-    row_dict: dict[str, Any]
+    row_dict: Mapping[str, Any]
     row_id: Optional[int]
     link_type: Optional[str]
     priority: Optional[float]
@@ -201,6 +239,8 @@ __all__ = [
     "_CachedLinkRecord",
     "_canonical_field_key",
     "_column_type_map",
+    "_copy_row",
+    "_copy_value",
     "_default_value_column",
     "_ensure_db",
     "_is_cacheable",

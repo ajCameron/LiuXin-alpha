@@ -78,6 +78,15 @@ jobs:
           --work "$RUNNER_TEMP/end-to-end" --may-be-unavailable "$EXCUSED"
           --skip "$SKIPPED" $PROFILE
 
+      # Costs which grow with the library do not show in a small one.
+      - name: Add books to a larger library (Linux)
+        if: runner.os == 'Linux'
+        env:
+          LARGE: ${{ runner.temp }}/large.sqlite
+        run: |
+          python scripts/build_large_library.py "$LARGE" --books 2000 --seed-books 60 | grep -v "^Folder import"
+          python scripts/run_end_to_end.py --library "$LARGE" --books 50 --work "$RUNNER_TEMP/large"
+
       - name: Show what LiuXin printed
         if: failure()
         shell: bash
@@ -111,7 +120,9 @@ jobs:
           - part: catalogue
             paths: tests/catalog
           - part: databases
-            paths: tests/databases
+            paths: tests/databases --ignore=tests/databases/caches
+          - part: caches
+            paths: tests/databases/caches
           - part: ingest
             paths: tests/ingest tests/jobs tests/library tests/plugins
     steps:

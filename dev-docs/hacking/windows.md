@@ -22,3 +22,5 @@ These are the differences which broke things.
   (`providers/index.py`), and takes a drive for a scheme
   (`api/storage/configuration.py`). Both need a change in `LiuXin-alpha-plugins`.
 - Many storage tests fail; most are written for POSIX, and some are not yet looked at.
+- Now and then an unchanged ZIP is refused with "archive changed while opening", so a file
+  in it is not ingested (seen once, in `test_mixed_format_ingest.py`; cause not yet known).

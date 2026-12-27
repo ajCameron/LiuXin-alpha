@@ -52,13 +52,26 @@ from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.single_table
 T = TypeVar("T")
 
 
+@dataclasses.dataclass(slots=True)
+class _Projection[ValueT]:
+    """Hold one relation field's values, by source and by destination."""
+
+    src_to_dst_ids: dict[int, tuple[int, ...]] = dataclasses.field(default_factory=dict)
+    dst_to_src_ids: dict[int, tuple[int, ...]] = dataclasses.field(default_factory=dict)
+    src_to_values: dict[int, tuple[ValueT | None, ...]] = dataclasses.field(
+        default_factory=dict
+    )
+    dst_to_values: dict[int, ValueT | None] = dataclasses.field(default_factory=dict)
+
+
 class _SchemaBackedRelationFieldBase(_DefaultFieldBasicInterfaceAPI[T]):
     """
     Maintain relation dictionaries and shared endpoint/link mutation helpers.
 
     Concrete API constructors establish source, destination and directed link
-    objects after _init_relation_field. read rebuilds projections from those
-    caches without reloading them. Partial repair and local removal can change
+    objects after _init_relation_field. After read, the first use of the field
+    projects those caches without reloading them; a field nobody uses costs nothing.
+    Partial repair and local removal can change
     field dictionaries independently of link-table records.
 
     Legacy writes may create related rows, edit values or replace links. They
@@ -97,10 +110,39 @@ class _SchemaBackedRelationFieldBase(_DefaultFieldBasicInterfaceAPI[T]):
 
         self._cache = cache
         self._db = db
-        self._src_to_dst_ids: dict[int, tuple[int, ...]] = {}
-        self._dst_to_src_ids: dict[int, tuple[int, ...]] = {}
-        self._src_to_values: dict[int, tuple[T | None, ...]] = {}
-        self._dst_to_values: dict[int, T | None] = {}
+        self._projection: _Projection[T] | None = _Projection()
+
+    def _projected(self) -> _Projection[T]:
+        """
+        Return this field's values, projecting them first if read has asked for that.
+
+        :return: The live projection; callers copy what they return.
+        """
+
+        projection = self._projection
+        if projection is None:
+            projection = self._projection = self._project()
+        return projection
+
+    @property
+    def _src_to_dst_ids(self) -> dict[int, tuple[int, ...]]:
+        """List destination IDs by source ID, in link order."""
+        return self._projected().src_to_dst_ids
+
+    @property
+    def _dst_to_src_ids(self) -> dict[int, tuple[int, ...]]:
+        """List source IDs by destination ID."""
+        return self._projected().dst_to_src_ids
+
+    @property
+    def _src_to_values(self) -> dict[int, tuple[T | None, ...]]:
+        """List projected values by source ID, in link order."""
+        return self._projected().src_to_values
+
+    @property
+    def _dst_to_values(self) -> dict[int, T | None]:
+        """Find a projected value by destination ID."""
+        return self._projected().dst_to_values
 
     @property
     def field_key(self) -> str:
@@ -179,9 +221,9 @@ class _SchemaBackedRelationFieldBase(_DefaultFieldBasicInterfaceAPI[T]):
 
     def _value_for_dst_id(self, dst_id: int) -> T | None:
         """
-        Read the projected column from a cached destination-row snapshot.
+        Read the projected column of a cached destination row.
 
-        Check endpoint membership before requesting its row snapshot. No link
+        Check endpoint membership before requesting its value. No link
         membership or field-dictionary lookup is required.
 
         Example:
@@ -189,14 +231,16 @@ class _SchemaBackedRelationFieldBase(_DefaultFieldBasicInterfaceAPI[T]):
 
 
         :param dst_id: Destination ID converted with int.
-        :return: Snapshot column value, or None for an absent row or missing column.
+        :return: Copied column value, or None for an absent row or missing column.
         """
 
         dst_id = int(dst_id)
         if self.dst_table.has_id(dst_id):
             return cast(
                 T | None,
-                self.dst_table.get_row_snapshot(dst_id).get(self.dst_table_cache_col),
+                cast(SchemaBackedMainTableCache, self.dst_table).get_cell(
+                    dst_id, self.dst_table_cache_col
+                ),
             )
         return None
 
@@ -329,21 +373,21 @@ class _SchemaBackedRelationFieldBase(_DefaultFieldBasicInterfaceAPI[T]):
         values = self._values_for_src_id(int(src_id), type_filter=type_filter)
         return values[0] if values else None
 
-    def _read_relation_cache(self) -> None:
+    def _project(self) -> _Projection[T]:
         """
-        Rebuild all field dictionaries from current endpoint and link snapshots.
+        Build all field dictionaries from current endpoint and link snapshots.
 
         Visit existing source IDs in sorted order and request ordered links.
         Omit unlinked sources; retain repeated links and dangling destination IDs
-        with None values. Reverse source tuples retain repeated links. Build local
-        dictionaries before publishing them; this performs no database scan.
+        with None values. Reverse source tuples retain repeated links. This performs
+        no database scan.
 
         Example:
             Two physical links from source 1 to destination 7 produce reverse
             sources (1, 1) for 7 after a full read.
 
 
-        :return: None; replaces the four relation dictionaries after projection succeeds.
+        :return: A new projection, which the caller publishes.
         """
 
         src_to_dst_ids: dict[int, tuple[int, ...]] = {}
@@ -368,20 +412,19 @@ class _SchemaBackedRelationFieldBase(_DefaultFieldBasicInterfaceAPI[T]):
                 dst_to_src_ids.setdefault(dst_id, []).append(src_id)
                 dst_to_values[dst_id] = value
 
-        self._src_to_dst_ids = src_to_dst_ids
-        self._src_to_values = src_to_values
-        self._dst_to_src_ids = {
-            dst_id: tuple(src_ids) for dst_id, src_ids in dst_to_src_ids.items()
-        }
-        self._dst_to_values = dst_to_values
+        return _Projection(
+            src_to_dst_ids,
+            {dst_id: tuple(src_ids) for dst_id, src_ids in dst_to_src_ids.items()},
+            src_to_values,
+            dst_to_values,
+        )
 
     def read(self, db: DatabaseAPI | None) -> None:
         """
-        Attach relation database references and rebuild field value dictionaries.
+        Attach relation database references and make the next use project again.
 
         Retain _db and assign catalog on the three bound table/link objects.
-        These assignments do not reload those caches. A later projection failure
-        can leave new database references with previous field dictionaries.
+        These assignments do not reload those caches.
 
         Example:
             Reload endpoint/link data before calling read to make external writes
@@ -389,7 +432,7 @@ class _SchemaBackedRelationFieldBase(_DefaultFieldBasicInterfaceAPI[T]):
 
 
         :param db: Database override; None selects the field's current attachment.
-        :return: None; updates references before projecting existing table/link snapshots.
+        :return: None; the field's values are projected when first used.
         :raises RuntimeError: No explicit or attached field database is available.
         """
 
@@ -398,7 +441,7 @@ class _SchemaBackedRelationFieldBase(_DefaultFieldBasicInterfaceAPI[T]):
         self.src_table.catalog = db
         self.dst_table.catalog = db
         self._link_table().catalog = db
-        self._read_relation_cache()
+        self._projection = None
 
     def refresh_ids(
         self,
@@ -441,6 +484,7 @@ class _SchemaBackedRelationFieldBase(_DefaultFieldBasicInterfaceAPI[T]):
         being absent from _dst_to_values. Both branches run for a self-relation;
         unknown table names leave dictionaries unchanged after ID conversion.
         Errors may leave partial repairs; no atomic replacement is attempted.
+        A field which nobody has used since read has nothing to repair.
 
         Example:
             After destination 7 is deleted from the table cache, repairing its ID
@@ -453,7 +497,7 @@ class _SchemaBackedRelationFieldBase(_DefaultFieldBasicInterfaceAPI[T]):
         """
 
         changed_ids = {int(row_id) for row_id in ids}
-        if not changed_ids:
+        if not changed_ids or self._projection is None:
             return
 
         if str(table_name) == self.src_table_name:
@@ -525,12 +569,12 @@ class _SchemaBackedRelationFieldBase(_DefaultFieldBasicInterfaceAPI[T]):
         if not removed_ids:
             return
 
-        self._src_to_dst_ids = {
+        src_to_dst_ids = {
             src_id: dst_ids
             for src_id, dst_ids in self._src_to_dst_ids.items()
             if src_id not in removed_ids
         }
-        self._src_to_values = {
+        src_to_values = {
             src_id: values
             for src_id, values in self._src_to_values.items()
             if src_id not in removed_ids
@@ -538,16 +582,18 @@ class _SchemaBackedRelationFieldBase(_DefaultFieldBasicInterfaceAPI[T]):
 
         dst_to_src_ids: dict[int, list[int]] = {}
         dst_to_values: dict[int, T | None] = {}
-        for src_id, dst_ids in self._src_to_dst_ids.items():
-            values = self._src_to_values.get(src_id, ())
+        for src_id, dst_ids in src_to_dst_ids.items():
+            values = src_to_values.get(src_id, ())
             for dst_id, value in zip(dst_ids, values, strict=False):
                 dst_to_src_ids.setdefault(dst_id, []).append(src_id)
                 dst_to_values[dst_id] = value
 
-        self._dst_to_src_ids = {
-            dst_id: tuple(src_ids) for dst_id, src_ids in dst_to_src_ids.items()
-        }
-        self._dst_to_values = dst_to_values
+        self._projection = _Projection(
+            src_to_dst_ids,
+            {dst_id: tuple(src_ids) for dst_id, src_ids in dst_to_src_ids.items()},
+            src_to_values,
+            dst_to_values,
+        )
 
     def _flattened_values(self) -> list[T | None]:
         """
@@ -559,7 +605,7 @@ class _SchemaBackedRelationFieldBase(_DefaultFieldBasicInterfaceAPI[T]):
         Example:
             >>> field = _SchemaBackedRelationFieldBase()
             >>> field._init_relation_field(object(), None)
-            >>> field._src_to_values = {2: ("B",), 1: ("A", "B")}
+            >>> field._src_to_values.update({2: ("B",), 1: ("A", "B")})
             >>> field._flattened_values()
             ['A', 'B', 'B']
 

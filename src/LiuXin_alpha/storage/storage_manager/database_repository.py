@@ -967,6 +967,24 @@ class DatabaseStorageMetadataRepository:
         )
         return tuple(record.values for record in result.records)
 
+    def _note_linked(self, *links: tuple[str, str]) -> None:
+        """
+        Tell the bound cache, if any, that this repository changed links between tables.
+
+        A cache with the change log re-reads just the links named there; another reads
+        these relations again.
+
+        :param links: Directed source/target pairs whose links changed.
+        :return: None; the next cached read sees the change.
+        """
+
+        if self.cache is not None:
+            note = getattr(self.cache, "note_linked", None)
+            if callable(note):
+                note(links)
+            else:
+                self.cache.invalidate(links=links)
+
     def _invalidate_records(self, *tables: str) -> None:
         """
         Filter requested names to tables exposed by the bound cache and invalidate that tuple. No
@@ -1305,13 +1323,10 @@ class DatabaseStorageMetadataRepository:
                         "composite_digital_asset_digital_asset_links", values
                     )
         self._invalidate_record_ids("composite_digital_assets", composite_id)
-        if self.cache is not None:
-            self.cache.invalidate(
-                links=(
-                    ("composite_digital_assets", "digital_assets"),
-                    ("digital_assets", "composite_digital_assets"),
-                )
-            )
+        self._note_linked(
+            ("composite_digital_assets", "digital_assets"),
+            ("digital_assets", "composite_digital_assets"),
+        )
 
     def remove_composite(
         self, composite_digital_asset_id: manager_api.CompositeDigitalAssetID
@@ -1337,13 +1352,10 @@ class DatabaseStorageMetadataRepository:
         self._invalidate_record_ids(
             "composite_digital_assets", int(composite_digital_asset_id)
         )
-        if self.cache is not None:
-            self.cache.invalidate(
-                links=(
-                    ("composite_digital_assets", "digital_assets"),
-                    ("digital_assets", "composite_digital_assets"),
-                )
-            )
+        self._note_linked(
+            ("composite_digital_assets", "digital_assets"),
+            ("digital_assets", "composite_digital_assets"),
+        )
 
     def upsert_derivation(
         self, record: manager_api.DigitalAssetDerivationRecord
@@ -1640,15 +1652,12 @@ class DatabaseStorageMetadataRepository:
                     f"{prefix}_scratch": self._dump({"role": role}),
                 },
             )
-        if self.cache is not None:
-            self.cache.invalidate(
-                links=(
-                    ("items", "digital_assets"),
-                    ("digital_assets", "items"),
-                    ("items", "composite_digital_assets"),
-                    ("composite_digital_assets", "items"),
-                )
-            )
+        self._note_linked(
+            ("items", "digital_assets"),
+            ("digital_assets", "items"),
+            ("items", "composite_digital_assets"),
+            ("composite_digital_assets", "items"),
+        )
 
     def remove_item_target(self, key: tuple[manager_api.ItemID, str]) -> None:
         """
@@ -1666,15 +1675,12 @@ class DatabaseStorageMetadataRepository:
 
         with self.macros.transaction():
             self._delete_item_target(*key)
-        if self.cache is not None:
-            self.cache.invalidate(
-                links=(
-                    ("items", "digital_assets"),
-                    ("digital_assets", "items"),
-                    ("items", "composite_digital_assets"),
-                    ("composite_digital_assets", "items"),
-                )
-            )
+        self._note_linked(
+            ("items", "digital_assets"),
+            ("digital_assets", "items"),
+            ("items", "composite_digital_assets"),
+            ("composite_digital_assets", "items"),
+        )
 
     # ------------------------------------------------------------------
     # Durable ingest journal

@@ -69,16 +69,31 @@ retirement instead of deletion, is set out in the
 Its decisions were settled on 2026-11-26; phase 1, the change log, comes
 first.
 
-## CACHE07. Let bulk writes run ahead of the cache
+## CACHE07. Make an import's cost independent of the library's size
 
-**Decided 2026-12-27:** eventual consistency is acceptable
-([findings](../architectural_reviews/end-to-end-findings-2026-12-27.md#decisions)).
-CACHE06's flat cost was measured on bare WEMI stacks. In a real import, with the Items,
-Assets and Replicas a Store scan leaves, each book costs about 1.4 s at 1,100 books and the
-cost grows: 59% of it is the cache catching up after that one book.
+**Done for `schema_backed`, 2026-12-27; open for `numpy_vectorized`.** Eventual consistency
+was agreed for this
+([decision](../architectural_reviews/end-to-end-findings-2026-12-27.md#decisions)), but
+turned out not to be needed: nearly all of the cost was work nobody used. The cache is still
+up to date after every write.
 
-Done when importing a book costs the same at 1,000 and 100,000 books, a reader still sees
-its own edits at once, and the delay before it sees somebody else's has a stated limit.
+| Per imported book | 10,000 books | 100,000 books |
+| --- | --- | --- |
+| Before | 18.5 s | would not open in 7 GB |
+| After | 0.10 s | 0.12 s |
+
+- **A field is worked out when first read.** The schema gives some 2,800 relation fields and
+  900 columns. Each was projected at load and repaired after each write, though few are
+  ever read. Column indexes are built the same way.
+- **Linking a file re-reads that link.** The storage manager asked for every Item–Asset link
+  in the library to be reloaded. It now calls `ReadCache.note_linked`, which leaves the
+  change log to name the rows. `invalidate` keeps its meaning, for writes the log may not
+  hold.
+- **Both directions of a link table share one read** and one copy of its rows.
+- **Linking to a popular Tag** reads the highest priority, not all of the Tag's links.
+
+If bulk writes should ever outrun the cache after all, `_require_catch_up` in place of
+`catch_up` leaves the work to the next read, which still sees everything.
 
 ## CACHE02. Define leases for physical cache replicas
 
