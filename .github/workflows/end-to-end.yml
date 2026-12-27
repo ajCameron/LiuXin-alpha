@@ -96,9 +96,21 @@ jobs:
           if-no-files-found: warn
 
   windows:
-    name: Windows Tests
+    name: Windows Tests (${{ matrix.part }})
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: core
+            paths: tests/core
+          - part: storage
+            paths: tests/storage
+          - part: catalogue
+            paths: tests/catalog tests/databases
+          - part: ingest
+            paths: tests/ingest tests/jobs tests/library tests/plugins
     steps:
       - uses: actions/checkout@v4
 
@@ -116,12 +128,13 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          python -m pip install ".[test,conversion]" psutil
+          python -m pip install ".[test,conversion]" psutil pytest-timeout
+          rm -rf build src/*.egg-info
 
-      - name: Run the tests of Core and what it stands on
+      # A test which waits for ever is named by the time limit, not by silence.
+      - name: Run the tests
         shell: bash
         env:
           PYTHONPATH: src
-        run: >-
-          python -m pytest -q -n auto -ra
-          tests/core tests/storage tests/ingest tests/jobs tests/library tests/catalog tests/databases
+          TEST_PATHS: ${{ matrix.paths }}
+        run: python -m pytest -q -n auto -ra --timeout=300 $TEST_PATHS
