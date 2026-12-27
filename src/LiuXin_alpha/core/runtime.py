@@ -1381,6 +1381,12 @@ class CoreRuntime(CoreAPI):
             return self._resume(result, registration.serialized, token)
         return result
 
+    def _schema_lookups(self) -> AbstractContextManager[object]:
+        """Check the schema once for a query, which holds the lock its changes need."""
+        driver = getattr(self.database, "driver", None)
+        scope = getattr(driver, "schema_lookup_scope", None)
+        return scope() if callable(scope) else nullcontext()
+
     def _resume(self, deferred: OutsideLock, serialized: bool, token: str) -> object:
         """
         Do deferred work with the command lock released, then finish holding it.
@@ -1530,7 +1536,9 @@ class CoreRuntime(CoreAPI):
                     if registration.serialized
                     else self._dispatch_preferences
                 )
-                if not registration.serialized:
+                if registration.serialized:
+                    handler_scope.enter_context(self._schema_lookups())
+                else:
                     handler_scope.close()
                 from LiuXin_alpha.core.command_recovery import authority_scope
 

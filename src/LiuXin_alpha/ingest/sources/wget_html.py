@@ -9,6 +9,7 @@ resource-limit failure; this layer provides neither rollback nor a cancellation 
 
 from __future__ import annotations
 
+import tempfile
 from dataclasses import dataclass
 from typing import Dict, Sequence
 
@@ -418,16 +419,19 @@ class WgetHtmlDiscoverySource(DiscoverySourceBase):
             for candidate in extract_http_urls_from_wget_output(str(raw_line)):
                 _consider_url(candidate)
 
-        result = self._run_wget(
-            self._build_wget_args(),
-            wget_exe=self.options.wget_exe,
-            extra_args=self.options.wget_args,
-            env=self.options.env,
-            timeout_s=self.options.timeout_s,
-            check=True,
-            line_callback=_on_wget_line,
-            max_output_chars=self.options.max_output_chars,
-        )
+        # Even a spider makes a folder for each one it visits, in the working directory
+        # unless told otherwise.
+        with tempfile.TemporaryDirectory(prefix="liuxin-wget-") as scratch:
+            result = self._run_wget(
+                [f"--directory-prefix={scratch}", *self._build_wget_args()],
+                wget_exe=self.options.wget_exe,
+                extra_args=self.options.wget_args,
+                env=self.options.env,
+                timeout_s=self.options.timeout_s,
+                check=True,
+                line_callback=_on_wget_line,
+                max_output_chars=self.options.max_output_chars,
+            )
 
         combined_output = "{}\n{}".format(result.stdout or "", result.stderr or "")
         if len(combined_output) > self.options.max_output_chars + 1:

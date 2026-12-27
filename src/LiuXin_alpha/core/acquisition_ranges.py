@@ -12,12 +12,13 @@ import os
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from urllib.parse import unquote, urlparse
+from urllib.parse import urlparse
 
 from LiuXin_alpha.core.dispatch import OutsideLock
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.storage.api import Location
 from LiuXin_alpha.storage.utils.store_configuration import store_configuration_from_row
+from LiuXin_alpha.utils.local_paths import file_uri_path, location_scheme
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.runtime import CoreRuntime
@@ -258,15 +259,15 @@ def _read_range(
         parsed = urlparse(root)
         if (
             not root
-            or parsed.scheme not in ("", "file")
+            or location_scheme(root) not in ("", "file")
             or parsed.netloc not in ("", "localhost")
         ):
             raise CoreDispatchError(
                 "Store has no bounded reader", code="acquisition_unavailable"
             )
-        base = Path(unquote(parsed.path) if parsed.scheme else root).resolve(
-            strict=True
-        )
+        base = Path(
+            file_uri_path(parsed.path) if location_scheme(root) else root
+        ).resolve(strict=True)
         path = (base / key).resolve(strict=True)
         if not path.is_relative_to(base):
             raise CoreDispatchError(

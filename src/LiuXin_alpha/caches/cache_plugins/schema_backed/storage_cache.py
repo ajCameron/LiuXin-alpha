@@ -52,7 +52,10 @@ from LiuXin_alpha.caches.api.storage_cache_api.storage_cache_api import (
 from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.base_table_api import (
     TableTypes,
 )
-from LiuXin_alpha.caches.cache_plugins.schema_backed.common import _ensure_db
+from LiuXin_alpha.caches.cache_plugins.schema_backed.common import (
+    _ensure_db,
+    _is_cacheable,
+)
 from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_fields.many_many_field import (
     SchemaBackedManyManyField,
 )
@@ -354,7 +357,7 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
         self._main_tables = {
             table_name: self._main_table_type(spec, db)
             for table_name, spec in schema.tables.items()
-            if spec.is_main_table and spec.id_column is not None
+            if _is_cacheable(spec)
         }
 
         link_tables: dict[tuple[str, str], SchemaBackedLinkTable] = {}

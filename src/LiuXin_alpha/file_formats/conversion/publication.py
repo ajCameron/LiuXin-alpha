@@ -36,7 +36,7 @@ def publish_conversion(
         metadata = convert(str(staging))
         if not staging.is_file() or staging.is_symlink():
             raise ValueError("Converter did not produce a regular staged file")
-        with staging.open("rb") as handle:
+        with staging.open("rb+") as handle:  # Windows only syncs a writable file.
             size = os.fstat(handle.fileno()).st_size
             if size == 0:
                 raise ValueError("Converter produced an empty staged file")

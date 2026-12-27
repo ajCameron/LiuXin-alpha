@@ -597,4 +597,7 @@ def submit_workflow(
                 schema,
             )
         job_id = command_outbox.job_id(connection, command.command_id, schema)
+    durable_jobs = getattr(runtime, "_durable_jobs", None)
+    if durable_jobs is not None:
+        durable_jobs.wake()  # The submission is committed, so its worker can see it.
     return {**result, "job_id": job_id}

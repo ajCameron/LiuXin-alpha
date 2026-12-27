@@ -5,6 +5,8 @@ Source reviewed **2026-10-20**, working tree based on `fc5de7af`.
 - [Test streams](../test-streams.md): focused commands and full-suite execution.
 - [Scratch cleanup and telemetry](<../../07 - Test Databases.md#scratch-cleanup-and-telemetry>):
   bounded diagnostic runs, retained evidence and fixture lifetimes.
+- [End-to-end runs and profiling](end-to-end.md): every kind of job on a library of any
+  size, on Linux and Windows.
 - [CI ownership](continuous-integration.md): automated lanes and required environments.
 - [Test databases](<../../07 - Test Databases.md>) and [data artifacts](data-artifacts.md):
   fixture provenance, isolation and storage policy.

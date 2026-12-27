@@ -65,6 +65,7 @@ from LiuXin_alpha.storage.store_backend_plugins.squashfs_readonly.squashfs_reado
 )
 from LiuXin_alpha.storage.stores import FilesystemStore
 from LiuXin_alpha.utils.text.safe_path_to_name import safe_path_to_name
+from LiuXin_alpha.utils.durable_files import sync_file
 
 
 @dataclasses.dataclass(slots=True, frozen=True)
@@ -1351,8 +1352,7 @@ class SquashfsBuildStorageBackend(FilesystemStore):
                     f"Output archive appeared during build: {self._archive_path}"
                 ) from error
             temporary.unlink()
-        with self._archive_path.open("rb") as archive:
-            os.fsync(archive.fileno())
+        sync_file(self._archive_path)
         if hasattr(os, "O_DIRECTORY"):
             descriptor = os.open(
                 self._archive_path.parent,

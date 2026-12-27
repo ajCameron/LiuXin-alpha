@@ -29,7 +29,7 @@ from collections import Counter, deque
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path, PurePosixPath
 from typing import TypedDict, Unpack, final
-from urllib.parse import unquote_to_bytes, urlparse
+from urllib.parse import urlparse
 from uuid import UUID, uuid4, uuid5
 
 from LiuXin_alpha.constants.file_extensions import BOOK_EXTENSIONS
@@ -40,6 +40,7 @@ from LiuXin_alpha.storage.api import store_api
 from LiuXin_alpha.storage.utils.backend_registry import DEFAULT_BACKEND_REGISTRY
 from LiuXin_alpha.utils.logging import get_compat_logger
 from LiuXin_alpha.utils.text.safe_path_to_name import safe_path_to_name
+from LiuXin_alpha.utils.local_paths import file_uri_path, location_scheme
 
 _GIB = 1024 * 1024 * 1024
 _OPERATION_NAMESPACE = UUID("51808ce6-c0a8-5f87-bb93-3844742822cc")
@@ -2207,7 +2208,7 @@ class MixedFormatIngestCoordinator:
                 raise storage_errors.StoragePreconditionFailed(
                     "materialization Store must have a local filesystem root"
                 )
-            root = Path(os.fsdecode(unquote_to_bytes(parsed.path)))
+            root = Path(file_uri_path(parsed.path))
         if root is None:
             return
         if not root.resolve(strict=False).is_relative_to(source_root):
@@ -3013,9 +3014,9 @@ def _canonical_local_uri(value: str) -> str:
     if parsed.scheme == "file":
         if parsed.netloc not in {"", "localhost"}:
             return value
-        path = Path(os.fsdecode(unquote_to_bytes(parsed.path)))
+        path = Path(file_uri_path(parsed.path))
         return path.expanduser().resolve(strict=False).as_uri()
-    if parsed.scheme:
+    if location_scheme(value):
         return value
     return Path(value).expanduser().resolve(strict=False).as_uri()
 

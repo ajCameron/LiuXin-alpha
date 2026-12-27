@@ -1,0 +1,145 @@
+name: End to End
+
+# Every kind of job which Core offers, once, on a small library, on each system which
+# LiuXin supports. Start it by hand with more books to time or profile a larger library.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      books:
+        description: Books in the library
+        default: "100"
+      profile:
+        description: Sample where the time goes
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: end-to-end-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  end-to-end:
+    name: End to End (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Build plugin SDK dependency
+        uses: ./.github/actions/plugin-sdk
+
+      # Providers work only from an ordinary installation, not an editable one.
+      - name: Install LiuXin
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[test,conversion]" psutil
+          # Building leaves a second description of the package beside its source.
+          rm -rf build src/*.egg-info
+
+      - name: Install the programs which some jobs use (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y squashfs-tools wget
+
+      - name: Install the programs which some jobs use (Windows)
+        if: runner.os == 'Windows'
+        run: choco install wget --no-progress --yes
+
+      - name: Run every kind of job
+        shell: bash
+        env:
+          BOOKS: ${{ inputs.books || '100' }}
+          PROFILE: ${{ inputs.profile && '--profile' || '' }}
+          # There is no squashfs builder for Windows, so its stages can't run there.
+          EXCUSED: ${{ runner.os == 'Windows' && 'archive,publish' || '' }}
+          # The pinned plugin SDK can't finish a Provider's index on Windows yet.
+          SKIPPED: ${{ runner.os == 'Windows' && 'provider' || '' }}
+        run: >-
+          python scripts/run_end_to_end.py --books "$BOOKS"
+          --work "$RUNNER_TEMP/end-to-end" --may-be-unavailable "$EXCUSED"
+          --skip "$SKIPPED" $PROFILE
+
+      - name: Show what LiuXin printed
+        if: failure()
+        shell: bash
+        run: grep -v "^Folder import" "$RUNNER_TEMP/end-to-end/output.txt" | tail -n 150
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: end-to-end-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/end-to-end/report.json
+            ${{ runner.temp }}/end-to-end/output.txt
+            ${{ runner.temp }}/end-to-end/profile-*.txt
+          retention-days: 14
+          if-no-files-found: warn
+
+  windows:
+    # The suite was never run here before, so for now it reports and does not fail.
+    name: Windows Tests, report only (${{ matrix.part }})
+    runs-on: windows-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: core
+            paths: tests/core
+          - part: storage
+            paths: tests/storage
+          - part: catalogue
+            paths: tests/catalog
+          - part: databases
+            paths: tests/databases
+          - part: ingest
+            paths: tests/ingest tests/jobs tests/library tests/plugins
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Build plugin SDK dependency
+        uses: ./.github/actions/plugin-sdk
+
+      - name: Install LiuXin
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[test,conversion]" psutil pytest-timeout
+          rm -rf build src/*.egg-info
+
+      # A test which waits for ever is named by the time limit, not by silence.
+      - name: Run the tests
+        shell: bash
+        env:
+          PYTHONPATH: src
+          TEST_PATHS: ${{ matrix.paths }}
+        run: |
+          python -m pytest -q -n auto -ra --timeout=300 $TEST_PATHS | tee "$RUNNER_TEMP/tests.txt" || true
+          echo "::notice title=${{ matrix.part }} on Windows::$(tail -n 1 "$RUNNER_TEMP/tests.txt")"

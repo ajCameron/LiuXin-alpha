@@ -135,8 +135,8 @@ class SafeLocalTimeZone(tzlocal):
         try:
             timestamp = (dt.toordinal() - EPOCHORDINAL) * 86400 + dt.hour * 3600 + dt.minute * 60 + dt.second
             return time.localtime(timestamp + time.timezone).tm_isdst
-        except ValueError:
-            pass
+        except (ValueError, OSError, OverflowError):
+            pass  # Windows knows no local time before 1970.
         return False
 
 

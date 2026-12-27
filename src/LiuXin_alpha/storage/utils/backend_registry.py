@@ -17,12 +17,11 @@ post-construction result validation.
 from __future__ import annotations
 
 import dataclasses as dataclasses
-import os
 from collections.abc import Callable as Callable
 from collections.abc import Iterator, Mapping
 from typing import Any as Any
 from typing import Literal
-from urllib.parse import unquote_to_bytes, urlparse
+from urllib.parse import urlparse
 from uuid import UUID
 
 from LiuXin_alpha_plugins.api.storage.backends import BackendBuilder as BackendBuilder
@@ -37,6 +36,7 @@ from LiuXin_alpha.storage.api import errors as storage_errors
 from LiuXin_alpha.storage.api import models as storage_models
 from LiuXin_alpha.storage.api import storage_manager_api as manager_api
 from LiuXin_alpha.storage.api import store_api
+from LiuXin_alpha.utils.local_paths import file_uri_path
 
 
 class StorageBackendRegistry:
@@ -1179,7 +1179,7 @@ def _local_path(value: str) -> str:
         # File URIs quote the original filesystem bytes.  Decode them through
         # the platform codec so POSIX surrogate-escaped names survive DB
         # configuration -> backend reconstruction without U+FFFD replacement.
-        return os.fsdecode(unquote_to_bytes(parsed.path))
+        return file_uri_path(parsed.path)
     return value
 
 

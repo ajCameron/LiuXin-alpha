@@ -11,7 +11,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
-from urllib.parse import unquote, urlparse
+from urllib.parse import urlparse
 from uuid import UUID
 
 from LiuXin_alpha.storage.api import (
@@ -26,6 +26,7 @@ from LiuXin_alpha.storage.api import (
 )
 from LiuXin_alpha.storage.operation_context import checked_reader
 from LiuXin_alpha.storage.reconcile.file_registration import FoundFile, Registered
+from LiuXin_alpha.utils.local_paths import file_uri_path, location_scheme
 
 _FOLDER_OPTIONS = {"copy_store_uuid", "copy_root", "copy_name", "preview_only"}
 
@@ -43,9 +44,11 @@ def _local_root(value: str) -> Path | None:
     parsed = urlparse(value)
     if parsed.scheme == "file" and parsed.netloc not in ("", "localhost"):
         raise ValueError("A local destination cannot use a remote file URI")
-    if parsed.scheme not in ("", "file"):
+    scheme = location_scheme(value)
+    if scheme not in ("", "file"):
         return None
-    return Path(unquote(parsed.path) if parsed.scheme else value).expanduser().resolve()
+    path = file_uri_path(parsed.path) if scheme else value
+    return Path(path).expanduser().resolve()
 
 
 def _separate_roots(source: Path, destination: Path) -> None:

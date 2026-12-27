@@ -60,10 +60,12 @@ class WebBudget:
             raise WebIngestLimitError(
                 "insufficient staging disk space for download and publication"
             )
-        # Some backend probes also enumerate objects. Probe at each object's
-        # start and at most once a second while consuming its stream.
+        # Look at each object's start and at most once a second while consuming its
+        # stream. Only the first look probes, because a probe counts every object.
         if staged_bytes == 0 or time.monotonic() - self._capacity_checked_at >= 1:
-            self._destination_status = destination.status(refresh=True)
+            self._destination_status = destination.status(
+                refresh=self._destination_status is None
+            )
             self._capacity_checked_at = time.monotonic()
         status = self._destination_status
         assert status is not None

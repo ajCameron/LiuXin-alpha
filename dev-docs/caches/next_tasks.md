@@ -69,6 +69,17 @@ retirement instead of deletion, is set out in the
 Its decisions were settled on 2026-11-26; phase 1, the change log, comes
 first.
 
+## CACHE07. Let bulk writes run ahead of the cache
+
+**Decided 2026-12-27:** eventual consistency is acceptable
+([findings](../architectural_reviews/end-to-end-findings-2026-12-27.md#decisions)).
+CACHE06's flat cost was measured on bare WEMI stacks. In a real import, with the Items,
+Assets and Replicas a Store scan leaves, each book costs about 1.4 s at 1,100 books and the
+cost grows: 59% of it is the cache catching up after that one book.
+
+Done when importing a book costs the same at 1,000 and 100,000 books, a reader still sees
+its own edits at once, and the delay before it sees somebody else's has a stated limit.
+
 ## CACHE02. Define leases for physical cache replicas
 
 **Next; STOR05 and ING02.** Work with storage to pin materialized inputs used by active workflows. Keep this byte-retention contract separate from catalogue snapshot invalidation.

@@ -29,7 +29,7 @@ import os
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from typing import Any, Self, cast, override
-from urllib.parse import unquote_to_bytes, urlparse
+from urllib.parse import urlparse
 from uuid import UUID, uuid4
 
 from LiuXin_alpha.storage.api import errors as storage_errors
@@ -71,6 +71,7 @@ from LiuXin_alpha.storage.utils.migrations import (
     migrate_storage_schema,
 )
 from LiuXin_alpha.storage.utils.store_configuration import store_configuration_from_row
+from LiuXin_alpha.utils.local_paths import file_uri_path
 
 _CACHE_UNSET = object()
 
@@ -491,7 +492,7 @@ class StorageManager(_StorageManagerOrchestrator):
                 "selected backing Replica is not a local file; configure a "
                 "local materialization Store."
             )
-        return os.fsdecode(unquote_to_bytes(parsed.path))
+        return file_uri_path(parsed.path)
 
     @override
     @contextmanager

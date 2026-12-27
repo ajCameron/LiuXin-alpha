@@ -22,7 +22,7 @@ from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from types import TracebackType
-from urllib.parse import unquote_to_bytes, urlparse
+from urllib.parse import urlparse
 from uuid import UUID, uuid4
 
 from LiuXin_alpha.storage.api import (
@@ -55,6 +55,7 @@ from LiuXin_alpha.storage.drivers._errors import (
     driver_failure_message,
     translate_os_error,
 )
+from LiuXin_alpha.utils.local_paths import file_uri_path
 from LiuXin_alpha_plugins.storage.driver_bases import StorageDriverBase
 
 
@@ -702,10 +703,10 @@ class FilesystemStorageDriver(StorageDriverBase[FilesystemObjectAddress]):
 
     def probe(self) -> DriverStatus:
         """
-        Collect status after attempting to obtain the first root directory entry.
+        Collect status, reading the first root directory entry and counting every file.
 
-        This access check is followed by the normal capacity lookup and full inventory count. Probe
-        does not create the root or test a write transaction.
+        Counting walks the whole Store, so only an explicit probe does it. Probe does not create
+        the root or test a write transaction.
 
         Example:
             >>> status = driver.probe()  # doctest: +SKIP
@@ -714,47 +715,47 @@ class FilesystemStorageDriver(StorageDriverBase[FilesystemObjectAddress]):
         :return: Fresh status including any caught access, inventory, or capacity failure.
         """
 
-        return self._status(check_access=True)
+        return self._status(probe=True)
 
     def status(self) -> DriverStatus:
         """
-        Inspect root availability, volume capacity, and a complete inventory count.
+        Inspect root availability and volume capacity, without walking the Store.
 
-        There is no cached result. The separate first-entry probe is omitted, but inventory
-        traversal still reads directories and can be expensive or fail.
+        Every write asks this first, so its cost must not grow with what the Store holds. There
+        is no cached result, and object_count is unknown.
 
         Example:
-            >>> driver.status().object_count  # doctest: +SKIP
-            1
+            >>> driver.status().available  # doctest: +SKIP
+            True
 
 
         :return: Fresh DriverStatus using policy and os.access for its writability flag.
         """
 
-        return self._status(check_access=False)
+        return self._status(probe=False)
 
-    def _status(self, *, check_access: bool) -> DriverStatus:
+    def _status(self, *, probe: bool) -> DriverStatus:
         """
         Collect one observation, turning selected filesystem/inventory failures into unavailable
         status.
 
-        Check directory existence, optionally read its first entry, then obtain disk usage and count
-        inventory objects. Return current UTC time. Writability uses configured policy and os.access
+        Check directory existence, then obtain disk usage; a probe also reads the first entry and
+        counts inventory objects. Return current UTC time. Writability uses configured policy and os.access
         rather than an attempted write; counts and capacity come from separate observations and are
         not a consistent snapshot.
 
         Example:
-            >>> driver._status(check_access=True).available  # doctest: +SKIP
+            >>> driver._status(probe=True).available  # doctest: +SKIP
             True
 
 
-        :param check_access: Whether to attempt a first-entry directory read before normal status collection.
+        :param probe: Whether to read the directory and count every file, however many there are.
         :return: Available status with capacity/counts, or an unavailable result with failure context.
         """
 
         try:
             available = self._root.is_dir()
-            if check_access and available:
+            if probe and available:
                 next(self._root.iterdir(), None)
         except OSError as error:
             failure = translate_os_error(
@@ -776,14 +777,14 @@ class FilesystemStorageDriver(StorageDriverBase[FilesystemObjectAddress]):
                 checked_at=datetime.now(timezone.utc),
                 message=driver_failure_message(
                     "filesystem",
-                    "probe" if check_access else "status",
+                    "probe" if probe else "status",
                     target=self._root,
                     reason="the configured root is unavailable",
                 ),
             )
         try:
             usage = shutil.disk_usage(self._root)
-            object_count = sum(1 for _entry in self.iter_inventory())
+            object_count = sum(1 for _entry in self.iter_inventory()) if probe else None
         except (OSError, StorageError) as error:
             failure = (
                 error
@@ -894,7 +895,7 @@ class FilesystemStorageDriver(StorageDriverBase[FilesystemObjectAddress]):
         # ``Path.as_uri()`` quotes the filesystem's original bytes.  Decode
         # through the platform filesystem codec so POSIX surrogate-escaped
         # names survive a Location -> URI -> Location round trip.
-        candidate = Path(os.fsdecode(unquote_to_bytes(parsed.path))).resolve(
+        candidate = Path(file_uri_path(parsed.path)).resolve(
             strict=False
         )
         try:

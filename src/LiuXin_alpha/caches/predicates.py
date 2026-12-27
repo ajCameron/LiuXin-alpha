@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import operator
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any, cast
 
 from LiuXin_alpha_plugins.api.database.macro_types import LINK_TYPE_UNSET
@@ -224,6 +224,32 @@ class PredicateEvaluator:
         else:
             raise InputIntegrityError("Unsupported physical row predicate")
 
+    def _links_of(
+        self, table: str, node: LinkedMatch
+    ) -> Callable[[int], Iterable[tuple[int, Mapping[str, Any]]]]:
+        """Choose how to follow one row's links: straight from the cache if it can."""
+        spec, storage = node.link_spec, self.engine.storage
+        direct = getattr(
+            storage.get_link_table(table, spec.secondary_table), "iter_links_from", None
+        )
+        if callable(direct):
+            return cast(
+                Callable[[int], Iterable[tuple[int, Mapping[str, Any]]]], direct
+            )
+
+        def read(row_id: int) -> Iterator[tuple[int, Mapping[str, Any]]]:
+            for raw in storage.get_link_rows_for_source(
+                table, row_id, spec.secondary_table, require_ordering=False
+            ):
+                row = (
+                    raw
+                    if isinstance(raw, Mapping)
+                    else cast(Mapping[str, Any], cast(RowAPI, raw).row_dict)
+                )
+                yield int(row[spec.secondary_link_col]), row
+
+        return read
+
     def relations(
         self, table: str, node: LinkedMatch | ForeignMatch, ids: set[int]
     ) -> dict[int, set[int]]:
@@ -249,20 +275,10 @@ class PredicateEvaluator:
             spec = node.link_spec
             target = spec.secondary_table
             targets = self.engine._all_ids(target)
+            links = self._links_of(table, node)
             for row_id in ids:
                 related = set()
-                rows = self.engine.storage.get_link_rows_for_source(
-                    table,
-                    row_id,
-                    target,
-                    require_ordering=False,
-                )
-                for raw in rows:
-                    row = (
-                        raw
-                        if isinstance(raw, Mapping)
-                        else cast(Mapping[str, Any], cast(RowAPI, raw).row_dict)
-                    )
+                for target_id, row in links(row_id):
                     if node.link_type is not LINK_TYPE_UNSET:
                         if (
                             row.get(spec.type_link_col)
@@ -270,7 +286,6 @@ class PredicateEvaluator:
                             else None
                         ) != node.link_type:
                             continue
-                    target_id = int(row[spec.secondary_link_col])
                     if target_id not in targets:
                         raise MissingSearchReference(target)
                     related.add(target_id)

@@ -9,15 +9,13 @@ are test data, not filenames normalized or validated for every host filesystem.
 
 Shared title/author/path values combine several scripts and supplementary-plane
 characters. UNICODE_PAYLOAD includes UTF-8 text followed by binary marker bytes.
-POSIX_BAD_BYTES_FILENAME is decoded from raw directory-entry bytes with os.fsdecode
-at import time; its representation depends on the host filesystem codec and error
-handler. StoragePathCase.url_key uses strict URL encoding rather than the separate
+POSIX_BAD_BYTES_FILENAME is decoded from raw directory-entry bytes as os.fsdecode
+does on POSIX. StoragePathCase.url_key uses strict URL encoding rather than the separate
 surrogate-preserving file-URI reconstruction path in production storage.
 """
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 from urllib.parse import quote
 
@@ -154,7 +152,10 @@ TORTURED_UNICODE_IDENTIFIERS = tuple(
 # surrogateescape handler. This is the representation storage APIs must retain
 # when ingesting an old or incorrectly encoded local filesystem.
 POSIX_BAD_BYTES_FILENAME_BYTES = b"bad-utf8-\xff-\x80-\xfe.epub"
-POSIX_BAD_BYTES_FILENAME = os.fsdecode(POSIX_BAD_BYTES_FILENAME_BYTES)
+# Windows has no such names; the tests which make one there skip themselves.
+POSIX_BAD_BYTES_FILENAME = POSIX_BAD_BYTES_FILENAME_BYTES.decode(
+    "utf-8", "surrogateescape"
+)
 POSIX_BAD_BYTES_PAYLOAD = b"payload from a filename containing invalid UTF-8"
 
 

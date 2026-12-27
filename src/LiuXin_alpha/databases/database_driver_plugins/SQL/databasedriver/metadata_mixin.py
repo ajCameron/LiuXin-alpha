@@ -6,6 +6,9 @@ from __future__ import annotations
 
 import pprint
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import deepcopy
 from typing import Any, Optional, Literal
 
@@ -23,6 +26,12 @@ from LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver._state im
     SQLDriverMixinState,
     driver_operations,
     guards_schema_caches,
+)
+
+
+# Schema counters already read by this thread within schema_lookup_scope(), by driver.
+_known_versions: ContextVar[dict[int, int | None] | None] = ContextVar(
+    "liuxin_known_schema_versions", default=None
 )
 
 
@@ -117,8 +126,12 @@ class MetadataMethodMixin(SQLDriverMixinState):
         """Read SQLite's schema counter without repairing or closing a borrowed handle.
 
         Query errors propagate. Only a connection acquired for this inspection is
-        closed; callers explicitly reconnect an unusable primary connection.
+        closed; callers explicitly reconnect an unusable primary connection. Within
+        ``schema_lookup_scope()`` the counter is read once.
         """
+        known = _known_versions.get()
+        if known is not None and id(self) in known:
+            return known[id(self)]
         conn = getattr(self, "conn", None)
         owned = conn is None
         if conn is None:
@@ -127,12 +140,32 @@ class MetadataMethodMixin(SQLDriverMixinState):
             cursor = conn.execute("PRAGMA schema_version")
             try:
                 row = cursor.fetchone()
-                return int(row[0]) if row else None
+                version = int(row[0]) if row else None
             finally:
                 cursor.close()
         finally:
             if owned:
                 conn.close()
+        if known is not None:
+            known[id(self)] = version
+        return version
+
+    @contextmanager
+    def schema_lookup_scope(self) -> Iterator[None]:
+        """Check the schema counter once while the caller keeps the schema from changing.
+
+        Every row object checks the counter, so one search made thousands of checks.
+        Use this only while holding whatever serializes schema changes, as Core does
+        for a query. A change made inside the scope itself is still noticed.
+        """
+        if _known_versions.get() is not None:
+            yield
+            return
+        token = _known_versions.set({})
+        try:
+            yield
+        finally:
+            _known_versions.reset(token)
 
     @guards_schema_caches
     def _invalidate_schema_caches(self) -> None:
@@ -146,6 +179,9 @@ class MetadataMethodMixin(SQLDriverMixinState):
 
         :return: ``None``.
         """
+        known = _known_versions.get()
+        if known is not None:
+            known.pop(id(self), None)
         self.tables = None
         self.tables_and_columns = None
         declared_types_cache = getattr(self, "_declared_types_cache", None)

@@ -1312,6 +1312,7 @@
         "has_link",
         "has_src",
         "has_srcs",
+        "iter_links_from",
         "linked_source_ids",
         "primary_table",
         "read",
@@ -4971,6 +4972,7 @@
         "get_column_headings",
         "get_interlink_rows",
         "get_interlinked_rows",
+        "get_interlinked_rows_bulk",
         "get_record_count",
         "get_row_from_id",
         "get_tables",
@@ -6750,6 +6752,7 @@
         "_resume",
         "_run_deferring",
         "_safe_float",
+        "_schema_lookups",
         "_serialize_job_execution",
         "_serialize_managed_job",
         "_target_bindings",
@@ -7675,7 +7678,8 @@
         "replace_database",
         "set_driver",
         "standard_init",
-        "update_columns"
+        "update_columns",
+        "vacuum"
       ],
       "attributes": [
         "_driver",
@@ -31868,6 +31872,7 @@
       "methods": [
         "__init__",
         "_acquire_rate_limit_slot",
+        "_check_health",
         "_relative_key_from_uri",
         "_request",
         "_validate_response",

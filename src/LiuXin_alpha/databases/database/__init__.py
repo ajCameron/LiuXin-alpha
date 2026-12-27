@@ -11,6 +11,7 @@ must coordinate access according to the selected driver and operation.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import pathlib
 import pprint
@@ -1322,6 +1323,19 @@ class Database(
         :return: None; any driver return value is discarded.
         """
         self.driver.direct_backup()
+
+    def vacuum(self) -> None:
+        """Rewrite an SQLite catalogue so that space freed by deletions is given back.
+
+        The rewrite needs free disk space of about the catalogue's own size, and no
+        transaction may be open. PostgreSQL reclaims its space by itself.
+        """
+        if getattr(self.driver, "schema", None) is not None:
+            raise InputIntegrityError(
+                "PostgreSQL reclaims free space itself; only SQLite needs a vacuum."
+            )
+        with contextlib.closing(self.driver.get_connection()) as connection:
+            connection.execute("VACUUM")
 
     def create_new_database(self, blank: bool = True, backup: bool = True) -> None:
         """Request create-only initialization; never delete an existing database.

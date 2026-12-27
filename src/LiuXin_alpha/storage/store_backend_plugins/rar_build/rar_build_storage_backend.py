@@ -71,6 +71,7 @@ from LiuXin_alpha.storage.store_backend_plugins.rar_readonly import (
 )
 from LiuXin_alpha.storage.stores import FilesystemStore
 from LiuXin_alpha.utils.text.safe_path_to_name import safe_path_to_name
+from LiuXin_alpha.utils.durable_files import sync_file
 
 
 DEFAULT_RAR_BUILD_TIMEOUT_S = 3600.0
@@ -1476,8 +1477,7 @@ class RarBuildStorageBackend(FilesystemStore):
         except OSError:
             pass
         try:
-            with self._archive_path.open("rb") as archive:
-                os.fsync(archive.fileno())
+            sync_file(self._archive_path)
             fsync_directory(self._archive_path.parent)
         except OSError as error:
             raise translate_os_error(

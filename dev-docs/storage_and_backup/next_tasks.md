@@ -75,6 +75,17 @@ Done when a running parser cannot lose its backing bytes, abandoned leases can r
 
 Done when a fresh process reconstructs a small multi-work/multipart example from the pack, verifies hashes and reports missing tools or metadata explicitly.
 
+## STOR07. Put a lost file back where it was
+
+**Decided 2026-12-27** ([findings](../architectural_reviews/end-to-end-findings-2026-12-27.md#decisions)).
+When a copy has gone from its Store and a good one exists elsewhere, restore, recreate and
+repair should put the bytes back in the same place. All three refuse today, because the
+place is already recorded.
+
+Done when each puts a lost copy back under its own record, after a fresh look confirms it
+is gone; a damaged copy is never replaced; and repair does not fill the empty folder of a
+disk which isn't mounted.
+
 ## Validation and routing
 
 Use focused registry, backup cleanup, Replica/policy, durable restart and mixed-ingest tests under [tests/storage](../../tests/storage). Keep live remote contracts explicit and read-only; historical benchmark timings are not acceptance thresholds.

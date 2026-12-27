@@ -18,7 +18,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from pathlib import Path, PurePosixPath
 from typing import Any, BinaryIO
-from urllib.parse import unquote, urlparse
+from urllib.parse import urlparse
 
 from LiuXin_alpha_plugins.api.storage.errors import (
     StoreIntegrityError,
@@ -31,6 +31,7 @@ from LiuXin_alpha.storage.api.storage_manager_api.models import (
     ReplicaState,
     Reproducibility,
 )
+from LiuXin_alpha.utils.local_paths import file_uri_path
 
 
 def restore_asset(
@@ -133,7 +134,7 @@ def _artifact_source(manager: Any, artifact: Any) -> AbstractContextManager[Bina
         raise ValueError(
             "Pinned executor/dependencies require a managed Asset or local file URI"
         )
-    return Path(unquote(uri.path)).open("rb")
+    return Path(file_uri_path(uri.path)).open("rb")
 
 
 def recreate_asset(
@@ -175,7 +176,8 @@ def recreate_asset(
                 "Recipe is missing its executor, command or output"
             )
         with tempfile.TemporaryDirectory(prefix="liuxin-recreation-") as workspace:
-            root = Path(workspace)
+            # The result is checked to lie inside, and Windows may give a short alias.
+            root = Path(workspace).resolve()
             for source in recipe.inputs:
                 replica = manager.select_replica(source.digital_asset_id)
                 with manager.get(replica.location) as stream:

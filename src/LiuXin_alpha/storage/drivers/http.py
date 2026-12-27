@@ -501,26 +501,27 @@ class HttpStorageDriver(StorageDriverBase[HttpObjectAddress]):
 
     def startup(self) -> DriverStatus:
         """
-        Run the active probe and return its newly recorded status.
+        Check that the endpoint answers, without counting what it holds.
+
+        A Store starts each time its library opens and for many jobs. Counting may
+        crawl a whole site, so that waits for an explicit probe.
 
         Example:
             >>> status = driver.startup()  # doctest: +SKIP
 
 
-        :return: Probe result; custom health checks, HTTP requests, and provider enumeration may run.
+        :return: New cached status whose object_count is unknown.
         """
 
-        return self.probe()
+        return self._check_health()
 
     def probe(self) -> DriverStatus:
         """
         Probe endpoint health and, if possible, count the supplied partial inventory.
 
-        A custom callback replaces the root HEAD request. StorageUnavailable and StorageTimeout from
-        that health step produce cached unavailable status; other failures propagate. After success,
-        ordinary inventory failures are suppressed and leave object_count unknown while available
-        remains True. Counting consumes the provider through the normal observation bound and
-        duplicate filtering.
+        After a successful health check, ordinary inventory failures are suppressed and
+        leave object_count unknown while available remains True. Counting consumes the
+        provider through the normal observation bound and duplicate filtering.
 
         Example:
             >>> driver = HttpStorageDriver("https://example.test/", address_space_uuid=UUID(int=1), probe=lambda: None)
@@ -531,6 +532,23 @@ class HttpStorageDriver(StorageDriverBase[HttpObjectAddress]):
         :return: New cached read-only DriverStatus with a UTC check time and optional distinct inventory count.
         """
 
+        status = self._check_health()
+        if status.available and self._inventory_provider is not None:
+            try:
+                object_count = sum(1 for _entry in self.iter_inventory())
+            except Exception:
+                return status
+            self._last_status = dataclasses.replace(status, object_count=object_count)
+        return self._last_status
+
+    def _check_health(self) -> DriverStatus:
+        """
+        Run the custom callback, or a root HEAD request, and record the answer.
+
+        StorageUnavailable and StorageTimeout become a cached unavailable status; other
+        failures propagate.
+        """
+
         try:
             if self._probe_callback is not None:
                 self._probe_callback()
@@ -538,26 +556,14 @@ class HttpStorageDriver(StorageDriverBase[HttpObjectAddress]):
                 response = self._request(self._root_url, method="HEAD")
                 best_effort_close(response)
         except (StorageUnavailable, StorageTimeout) as error:
-            self._last_status = DriverStatus(
-                available=False,
-                writable=False,
-                checked_at=datetime.now(timezone.utc),
-                message=str(error),
-            )
-            return self._last_status
-
-        object_count = None
-        if self._inventory_provider is not None:
-            try:
-                object_count = sum(1 for _entry in self.iter_inventory())
-            except Exception:
-                object_count = None
+            available, message = False, str(error)
+        else:
+            available, message = True, "HTTP endpoint is available (read-only)."
         self._last_status = DriverStatus(
-            available=True,
+            available=available,
             writable=False,
-            object_count=object_count,
             checked_at=datetime.now(timezone.utc),
-            message="HTTP endpoint is available (read-only).",
+            message=message,
         )
         return self._last_status
 

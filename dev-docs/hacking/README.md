@@ -6,6 +6,7 @@ Source reviewed **2026-10-20**, working tree based on `fc5de7af`.
   [style guide](<Style Guide.md>): environment and conventions.
 - [Testing index](testing/README.md) and [test streams](test-streams.md): select a
   focused lane, investigate failures and preserve useful diagnostics.
+- [Working on Windows](windows.md): the differences which have broken things.
 - [Packaging](packaging.md): installed resources, dependencies and deployment bundles.
 - [Quality gates](../architectural_reviews/maintainability-quality-gates.md),
   [layer rules](../architectural_reviews/layer-direction-ratchet.md) and
