@@ -120,7 +120,9 @@ jobs:
           - part: catalogue
             paths: tests/catalog
           - part: databases
-            paths: tests/databases
+            paths: tests/databases --ignore=tests/databases/caches
+          - part: caches
+            paths: tests/databases/caches
           - part: ingest
             paths: tests/ingest tests/jobs tests/library tests/plugins
     steps:
