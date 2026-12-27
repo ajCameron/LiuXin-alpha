@@ -14,6 +14,7 @@ Catalog, metadata and storage owners.
 - [Concurrency torture suite](concurrency-torture.md): many clients racing on one Core,
   the required CI check, and what it does not cover.
 - [Core API](core-api.md): named operations, clients, read sources and failure contracts.
+- [Browsing a library of any size](browsing.md): how a page is read, and what it costs.
 - [External record Providers](../providers/README.md): configured source instances,
   foreign records, snapshot paging, package/ZIP composition and optional local
   source streams. File streams are not wire query results.

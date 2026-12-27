@@ -22,6 +22,7 @@ from LiuXin_alpha.caches.api import (
     CachePredicate,
     CacheQuery,
     CacheQueryResult,
+    CacheRecord,
     CacheSort,
     UnknownCacheFieldError,
     UnknownCacheTableError,
@@ -553,7 +554,12 @@ class CacheMetadataReadSource:
         :return: Cached set, underlying database headings without conversion, or an empty
             set when unavailable and fallback is disabled.
         """
-        columns = self.cache.table_columns().get(str(table))
+        one = getattr(self.cache, "columns_of", None)
+        columns = (
+            one(str(table))
+            if callable(one)
+            else self.cache.table_columns().get(str(table))
+        )
         if columns is not None:
             return set(columns)
         if self.allow_database_fallback:
@@ -856,6 +862,7 @@ class CacheMetadataReadSource:
             database=cast(Any, self),
             row_dict=dict(mapping),
             read_only=True,
+            table=row.table if isinstance(row, CacheRecord) else None,
         )
 
 

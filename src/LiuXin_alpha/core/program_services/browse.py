@@ -2,8 +2,8 @@
 Project Works and their categories for Core clients.
 
 Category source selection, counts and entity pages are owned here for every
-surface. Failed or incomplete category reads propagate. Paging happens after
-full reads and projection. Outer Core dispatch supplies wire encoding; this
+surface. Failed or incomplete category reads propagate. The database picks each
+page; a read source which it does not back is read whole, within the row budget. Outer Core dispatch supplies wire encoding; this
 module does not render a UI or start a transport server. Request shapes are
 declared by the ``browse`` endpoint provider.
 """
@@ -12,15 +12,25 @@ declared by the ``browse`` endpoint provider.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import TYPE_CHECKING, Any, cast
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from typing import TYPE_CHECKING, Any
 
 from LiuXin_alpha.core.errors import CoreDispatchError
+from LiuXin_alpha.core.execution_bounds import bounded_values
 from LiuXin_alpha.core.payloads import boolean, integer_value
 from LiuXin_alpha.core.payloads import required_int as _required_int
+from LiuXin_alpha.core.program_services.browse_pages import (
+    Browse,
+    BrowsePage,
+    flatten,
+    read_page,
+    work_counts,
+)
 from LiuXin_alpha.core.program_services.browse_rows import (
     all_rows,
+    category_related_rows,
     get_row,
+    interlinked_tables,
     primary_text,
     related_rows,
     row_mapping,
@@ -43,13 +53,23 @@ _CATEGORY_TABLES: dict[str, tuple[str, ...]] = {
 
 
 def _category_count(runtime: CoreRuntime, table: str) -> int:
-    """Count without materializing rows, retaining structured cache capability errors."""
+    """
+    Count without materializing rows, retaining structured cache capability errors.
+
+    Row 0, which stands for "none" in some tables, is not an entity to browse.
+    """
     source = runtime.services.read_source
     if not callable(getattr(source, "query_cache", None)):
-        return int(source.get_record_count(table))
-    result = rows_query(runtime, CoreQuery("rows.query", {"table": table, "limit": 0}))
-    _require_complete_category_read(result, table)
-    return int(result["total_count"])
+        total = int(source.get_record_count(table))
+    else:
+        result = rows_query(
+            runtime, CoreQuery("rows.query", {"table": table, "limit": 0})
+        )
+        _require_complete_category_read(result, table)
+        total = int(result["total_count"])
+    none = get_row(runtime, table, 0) if total else None
+    is_there = none is not None and none.get(table_id_column(runtime, table)) == 0
+    return total - is_there
 
 
 def _require_complete_category_read(result: Mapping[str, Any], table: str) -> None:
@@ -67,99 +87,16 @@ def _category_tables(runtime: CoreRuntime, category: str) -> list[str]:
 
     Populated tags take precedence; empty tags yield to an available labels
     table. A tags-only catalogue retains its empty source. Count failures
-    propagate instead of silently changing the selected family.
+    propagate instead of silently changing the selected family. Each person and
+    organization is also an Agent, so the Agents alone are the authors.
     """
     available = table_names(runtime)
     selected = [table for table in _CATEGORY_TABLES[category] if table in available]
     if category == "tags" and selected == ["tags", "labels"]:
         return ["tags" if _category_count(runtime, "tags") > 0 else "labels"]
+    if category == "authors" and "agents" in selected:
+        return ["agents"]
     return selected
-
-
-def _category_related_rows(
-    runtime: CoreRuntime,
-    table: str,
-    row_id: int,
-    related_table: str,
-) -> list[dict[str, Any]]:
-    """Read a known category endpoint without guessing its table or hiding failures."""
-    source = runtime.services.read_source
-    row = source.get_row_from_id(table, row_id)
-    if row is None or related_table not in table_names(runtime):
-        return []
-    return [
-        row_mapping(value)
-        for value in source.get_interlinked_rows(
-            target_row=row, secondary_table=related_table
-        )
-    ]
-
-
-def _interlinked_tables(
-    runtime: CoreRuntime,
-    table: str,
-) -> list[str]:
-    """
-    Use driver's interlinked-table names when possible, otherwise return a fixed set of available candidate tables.
-
-    Successful driver results are stringified, deduplicated, sorted, and exclude
-    the source table. Call/iteration Exceptions trigger fallback. The fallback
-    preserves its fixed order and does not exclude table itself or prove a link exists.
-
-    Example:
-        >>> tables = _interlinked_tables(runtime, "works")  # doctest: +SKIP
-
-
-    :param runtime: Runtime providing driver relationship introspection or read-source table enumeration.
-    :param table: Source table passed to driver introspection.
-    :return: Linked table names, or available names from the fixed agents/expressions/files/images/items/labels/series/tags fallback.
-    """
-    wrapper = getattr(runtime.database, "driver_wrapper", None)
-    method = getattr(wrapper, "get_interlinked_tables", None)
-    if callable(method):
-        try:
-            values = cast(Iterable[object], method(table))
-            return sorted({str(value) for value in values if str(value) != table})
-        except Exception:
-            pass
-    return [
-        value
-        for value in (
-            "agents",
-            "expressions",
-            "files",
-            "images",
-            "items",
-            "labels",
-            "series",
-            "tags",
-        )
-        if value in table_names(runtime)
-    ]
-
-
-def _flatten(value: object) -> str:
-    """
-    Flatten Mapping values and non-string Sequences into space-joined, casefolded search text.
-
-    Keys are excluded. Sets/generators and bytes are stringified rather than
-    iterated; None contributes empty text. No cycle or output-size guard is present.
-
-    Example:
-        >>> _flatten({"title": "Straße", "tags": ["SCIENCE", None]})
-        'strasse science '
-
-
-    :param value: Row or nested scalar/container data whose values should be searched.
-    :return: Casefolded textual projection with sequence/mapping boundaries represented by spaces.
-    """
-    if value is None:
-        return ""
-    if isinstance(value, Mapping):
-        return " ".join(_flatten(item) for item in value.values())
-    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
-        return " ".join(_flatten(item) for item in value)
-    return str(value).casefold()
 
 
 def _work_summary(
@@ -189,7 +126,11 @@ def _work_summary(
     related = related or {}
 
     def relations(table: str) -> Sequence[Mapping[str, Any]]:
-        return related[table] if table in related else related_rows(runtime, row, table)
+        return (
+            related[table]
+            if table in related
+            else related_rows(runtime, row, table, source_table="works")
+        )
 
     authors: list[dict[str, Any]] = []
     for table in _CATEGORY_TABLES["authors"]:
@@ -220,7 +161,7 @@ def _work_summary(
         for value in (
             related[table]
             if table in related
-            else _category_related_rows(runtime, "works", int(work_id), table)
+            else category_related_rows(runtime, "works", int(work_id), table)
         )
     ]
     return {
@@ -325,7 +266,7 @@ def browse_category_items(
     query: CoreQuery,
 ) -> dict[str, Any]:
     """
-    Page fully projected Works or category entities after reading, counting relationships, and sorting in memory.
+    Page Works or category entities, each entity with its number of Works.
 
     limit/offset default to 100/0, require integers, and clamp to 0..1,000/nonnegative.
     ascending defaults True. For all/newest, recent/newest sorting uses reverse=
@@ -354,94 +295,201 @@ def browse_category_items(
     sort = str(payload.get("sort") or "name").strip().lower()
     text = str(payload.get("text") or "").casefold()
     if category in {"all", "newest"}:
-        works = all_rows(runtime, "works")
-        if text:
-            works = [
-                row for row in works if text in primary_text("works", row).casefold()
-            ]
-        if category == "newest" or sort == "recent":
-            works.sort(
-                key=lambda row: int(row.get("work_id") or 0),
-                reverse=ascending,
-            )
-        else:
-            works.sort(
-                key=lambda row: primary_text("works", row).casefold(),
-                reverse=not ascending,
-            )
-        visible = _work_summaries(runtime, works[offset : offset + limit])
-        return {
-            "category": category,
-            "records": visible,
-            "total_count": len(works),
-            "limit": limit,
-            "offset": offset,
-            "complete": offset + len(visible) >= len(works),
-        }
+        recent = category == "newest" or sort == "recent"
+        page = _works_page(
+            runtime,
+            Browse(
+                "id" if recent else "text",
+                descending=ascending if recent else not ascending,
+                limit=limit,
+                offset=offset,
+                text=text,
+            ),
+        )
+        records = _work_summaries(runtime, page.rows)
     else:
-        records = []
-        for table in _category_tables(runtime, category):
-            result = rows_query(runtime, CoreQuery("rows.query", {"table": table}))
-            _require_complete_category_read(result, table)
-            count_reader: Callable[..., Mapping[int, int]] | None = getattr(
-                runtime.services.read_source, "get_interlinked_counts_bulk", None
-            )
-            work_counts: Mapping[int, int] | None = None
-            if callable(count_reader) and "works" in table_names(runtime):
-                work_counts = count_reader(
-                    table,
-                    [
-                        int(record["values"][table_id_column(runtime, table)])
-                        for record in result["records"]
-                    ],
-                    "works",
-                )
-            for record in result["records"]:
-                row = record["values"]
-                row_id = row.get(table_id_column(runtime, table))
-                work_count = (
-                    work_counts[int(row_id)]
-                    if work_counts is not None
-                    else len(
-                        _category_related_rows(runtime, table, int(row_id), "works")
-                    )
-                )
-                records.append(
-                    {
-                        "category": category,
-                        "table": table,
-                        "id": row_id,
-                        "label": primary_text(table, row),
-                        "work_count": work_count,
-                        "record": row,
-                    }
-                )
-        if text:
-            records = [
-                row for row in records if text in str(row.get("label") or "").casefold()
-            ]
-        if sort == "popularity":
-            records.sort(
-                key=lambda row: (
-                    int(row.get("work_count") or 0),
-                    str(row.get("label") or "").casefold(),
-                ),
-                reverse=not ascending,
-            )
-        else:
-            records.sort(
-                key=lambda row: str(row.get("label") or "").casefold(),
-                reverse=not ascending,
-            )
-    visible = records[offset : offset + limit]
+        page = _entity_page(
+            runtime,
+            category,
+            Browse(
+                "links" if sort == "popularity" else "text",
+                descending=not ascending,
+                limit=limit,
+                offset=offset,
+                text=text,
+            ),
+        )
+        records = page.rows
     return {
         "category": category,
-        "records": visible,
-        "total_count": len(records),
+        "records": records,
+        "total_count": page.total,
         "limit": limit,
         "offset": offset,
-        "complete": offset + len(visible) >= len(records),
+        "complete": offset + len(records) >= page.total,
     }
+
+
+def _works_page(runtime: CoreRuntime, browse: Browse) -> BrowsePage:
+    """
+    Read a page of Works, from whole tables where the read source has no pages.
+
+    Example:
+        >>> page = _works_page(runtime, Browse("text", False, 50, 0))  # doctest: +SKIP
+
+
+    :param runtime: Runtime whose read source is browsed.
+    :param browse: Order, filters and page bounds.
+    :return: Work rows on the page and the total before paging.
+    """
+    page = read_page(runtime, "works", browse)
+    if page is not None:
+        return page
+    if browse.linked is None:
+        rows = all_rows(runtime, "works")
+    else:
+        table, owner = browse.linked
+        rows = category_related_rows(runtime, table, owner, "works")
+    if browse.text:
+        rows = [
+            row
+            for row in rows
+            if browse.text
+            in (
+                flatten(row)
+                if browse.every_column
+                else primary_text("works", row).casefold()
+            )
+        ]
+    if browse.order == "id":
+        rows.sort(
+            key=lambda row: int(row.get("work_id") or 0), reverse=browse.descending
+        )
+    else:
+        rows.sort(
+            key=lambda row: primary_text("works", row).casefold(),
+            reverse=browse.descending,
+        )
+    return BrowsePage(rows[browse.offset : browse.offset + browse.limit], len(rows))
+
+
+def _entity_page(runtime: CoreRuntime, category: str, browse: Browse) -> BrowsePage:
+    """
+    Read a page of authors, tags or series with the number of Works of each.
+
+    Example:
+        >>> page = _entity_page(runtime, "tags", Browse("text", False, 50, 0))  # doctest: +SKIP
+
+
+    :param runtime: Runtime whose read source is browsed.
+    :param category: Category of entities.
+    :param browse: Order, text filter and page bounds.
+    :return: Projected category entries on the page and the total before paging.
+    """
+    tables = _category_tables(runtime, category)
+    if len(tables) == 1:
+        page = read_page(runtime, tables[0], browse)
+        if page is not None:
+            return BrowsePage(
+                _entity_records(runtime, category, tables[0], page.rows), page.total
+            )
+    records = [
+        record
+        for table in tables
+        for record in _entity_records(
+            runtime, category, table, _entity_rows(runtime, table)
+        )
+    ]
+    if browse.text:
+        records = [row for row in records if browse.text in row["label"].casefold()]
+    records.sort(
+        key=lambda row: (
+            row["work_count"] if browse.order == "links" else 0,
+            row["label"].casefold(),
+        ),
+        reverse=browse.descending,
+    )
+    return BrowsePage(
+        records[browse.offset : browse.offset + browse.limit], len(records)
+    )
+
+
+def _entity_rows(runtime: CoreRuntime, table: str) -> list[dict[str, Any]]:
+    """
+    Read a whole category table through bounded queries, within the row budget.
+
+    Example:
+        >>> rows = _entity_rows(runtime, "tags")  # doctest: +SKIP
+
+
+    :param runtime: Runtime whose read source answers the queries.
+    :param table: Category table.
+    :return: Every row except the one which stands for "none".
+    :raises CoreDispatchError: The source could not answer, or the table is too large.
+    """
+
+    def read() -> Iterator[dict[str, Any]]:
+        offset = 0
+        while True:
+            result = rows_query(
+                runtime, CoreQuery("rows.query", {"table": table, "offset": offset})
+            )
+            _require_complete_category_read(result, table)
+            found = result["records"]
+            offset += len(found)
+            yield from (record["values"] for record in found)
+            if not found or offset >= result.get("total_count", offset):
+                return
+
+    id_column = table_id_column(runtime, table)
+    return [row for row in bounded_values(read()) if row.get(id_column) != 0]
+
+
+def _entity_records(
+    runtime: CoreRuntime,
+    category: str,
+    table: str,
+    rows: Sequence[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """
+    Project category rows as clients see them, each with its number of Works.
+
+    Example:
+        >>> records = _entity_records(runtime, "tags", "tags", rows)  # doctest: +SKIP
+
+
+    :param runtime: Runtime whose read source counts the Works.
+    :param category: Category of entities.
+    :param table: Table which holds the rows.
+    :param rows: Rows to project.
+    :return: Category entries in the same order.
+    """
+    id_column = table_id_column(runtime, table)
+    ids = [int(row[id_column]) for row in rows]
+    counts = work_counts(runtime, table, ids)
+    if counts is None:
+        reader: Callable[..., Mapping[int, int]] | None = getattr(
+            runtime.services.read_source, "get_interlinked_counts_bulk", None
+        )
+        counts = (
+            dict(reader(table, ids, "works"))
+            if callable(reader) and "works" in table_names(runtime)
+            else {
+                row_id: len(category_related_rows(runtime, table, row_id, "works"))
+                for row_id in ids
+            }
+        )
+    return [
+        {
+            "category": category,
+            "table": table,
+            "id": row_id,
+            "label": primary_text(table, row),
+            "work_count": counts[row_id],
+            "record": row,
+        }
+        for row_id, row in zip(ids, rows, strict=True)
+    ]
 
 
 def browse_works(
@@ -457,7 +505,8 @@ def browse_works(
     across tables. Text searches flattened raw row values before author/tag
     enrichment. Recent sorting uses Work ID, not timestamps. Newest defaults
     to descending recent order; otherwise defaults are ascending title order.
-    All matching rows are projected before pagination.
+    The database picks the page, so its cost does not grow with the library; only a
+    text search reads every matching candidate.
 
     Example:
         >>> result = browse_works(runtime, query)  # doctest: +SKIP
@@ -479,6 +528,8 @@ def browse_works(
         .strip()
         .lower()
     )
+    linked = None
+    found = True
     if category in _CATEGORY_TABLES:
         category_id = _required_int(payload, "category_id")
         table = next(
@@ -489,35 +540,31 @@ def browse_works(
             ),
             None,
         )
-        category_row = None if table is None else get_row(runtime, table, category_id)
-        rows = (
-            []
-            if category_row is None
-            else _category_related_rows(runtime, str(table), category_id, "works")
-        )
-    elif category in {"all", "newest"}:
-        rows = all_rows(runtime, "works")
-    else:
+        found = table is not None
+        linked = (str(table), category_id)
+    elif category not in {"all", "newest"}:
         raise CoreDispatchError(f"Unknown browse category `{category}`.")
-    if text:
-        rows = [row for row in rows if text in _flatten(row)]
-    if sort == "recent":
-        rows.sort(
-            key=lambda row: int(row.get("work_id") or 0),
-            reverse=not ascending,
+    page = BrowsePage([], 0)
+    if found:
+        page = _works_page(
+            runtime,
+            Browse(
+                "id" if sort == "recent" else "text",
+                descending=not ascending,
+                limit=limit,
+                offset=offset,
+                text=text,
+                every_column=True,
+                linked=linked,
+            ),
         )
-    else:
-        rows.sort(
-            key=lambda row: primary_text("works", row).casefold(),
-            reverse=not ascending,
-        )
-    visible = _work_summaries(runtime, rows[offset : offset + limit])
+    visible = _work_summaries(runtime, page.rows)
     return {
         "records": visible,
-        "total_count": len(rows),
+        "total_count": page.total,
         "limit": limit,
         "offset": offset,
-        "complete": offset + len(visible) >= len(rows),
+        "complete": offset + len(visible) >= page.total,
     }
 
 
@@ -546,8 +593,8 @@ def browse_work(
     if row is None:
         return {"work": None}
     related: dict[str, list[dict[str, Any]]] = {}
-    for table in _interlinked_tables(runtime, "works"):
-        values = related_rows(runtime, row, table)
+    for table in interlinked_tables(runtime, "works"):
+        values = related_rows(runtime, row, table, source_table="works")
         if values:
             related[table] = values
     return {

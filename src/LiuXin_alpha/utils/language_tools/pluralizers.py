@@ -12,6 +12,7 @@ Example:
 """
 
 from copy import deepcopy
+from functools import lru_cache
 
 from LiuXin_alpha.utils.libraries.inflector import Inflector
 
@@ -38,6 +39,7 @@ def singular_plural_mapper(word):
     return test.pluralize(word_local)
 
 
+@lru_cache(maxsize=4096)
 def plural_singular_mapper(word):
     """
     Takes a word. Works out it's singular form. Returns it as unicode in lower case.

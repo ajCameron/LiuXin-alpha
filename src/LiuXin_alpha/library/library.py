@@ -1061,6 +1061,23 @@ class Library:
 
         return self.storage.iter_digital_asset_records()
 
+    def page_files(
+        self, *, offset: int = 0, limit: int = 100
+    ) -> tuple[tuple[DigitalAssetRecord, ...], int]:
+        """
+        Read one page of Asset records in ID order, and how many there are.
+
+        Example:
+            >>> records, total = library.page_files(limit=50)  # doctest: +SKIP
+
+
+        :param offset: Assets to skip.
+        :param limit: Most Assets to return.
+        :return: Records on the page and the number of Assets.
+        """
+
+        return self.storage.page_digital_asset_records(offset=offset, limit=limit)
+
     @staticmethod
     def _store_ref(
         store: StoreUUID | StoreConfiguration | StoreAPI,

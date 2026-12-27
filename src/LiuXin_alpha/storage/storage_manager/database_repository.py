@@ -479,8 +479,30 @@ class DatabaseStorageMetadataRepository:
             upsert=self.upsert_asset,
             remove=self.remove_asset,
             key_of=lambda record: record.digital_asset_id,
+            page=self.page_assets,
             ids_with_digests=self.lookups.asset_ids_with_digests,
         )
+
+    def page_assets(
+        self, offset: int, limit: int
+    ) -> tuple[tuple[manager_api.DigitalAssetRecord, ...], int]:
+        """
+        Decode one page of Assets in ID order, and count them all.
+
+        A legacy row which does not describe an Asset is counted, but leaves its page
+        one record short.
+
+        Example:
+            >>> records, total = repository.page_assets(0, 50)  # doctest: +SKIP
+
+
+        :param offset: Rows to skip.
+        :param limit: Most rows to read.
+        :return: Decoded records on the page and the number of rows.
+        """
+
+        rows, total = self.lookups.page_of_assets(offset, limit)
+        return tuple(self._load_assets(rows).values()), total
 
     def replica_records(self) -> ReplicaRecordMapping:
         """

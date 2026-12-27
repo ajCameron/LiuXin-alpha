@@ -283,6 +283,8 @@ def related_rows(
     runtime: CoreRuntime,
     row: Mapping[str, Any],
     table: str,
+    *,
+    source_table: str | None = None,
 ) -> list[dict[str, Any]]:
     """
     Resolve related rows, optionally reconstructing a database row through heuristic identity/column matching first.
@@ -300,6 +302,7 @@ def related_rows(
     :param runtime: Runtime providing read-source relationship access and optional database-row reconstruction.
     :param row: Source mapping whose key/ID patterns may identify a richer database row.
     :param table: Secondary table passed to get_interlinked_rows.
+    :param source_table: Table the row came from, where known: the read source then finds the row itself, instead of the database guessing from its columns.
     :return: Shallow related-row dictionaries in source order, possibly empty after suppressed lookup failures.
     """
     method = getattr(
@@ -309,7 +312,14 @@ def related_rows(
     )
     if not callable(method):
         return []
-    target = _database_row(runtime, row)
+    target = None
+    if source_table is not None:
+        row_id = row.get(table_id_column(runtime, source_table))
+        getter = getattr(runtime.services.read_source, "get_row_from_id", None)
+        if row_id is not None and callable(getter):
+            target = getter(source_table, int(row_id))
+    if target is None:
+        target = _database_row(runtime, row)
     try:
         rows = method(target_row=target, secondary_table=table)
     except Exception:
@@ -320,6 +330,99 @@ def related_rows(
         except Exception:
             return []
     return [row_mapping(value) for value in cast(Iterable[object], rows)]
+
+
+def category_related_rows(
+    runtime: CoreRuntime,
+    table: str,
+    row_id: int,
+    related_table: str,
+) -> list[dict[str, Any]]:
+    """Read a known category endpoint without guessing its table or hiding failures."""
+    source = runtime.services.read_source
+    row = source.get_row_from_id(table, row_id)
+    if row is None or related_table not in table_names(runtime):
+        return []
+    return [
+        row_mapping(value)
+        for value in source.get_interlinked_rows(
+            target_row=row, secondary_table=related_table
+        )
+    ]
+
+
+def interlinked_tables(
+    runtime: CoreRuntime,
+    table: str,
+) -> list[str]:
+    """
+    Use driver's interlinked-table names when possible, otherwise return a fixed set of available candidate tables.
+
+    Successful driver results are stringified, deduplicated, sorted, and exclude
+    the source table. Call/iteration Exceptions trigger fallback. The fallback
+    preserves its fixed order and does not exclude table itself or prove a link exists.
+
+    Example:
+        >>> tables = interlinked_tables(runtime, "works")  # doctest: +SKIP
+
+
+    :param runtime: Runtime providing driver relationship introspection or read-source table enumeration.
+    :param table: Source table passed to driver introspection.
+    :return: Linked table names, or available names from the fixed agents/expressions/files/images/items/labels/series/tags fallback.
+    """
+    wrapper = getattr(runtime.database, "driver_wrapper", None)
+    method = getattr(wrapper, "getinterlinked_tables", None)
+    if callable(method):
+        try:
+            values = cast(Iterable[object], method(table))
+            return sorted({str(value) for value in values if str(value) != table})
+        except Exception:
+            pass
+    return [
+        value
+        for value in (
+            "agents",
+            "expressions",
+            "files",
+            "images",
+            "items",
+            "labels",
+            "series",
+            "tags",
+        )
+        if value in table_names(runtime)
+    ]
+
+
+def label_columns(table: str) -> tuple[str, ...]:
+    """
+    Name the columns which may hold a row's display text, the preferred one first.
+
+    Example:
+        >>> label_columns("works")[0]
+        'work_title'
+
+
+    :param table: Table name, whose singular is taken by removing every trailing s.
+    :return: Column names, most of which the table will not have.
+    """
+    stem = table.rstrip("s")
+    return {
+        "labels": ("label_text", "label"),
+        "agents": ("agent_canonical_name", "agent_name"),
+        "human_agents": ("agent_canonical_name", "agent_name"),
+        "org_agents": ("agent_canonical_name", "agent_name"),
+    }.get(table, ()) + (
+        f"{stem}_title",
+        f"{stem}_name",
+        f"{stem}_label",
+        f"{stem}_value",
+        "title",
+        "name",
+        "label",
+        "tag",
+        "series",
+    )
 
 
 def primary_text(table: str, row: Mapping[str, Any]) -> str:
@@ -340,23 +443,7 @@ def primary_text(table: str, row: Mapping[str, Any]) -> str:
     :return: Selected value as text, or a title-cased table stem and optional heuristic ID.
     """
     stem = table.rstrip("s")
-    preferred = {
-        "labels": ("label_text", "label"),
-        "agents": ("agent_canonical_name", "agent_name"),
-        "human_agents": ("agent_canonical_name", "agent_name"),
-        "org_agents": ("agent_canonical_name", "agent_name"),
-    }.get(table, ()) + (
-        f"{stem}_title",
-        f"{stem}_name",
-        f"{stem}_label",
-        f"{stem}_value",
-        "title",
-        "name",
-        "label",
-        "tag",
-        "series",
-    )
-    for key in preferred:
+    for key in label_columns(table):
         value = row.get(key)
         if value not in (None, ""):
             return str(value)

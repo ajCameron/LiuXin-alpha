@@ -373,6 +373,31 @@ class DigitalAssetRegistryMixin(_StorageManagerState):
         return iter(records)
 
     @override
+    def page_digital_asset_records(
+        self, *, offset: int = 0, limit: int = 100
+    ) -> tuple[tuple[manager_api.DigitalAssetRecord, ...], int]:
+        """
+        Read one page of Assets in ID order, loading no others where the registry can.
+
+        Example:
+            >>> records, total = manager.page_digital_asset_records(limit=50)  # doctest: +SKIP
+
+
+        :param offset: Assets to skip.
+        :param limit: Most Assets to return.
+        :return: Records on the page and the number of Assets.
+        """
+
+        with self._lock:
+            page = getattr(self._assets, "page", None)
+            if callable(page):
+                return cast(
+                    tuple[tuple[manager_api.DigitalAssetRecord, ...], int],
+                    page(offset, limit),
+                )
+        return super().page_digital_asset_records(offset=offset, limit=limit)
+
+    @override
     def find_digital_asset_record_by_digest(
         self,
         digest: storage_models.Digest,

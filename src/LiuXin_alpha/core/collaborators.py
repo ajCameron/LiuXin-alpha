@@ -207,6 +207,22 @@ class CoreLibrary(Protocol):
         """
         ...
 
+    def page_files(
+        self, *, offset: int = 0, limit: int = 100
+    ) -> tuple[tuple[DigitalAssetRecord, ...], int]:
+        """
+        Read one page of the managed Assets. See ``Library.page_files``.
+
+        Example:
+            >>> records, total = library.page_files(limit=50)  # doctest: +SKIP
+
+
+        :param offset: Assets to skip.
+        :param limit: Most Assets to return.
+        :return: Records on the page and the number of Assets.
+        """
+        ...
+
     def add_file(
         self,
         file_bytes: bytes,

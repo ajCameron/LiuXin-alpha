@@ -205,6 +205,25 @@ class DigitalAssetRegistryAPI(abc.ABC):
         """
         ...
 
+    def page_digital_asset_records(
+        self, *, offset: int = 0, limit: int = 100
+    ) -> tuple[tuple[DigitalAssetRecord, ...], int]:
+        """
+        Read one page of known Asset records in ID order, and how many there are.
+
+        This default reads them all; a registry which can do better overrides it.
+
+        Example:
+            >>> records, total = registry.page_digital_asset_records(limit=50)  # doctest: +SKIP
+
+
+        :param offset: Assets to skip.
+        :param limit: Most Assets to return.
+        :return: Records on the page and the number of Assets.
+        """
+        records = tuple(self.iter_digital_asset_records())
+        return records[offset : offset + limit], len(records)
+
     @abc.abstractmethod
     def find_digital_asset_record_by_digest(
         self,

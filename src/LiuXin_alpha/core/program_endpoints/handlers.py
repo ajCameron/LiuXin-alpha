@@ -3281,7 +3281,7 @@ class StorageFileHandlers(Protocol):
             >>> result = handler.storage_files_list(runtime, query)  # doctest: +SKIP
 
 
-        :param runtime: Runtime whose library provides iter_files().
+        :param runtime: Runtime whose library provides page_files().
         :param query: Query carrying optional limit and offset page bounds.
         :return: Raw file/asset values in files, pre-page total_count, limit, and offset.
         """

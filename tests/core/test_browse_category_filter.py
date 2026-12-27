@@ -20,7 +20,7 @@ def test_category_text_filters_before_count_and_offset(monkeypatch, category):
     monkeypatch.setattr(browse, "_work_summaries", lambda runtime, records: records)
     monkeypatch.setattr(browse, "_category_tables", lambda *args: ["persons"])
     monkeypatch.setattr(browse, "table_id_column", lambda *args: "work_id")
-    monkeypatch.setattr(browse, "_category_related_rows", lambda *args: [])
+    monkeypatch.setattr(browse, "category_related_rows", lambda *args: [])
     monkeypatch.setattr(
         browse, "_require_complete_category_read", lambda *args: None
     )
