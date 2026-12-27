@@ -220,3 +220,31 @@ def test_series_membership_preserves_all_types_until_pair_is_removed(db):
     repo.unlink_from_work(entity_id=series_id, work_id=first)
     assert not repo.is_linked_to_work(entity_id=series_id, work_id=first)
     assert repo.list_for_work(other) == other_before
+
+
+def test_linking_does_not_read_every_link_of_a_popular_member(
+    db, memberships, monkeypatch
+):
+    """The next priority is the highest and one more, found without reading them all."""
+    repo, (first, _), ids, spec = memberships
+    repository = Catalog(db).works
+    works = [repository.create({"title": f"Book {number}"}) for number in range(20)]
+    for work_id in works:
+        repo.link_to_work(entity_id=ids[0], work_id=work_id)
+    before = {row.secondary_id: row.priority for row in db.macros.get_link_rows(spec, ids[0])}
+
+    read = []
+    macros = type(db.macros)
+    original = macros._link_row_from_db
+    monkeypatch.setattr(
+        macros,
+        "_link_row_from_db",
+        lambda self, *args: (read.append(args), original(self, *args))[1],
+    )
+    repo.link_to_work(entity_id=ids[0], work_id=first)
+    repo.link_to_work(entity_id=ids[0], work_id=works[3])
+    assert len(read) < 12
+    monkeypatch.undo()
+
+    after = {row.secondary_id: row.priority for row in db.macros.get_link_rows(spec, ids[0])}
+    assert after == {**before, first: max(before.values()) + 1}

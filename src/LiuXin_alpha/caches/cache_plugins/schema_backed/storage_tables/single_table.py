@@ -33,6 +33,8 @@ from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.base_table_api
 )
 from LiuXin_alpha.caches.cache_plugins.schema_backed.common import (
     _column_type_map,
+    _copy_row,
+    _copy_value,
     _current_rows,
     _default_value_column,
     _ensure_db,
@@ -182,46 +184,56 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
 
         return Row(
             database=self._require_attachment(),
-            row_dict=deepcopy(dict(row_dict)),
+            row_dict=_copy_row(row_dict),
             read_only=True,
         )
 
-    def _refresh_indexes(self) -> None:
+    def _index_for(self, column: str) -> dict[Any, set[int]]:
         """
-        Rebuild exact value-to-ID sets for every schema column.
+        Find row IDs by one column's values, building the index when first asked.
 
-        Visit _row_order and read each row from _rows_by_id. Missing column keys
-        are indexed as None. Duplicate IDs collapse into sets and use the last row
-        payload; values must support dictionary hashing.
+        Most columns are never searched, and an index costs more memory than the rows
+        it covers. Once built, row changes keep it up to date.
 
         Example:
-            Two owners with title "Dune" share one value bucket containing both IDs.
+            Two rows with title "Dune" share one value bucket containing both IDs.
 
 
-        :return: None; replaces all value indexes after building them from cached rows.
-        :raises TypeError: A cached column value is unhashable.
+        :param column: Column to search.
+        :return: The live index; callers copy what they return.
+        :raises KeyError: The table is not loaded, or has no such column.
+        :raises TypeError: A cached value of the column is unhashable.
         """
 
-        value_indexes: dict[str, dict[Any, set[int]]] = {
-            column: defaultdict(set) for column in self.column_headings
-        }
-        for row_id in self._row_order:
-            row_dict = self._rows_by_id[row_id]
-            for column in self.column_headings:
-                value_indexes[column][row_dict.get(column)].add(row_id)
-        self._value_indexes = {
-            column: {value: set(ids) for value, ids in values.items()}
-            for column, values in value_indexes.items()
-        }
+        index = self._value_indexes.get(column)
+        if index is None:
+            self._require_column(column)
+            index = {}
+            for row_id in self._row_order:
+                value = self._rows_by_id[row_id].get(column)
+                index.setdefault(value, set()).add(row_id)
+            self._value_indexes[column] = index
+        return index
+
+    def _require_column(self, column: str) -> None:
+        """
+        Refuse a column which this table does not have, or has not loaded.
+
+        :param column: Column name to check.
+        :return: None when the column can be read.
+        :raises KeyError: The table is not loaded, or has no such column.
+        """
+
+        if not self._loaded or column not in self.column_headings:
+            raise KeyError(column)
 
     def _replace_rows(self, row_dicts: Sequence[Mapping[str, Any]]) -> None:
         """
-        Deep-copy identified rows, sort their IDs and rebuild all value indexes.
+        Deep-copy identified rows, sort their IDs and drop all value indexes.
 
         Skip rows with a None/missing ID and convert others with int. Sort by ID
         then input position, retaining duplicate IDs in _row_order while the last
-        payload wins _rows_by_id. Publish row state before rebuilding indexes: an
-        index error can leave new rows with old indexes and the previous load flag.
+        payload wins _rows_by_id. Indexes are built again when next searched.
 
         Example:
             Duplicate ID 7 rows retain two positions, both resolving to the last
@@ -229,7 +241,7 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
 
 
         :param row_dicts: Row mappings copied before identity extraction.
-        :return: None; replaces row state, builds indexes and sets _loaded true on success.
+        :return: None; replaces row state and sets _loaded true on success.
         """
 
         rows_by_id: dict[int, dict[str, Any]] = {}
@@ -237,7 +249,7 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
 
         sortable = []
         for index, row_dict in enumerate(row_dicts):
-            row_copy = deepcopy(dict(row_dict))
+            row_copy = _copy_row(row_dict)
             row_id = row_copy.get(self.id_column)
             if row_id is None:
                 continue
@@ -251,7 +263,7 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
 
         self._rows_by_id = rows_by_id
         self._row_order = ordered_ids
-        self._refresh_indexes()
+        self._value_indexes = {}
         self._loaded = True
 
     def read(self, db: DatabaseAPI | None) -> None:
@@ -314,20 +326,19 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
         """
         List one indexed column's values in cached row order.
 
-        Column presence is checked against _value_indexes before row traversal.
+        Column presence is checked before row traversal.
         Missing keys in a stored row contribute None.
 
         Example:
-            A column declared in the schema can still raise before the first read builds its index.
+            A column declared in the schema still raises before the first read.
 
 
-        :param column: Column name requiring a built value index.
+        :param column: Column of this table.
         :return: New list of row values, including None and repeated IDs; elements are shared.
-        :raises KeyError: The column has no built value index.
+        :raises KeyError: The table is not loaded, or has no such column.
         """
 
-        if column not in self._value_indexes:
-            raise KeyError(column)
+        self._require_column(column)
         return [self._rows_by_id[row_id].get(column) for row_id in self._row_order]
 
     def get_unique_values(self, column: str) -> set[Any]:
@@ -338,14 +349,12 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
             Distinct Unicode normalization forms remain distinct keys when Python equality differs.
 
 
-        :param column: Column name requiring a built value index.
+        :param column: Column of this table.
         :return: New set of distinct values using Python hash/equality.
-        :raises KeyError: The column has no built value index.
+        :raises KeyError: The table is not loaded, or has no such column.
         """
 
-        if column not in self._value_indexes:
-            raise KeyError(column)
-        return set(self._value_indexes[column].keys())
+        return set(self._index_for(column))
 
     def get_ids_for_value(self, column: str, value: Any) -> set[int]:
         """
@@ -361,13 +370,11 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
         :param column: Column whose value index should be searched.
         :param value: Hashable lookup value passed unchanged, despite the string annotation.
         :return: New set of matching integer IDs, empty for a known column with no match.
-        :raises KeyError: The column has no value index.
+        :raises KeyError: The table is not loaded, or has no such column.
         :raises TypeError: The lookup value is unhashable.
         """
 
-        if column not in self._value_indexes:
-            raise KeyError(column)
-        return set(self._value_indexes[column].get(value, set()))
+        return set(self._index_for(column).get(value, ()))
 
     def get_col_value_from_id(self, table_id: int) -> Any:
         """
@@ -424,7 +431,23 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
         row_id = int(table_id)
         if row_id not in self._rows_by_id:
             raise KeyError(row_id)
-        return deepcopy(self._rows_by_id[row_id])
+        return _copy_row(self._rows_by_id[row_id])
+
+    def get_cell(self, table_id: int, column: str) -> Any:
+        """
+        Copy one value of a cached row, without copying the rest of the row.
+
+        Example:
+            ``works.get_cell(7, "work_title")`` returns ``"Dune"``.
+
+
+        :param table_id: Row ID converted with int.
+        :param column: Column to read.
+        :return: The value, or None when the row has no such column.
+        :raises KeyError: The row is not cached.
+        """
+
+        return _copy_value(self._rows_by_id[int(table_id)].get(column))
 
     def get_row(self, table_id: int) -> Row:
         """
@@ -535,7 +558,7 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
         """
         Discard one row ID from buckets for its previous column values.
 
-        Visit schema columns only. Row storage and ordering are not changed here.
+        Visit columns with an index only. Row storage and ordering are not changed here.
 
         Example:
             Removing the last owner of title "Dune" also removes that title bucket.
@@ -546,13 +569,13 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
         :return: None; removes emptied value buckets and ignores absent buckets.
         """
 
-        for column in self.column_headings:
-            value_ids = self._value_indexes.get(column, {}).get(row.get(column))
+        for column, index in self._value_indexes.items():
+            value_ids = index.get(row.get(column))
             if value_ids is None:
                 continue
             value_ids.discard(int(row_id))
             if not value_ids:
-                self._value_indexes[column].pop(row.get(column), None)
+                index.pop(row.get(column), None)
 
     def _add_row_to_indexes(
         self,
@@ -560,7 +583,7 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
         row: Mapping[str, Any],
     ) -> None:
         """
-        Add one row ID to each schema column's current value bucket.
+        Add one row ID to the current value bucket of each column with an index.
 
         No row storage or ordering is changed here; values must be hashable.
         A later unhashable column can fail after earlier buckets were updated.
@@ -571,13 +594,11 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
 
         :param row_id: Row identity converted with int before adding membership.
         :param row: New payload whose missing column keys are indexed as None.
-        :return: None; creates missing column/value dictionaries and set entries.
+        :return: None; adds set entries to the indexes built so far.
         """
 
-        for column in self.column_headings:
-            self._value_indexes.setdefault(column, {}).setdefault(
-                row.get(column), set()
-            ).add(int(row_id))
+        for column, index in self._value_indexes.items():
+            index.setdefault(row.get(column), set()).add(int(row_id))
 
     def create(
         self,
@@ -850,7 +871,7 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
         self._row_order = [
             row_id for row_id in self._row_order if row_id not in deleted
         ]
-        self._refresh_indexes()
+        self._value_indexes = {}
 
     def _delete_from_db(self, table_ids: Iterable[int], db: DatabaseAPI | None) -> None:
         """

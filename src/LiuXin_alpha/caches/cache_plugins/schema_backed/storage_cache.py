@@ -125,6 +125,10 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
         self._link_tables: dict[tuple[str, str], SchemaBackedLinkTable] = {}
         self._fields: dict[str, FieldBasicInterfaceAPI[Any]] = {}
         self._field_objects: dict[str, FieldBasicInterfaceAPI[Any]] = {}
+        self._fields_by_table: dict[str, list[FieldBasicInterfaceAPI[Any]]] = {}
+        self._fields_by_link: dict[
+            tuple[str, str], list[FieldBasicInterfaceAPI[Any]]
+        ] = {}
         self._schema: StorageSchemaSpec | None = None
         self._is_loaded = False
         self._is_initialized = False
@@ -274,6 +278,8 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
         self._link_tables = {}
         self._fields = {}
         self._field_objects = {}
+        self._fields_by_table = {}
+        self._fields_by_link = {}
         self._schema = None
         self._is_loaded = False
         self._is_initialized = False
@@ -401,8 +407,8 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
         Read registered main tables before reading directed link-table snapshots.
 
         Use registry insertion order within each phase. Earlier reads remain
-        applied if a later one fails; forward/reverse views can read one physical
-        link table independently.
+        applied if a later one fails. The two views of one physical link table are
+        loaded from one read of it.
 
         Example:
             Endpoint row data is initialized before fields later project values
@@ -416,8 +422,14 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
         db = self._require_db(db)
         for table in self._main_tables.values():
             table.read(db)
+        read: dict[str, SchemaBackedLinkTable] = {}
         for link_table in self._link_tables.values():
-            link_table.read(db)
+            other = read.get(link_table.table)
+            if other is None:
+                link_table.read(db)
+                read[link_table.table] = link_table
+            else:
+                link_table.read_same_rows(other)
 
     def read_fields(self, db: DatabaseAPI | None = None) -> None:
         """
@@ -508,8 +520,20 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
                 and raw_name_counts.get(column_name, 0) == 1
             ):
                 fields[str(column_name)] = field
+        by_table: dict[str, list[FieldBasicInterfaceAPI[Any]]] = defaultdict(list)
+        by_link: dict[tuple[str, str], list[FieldBasicInterfaceAPI[Any]]] = (
+            defaultdict(list)
+        )
+        for field in field_objects.values():
+            for table_name in self._field_tables(field):
+                by_table[table_name].append(field)
+            link_key = self._field_link_key(field)
+            if link_key is not None:
+                by_link[link_key].append(field)
         self._field_objects = field_objects
         self._fields = fields
+        self._fields_by_table = dict(by_table)
+        self._fields_by_link = dict(by_link)
 
     def initialize_fields(self, db: DatabaseAPI | None = None) -> None:
         """
@@ -1115,10 +1139,9 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
         table.reload(self._require_db(db))
         self._stale_main_tables.discard(table.table)
         self._stale_ids.pop(table.table, None)
-        for field in self._field_objects.values():
-            if table.table in self._field_tables(field):
-                field.read(self._require_db())
-                self._stale_fields.discard(field.field_key)
+        for field in self._fields_by_table.get(table.table, ()):
+            field.read(self._require_db())
+            self._stale_fields.discard(field.field_key)
 
     def reload_ids(
         self,
@@ -1166,9 +1189,7 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
             return
         self._require_db(db)
         table_cache._refresh_ids(changed_ids)
-        for field in self._field_objects.values():
-            if table_name not in self._field_tables(field):
-                continue
+        for field in self._fields_by_table.get(table_name, ()):
             refresh_from_table = getattr(field, "refresh_from_table", None)
             if (
                 callable(refresh_from_table)
@@ -1232,10 +1253,9 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
         table.reload(self._require_db(db))
         key = (table.primary_table, table.secondary_table)
         self._stale_link_tables.discard(key)
-        for field in self._field_objects.values():
-            if self._field_link_key(field) == key:
-                field.read(self._require_db())
-                self._stale_fields.discard(field.field_key)
+        for field in self._fields_by_link.get(key, ()):
+            field.read(self._require_db())
+            self._stale_fields.discard(field.field_key)
 
     def reload_link_rows(
         self,
@@ -1276,9 +1296,7 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
                 self.reload_link_table(*key)
                 continue
             sources = affected[0]
-            for field in self._field_objects.values():
-                if self._field_link_key(field) != key:
-                    continue
+            for field in self._fields_by_link.get(key, ()):
                 refresh_table_ids = getattr(field, "refresh_table_ids", None)
                 if field.field_key in self._stale_fields or not callable(
                     refresh_table_ids

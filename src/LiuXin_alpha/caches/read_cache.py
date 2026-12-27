@@ -623,6 +623,7 @@ class ReadCache(CacheAPI):
         if cursor is None:
             self._reload_data_locked()
             return
+        self._catch_up_required = False  # This is it; only named dependencies are left.
         self._refresh_dirty()
         self._pending_query_results = None
         try:
@@ -1293,6 +1294,29 @@ class ReadCache(CacheAPI):
                 self._full_reload_required = True
                 self._pending_query_results = None
                 raise
+
+    def note_linked(self, links: Iterable[tuple[str, str]]) -> None:
+        """
+        Say that LiuXin has just changed some links through its own database API.
+
+        Such a change is in the change log, so the next read applies the rows it names.
+        ``invalidate`` cannot assume that, and reloads whole tables: linking one file to
+        its book would re-read every such link in the library. Without a usable log, this
+        is the same as ``invalidate``.
+
+        Example:
+            ``cache.note_linked([("items", "digital_assets")])`` after linking one file.
+
+
+        :param links: Directed source/target pairs whose links changed.
+        :return: None; the next read catches up.
+        """
+        with self._operation_lock():
+            self._assert_ready()
+            if self._change_cursor is not None:
+                self._require_catch_up()
+                return
+        self.invalidate(links=links)
 
     def _mark_dependencies_dirty(
         self,

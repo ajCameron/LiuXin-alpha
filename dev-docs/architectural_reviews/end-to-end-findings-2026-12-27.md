@@ -42,16 +42,38 @@ Both made by the maintainer on 2026-12-27.
    Done: [how it works](../storage_and_backup/storage_api.md#putting-a-lost-copy-back).
 2. **The metadata cache may be eventually consistent.** A bulk import need not bring it up
    to date after every book.
-   Tracked as [CACHE07](../caches/next_tasks.md#cache07-let-bulk-writes-run-ahead-of-the-cache).
+   It proved unnecessary: see
+   [CACHE07](../caches/next_tasks.md#cache07-make-an-imports-cost-independent-of-the-librarys-size).
 
 Also asked for: **a very large artificial library**, to profile against. The long-running
 Core tests already build a million Works, but bare ones, without the authors, Items, Assets
 and Replicas whose links are what costs.
+[This one](../hacking/testing/end-to-end.md#a-very-large-library) has them.
+
+## What the very large library found
+
+Measured on two cores with 7 GB, with 60 books imported into each library.
+
+| | 10,000 books | 100,000 books |
+| --- | --- | --- |
+| Open the library | 51 s → 9 s | out of memory → 61 s |
+| Memory once open | 1.25 GB → 0.37 GB | out of memory → 2.9 GB |
+| Import one book's metadata | 18.5 s → 0.10 s | → 0.12 s |
+
+Still open, most important first:
+
+- **Browsing refuses a library of more than 10,000 Works.** `browse.works`, the `all` and
+  `newest` categories, and `storage.files.list` read whole tables to show one page, so a
+  row budget (`core/execution_bounds.py`) stops them. Below it they are slow, about 2.8 s a
+  page at 5,000 books, and hold Core's lock meanwhile: an import with somebody browsing is
+  held up by them, at 1.8 s a book. They need pages read by the database.
+- **The first match in a large library** reads every title and identifier: 30 to 40 s
+  at 100,000 books, during which others wait up to 19 s.
+- **Opening 100,000 books takes a minute** and 29 KB of memory for each. A million would
+  need about 29 GB, so that size needs rows left in the database.
 
 ## Still open
 
-- **Metadata import:** about 1.4 s per book at 1,100 books, and growing. In the profile,
-  59% is the cache catching up, 24% waiting for readers and about 7% the write. (CACHE07)
 - **Connections:** nearly every read and write opens one, and SQLite takes about 11 ms to
   read this schema (217 tables, 719 triggers) each time. Reusing connections would help
   every stage.

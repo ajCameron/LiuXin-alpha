@@ -100,7 +100,7 @@ class SchemaBackedSameTableField(_DefaultCacheOneOneInSameTableFieldAPI[Any]):
 
         self._cache = cache
         self.column_name = column_name
-        self._ids_values_map: dict[int, Any] = {}
+        self._values: dict[int, Any] | None = {}
         super().__init__(in_table=in_table, db=db)
 
     @property
@@ -150,35 +150,46 @@ class SchemaBackedSameTableField(_DefaultCacheOneOneInSameTableFieldAPI[Any]):
 
     def read(self, db: DatabaseAPI | None) -> None:
         """
-        Copy the loaded table column into an owner-ID-to-value mapping.
+        Make the next use of this field copy the loaded table column again.
 
-        Read table.row_ids and table.get_values_for rather than deep-copying
-        each complete row. The underlying table is not reloaded or reattached here.
-        Values are shared with the table result; duplicate IDs keep their last value.
+        The underlying table is not reloaded or reattached here.
 
         Example:
             Reload the table first when an external write should be visible to this field.
 
 
         :param db: Database override retained on the field; None selects its current attachment.
-        :return: None; replaces the mapping after strict ID/value pairing succeeds.
+        :return: None; the values are copied when first used.
         :raises RuntimeError: No field database is available.
-        :raises ValueError: The ID and value sequences differ in length.
         """
 
         db = _ensure_db(self._db, db)
         self._db = db
-        table = self.in_table
-        # The table cache already owns a column index. Re-reading and
-        # deep-copying every complete row once per field makes cache startup
-        # quadratic in the number of columns for wide schema tables.
-        self._ids_values_map = dict(
-            zip(
-                table.row_ids,
-                table.get_values_for(self.column_name),
-                strict=True,
+        self._values = None
+
+    @property
+    def _ids_values_map(self) -> dict[int, Any]:
+        """
+        Hold this column's values by owner ID, copied from the table when first used.
+
+        Most fields are never read. Copying them all at load took longer than reading
+        the database, and more memory than its rows.
+
+        :return: The live mapping; callers copy what they return.
+        :raises ValueError: The ID and value sequences differ in length.
+        """
+
+        values = self._values
+        if values is None:
+            table = self.in_table
+            values = self._values = dict(
+                zip(
+                    table.row_ids,
+                    table.get_values_for(self.column_name),
+                    strict=True,
+                )
             )
-        )
+        return values
 
     def _table_cache(self) -> SchemaBackedMainTableCache:
         """
@@ -376,15 +387,15 @@ class SchemaBackedSameTableField(_DefaultCacheOneOneInSameTableFieldAPI[Any]):
         :return: None; inserts snapshot column values for present rows and evicts absent IDs.
         """
 
-        ids = {int(row_id) for row_id in ids}
+        values = self._values
+        if values is None:
+            return  # Not in use; its first use reads the table as it is then.
         table = self._table_cache()
-        for row_id in ids:
+        for row_id in {int(row_id) for row_id in ids}:
             if table.has_id(row_id):
-                self._ids_values_map[row_id] = table.get_row_snapshot(row_id).get(
-                    self.column_name
-                )
+                values[row_id] = table.get_cell(row_id, self.column_name)
             else:
-                self._ids_values_map.pop(row_id, None)
+                values.pop(row_id, None)
 
     def remove_ids(self, ids: Iterable[int]) -> None:
         """

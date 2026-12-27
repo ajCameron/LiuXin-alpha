@@ -30,7 +30,6 @@ if TYPE_CHECKING:
 import bisect
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from copy import deepcopy
 from typing import Any, cast
 
 from LiuXin_alpha_plugins.api.database.schema import LinkCardinality, StorageLinkSpec
@@ -60,6 +59,7 @@ from LiuXin_alpha.caches.api.storage_cache_api.storage_tables_api.link_tables_ap
 from LiuXin_alpha.caches.cache_plugins.schema_backed.common import (
     _CachedLinkRecord,
     _column_type_map,
+    _copy_row,
     _current_rows,
     _ensure_db,
 )
@@ -260,7 +260,7 @@ class SchemaBackedLinkTable(
 
         return Row(
             database=self._require_attachment(),
-            row_dict=deepcopy(dict(row_dict)),
+            row_dict=_copy_row(row_dict),
             read_only=True,
         )
 
@@ -339,12 +339,12 @@ class SchemaBackedLinkTable(
 
         try:
             rows = self._require_attachment().driver_wrapper.get_all_rows(self.table)
-            return [deepcopy(dict(row)) for row in rows]
+            return [_copy_row(row) for row in rows]
         except AttributeError:
             row_objects = self._require_attachment().get_all_rows(
                 self.table, iterator_return=False
             )
-            return [deepcopy(cast(dict[str, Any], row.row_dict)) for row in row_objects]
+            return [_copy_row(cast(dict[str, Any], row.row_dict)) for row in row_objects]
 
     def _unique_single_columns(self) -> set[str]:
         """
@@ -492,7 +492,7 @@ class SchemaBackedLinkTable(
         self, row_dict: Mapping[str, Any], sequence: int
     ) -> _CachedLinkRecord | None:
         """
-        Copy one physical link row into an oriented record, or skip it.
+        Turn one physical link row into an oriented record, or skip it.
 
         Rows with a missing or None endpoint are skipped. Endpoints and a non-None
         row ID are converted with int; a priority that cannot convert becomes
@@ -502,20 +502,19 @@ class SchemaBackedLinkTable(
             A row whose destination column is NULL yields None and is not indexed.
 
 
-        :param row_dict: Physical row mapping, copied recursively.
+        :param row_dict: Physical row, kept as it is; both views of a table share it.
         :param sequence: Ordering position recorded on the new record.
         :return: The new record, or None for a row without both endpoints.
         """
 
-        row_copy = deepcopy(dict(row_dict))
-        src_id = row_copy.get(self._src_link_col)
-        dst_id = row_copy.get(self._dst_link_col)
+        src_id = row_dict.get(self._src_link_col)
+        dst_id = row_dict.get(self._dst_link_col)
         if src_id is None or dst_id is None:
             return None
-        row_id = row_copy.get(self._id_column) if self._id_column else None
+        row_id = row_dict.get(self._id_column) if self._id_column else None
         priority = None
         if self.link_spec.priority_link_col:
-            priority_value = row_copy.get(self.link_spec.priority_link_col)
+            priority_value = row_dict.get(self.link_spec.priority_link_col)
             if priority_value is not None:
                 try:
                     priority = float(priority_value)
@@ -523,13 +522,13 @@ class SchemaBackedLinkTable(
                     priority = None
         link_type = None
         if self.link_spec.type_link_col:
-            raw_type = row_copy.get(self.link_spec.type_link_col)
+            raw_type = row_dict.get(self.link_spec.type_link_col)
             if raw_type is not None:
                 link_type = str(raw_type)
         return _CachedLinkRecord(
             src_id=int(src_id),
             dst_id=int(dst_id),
-            row_dict=row_copy,
+            row_dict=row_dict,
             row_id=int(row_id) if row_id is not None else None,
             link_type=link_type,
             priority=priority,
@@ -718,8 +717,7 @@ class SchemaBackedLinkTable(
         """
         Attach the selected database and rebuild records from all physical link rows.
 
-        Retain the database before reading. _to_row_dicts supplies deep-copied
-        rows; _rebuild_indices copies them again into independent record payloads.
+        Retain the database before reading. _to_row_dicts supplies deep-copied rows.
         No endpoint-table or relation-field refresh is performed.
 
         Example:
@@ -734,6 +732,22 @@ class SchemaBackedLinkTable(
         db = _ensure_db(self.db, db)
         self.db = db
         self._rebuild_indices(self._to_row_dicts())
+
+    def read_same_rows(self, other: SchemaBackedLinkTable) -> None:
+        """
+        Load this view from the rows which another view of the same table just read.
+
+        Example:
+            After ``works_to_tags.read(db)``, ``tags_to_works.read_same_rows(works_to_tags)``
+            needs no second scan of ``tag_work_links``.
+
+
+        :param other: The freshly read view, usually this one's reverse.
+        :return: None; replaces records and indexes, sharing the row payloads.
+        """
+
+        self.db = other.db
+        self._rebuild_indices([record.row_dict for record in other._records])
 
     def reload(self, db: DatabaseAPI | None) -> None:
         """
@@ -2122,7 +2136,7 @@ class SchemaBackedLinkTable(
         existing = self._records_for_pair(src_id, dst_id)
         if not existing:
             return None
-        return deepcopy(existing[0].row_dict)
+        return _copy_row(existing[0].row_dict)
 
     def _ensure_link(
         self,

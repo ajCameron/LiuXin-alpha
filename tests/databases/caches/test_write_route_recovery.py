@@ -463,9 +463,10 @@ def test_storage_repository_commit_rollback_delete_and_failure(
         assert members() == (100,) and parents(100) == (100,)
         if snapshot:
             with monkeypatch.context() as patch:
-                patch.setattr(cache.storage, "invalidate_link_table", fail)
-                with pytest.raises(RuntimeError, match="invalidation unavailable"):
-                    repository.upsert_composite(changed)
+                # The change log names the links, so only reading them can go wrong.
+                for method in ("reload_link_rows", "reload_link_table", "reload_data"):
+                    patch.setattr(cache.storage, method, fail, raising=False)
+                repository.upsert_composite(changed)
                 with sqlite3.connect(path) as reader:
                     assert reader.execute(
                         "SELECT composite_digital_asset_digital_asset_link_digital_asset_id "

@@ -60,11 +60,18 @@ class CatalogRelationships:
         macros = self.db.macros
         with macros.transaction():
             spec = self._spec(primary_table, primary_id, secondary_table, secondary_id)
-            rows = macros.get_link_rows(spec, primary_id)
-            if spec.cardinality in {
+            few = getattr(macros, "_link_rows_for_adding", None)
+            if spec.cardinality not in {
                 LinkCardinality.ONE_TO_ONE,
                 LinkCardinality.MANY_TO_ONE,
             }:
+                rows = (
+                    few(spec, primary_id, secondary_id)
+                    if callable(few)
+                    else macros.get_link_rows(spec, primary_id)
+                )
+            else:
+                rows = macros.get_link_rows(spec, primary_id)
                 if any(row.secondary_id != secondary_id for row in rows):
                     raise CatalogMutationError(
                         "relationship permits only one destination for this source"

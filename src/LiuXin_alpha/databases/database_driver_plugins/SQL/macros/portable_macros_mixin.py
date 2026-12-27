@@ -1924,6 +1924,8 @@ class SQLPortableMacrosMixin(MacroHostState):
         primary_ids: tuple[Any, ...] | None,
         *,
         link_type: Any = LINK_TYPE_UNSET,
+        secondary_id: Any = None,
+        highest_priority: bool = False,
     ) -> tuple[LinkRow, ...]:
         """
         Query and materialize link rows for optional primary IDs and a type filter.
@@ -1948,6 +1950,8 @@ class SQLPortableMacrosMixin(MacroHostState):
             tuple for no rows.
         :param link_type: LINK_TYPE_UNSET for no filter, None for null types, or an
             explicit bound type.
+        :param secondary_id: Read only links to this destination; None reads all.
+        :param highest_priority: Read only the first link among those with a priority.
         :return: A tuple of decoded LinkRow records, possibly empty.
         """
         columns = self._link_select_columns(link_spec)
@@ -1975,6 +1979,11 @@ class SQLPortableMacrosMixin(MacroHostState):
             else:
                 conditions.append(f"{_quoted(link_spec.type_link_col)} = ?")
                 values.append(link_type)
+        if secondary_id is not None:
+            conditions.append(f"{_quoted(link_spec.secondary_link_col)} = ?")
+            values.append(secondary_id)
+        if highest_priority and link_spec.priority_link_col is not None:
+            conditions.append(f"{_quoted(link_spec.priority_link_col)} IS NOT NULL")
         if conditions:
             sql += " WHERE " + " AND ".join(conditions)
         order_columns = [_quoted(link_spec.primary_link_col)]
@@ -1982,6 +1991,8 @@ class SQLPortableMacrosMixin(MacroHostState):
             order_columns.append(f"{_quoted(link_spec.priority_link_col)} DESC")
         order_columns.append(_quoted(link_spec.secondary_link_col))
         sql += " ORDER BY " + ", ".join(order_columns)
+        if highest_priority and link_spec.priority_link_col is not None:
+            sql += " LIMIT 1"
         return tuple(
             self._link_row_from_db(link_spec, columns, row)
             for row in conn.execute(sql, tuple(values))
@@ -2022,6 +2033,39 @@ class SQLPortableMacrosMixin(MacroHostState):
             (primary_id,),
             link_type=link_type,
         )
+
+    def _link_rows_for_adding(
+        self, link_spec: StorageLinkSpec, primary_id: Any, secondary_id: Any
+    ) -> tuple[LinkRow, ...]:
+        """
+        Read the few links which decide how one more is added, however many there are.
+
+        A Tag or an Agent may be linked to most of the library, and reading all of its
+        links for each new book made an import slower with every book in it.
+
+        Example:
+            ``macros._link_rows_for_adding(spec, tag_id, work_id)``
+
+
+        :param link_spec: Relation in the direction the link is added.
+        :param primary_id: Source of the new link.
+        :param secondary_id: Destination of the new link.
+        :return: Links which already join the two, then the source's link with the
+            highest priority; all of its links if that priority is not a number.
+        """
+        link_spec = self._validate_link_spec(link_spec)
+        conn = self._macro_connection()
+        found = self._read_link_rows(
+            conn, link_spec, (primary_id,), secondary_id=secondary_id
+        )
+        if link_spec.priority_link_col is None:
+            return found
+        top = self._read_link_rows(
+            conn, link_spec, (primary_id,), highest_priority=True
+        )
+        if any(not isinstance(row.priority, (int, float)) for row in top):
+            return self._read_link_rows(conn, link_spec, (primary_id,))
+        return found + top
 
     def get_linked_rows(
         self,
