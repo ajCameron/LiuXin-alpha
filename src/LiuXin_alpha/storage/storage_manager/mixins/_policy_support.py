@@ -554,6 +554,36 @@ class _StorageManagerPolicySupportMixin(_StorageManagerState):
             errors=tuple(errors),
         )
 
+    def _stores_in_use(
+        self,
+        digital_asset_id: manager_api.DigitalAssetID,
+        mode: manager_api.ReplicaMode,
+    ) -> set[storage_models.StoreUUID]:
+        """
+        Name the Stores which can't take a new copy, as each already has one recorded.
+
+        A Store which lost its copy may have it put back, unless the Store now holds
+        nothing at all: its disk may simply not be mounted, and repairing would then fill
+        the empty folder in its place. Restoring one Asset there by name still works.
+        """
+        in_use: set[storage_models.StoreUUID] = set()
+        lost: set[storage_models.StoreUUID] = set()
+        for record in self.iter_replica_records(digital_asset_id=digital_asset_id):
+            if record.state is manager_api.ReplicaState.DELETED:
+                continue
+            missing = record.state is manager_api.ReplicaState.MISSING
+            (lost if missing and record.mode is mode else in_use).add(
+                record.location.store_ref
+            )
+        for store_ref in lost - in_use:
+            try:
+                empty = next(self.get_store(store_ref).iter_locations(), None) is None
+            except storage_errors.StorageError:
+                empty = True
+            if empty:
+                in_use.add(store_ref)
+        return in_use
+
     def _plan_destination_stores(
         self,
         policy: manager_api.ReplicationPolicy | manager_api.BackupPolicy,

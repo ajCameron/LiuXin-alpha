@@ -837,13 +837,7 @@ class StoragePolicyMixin(_StorageManagerState):
             retained,
             needed,
             expected_size=asset.size_bytes,
-            excluded_store_refs={
-                record.location.store_ref
-                for record in self.iter_replica_records(
-                    digital_asset_id=digital_asset_id
-                )
-                if record.state is not manager_api.ReplicaState.DELETED
-            },
+            excluded_store_refs=self._stores_in_use(digital_asset_id, policy.mode),
         )
         retained_ids = {record.replica_id for record in retained}
         remove = (
@@ -970,13 +964,7 @@ class StoragePolicyMixin(_StorageManagerState):
             retained,
             needed,
             expected_size=asset.size_bytes,
-            excluded_store_refs={
-                record.location.store_ref
-                for record in self.iter_replica_records(
-                    digital_asset_id=digital_asset_id
-                )
-                if record.state is not manager_api.ReplicaState.DELETED
-            },
+            excluded_store_refs=self._stores_in_use(digital_asset_id, policy.mode),
         )
         sources = tuple(
             record.replica_id

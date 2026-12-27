@@ -1049,7 +1049,8 @@ The public manager uses domain names only for domain operations:
 - `ingest_stream()` and `ingest_bytes()` identify bytes, publish a copy, and
   return a `DigitalAssetIngestResult` containing a `DigitalAssetRecord` and
   `ReplicaRecord`;
-- `replicate_digital_asset()` returns the new `ReplicaRecord`;
+- `replicate_digital_asset()` returns the new `ReplicaRecord`, or the existing one if it
+  [put a lost copy back](#putting-a-lost-copy-back);
 - `resolve_digital_asset()` returns a `DigitalAssetResolution`, pairing the
   expected record with the selected readable-copy record;
 - `forget_digital_asset()` forgets domain knowledge and does not imply byte
@@ -1074,6 +1075,19 @@ Location.
 Item associations are symmetrical at the public boundary:
 `ItemDigitalAssetLinkAPI` links Item roles to atomic or Composite Assets and
 removes those links, while `resolve_item_digital_asset()` reads them.
+
+#### Putting a lost copy back
+
+When a recorded copy has gone from its Store, `replicate_digital_asset()` to that Store
+puts the bytes back in the same place, under the same Replica record and in the mode it
+had. Restore, recreate and repair all do this, and so does ingesting the same bytes again,
+which then reports `replica_created=False`.
+
+- **Only an absent copy is replaced.** The Store is asked again first. A damaged copy is
+  kept as evidence, and a Store which does not answer has lost nothing.
+- **Repair does not fill an empty Store.** Finding nothing there at all may mean that its
+  disk is not mounted, and the copies would then go into the folder beneath the mount.
+  Restoring one Asset to that Store by name still works.
 
 `verify_digital_asset()` normally stops after finding one healthy Replica.
 Supplying `replica_ids=` instead verifies exactly that ordered subset by

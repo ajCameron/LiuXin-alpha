@@ -78,6 +78,16 @@ class IngestRecoveryHost(Protocol):
         """Persist one recovered Replica declaration."""
         ...
 
+    def _update_replica_observation(
+        self,
+        replica_id: manager_api.ReplicaID,
+        observation: manager_api.ReplicaObservation,
+        *,
+        if_revision: str | None = None,
+    ) -> manager_api.ReplicaRecord:
+        """Record that a Replica which had gone is present again."""
+        ...
+
     def link_item_to_digital_asset(
         self,
         item_id: manager_api.ItemID,
@@ -253,6 +263,20 @@ class IngestRecoveryService:
                     raise storage_errors.StoragePreconditionFailed(
                         "journalled Location is claimed by another Digital Asset."
                     )
+                verified = manager_api.ReplicaObservation(
+                    manager_api.ReplicaState.VERIFIED,
+                    observed_size_bytes=info.size,
+                    observed_digests=observed,
+                    checked_at=datetime.now(UTC),
+                )
+                if (
+                    existing is not None
+                    and existing.state is manager_api.ReplicaState.MISSING
+                ):
+                    # It was being put back where it had been lost from.
+                    existing = self.host._update_replica_observation(
+                        existing.replica_id, verified
+                    )
                 replica_created = existing is None
                 replica_record = existing or self.host._add_replica(
                     manager_api.ReplicaDeclaration(
@@ -263,12 +287,7 @@ class IngestRecoveryService:
                             if isinstance(mode, manager_api.ReplicaMode)
                             else manager_api.ReplicaMode.ACTIVE
                         ),
-                        manager_api.ReplicaObservation(
-                            manager_api.ReplicaState.VERIFIED,
-                            observed_size_bytes=info.size,
-                            observed_digests=observed,
-                            checked_at=datetime.now(UTC),
-                        ),
+                        verified,
                         placement_hints=payload.get("placement_hints"),
                     )
                 )

@@ -176,15 +176,20 @@ class ReplicaLifecycleMixin(_StorageManagerState):
             if destination_store_ref is None
             else destination_store_ref
         )
+        lost = self.find_lost_replica(digital_asset_id, destination_store_ref)
         store = self._require_writable_destination(
             destination_store_ref,
-            mode,
+            mode if lost is None else lost.mode,
             expected_size=asset_record.size_bytes,
         )
-        location = self._allocate_asset_location(
-            store,
-            asset_record,
-            placement_hints=effective_placement_hints,
+        location = (
+            self._allocate_asset_location(
+                store,
+                asset_record,
+                placement_hints=effective_placement_hints,
+            )
+            if lost is None
+            else lost.location
         )
         with self.get(source_record.location) as source:
             from LiuXin_alpha.storage.operation_context import (
@@ -200,19 +205,65 @@ class ReplicaLifecycleMixin(_StorageManagerState):
                 expected_digest=self._preferred_digest(asset_record),
                 placement_hints=effective_placement_hints,
             )
-        replica_record = self._add_replica(
-            manager_api.ReplicaDeclaration(
-                digital_asset_id,
-                location,
-                mode,
-                manager_api.ReplicaObservation(manager_api.ReplicaState.PRESENT),
-                placement_hints=effective_placement_hints,
+        present = manager_api.ReplicaObservation(manager_api.ReplicaState.PRESENT)
+        replica_record = (
+            self._add_replica(
+                manager_api.ReplicaDeclaration(
+                    digital_asset_id,
+                    location,
+                    mode,
+                    present,
+                    placement_hints=effective_placement_hints,
+                )
             )
+            if lost is None
+            else self._update_replica_observation(lost.replica_id, present)
         )
         if verify:
             self.verify_replica(replica_record.replica_id)
             replica_record = self.get_replica_record(replica_record.replica_id)
         return replica_record
+
+    def find_lost_replica(
+        self,
+        digital_asset_id: manager_api.DigitalAssetID,
+        store_ref: storage_models.StoreUUID,
+    ) -> manager_api.ReplicaRecord | None:
+        """
+        Return an Asset's recorded copy in a Store if a fresh look finds it gone.
+
+        Its bytes can then be put back in the same place, under the same record. What was
+        last recorded isn't enough: the file may have come back, or gone since. A copy
+        which is damaged, or can't be looked at, is not lost, so nothing may replace it.
+
+        Example:
+            >>> manager.find_lost_replica(asset_id, store_uuid)  # doctest: +SKIP
+
+
+        :param digital_asset_id: Asset whose copy may be gone.
+        :param store_ref: Store which should hold it.
+        :return: The copy, now recorded as missing, or None.
+        """
+        asset_record = self.get_digital_asset_record(digital_asset_id)
+        for record in self.iter_replica_records(
+            digital_asset_id=digital_asset_id, store_ref=store_ref
+        ):
+            if record.state in (
+                manager_api.ReplicaState.DELETING,
+                manager_api.ReplicaState.DELETED,
+            ):
+                continue
+            report = self._inspect_replica(
+                record, asset_record, calculate_digests=False
+            )
+            if report.state is not manager_api.ReplicaState.MISSING:
+                continue
+            if record.state is not manager_api.ReplicaState.MISSING:
+                self.verify_replica(record.replica_id, calculate_digests=False)
+                record = self.get_replica_record(record.replica_id)
+            if record.state is manager_api.ReplicaState.MISSING:
+                return record
+        return None
 
     def plan_replica_copy(
         self,

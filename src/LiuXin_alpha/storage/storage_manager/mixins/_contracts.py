@@ -421,6 +421,23 @@ class _StorageManagerMechanics(Protocol):
         ...
 
     @abstractmethod
+    def find_lost_replica(
+        self,
+        digital_asset_id: manager_api.DigitalAssetID,
+        store_ref: storage_models.StoreUUID,
+    ) -> manager_api.ReplicaRecord | None:
+        """
+        Return an Asset's recorded copy in a Store if a fresh look finds it gone.
+
+        A damaged copy, or one whose Store does not answer, is not lost.
+
+        :param digital_asset_id: Asset whose recorded copies are looked for.
+        :param store_ref: Store which should hold the copy.
+        :return: The Replica record to put back, or None when nothing there is missing.
+        """
+        ...
+
+    @abstractmethod
     def _add_replica(
         self, declaration: manager_api.ReplicaDeclaration
     ) -> manager_api.ReplicaRecord:
@@ -787,6 +804,15 @@ class _StorageManagerPolicyHooks(Protocol):
         :param policy: Policy mode, tags, separation limits, and minimum/target thresholds.
         :return: StoragePolicyAssessment based on inspected and configured evidence; lookup/inspection errors follow implementation boundaries.
         """
+        ...
+
+    @abstractmethod
+    def _stores_in_use(
+        self,
+        digital_asset_id: manager_api.DigitalAssetID,
+        mode: manager_api.ReplicaMode,
+    ) -> set[storage_models.StoreUUID]:
+        """Name the Stores which can't take a new copy, as each already has one recorded."""
         ...
 
     @abstractmethod
