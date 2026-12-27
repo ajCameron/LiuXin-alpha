@@ -527,17 +527,26 @@ class _StorageManagerSupportMixin(_StorageManagerState):
                 existing_replica
             ):
                 existing_replica = None
-            replica_created = existing_replica is None
+            lost = (
+                self.find_lost_replica(asset_record.digital_asset_id, destination_ref)
+                if existing is not None and existing_replica is None
+                else None
+            )
+            replica_created = existing_replica is None and lost is None
             if existing_replica is None:
                 store = self._require_writable_destination(
                     destination_ref,
-                    replica_mode,
+                    replica_mode if lost is None else lost.mode,
                     expected_size=asset_record.size_bytes,
                 )
-                location = self._allocate_asset_location(
-                    store,
-                    asset_record,
-                    placement_hints=placement_hints,
+                location = (
+                    self._allocate_asset_location(
+                        store,
+                        asset_record,
+                        placement_hints=placement_hints,
+                    )
+                    if lost is None
+                    else lost.location
                 )
                 self._journal_ingest_publication_pending(
                     operation_id,
@@ -558,16 +567,21 @@ class _StorageManagerSupportMixin(_StorageManagerState):
                         replication_policy_id,
                         backup_policy_id,
                     )
-                replica_record = self._add_replica(
-                    manager_api.ReplicaDeclaration(
-                        asset_record.digital_asset_id,
-                        location,
-                        replica_mode,
-                        manager_api.ReplicaObservation(
-                            manager_api.ReplicaState.PRESENT
-                        ),
-                        placement_hints=placement_hints,
+                present = manager_api.ReplicaObservation(
+                    manager_api.ReplicaState.PRESENT
+                )
+                replica_record = (
+                    self._add_replica(
+                        manager_api.ReplicaDeclaration(
+                            asset_record.digital_asset_id,
+                            location,
+                            replica_mode,
+                            present,
+                            placement_hints=placement_hints,
+                        )
                     )
+                    if lost is None
+                    else self._update_replica_observation(lost.replica_id, present)
                 )
             else:
                 replica_record = existing_replica

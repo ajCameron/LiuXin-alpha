@@ -5084,13 +5084,13 @@ def test_ingest_operation_id_binds_placement_hints() -> None:
         )
 
 
-def test_ingest_republishes_when_a_matching_replica_is_missing() -> None:
+def test_ingest_puts_a_missing_replica_back() -> None:
     """
-    Delete a previously ingested payload and verify it as missing, then ingest equal bytes again. A
-    new Replica identity must be created and its bytes readable.
+    Delete a previously ingested payload and verify it as missing, then ingest equal bytes again.
+    The same Replica must be present and readable again, with no second record of one file.
 
     Example:
-        >>> test_ingest_republishes_when_a_matching_replica_is_missing()  # doctest: +SKIP
+        >>> test_ingest_puts_a_missing_replica_back()  # doctest: +SKIP
 
 
     :return: None after the stated regression assertions pass.
@@ -5107,8 +5107,10 @@ def test_ingest_republishes_when_a_matching_replica_is_missing() -> None:
     )
 
     repaired = manager.ingest_bytes(b"replace-missing")
-    assert repaired.replica_created
-    assert repaired.replica_record.replica_id != first.replica_record.replica_id
+    assert not repaired.replica_created
+    assert repaired.replica_record.replica_id == first.replica_record.replica_id
+    assert repaired.location == first.location
+    assert repaired.replica_record.observation.state is api.ReplicaState.VERIFIED
     assert manager.read_bytes(repaired.location) == b"replace-missing"
 
 

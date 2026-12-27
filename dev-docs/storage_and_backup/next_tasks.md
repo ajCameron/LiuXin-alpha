@@ -77,14 +77,9 @@ Done when a fresh process reconstructs a small multi-work/multipart example from
 
 ## STOR07. Put a lost file back where it was
 
-**Decided 2026-12-27** ([findings](../architectural_reviews/end-to-end-findings-2026-12-27.md#decisions)).
-When a copy has gone from its Store and a good one exists elsewhere, restore, recreate and
-repair should put the bytes back in the same place. All three refuse today, because the
-place is already recorded.
-
-Done when each puts a lost copy back under its own record, after a fresh look confirms it
-is gone; a damaged copy is never replaced; and repair does not fill the empty folder of a
-disk which isn't mounted.
+**Implemented 2026-12-27.** Restore, recreate, repair and a repeated ingest put a missing
+copy back under its own record. See
+[putting a lost copy back](storage_api.md#putting-a-lost-copy-back).
 
 ## Validation and routing
 

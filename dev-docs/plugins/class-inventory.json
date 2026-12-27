@@ -33551,6 +33551,7 @@
         "_add_replica",
         "_calculate_location_digests",
         "_require_same_identity",
+        "_update_replica_observation",
         "adopt_location",
         "get_digital_asset_record",
         "get_store",
@@ -33665,7 +33666,8 @@
         "_require_same_identity",
         "_require_supported_object_size",
         "_require_writable_destination",
-        "_update_replica_observation"
+        "_update_replica_observation",
+        "find_lost_replica"
       ],
       "attributes": [],
       "host_aliases": [],
@@ -33704,6 +33706,7 @@
         "_set_item_target",
         "_source_asset_ids",
         "_store_satisfies_policy",
+        "_stores_in_use",
         "_validate_all_recreation_policies",
         "_validate_declared_policy_ids",
         "_validate_store_policy_references"
@@ -33776,6 +33779,7 @@
         "_set_item_target",
         "_source_asset_ids",
         "_store_satisfies_policy",
+        "_stores_in_use",
         "_validate_all_recreation_policies",
         "_validate_declared_policy_ids",
         "_validate_recreation_policy",
@@ -34199,6 +34203,7 @@
         "_StorageManagerState"
       ],
       "methods": [
+        "find_lost_replica",
         "forget_replica",
         "get_replica_record",
         "iter_replica_records",

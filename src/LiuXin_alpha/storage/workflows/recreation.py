@@ -42,8 +42,15 @@ def restore_asset(
     source_replica_id: int | None = None,
     checkpoint: Callable[[], None] = lambda: None,
 ) -> Any:
-    """Create and verify an active copy of an existing Asset without deleting its source."""
+    """Create and verify an active copy of an existing Asset without deleting its source.
+
+    If the destination has lost its recorded copy, the bytes go back to the same place
+    under the same record, which keeps its mode.
+    """
     checkpoint()
+    if destination is not None:
+        # Look before choosing a source, or the lost copy could be chosen itself.
+        manager.find_lost_replica(asset_id, destination)
     if source_replica_id is None:
         # Restoration must work when only a backup, archive or adopted source
         # remains. Normal foreground reads deliberately select active copies.

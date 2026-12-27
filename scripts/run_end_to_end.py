@@ -799,11 +799,7 @@ def _lose(path: Path) -> None:
 
 @stage
 def copy_files(run: Run) -> dict[str, Any]:
-    """Copy files to the spare Store, lose one there, and see that Core notices.
-
-    No command puts a lost file back in the Store it was lost from yet: repairing finds
-    no other place for it, and restoring or recreating refuses a place already recorded.
-    """
+    """Copy files to the spare Store, lose one there, and have it put back."""
     spare = run.store("Spare")["store_id"]
     first, second = (
         row["asset_replica_digital_asset_id"] for row in run.copies("Managed")[:2]
@@ -816,11 +812,14 @@ def copy_files(run: Run) -> dict[str, Any]:
     report = run.job("storage.reconcile.apply", {"max_actions": 100}, state=None)
     check(all(action["ok"] for action in report["actions"]), report)
     lost = _on_disk(run, copies[first])
+    contents = lost.read_bytes()
     _lose(lost)
     run.job("storage.replica.verify", {"replica_id": copies[first]["asset_replica_id"]})
     now = run.rows("asset_replicas", asset_replica_id=copies[first]["asset_replica_id"])
     check(now[0]["asset_replica_presence_status"] == "missing", "The loss went unseen")
-    run.job("storage.asset.verify", {"asset_id": first, "all_replicas": False})
+    run.job("storage.asset.restore", {"asset_id": first, "store": spare})
+    check(lost.read_bytes() == contents, "The restored file differs")
+    check(len(run.copies("Spare")) == len(copies), "Restoring made another record")
     return {"copies": len(copies)}
 
 
@@ -900,11 +899,10 @@ def recreate(run: Run) -> dict[str, Any]:
     with run.alone() as library:
         library.storage.record_digital_asset_derivation(recorded)
     after = run.core.query("storage.asset.recreation.plan", plan)
-    managed = str(run.store("Managed")["store_uuid"])
     check(after["can_recreate_exactly"], after)
     report = run.job(
         "storage.asset.recreate",
-        {**plan, "expected_state": after["expected_state"], "store": managed},
+        {**plan, "expected_state": after["expected_state"], "store": str(spare)},
     )
     check(len(report["completed_derivations"]) == 1, report)
     run.job("storage.asset.verify", {**plan, "all_replicas": False})

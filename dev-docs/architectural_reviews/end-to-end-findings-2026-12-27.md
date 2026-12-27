@@ -39,7 +39,7 @@ Both made by the maintainer on 2026-12-27.
 
 1. **Restoring a lost file puts it back in the Store it was lost from.** Until now repair,
    restore and recreate all refused, because the place was already recorded.
-   Tracked as [STOR07](../storage_and_backup/next_tasks.md#stor07-put-a-lost-file-back-where-it-was).
+   Done: [how it works](../storage_and_backup/storage_api.md#putting-a-lost-copy-back).
 2. **The metadata cache may be eventually consistent.** A bulk import need not bring it up
    to date after every book.
    Tracked as [CACHE07](../caches/next_tasks.md#cache07-let-bulk-writes-run-ahead-of-the-cache).
