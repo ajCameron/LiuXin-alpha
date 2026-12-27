@@ -7,13 +7,11 @@ in a job which has no catalogue.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import urlparse
-from urllib.request import url2pathname
 from uuid import UUID
 
 from LiuXin_alpha.storage.api import (
@@ -28,6 +26,7 @@ from LiuXin_alpha.storage.api import (
 )
 from LiuXin_alpha.storage.operation_context import checked_reader
 from LiuXin_alpha.storage.reconcile.file_registration import FoundFile, Registered
+from LiuXin_alpha.utils.local_paths import file_uri_path, location_scheme
 
 _FOLDER_OPTIONS = {"copy_store_uuid", "copy_root", "copy_name", "preview_only"}
 
@@ -43,13 +42,12 @@ def check_folder_options(options: dict[str, Any]) -> None:
 
 def _local_root(value: str) -> Path | None:
     parsed = urlparse(value)
-    if os.name == "nt" and len(parsed.scheme) == 1:
-        return Path(value).expanduser().resolve()  # That is a drive, not a scheme.
     if parsed.scheme == "file" and parsed.netloc not in ("", "localhost"):
         raise ValueError("A local destination cannot use a remote file URI")
-    if parsed.scheme not in ("", "file"):
+    scheme = location_scheme(value)
+    if scheme not in ("", "file"):
         return None
-    path = url2pathname(parsed.path) if parsed.scheme else value
+    path = file_uri_path(parsed.path) if scheme else value
     return Path(path).expanduser().resolve()
 
 

@@ -15,13 +15,14 @@ import pathlib
 import shutil
 from collections.abc import Iterable, Mapping
 from typing import cast, override
-from urllib.parse import unquote, urlparse
+from urllib.parse import urlparse
 from uuid import UUID
 
 from LiuXin_alpha.storage.api import errors as storage_errors
 from LiuXin_alpha.storage.api import models as storage_models
 from LiuXin_alpha.storage.api import storage_manager_api as manager_api
 from LiuXin_alpha.storage.api import workflow_api
+from LiuXin_alpha.utils.local_paths import file_uri_path, location_scheme
 
 
 class SealedArtifactWorkflow(workflow_api.SealedArtifactWorkflowAPI):
@@ -802,8 +803,7 @@ def _local_artifact_path(
     Apply os.fspath, parse the URI, and reject non-file schemes with StorageUnsupportedOperation.
     For file URIs, decode and resolve the path component only; authority/query/fragment are ignored
     and user syntax is not expanded in that branch. Ordinary paths expand user syntax before
-    resolution. The image need not exist yet, and platform drive spellings may be interpreted as
-    unsupported schemes.
+    resolution. The image need not exist yet.
 
     Example:
         >>> _local_artifact_path("file:///tmp/image%20one.zip").name
@@ -816,8 +816,8 @@ def _local_artifact_path(
     value = os.fspath(artifact)
     parsed = urlparse(value)
     if parsed.scheme == "file":
-        return pathlib.Path(unquote(parsed.path)).resolve()
-    if parsed.scheme:
+        return pathlib.Path(file_uri_path(parsed.path)).resolve()
+    if location_scheme(value):
         raise storage_errors.StorageUnsupportedOperation(
             "sealed artifact strings must be local paths or file URIs; use a Location for managed Store bytes."
         )

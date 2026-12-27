@@ -16,7 +16,7 @@ import mimetypes
 import os
 from collections.abc import Callable, Mapping
 from pathlib import Path, PurePosixPath
-from urllib.parse import unquote_to_bytes, urlparse
+from urllib.parse import urlparse
 from uuid import UUID, uuid5
 
 from LiuXin_alpha.storage.api import errors as storage_errors
@@ -24,6 +24,7 @@ from LiuXin_alpha.storage.api import models as storage_models
 from LiuXin_alpha.storage.api import storage_manager_api as manager_api
 from LiuXin_alpha.storage.utils.backend_registry import DEFAULT_BACKEND_REGISTRY
 from LiuXin_alpha.utils.text.safe_path_to_name import safe_path_to_name
+from LiuXin_alpha.utils.local_paths import file_uri_path, location_scheme
 
 _SQUASHFS_MAGIC = b"hsqs"
 _SQUASHFS_SUFFIXES = frozenset({".sfs", ".sqfs", ".sqsh", ".squashfs"})
@@ -1351,9 +1352,9 @@ def _canonical_local_uri(value: str) -> str:
     if parsed.scheme == "file":
         if parsed.netloc not in {"", "localhost"}:
             return value
-        path = Path(os.fsdecode(unquote_to_bytes(parsed.path)))
+        path = Path(file_uri_path(parsed.path))
         return path.expanduser().resolve(strict=False).as_uri()
-    if parsed.scheme:
+    if location_scheme(value):
         return value
     return Path(value).expanduser().resolve(strict=False).as_uri()
 

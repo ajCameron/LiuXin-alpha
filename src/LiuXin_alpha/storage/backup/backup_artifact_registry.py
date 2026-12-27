@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pathlib
 from collections.abc import Iterator
-from urllib.parse import unquote, urlparse
+from urllib.parse import urlparse
 from uuid import UUID, uuid4
 
 from LiuXin_alpha.storage.api import (
@@ -28,6 +28,7 @@ from LiuXin_alpha.storage.backup._rows import BackupRows
 from LiuXin_alpha.storage.backup.backup_workflow_repository import (
     BackupWorkflowRepository,
 )
+from LiuXin_alpha.utils.local_paths import file_uri_path, location_scheme
 
 
 class BackupArtifactRegistry(BackupArtifactRegistryAPI):
@@ -286,8 +287,8 @@ class BackupArtifactRegistry(BackupArtifactRegistryAPI):
         if isinstance(reference, str):
             parsed = urlparse(reference)
             if parsed.scheme == "file":
-                return pathlib.Path(unquote(parsed.path)).resolve()
-            if parsed.scheme:
+                return pathlib.Path(file_uri_path(parsed.path)).resolve()
+            if location_scheme(reference):
                 raise StoreUnsupportedOperation(
                     "only local SquashFS artifacts can become mounted Stores."
                 )

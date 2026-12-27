@@ -11,7 +11,7 @@ from __future__ import annotations
 import dataclasses
 import os
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import urlparse
 from uuid import UUID, uuid4
 
 from LiuXin_alpha.storage.api import (
@@ -21,6 +21,7 @@ from LiuXin_alpha.storage.api import (
     StoreConfiguration,
 )
 from LiuXin_alpha.storage.drivers.sqlite import SQLiteObjectAddress, SQLiteStorageDriver
+from LiuXin_alpha.utils.local_paths import file_uri_path, location_scheme
 
 
 class SQLiteStore(DriverBackedStoreAPI[SQLiteObjectAddress]):
@@ -195,8 +196,8 @@ def _sqlite_path(value: str | os.PathLike[str]) -> Path:
         return Path(value).expanduser()
     parsed = urlparse(value)
     if parsed.scheme == "file":
-        return Path(unquote(parsed.path)).expanduser()
-    if parsed.scheme:
+        return Path(file_uri_path(parsed.path)).expanduser()
+    if location_scheme(value):
         raise ValueError("SQLite Store requires a path or file URI.")
     return Path(value).expanduser()
 

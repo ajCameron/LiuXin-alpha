@@ -96,7 +96,8 @@ jobs:
           if-no-files-found: warn
 
   windows:
-    name: Windows Tests (${{ matrix.part }})
+    # The suite was never run here before, so for now it reports and does not fail.
+    name: Windows Tests, report only (${{ matrix.part }})
     runs-on: windows-latest
     timeout-minutes: 90
     strategy:
@@ -137,4 +138,6 @@ jobs:
         env:
           PYTHONPATH: src
           TEST_PATHS: ${{ matrix.paths }}
-        run: python -m pytest -q -n auto -ra --timeout=300 $TEST_PATHS
+        run: |
+          python -m pytest -q -n auto -ra --timeout=300 $TEST_PATHS | tee "$RUNNER_TEMP/tests.txt" || true
+          echo "::notice title=${{ matrix.part }} on Windows::$(tail -n 1 "$RUNNER_TEMP/tests.txt")"

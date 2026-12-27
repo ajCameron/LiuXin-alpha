@@ -22,7 +22,7 @@ from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from types import TracebackType
-from urllib.parse import unquote_to_bytes, urlparse
+from urllib.parse import urlparse
 from uuid import UUID, uuid4
 
 from LiuXin_alpha.storage.api import (
@@ -55,6 +55,7 @@ from LiuXin_alpha.storage.drivers._errors import (
     driver_failure_message,
     translate_os_error,
 )
+from LiuXin_alpha.utils.local_paths import file_uri_path
 from LiuXin_alpha_plugins.storage.driver_bases import StorageDriverBase
 
 
@@ -894,7 +895,7 @@ class FilesystemStorageDriver(StorageDriverBase[FilesystemObjectAddress]):
         # ``Path.as_uri()`` quotes the filesystem's original bytes.  Decode
         # through the platform filesystem codec so POSIX surrogate-escaped
         # names survive a Location -> URI -> Location round trip.
-        candidate = Path(os.fsdecode(unquote_to_bytes(parsed.path))).resolve(
+        candidate = Path(file_uri_path(parsed.path)).resolve(
             strict=False
         )
         try:

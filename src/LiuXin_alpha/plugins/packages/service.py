@@ -11,6 +11,7 @@ from urllib.parse import unquote, urlsplit
 from urllib.request import urlopen
 
 from LiuXin_alpha.plugins.management.models import PluginManagementError
+from LiuXin_alpha.utils.local_paths import file_uri_path
 
 from . import tooling, wheels
 from .store import Store, digest, sync_directory, sync_tree
@@ -203,7 +204,7 @@ class PackageService:
         if parsed.scheme == "file":
             if parsed.netloc:
                 raise PluginManagementError("Remote file URLs are unsupported.")
-            source = Path(unquote(parsed.path))
+            source = Path(file_uri_path(parsed.path))
         else:
             source = temporary / filename
             with urlopen(url, timeout=30) as response, source.open("wb") as output:

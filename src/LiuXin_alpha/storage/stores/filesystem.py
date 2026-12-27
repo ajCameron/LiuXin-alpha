@@ -12,7 +12,6 @@ import os
 
 from pathlib import Path
 from urllib.parse import urlparse
-from urllib.request import url2pathname
 from uuid import UUID, uuid4
 
 from LiuXin_alpha.storage.api import (
@@ -24,6 +23,7 @@ from LiuXin_alpha.storage.drivers.filesystem import (
     FilesystemObjectAddress,
     FilesystemStorageDriver,
 )
+from LiuXin_alpha.utils.local_paths import file_uri_path, location_scheme
 
 
 class FilesystemStore(DriverBackedStoreAPI[FilesystemObjectAddress]):
@@ -247,8 +247,8 @@ def _filesystem_path(value: str | os.PathLike[str]) -> Path:
     if parsed.scheme == "file":
         if parsed.netloc not in ("", "localhost"):
             raise ValueError("file Store URLs must refer to the local host.")
-        return Path(url2pathname(parsed.path)).expanduser()
-    if parsed.scheme:
+        return Path(file_uri_path(parsed.path)).expanduser()
+    if location_scheme(value):
         raise ValueError(f"filesystem Store requires a path or file URI: {value!r}")
     return Path(value).expanduser()
 
