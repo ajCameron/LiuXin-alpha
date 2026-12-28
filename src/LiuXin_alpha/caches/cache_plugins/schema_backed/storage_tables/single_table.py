@@ -433,6 +433,21 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
             raise KeyError(row_id)
         return _copy_row(self._rows_by_id[row_id])
 
+    def stored_rows(self) -> Mapping[int, Mapping[str, Any]] | None:
+        """
+        Return the rows themselves by ID, for a search which must read them all.
+
+        Callers must not change or keep them.
+
+        Example:
+            ``works.stored_rows()[7]["work_title"]`` reads a title without a copy.
+
+
+        :return: Live rows, or None in a view which loads rows on demand.
+        """
+
+        return self._rows_by_id
+
     def get_cell(self, table_id: int, column: str) -> Any:
         """
         Copy one value of a cached row, without copying the rest of the row.

@@ -113,7 +113,8 @@
         "get_values_for",
         "has_id",
         "read",
-        "row_ids"
+        "row_ids",
+        "stored_rows"
       ],
       "attributes": [],
       "host_aliases": [],
@@ -1326,6 +1327,7 @@
         "refresh_rows",
         "reload",
         "secondary_table",
+        "stored_links_to",
         "update",
         "update_cache",
         "update_db",
@@ -1387,6 +1389,7 @@
         "read",
         "reload",
         "row_ids",
+        "stored_rows",
         "update"
       ],
       "attributes": [
@@ -2149,6 +2152,79 @@
       "sdk_targets": [],
       "evidence": [
         "host:src/LiuXin_alpha/caches/read_cache.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/caches/whole_table_search.py",
+      "name": "ReversibleLinks",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "stored_links_to"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.caches.whole_table_search.ReversibleLinks",
+      "family": "Cache host internals",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Composed cache/query/metadata service or private implementation helper; backend contracts are separately inventoried.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/caches/whole_table_search.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/caches/whole_table_search.py",
+      "name": "StoredLink",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [],
+      "attributes": [
+        "row_dict",
+        "src_id"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.caches.whole_table_search.StoredLink",
+      "family": "Cache host internals",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Composed cache/query/metadata service or private implementation helper; backend contracts are separately inventoried.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/caches/whole_table_search.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/caches/whole_table_search.py",
+      "name": "WholeTable",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "stored_rows"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.caches.whole_table_search.WholeTable",
+      "family": "Cache host internals",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Composed cache/query/metadata service or private implementation helper; backend contracts are separately inventoried.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/caches/whole_table_search.py"
       ]
     },
     {
@@ -47703,6 +47779,7 @@
       "host_aliases": [
         "LiuXin_alpha.caches.predicates.BooleanMatch",
         "LiuXin_alpha.caches.query.BooleanMatch",
+        "LiuXin_alpha.caches.whole_table_search.BooleanMatch",
         "LiuXin_alpha.catalog.search.metadata_requests.BooleanMatch",
         "LiuXin_alpha.catalog.search.physical_plan.BooleanMatch",
         "LiuXin_alpha.databases.database_driver_plugins.SQL.macros.search_queries.BooleanMatch",
@@ -47737,6 +47814,7 @@
         "LiuXin_alpha.caches.metadata.trees.ComparisonMatch",
         "LiuXin_alpha.caches.predicates.ComparisonMatch",
         "LiuXin_alpha.caches.query.ComparisonMatch",
+        "LiuXin_alpha.caches.whole_table_search.ComparisonMatch",
         "LiuXin_alpha.catalog.search.metadata_requests.ComparisonMatch",
         "LiuXin_alpha.databases.database_driver_plugins.SQL.macros.search_queries.ComparisonMatch",
         "LiuXin_alpha.databases.db_types.query_types.ComparisonMatch"
@@ -47798,6 +47876,7 @@
       ],
       "host_aliases": [
         "LiuXin_alpha.caches.predicates.ForeignMatch",
+        "LiuXin_alpha.caches.whole_table_search.ForeignMatch",
         "LiuXin_alpha.catalog.search.physical_plan.ForeignMatch",
         "LiuXin_alpha.databases.database_driver_plugins.SQL.macros.search_queries.ForeignMatch",
         "LiuXin_alpha.databases.db_types.query_types.ForeignMatch"
@@ -47830,6 +47909,7 @@
       "host_aliases": [
         "LiuXin_alpha.caches.predicates.IdentifierMatch",
         "LiuXin_alpha.caches.query.IdentifierMatch",
+        "LiuXin_alpha.caches.whole_table_search.IdentifierMatch",
         "LiuXin_alpha.catalog.matching.identifier_reads.IdentifierMatch",
         "LiuXin_alpha.catalog.repositories.identifiers.IdentifierMatch",
         "LiuXin_alpha.databases.database_driver_plugins.SQL.macros.search_queries.IdentifierMatch",
@@ -47861,6 +47941,7 @@
       ],
       "host_aliases": [
         "LiuXin_alpha.caches.predicates.LinkedMatch",
+        "LiuXin_alpha.caches.whole_table_search.LinkedMatch",
         "LiuXin_alpha.catalog.search.physical_plan.LinkedMatch",
         "LiuXin_alpha.databases.database_driver_plugins.SQL.macros.search_queries.LinkedMatch",
         "LiuXin_alpha.databases.db_types.query_types.LinkedMatch"
@@ -47951,6 +48032,7 @@
         "LiuXin_alpha.caches.metadata.reads.TextMatch",
         "LiuXin_alpha.caches.predicates.TextMatch",
         "LiuXin_alpha.caches.query.TextMatch",
+        "LiuXin_alpha.caches.whole_table_search.TextMatch",
         "LiuXin_alpha.catalog.record_queries.TextMatch",
         "LiuXin_alpha.catalog.repositories.works.TextMatch",
         "LiuXin_alpha.catalog.search.physical_plan.TextMatch",
@@ -47983,6 +48065,7 @@
       "host_aliases": [
         "LiuXin_alpha.caches.predicates.ValueMatch",
         "LiuXin_alpha.caches.query.ValueMatch",
+        "LiuXin_alpha.caches.whole_table_search.ValueMatch",
         "LiuXin_alpha.catalog.search.physical_plan.ValueMatch",
         "LiuXin_alpha.databases.database_driver_plugins.SQL.macros.search_queries.ValueMatch",
         "LiuXin_alpha.databases.db_types.query_types.ValueMatch"

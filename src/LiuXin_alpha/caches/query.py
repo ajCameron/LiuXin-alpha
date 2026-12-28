@@ -45,6 +45,7 @@ from LiuXin_alpha.caches.api.cache_api import (
 )
 from LiuXin_alpha.caches.predicates import PredicateEvaluator
 from LiuXin_alpha.caches.query_contracts import QueryLink, QueryStorage, QueryTable
+from LiuXin_alpha.caches.whole_table_search import WholeTableSearch
 
 
 def _freeze_key(value: Any) -> Hashable:
@@ -1136,8 +1137,15 @@ class CacheQueryEngine:
             table = self._table(query.table)
             ids = {row_id for row_id in candidates if table.has_id(row_id)}
         if query.where is not None:
-            evaluator.check_references(query.table, query.where, ids)
-            ids = evaluator.evaluate(query.table, query.where, ids)
+            found = (
+                WholeTableSearch(self).matching(query.table, query.where)
+                if candidates is None
+                else None
+            )
+            if found is None:
+                evaluator.check_references(query.table, query.where, ids)
+                found = evaluator.evaluate(query.table, query.where, ids)
+            ids = found
 
         if query.relation is not None:
             ids &= self._ids_for_relation(query.table, query.relation)

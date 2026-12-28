@@ -72,6 +72,9 @@ keys, publication behavior and remaining boundaries. The
 [compatibility review](calibre-compatibility-review-2026-11-16.md) records the caller
 evidence and original migration outline.
 
+[How a search uses the cache](searching.md) explains its two ways to evaluate a predicate,
+and what each costs.
+
 See [metadata search](metadata-search.md) for native predicates, the explicit
 Calibre adapter, template permission and the staged parity ledger.
 The [2026-11-17 stress-test report](metadata-search-testing-2026-11-17.md) records

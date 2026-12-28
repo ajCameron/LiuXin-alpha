@@ -65,10 +65,12 @@ tables to show one page, so a row budget refused them above 10,000 rows. The dat
 picks the page ([how](../core/browsing.md)). A page of 50 Works takes 34 ms at 100,000 books,
 and took 1 s at 2,000.
 
+**Searching**, done since: `metadata.search` followed the links of every Work in Python, which
+took 25 s at 100,000 books. It now [searches back from the matches](../caches/searching.md)
+in about 0.6 s.
+
 Still open, most important first:
 
-- **`metadata.search` takes about 25 s at 100,000 books**, and everybody else waits for it.
-  The cache tests each Work and all that is linked to it in Python.
 - **The first match in a large library** reads every title and identifier: 30 to 40 s
   at 100,000 books, during which others wait up to 19 s.
 - **Opening 100,000 books takes a minute** and 29 KB of memory for each. A million would
