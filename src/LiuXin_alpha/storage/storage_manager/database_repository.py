@@ -46,6 +46,7 @@ from LiuXin_alpha.storage.storage_manager.database_mappings import (
     RepositoryItemTargetMapping,
     RepositoryRecordMapping,
 )
+from LiuXin_alpha.storage.storage_manager.database_store_reads import StoreReads
 from LiuXin_alpha.storage.storage_manager.mixins._types import (
     _ItemTarget,
     _ItemTargetKind,
@@ -337,11 +338,13 @@ class DatabaseStorageMetadataRepository:
         """
         Rewrite recognized version-zero scratch envelopes in one macro transaction.
 
-        Scan every configured envelope table, validate older payloads with the decoder, and update
-        only changed scratch columns. Unsupported versions or write failures leave transaction
-        handling to the provider. After successful context exit, record the migration separately,
-        then invalidate covered tables if any rows changed, even if recording failed.
-        Migration-recording or invalidation errors can occur after the rewrites.
+        The database names the few rows whose envelope doesn't end as a current one does, so
+        opening a large library doesn't parse every record, nor hold the writer lock when there
+        is nothing to rewrite. Validate older payloads with the decoder, and update only changed
+        scratch columns. Unsupported versions or write failures leave transaction handling to the
+        provider. After successful context exit, record the migration separately, then invalidate
+        covered tables if any rows changed, even if recording failed. Migration-recording or
+        invalidation errors can occur after the rewrites.
 
         Example:
             >>> result = repository.migrate_envelopes()  # doctest: +SKIP
@@ -350,22 +353,17 @@ class DatabaseStorageMetadataRepository:
         :return: The number of scratch columns rewritten after migration recording and requested invalidation succeed.
         """
 
-        upgraded = 0
-        with self.macros.transaction():
-            for table, (id_column, scratch_column) in self._ENVELOPE_COLUMNS.items():
-                for row in self.macros.get_rows(table):
-                    migrated = self._migrate_envelope(row.get(scratch_column))
-                    if migrated is None:
-                        continue
-                    self.macros.update_row(
-                        table,
-                        row[id_column],
-                        {scratch_column: migrated},
-                        id_column=id_column,
-                    )
-                    upgraded += 1
-        from LiuXin_alpha.storage.utils.migrations import record_envelope_migration
+        from LiuXin_alpha.storage.utils.migrations import (
+            record_envelope_migration,
+            upgrade_envelopes,
+        )
 
+        upgraded = upgrade_envelopes(
+            self.macros,
+            self._ENVELOPE_COLUMNS,
+            self._migrate_envelope,
+            current_ending=f'"version":{_FORMAT_VERSION}}}',
+        )
         try:
             record_envelope_migration(self.db, upgraded)
         finally:
@@ -525,6 +523,7 @@ class DatabaseStorageMetadataRepository:
             key_of=lambda record: record.replica_id,
             ids_at_location=self.lookups.replica_ids_at,
             ids_for_asset=self.lookups.replica_ids_for_asset,
+            in_store=StoreReads(self),
         )
 
     def composite_records(

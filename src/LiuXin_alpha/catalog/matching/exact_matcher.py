@@ -761,6 +761,7 @@ class ExactEntityMatcher:
                 for field_name in fields
                 if row.get(field_name) is not None
             ],
+            columns=fields,
         )
         return self.repository._all_rows() if rows is None else rows
 

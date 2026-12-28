@@ -1085,6 +1085,7 @@ class SQLPortableMacrosMixin(MacroHostState):
         limit: int = 100,
         offset: int = 0,
         after_id: int | None = None,
+        columns: Sequence[str] | None = None,
     ) -> tuple[tuple[Mapping[str, Any], ...], bool]:
         """Read a physical-table page in ID order with one lookahead row.
 
@@ -1095,6 +1096,7 @@ class SQLPortableMacrosMixin(MacroHostState):
         after_id selects IDs strictly greater than the cursor and requires zero
         offset. This avoids walking skipped rows during long scans. Neither
         paging mode pins a snapshot across calls; the caller may own one.
+        columns limits what each row holds; by default a row has every column.
 
         Example:
             ``rows, complete = macros.get_rows_page("digital_assets", limit=25)``
@@ -1108,7 +1110,10 @@ class SQLPortableMacrosMixin(MacroHostState):
             self._batch_row_ids((after_id,))
             if offset:
                 raise InputIntegrityError("after_id cannot be combined with offset")
-        columns = self._column_names(table)
+        if columns is None:
+            columns = self._column_names(table)
+        else:
+            self._validate_columns(table, columns)
         id_column = self._row_id_column(table, None)
         predicates = dict(where or {})
         self._validate_columns(table, predicates)

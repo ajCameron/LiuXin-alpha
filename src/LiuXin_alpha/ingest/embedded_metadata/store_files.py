@@ -14,13 +14,13 @@ from pathlib import PurePosixPath
 from typing import Any
 from uuid import UUID
 
+from LiuXin_alpha.databases.column_reads import read_columns
+from LiuXin_alpha.storage.api.storage_manager_api import READABLE_REPLICA_STATES
+
 PRIMARY_ROLE = "primary_payload"
 _LINKS = "digital_asset_item_links"
 _LINK_ASSET = "digital_asset_item_link_digital_asset_id"
 _LINK_ITEM = "digital_asset_item_link_item_id"
-# Replica states whose bytes can be read; the rest are missing, damaged, staged
-# or being deleted.
-_READABLE = frozenset({"present", "unverified", "verified"})
 
 
 def store_file_rows(
@@ -38,7 +38,7 @@ def store_file_rows(
         ['file_extension', 'file_id', 'file_item_id', 'file_size_bytes', 'file_storage_key']
 
 
-    :param database: Open catalogue database supporting ``macros.get_rows``.
+    :param database: Open catalogue database with the portable SQL macros.
     :param storage: StorageManager owning the Store's Replicas and Assets.
     :param store_ref: The Store's UUID.
     :return: Rows with ``file_id`` (the Asset ID), ``file_storage_key``,
@@ -47,23 +47,23 @@ def store_file_rows(
     """
     linked = linked_items(database)
     keys: dict[int, str] = {}
-    for replica in storage.iter_replica_records(store_ref=store_ref):
-        if not _readable(replica):
-            continue
-        asset_id = int(replica.digital_asset_id)
-        key = str(replica.location.key)
+    sizes: dict[int, int | None] = {}
+    for asset_id, key, size in storage.iter_store_files(store_ref):
         if asset_id not in keys or key < keys[asset_id]:
             keys[asset_id] = key
+            sizes[asset_id] = size
     rows = []
     for asset_id, key in keys.items():
-        asset = storage.get_digital_asset_record(asset_id)
+        size = sizes[asset_id]
+        if size is None:
+            size = storage.get_digital_asset_record(asset_id).size_bytes
         rows.append(
             {
                 "file_id": asset_id,
                 "file_storage_key": key,
                 "file_extension": PurePosixPath(key).suffix.lower().lstrip("."),
                 "file_item_id": linked.get(asset_id),
-                "file_size_bytes": int(asset.size_bytes),
+                "file_size_bytes": int(size),
             }
         )
     return rows
@@ -78,12 +78,12 @@ def linked_items(database: Any) -> dict[int, int]:
         {3: 12}
 
 
-    :param database: Open catalogue database supporting ``macros.get_rows``.
+    :param database: Open catalogue database with the portable SQL macros.
     :return: Asset ID to Item ID; with several links, the lowest Item ID.
     """
     linked: dict[int, int] = {}
-    for row in database.macros.get_rows(_LINKS):
-        asset_id, item_id = int(row[_LINK_ASSET]), int(row[_LINK_ITEM])
+    for asset, item in read_columns(database.macros, _LINKS, (_LINK_ASSET, _LINK_ITEM)):
+        asset_id, item_id = int(asset), int(item)
         linked[asset_id] = min(item_id, linked.get(asset_id, item_id))
     return linked
 
@@ -162,4 +162,4 @@ def _readable(replica: Any) -> bool:
     :return: True for present, unverified and verified Replicas.
     """
     state = getattr(getattr(replica, "observation", None), "state", None)
-    return str(getattr(state, "value", state)) in _READABLE
+    return str(getattr(state, "value", state)) in READABLE_REPLICA_STATES

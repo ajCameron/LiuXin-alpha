@@ -19,7 +19,7 @@ from LiuXin_alpha.storage.api.storage_manager_api.models.composites import (
     CompositeDigitalAssetMembership,
     CompositeDigitalAssetRecord,
 )
-from LiuXin_alpha.storage.api.storage_manager_api.models.replicas import CompositeDigitalAssetMemberVerificationReport, CompositeDigitalAssetVerificationReport, DigitalAssetIngestResult, DigitalAssetVerificationReport, ReplicaDeclaration, ReplicaObservation, ReplicaRecord, ReplicaRemovalReport, ReplicaDeletionRecovery, ReplicaState, ReplicaVerificationReport
+from LiuXin_alpha.storage.api.storage_manager_api.models.replicas import READABLE_REPLICA_STATES, CompositeDigitalAssetMemberVerificationReport, CompositeDigitalAssetVerificationReport, DigitalAssetIngestResult, DigitalAssetVerificationReport, ReplicaDeclaration, ReplicaObservation, ReplicaRecord, ReplicaRemovalReport, ReplicaDeletionRecovery, ReplicaState, ReplicaVerificationReport
 from LiuXin_alpha_plugins.api.storage.replica_mode import ReplicaMode
 from LiuXin_alpha.storage.api.storage_manager_api.models.resolutions import (
     CompositeDigitalAssetMemberResolution,
@@ -122,6 +122,7 @@ __all__ = [
     "ReplicaRecord",
     "ReplicaRemovalReport",
     "ReplicaDeletionRecovery",
+    "READABLE_REPLICA_STATES",
     "ReplicaState",
     "ReplicaVerificationReport",
     "DigitalAssetReplicationPlan",

@@ -69,15 +69,38 @@ and took 1 s at 2,000.
 took 25 s at 100,000 books. It now [searches back from the matches](../caches/searching.md)
 in about 0.6 s.
 
+**Planning an import**, done since: this was listed as "the first match in a large library",
+which was wrong. Building the match indexes takes about 3 s of it. The rest was paid by
+every plan, not only the first: each job opens its own library, which decoded every stored
+file's record twice, and then decoded every copy again to list one Store's files. The
+database now answers those questions from plain columns. At 100,000 books:
+
+| | Before | After |
+| --- | --- | --- |
+| Plan 50 new books, the first time | 34 s | 6 s |
+| List a Store of 100,000 files, for each batch | 28 s | 0.6 s |
+| Longest wait for a reader meanwhile | 15 s | about 1 s |
+
+The same work found **a possible deadlock**. A plan job held a match index while it waited
+for Core's lock, and a Core command holding that lock could want the same index. The index
+is now never held while waiting ([rules](../catalog/catalog-matching-policy.md)).
+
+A plan also started **a whole process for each EPUB without a cover**, to draw one with
+PyQt5. That took about 0.1 s a book, and without PyQt5 it could never work, so it is now
+tried only where PyQt5 is installed.
+
 Still open, most important first:
 
-- **The first match in a large library** reads every title and identifier: 30 to 40 s
-  at 100,000 books, during which others wait up to 19 s.
-- **Opening 100,000 books takes a minute** and 29 KB of memory for each. A million would
+- **Each job rechecks for old-format records** while holding Core's lock: just under a
+  second at 100,000 books, and it grows with the library. Core has checked them already.
+- **Opening 100,000 books takes 44 to 48 s** and 29 KB of memory for each. A million would
   need about 29 GB, so that size needs rows left in the database.
 
 ## Still open
 
+- **A missing scratch folder hides covers.** Reading an EPUB's cover page unpacks the book
+  into `LiuXin_scratch`, and nothing makes that folder when it is missing. The failure is
+  only logged, so a cover inside that page (an SVG, for one) is lost.
 - **Connections:** nearly every read and write opens one, and SQLite takes about 11 ms to
   read this schema (217 tables, 719 triggers) each time. Reusing connections would help
   every stage.

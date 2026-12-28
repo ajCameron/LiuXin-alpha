@@ -103,7 +103,9 @@ class DurableMetadataBinding:
                 MutableMapping[UUID, _IngestOperation],
                 cast(object, repository.ingest_operations()),
             ),
-            replica_generation=len(replicas),
+            replica_generation=int(
+                repository.macros.aggregate_rows("asset_replicas")["count"]
+            ),
             migration_report=dataclasses.replace(
                 migration_report or StorageMigrationReport(),
                 envelope_rows_upgraded=envelopes_migrated,
