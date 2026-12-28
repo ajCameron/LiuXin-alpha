@@ -105,6 +105,13 @@ class _QueryTable(SchemaBackedMainTableCache):
         self._one(int(table_id))
         return super().get_row_snapshot(table_id)
 
+    def stored_rows(self) -> None:
+        """
+        Offer no rows, since this view holds just those which a query has asked for.
+
+        :return: None, so that a search follows links from its candidates.
+        """
+
     def get_values_for(self, column: str) -> list[Any]:
         """Read the complete column population for scalar field projection."""
         self._all()

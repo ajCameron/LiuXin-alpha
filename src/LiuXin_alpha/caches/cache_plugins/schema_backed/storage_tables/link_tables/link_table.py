@@ -770,6 +770,21 @@ class SchemaBackedLinkTable(
         """
         return self._by_src.keys()
 
+    def stored_links_to(self) -> Mapping[int, Sequence[_CachedLinkRecord]]:
+        """
+        Return the links themselves by destination, for a search from its matches back.
+
+        Callers must not change or keep them.
+
+        Example:
+            ``works_to_tags.stored_links_to()[4]`` lists the links which lead to Tag 4.
+
+
+        :return: Live link records by destination ID.
+        """
+
+        return self._by_dst
+
     def iter_links_from(self, src_id: int) -> Iterator[tuple[int, Mapping[str, Any]]]:
         """
         Yield each linked target with its stored link columns, which must not be changed.
