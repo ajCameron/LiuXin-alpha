@@ -31,6 +31,7 @@ from LiuXin_alpha.storage.storage_manager.database_lookups import (
 from LiuXin_alpha.storage.storage_manager.database_mappings import (
     RepositoryRecordMapping,
 )
+from LiuXin_alpha.storage.storage_manager.database_store_reads import StoreReads
 from LiuXin_alpha.storage.storage_manager.database_repository import (
     DatabaseStorageMetadataRepository,
 )
@@ -364,6 +365,7 @@ class DatabaseStorageUnitOfWorkFactory(persistence_api.StorageUnitOfWorkFactoryA
             key_of=lambda record: record.replica_id,
             ids_at_location=self.repository.lookups.replica_ids_at,
             ids_for_asset=self.repository.lookups.replica_ids_for_asset,
+            in_store=StoreReads(self.repository),
         )
 
     def composite_mapping(

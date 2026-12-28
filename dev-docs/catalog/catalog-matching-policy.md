@@ -248,6 +248,16 @@ since each Core plan job opens its own. They are keyed by the file's real path,
 device and inode, so a replaced catalogue gets new indexes. A lock serialises
 use across threads.
 
+**Building without blocking.** The first build notes its place in the change log, reads the
+rows in short pages into a separate copy, applies what changed meanwhile, and only then
+takes the index's lock to hand it over. One long read snapshot would hold Core's lock in a
+Core job, and so stop everybody else for seconds.
+
+**Lock order.** Take the database's lock before an index's, never the other way round. In a
+Core job a transaction waits for Core's lock, and a Core command already holds that lock
+when it wants an index. `_current` in `row_index.py` keeps this order, so use it for every
+lookup. `tests/core/test_matching_beside_core.py` checks it.
+
 - **Outside a transaction:** each lookup re-reads the rows the log names since
   its last look. On SQLite it first checks whether the log has grown at all.
 - **Inside a write transaction:** it cannot read the log safely. The log would

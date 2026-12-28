@@ -133,11 +133,9 @@ class StorageRowLookups:
         macros = self._macros()
         key = self._escape(location.key)
         found: set[int] = set()
-        for store in macros.get_rows(
-            "stores", where={"store_uuid": str(location.store_ref)}
-        ):
+        for store_id in self.store_ids(location.store_ref):
             where = {
-                "asset_replica_store_id": int(store["store_id"]),
+                "asset_replica_store_id": store_id,
                 "asset_replica_storage_key": key,
             }
             for row in macros.get_rows("asset_replicas", where=where):
@@ -164,6 +162,21 @@ class StorageRowLookups:
         )
         found = sorted({int(row["asset_replica_id"]) for row in rows})
         return tuple(cast(manager_api.ReplicaID, item) for item in found)
+
+    def store_ids(self, store_ref: storage_models.StoreUUID) -> tuple[int, ...]:
+        """
+        Find a Store's row in the catalogue.
+
+        Example:
+            >>> lookups.store_ids(store_uuid)  # doctest: +SKIP
+            (1,)
+
+
+        :param store_ref: The Store's UUID.
+        :return: Its row ID, or nothing if it isn't in the catalogue.
+        """
+        rows = self._macros().get_rows("stores", where={"store_uuid": str(store_ref)})
+        return tuple(int(row["store_id"]) for row in rows)
 
 
 class AssetRecordMapping(
@@ -247,6 +260,7 @@ class ReplicaRecordMapping(
         ids_at_location: Callable[[Any], tuple[manager_api.ReplicaID, ...] | None],
         ids_for_asset: Callable[[Any], tuple[manager_api.ReplicaID, ...] | None]
         | None = None,
+        in_store: Any | None = None,
         **callbacks: Any,
     ) -> None:
         """
@@ -260,6 +274,7 @@ class ReplicaRecordMapping(
             location, or None when it cannot narrow the search.
         :param ids_for_asset: Optional callable returning the IDs of an Asset's
             Replica rows, or None when it cannot narrow the search.
+        :param in_store: Optional StoreReads, for reading only one Store's Replicas.
         :param callbacks: The RepositoryRecordMapping callbacks.
         :return: None.
         """
@@ -267,6 +282,7 @@ class ReplicaRecordMapping(
         super().__init__(**callbacks)
         self._ids_at_location = ids_at_location
         self._ids_for_asset = ids_for_asset
+        self.in_store = in_store
 
     def ids_at_location(
         self, location: Any

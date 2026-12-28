@@ -55,6 +55,12 @@ class ReplicaState(StrEnum):
     DELETED = "deleted"
 
 
+# The rest are missing, damaged, staged or being deleted, so their bytes can't be read.
+READABLE_REPLICA_STATES = frozenset(
+    {ReplicaState.PRESENT, ReplicaState.UNVERIFIED, ReplicaState.VERIFIED}
+)
+
+
 @dataclasses.dataclass(slots=True, frozen=True)
 class ReplicaObservation:
     """

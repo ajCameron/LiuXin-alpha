@@ -20,6 +20,7 @@ from __future__ import with_statement
 from __future__ import annotations
 
 import typing as _typing
+from importlib.util import find_spec
 
 import traceback
 import os
@@ -365,7 +366,9 @@ def render_html_svg_workaround(
 
         if is_ok_to_use_qt():
             data = render_html_data(path_to_html, width, height)
-        else:
+        elif find_spec("PyQt5") is not None:
+            # Without it the new process could only report that it has no renderer, and
+            # starting one takes about 0.1 s for every book which has no cover.
             try:
                 from LiuXin_alpha.utils.ipc.simple_worker import fork_job, WorkerError
             except ModuleNotFoundError:

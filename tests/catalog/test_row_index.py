@@ -373,6 +373,67 @@ def test_catalogues_opened_again_share_and_catch_up_the_index(tmp_path: Path) ->
         assert catalog.works.match(MetadataCandidate({"title": "Emma"})).entity_id == emma
 
 
+def test_changes_made_while_an_index_builds_are_in_it(
+    services: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Change a row already read, delete another and add one between the pages of a first build.
+
+    Example:
+        python -m pytest -q tests/catalog/test_row_index.py -k while_an_index
+
+
+    :param services: Services over a fresh catalogue.
+    :param monkeypatch: Makes pages small and changes rows between them.
+    :return: None.
+    """
+    works = services.core_services.catalog.works
+    emma, persuasion, sanditon = (
+        works.create({"title": title}) for title in ("Emma", "Persuasion", "Sanditon")
+    )
+    monkeypatch.setattr(row_index, "PAGE_SIZE", 2)
+    page, added = RowIndex._page, []
+
+    def interrupted(self: RowIndex, macros: Any, after: int | None) -> Any:
+        found = page(self, macros, after)
+        if not added:
+            added.append(works.create({"title": "Mansfield Park"}))
+            works.update(emma, {"title": "Northanger Abbey"})
+            works.delete(persuasion)
+        return found
+
+    monkeypatch.setattr(RowIndex, "_page", interrupted)
+    catalog = services.core_services.catalog
+    assert _title_ids(catalog, "Northanger Abbey") == {emma}
+    assert _title_ids(catalog, "Emma") == _title_ids(catalog, "Persuasion") == set()
+    assert _title_ids(catalog, "Mansfield Park") == set(added)
+    assert _title_ids(catalog, "Sanditon") == {sanditon}
+
+
+def test_an_index_built_meanwhile_is_kept(services: Any) -> None:
+    """
+    Build two copies at once, as two jobs may, and keep the one which was ready first.
+
+    Example:
+        python -m pytest -q tests/catalog/test_row_index.py -k built_meanwhile
+
+
+    :param services: Services over a fresh catalogue.
+    :return: None.
+    """
+    works = services.core_services.catalog.works
+    emma = works.create({"title": "Emma"})
+    index = RowIndex(texts=lambda row: [row["work_title"]], columns=("work_title",))
+    first, second = index.built_apart(works), index.built_apart(works)
+    index.adopt(first)
+    index.adopt(second)
+    assert index._keys_by_id is first._keys_by_id
+    later = works.create({"title": "Persuasion"})
+    index.refresh(works)
+    assert index.similar_ids("Emma", THRESHOLD) == {emma}
+    assert index.similar_ids("Persuasion", THRESHOLD) == {later}
+
+
 def test_without_the_change_log_the_matchers_scan(tmp_path: Path) -> None:
     """
     An index over a repository that cannot read the log reports itself unavailable.

@@ -47,7 +47,16 @@ import threading
 import time
 from array import array
 from collections import OrderedDict
-from collections.abc import Callable, Hashable, Iterable, Mapping
+from collections.abc import (
+    Callable,
+    Collection,
+    Hashable,
+    Iterable,
+    Iterator,
+    Mapping,
+    Sequence,
+)
+from contextlib import contextmanager, nullcontext
 from difflib import SequenceMatcher
 from typing import Any, cast
 
@@ -56,7 +65,7 @@ from .policy import normalise_match_text
 
 # Above this many pending log entries, rebuilding is cheaper than catching up.
 CATCH_UP_LIMIT = 50_000
-PAGE_SIZE = 2_000
+PAGE_SIZE = 5_000
 # Rebuild trigram postings once removed or replaced rows leave this share stale.
 STALE_SHARE = 0.25
 # Catalogues whose indexes a process keeps between Catalog instances.
@@ -196,6 +205,7 @@ class RowIndex:
         *,
         keys: RowKeys | None = None,
         texts: RowTexts | None = None,
+        columns: Collection[str] | None = None,
     ) -> None:
         """
         Keep the function deriving each row's keys or texts.
@@ -207,6 +217,8 @@ class RowIndex:
 
         :param keys: Hashable keys per row, for exact lookups.
         :param texts: Text values per row, for approximate lookups; normalised here.
+        :param columns: The columns that ``keys`` or ``texts`` reads, if it needs so few;
+            by default whole rows are read.
         :return: None.
         :raises ValueError: Unless exactly one of ``keys`` and ``texts`` is given.
         """
@@ -216,6 +228,7 @@ class RowIndex:
         self.repository: Any = None
         self._row_keys = keys
         self._row_texts = texts
+        self._columns = columns
         self.ready = False
         self._cursor: Any = None
         self._caught_up_at = 0.0
@@ -342,7 +355,7 @@ class RowIndex:
             else:
                 self._add_new_rows()
             return
-        if not self.ready or self._cursor is None:
+        if self._unbuilt():
             self._build(with_cursor=True)
         elif not self._log_unchanged():
             from LiuXin_alpha.databases import change_log
@@ -387,6 +400,10 @@ class RowIndex:
         """
         Read every row, taking the log cursor first when outside a transaction.
 
+        With a cursor, the rows are read in short pages rather than one snapshot, which in a
+        Core job would keep everyone else waiting. What changes meanwhile is in the log after
+        the cursor, and is applied at the end.
+
         Example:
             >>> index._build(with_cursor=True)  # doctest: +SKIP
 
@@ -407,13 +424,55 @@ class RowIndex:
                     if table not in change_log.covered_tables(connection, schema=schema):
                         raise IndexUnavailable(f"change log does not cover {table}")
                     self._cursor = change_log.current_cursor(connection, schema=schema)
-                    self._read_all(macros)
+                self._read_all(macros)
+                self._apply_log(change_log)
             except change_log.ChangeLogUnavailable as exc:
                 raise IndexUnavailable(str(exc)) from exc
         else:
             self._cursor = None
             self._read_all(macros)
         self.ready = True
+
+    def _unbuilt(self) -> bool:
+        """Tell whether every row must be read before a lookup outside a transaction."""
+        return not self.ready or self._cursor is None
+
+    def built_apart(self, repository: Any) -> RowIndex:
+        """
+        Build a separate copy of this index, so that nobody waits for this one meanwhile.
+
+        Example:
+            >>> fresh = index.built_apart(catalog.works)  # doctest: +SKIP
+
+
+        :param repository: The caller's repository for this table, outside a transaction.
+        :return: A ready index with the same derivation.
+        :raises IndexUnavailable: If the catalogue has no usable change log.
+        """
+        fresh = RowIndex(
+            keys=self._row_keys, texts=self._row_texts, columns=self._columns
+        )
+        fresh.refresh(repository)
+        return fresh
+
+    def adopt(self, fresh: RowIndex) -> None:
+        """
+        Take over what a separate copy has read, unless this index was built meanwhile.
+
+        Example:
+            >>> index.adopt(fresh)  # doctest: +SKIP
+
+
+        :param fresh: Index from :meth:`built_apart`; not used again.
+        :return: None.
+        """
+        if not self._unbuilt():
+            return
+        self._cursor, self._max_id = fresh._cursor, fresh._max_id
+        self._keys_by_id, self._ids_by_key = fresh._keys_by_id, fresh._ids_by_key
+        self._postings = fresh._postings
+        self._posted, self._stale = fresh._posted, fresh._stale
+        self.ready = fresh.ready
 
     def _read_all(self, macros: Any) -> None:
         """
@@ -428,13 +487,39 @@ class RowIndex:
         """
         after: int | None = None
         while True:
-            rows, complete = macros.get_rows_page(
-                self.repository.table_name, limit=PAGE_SIZE, after_id=after
-            )
+            rows, complete = self._page(macros, after)
             for row in rows:
                 after = self._put(self._mapping(row))
             if complete or not rows:
                 return
+
+    def _page(
+        self, macros: Any, after: int | None
+    ) -> tuple[Sequence[Mapping[str, Any]], bool]:
+        """
+        Read the next page of rows, with only the columns the index needs.
+
+        Example:
+            >>> rows, complete = index._page(macros, None)  # doctest: +SKIP
+
+
+        :param macros: Database macros.
+        :param after: Read rows with IDs above this; None starts at the first.
+        :return: The rows, and whether they are the last.
+        """
+        options: dict[str, Any] = {}
+        if self._columns is not None:
+            known = set(self.repository.columns)
+            options["columns"] = (
+                self.repository.id_column,
+                *(name for name in self._columns if name in known),
+            )
+        return cast(
+            tuple[Sequence[Mapping[str, Any]], bool],
+            macros.get_rows_page(
+                self.repository.table_name, limit=PAGE_SIZE, after_id=after, **options
+            ),
+        )
 
     def _add_new_rows(self) -> None:
         """
@@ -448,9 +533,7 @@ class RowIndex:
         """
         macros = self._macros()
         while True:
-            rows, complete = macros.get_rows_page(
-                self.repository.table_name, limit=PAGE_SIZE, after_id=self._max_id
-            )
+            rows, complete = self._page(macros, self._max_id)
             for row in rows:
                 self._put(self._mapping(row))
             if complete or not rows:
@@ -566,11 +649,32 @@ class RowIndex:
             if self._row_texts is not None:
                 for text in keys:
                     assert isinstance(text, str)
-                    for token in trigram_tokens(text):
-                        self._postings.setdefault(token, array("q")).append(row_id)
-                        self._posted += 1
+                    self._post(row_id, text)
         self._max_id = max(self._max_id, row_id)
         return row_id
+
+    def _post(self, row_id: int, text: str) -> None:
+        """
+        List a row under each trigram of one of its texts.
+
+        Example:
+            >>> index = RowIndex(texts=lambda row: ())
+            >>> index._post(5, "ab")
+            >>> len(index._postings), index._posted
+            (4, 4)
+
+
+        :param row_id: Row holding the text.
+        :param text: Normalised text.
+        :return: None.
+        """
+        postings, tokens = self._postings, trigram_tokens(text)
+        for token in tokens:
+            posting = postings.get(token)
+            if posting is None:
+                posting = postings[token] = array("q")
+            posting.append(row_id)
+        self._posted += len(tokens)
 
     def _drop(self, row_id: int) -> None:
         """
@@ -614,9 +718,7 @@ class RowIndex:
         for row_id in sorted(self._keys_by_id):
             for text in self._keys_by_id[row_id]:
                 assert isinstance(text, str)
-                for token in trigram_tokens(text):
-                    self._postings.setdefault(token, array("q")).append(row_id)
-                    self._posted += 1
+                self._post(row_id, text)
 
     # Lookups ------------------------------------------------------------------------
 
@@ -775,7 +877,7 @@ def index_for(repository: Any, name: str, **derive: Any) -> RowIndex:
 
     :param repository: Catalog repository.
     :param name: Index name, one per derivation.
-    :param derive: ``keys=`` or ``texts=`` for :class:`RowIndex`.
+    :param derive: ``keys=`` or ``texts=``, and ``columns=``, for :class:`RowIndex`.
     :return: The index.
     :raises IndexUnavailable: If no index can be kept.
     """
@@ -788,6 +890,43 @@ def index_for(repository: Any, name: str, **derive: Any) -> RowIndex:
         if index is None:
             index = indexes[(table, name)] = RowIndex(**derive)
     return index
+
+
+@contextmanager
+def _current(index: RowIndex, repository: Any) -> Iterator[RowIndex]:
+    """
+    Lend an index brought up to date, taking locks in the order that Core commands do.
+
+    In a Core job, a transaction waits for Core's lock. A Core command holds that lock
+    already when it wants an index. So a caller which may need a transaction takes the
+    database's lock first, and never waits for it while holding the index. The first build
+    holds neither.
+
+    Example:
+        >>> with _current(index, catalog.works) as current:  # doctest: +SKIP
+        ...     current.ids_for(["ada"])
+
+
+    :param index: The shared index.
+    :param repository: The caller's repository for its table.
+    :return: Context lending the index, locked and current.
+    :raises IndexUnavailable: If the index can't be kept.
+    """
+    with index.lock:
+        index.repository = repository
+        unbuilt = index._unbuilt()
+        if index._in_transaction() or (not unbuilt and index._log_unchanged()):
+            index.refresh(repository)
+            yield index
+            return
+    fresh = index.built_apart(repository) if unbuilt else None
+    lock = getattr(repository.db, "lock", None)
+    with lock if callable(getattr(lock, "acquire", None)) else nullcontext():
+        with index.lock:
+            if fresh is not None:
+                index.adopt(fresh)
+            index.refresh(repository)
+            yield index
 
 
 def candidate_rows(
@@ -808,13 +947,11 @@ def candidate_rows(
     :param repository: Catalog repository.
     :param name: Index name.
     :param lookup: Function from the refreshed index to candidate IDs.
-    :param derive: ``keys=`` or ``texts=`` for a new index.
+    :param derive: ``keys=`` or ``texts=``, and ``columns=``, for a new index.
     :return: Candidate rows in ascending ID order, or None if no index can be used.
     """
     try:
-        index = index_for(repository, name, **derive)
-        with index.lock:
-            index.refresh(repository)
+        with _current(index_for(repository, name, **derive), repository) as index:
             return index.rows(repository, lookup(index))
     except IndexUnavailable:
         return None
@@ -875,12 +1012,11 @@ def refresh_indexes(
                 continue
             if time.monotonic() - index._caught_up_at < at_most_every:
                 continue
-            with index.lock:
-                try:
-                    index.repository = repository
-                    if not index._in_transaction():
-                        index.refresh(repository)
-                except IndexUnavailable:
+            try:
+                with _current(index, repository):
+                    pass
+            except IndexUnavailable:
+                with index.lock:
                     index._clear()
 
 

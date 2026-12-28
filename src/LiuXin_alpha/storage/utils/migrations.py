@@ -13,8 +13,10 @@ from __future__ import annotations
 import dataclasses
 import json
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
+
+from LiuXin_alpha.databases.column_reads import ids_not_ending_with
 
 STORAGE_SCHEMA_VERSION = 2
 
@@ -115,6 +117,52 @@ def migrate_storage_schema(db: Any) -> StorageMigrationReport:
             applied=migration_id in applied,
         )
     return StorageMigrationReport(applied_migrations=tuple(applied))
+
+
+def upgrade_envelopes(
+    macros: Any,
+    columns: Mapping[str, tuple[str, str]],
+    upgrade: Callable[[Any], str | None],
+    *,
+    current_ending: str,
+) -> int:
+    """
+    Rewrite stored envelopes of an older version, reading no others.
+
+    Envelopes are written with their keys sorted, so a current one always ends with its
+    version. The database finds the few which don't, and nothing is locked or parsed when
+    there are none.
+
+    Example:
+        >>> upgrade_envelopes(db.macros, columns, upgrade, current_ending='"version":1}')  # doctest: +SKIP
+        0
+
+
+    :param macros: The database's portable SQL macros.
+    :param columns: Each table's ID column and envelope column.
+    :param upgrade: Returns the envelope to store instead, or None to leave one alone.
+    :param current_ending: How the text of every current envelope ends.
+    :return: Number of envelopes rewritten, all in one transaction.
+    """
+    suspects = [
+        (table, id_column, text_column, row_id)
+        for table, (id_column, text_column) in columns.items()
+        for row_id in ids_not_ending_with(
+            macros, table, id_column, text_column, current_ending
+        )
+    ]
+    if not suspects:
+        return 0
+    upgraded = 0
+    with macros.transaction():
+        for table, id_column, text_column, row_id in suspects:
+            row = macros.get_row(table, row_id, id_column=id_column) or {}
+            text = upgrade(row.get(text_column))
+            if text is None:
+                continue
+            macros.update_row(table, row_id, {text_column: text}, id_column=id_column)
+            upgraded += 1
+    return upgraded
 
 
 def record_envelope_migration(db: Any, upgraded_rows: int) -> None:
@@ -293,4 +341,5 @@ __all__ = [
     "can_migrate_storage_schema",
     "migrate_storage_schema",
     "record_envelope_migration",
+    "upgrade_envelopes",
 ]

@@ -506,6 +506,7 @@ class AgentMatcher:
             keys=lambda row: [
                 normalise_match_text(value) for _, value in self._row_names(row)
             ],
+            columns=("agent_canonical_name", "agent_sort_name", "agent_aliases"),
         )
         return repository._all_rows() if rows is None else rows
 

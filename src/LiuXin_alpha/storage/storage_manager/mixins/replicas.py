@@ -72,8 +72,10 @@ class ReplicaLifecycleMixin(_StorageManagerState):
 
         Asset and Store filters compare by equality; mode compares by enum identity and is not
         coerced from strings. With an Asset filter, a mapping offering ``ids_for_asset`` names
-        that Asset's Replicas, so only those are read. State is not filtered, so deleted or unavailable claims remain
-        eligible. The returned tuple iterator retains record references rather than deep copies.
+        that Asset's Replicas, so only those are read; with only a Store filter, one offering
+        ``in_store`` reads only that Store's. State is not filtered, so deleted or
+        unavailable claims remain eligible. The returned tuple iterator retains record references
+        rather than deep copies.
 
         Example:
             >>> replicas = tuple(manager.iter_replica_records(store_ref=store_uuid))  # doctest: +SKIP
@@ -86,14 +88,20 @@ class ReplicaLifecycleMixin(_StorageManagerState):
         """
 
         narrow = getattr(self._replicas, "ids_for_asset", None)
+        in_store = getattr(self._replicas, "in_store", None)
         with self._lock:
             ids = (
                 None
                 if digital_asset_id is None or narrow is None
                 else narrow(digital_asset_id)
             )
+            known = (
+                self._replicas
+                if store_ref is None or in_store is None or ids is not None
+                else in_store.records(store_ref)
+            )
             pairs = (
-                sorted(self._replicas.items())
+                sorted(known.items())
                 if ids is None
                 else [
                     (replica_id, record)
@@ -112,6 +120,32 @@ class ReplicaLifecycleMixin(_StorageManagerState):
                 and (mode is None or record.mode is mode)
             )
         return iter(records)
+
+    @override
+    def iter_store_files(
+        self, store_ref: storage_models.StoreUUID
+    ) -> Iterator[tuple[manager_api.DigitalAssetID, str, int | None]]:
+        """
+        List a Store's readable files from its catalogue columns where the registry can.
+
+        Example:
+            >>> files = tuple(manager.iter_store_files(store_uuid))  # doctest: +SKIP
+
+
+        :param store_ref: The Store's UUID.
+        :return: Asset ID, key, and the Asset's size where known, in Replica order.
+        """
+
+        with self._lock:
+            in_store = getattr(self._replicas, "in_store", None)
+            files = None if in_store is None else in_store.files(store_ref)
+        if files is None:
+            yield from super().iter_store_files(store_ref)
+            return
+        for replica_id, asset_id, key, size in files:
+            if key is None:
+                key = self.get_replica_record(replica_id).location.key
+            yield asset_id, key, size
 
     @override
     def replicate_digital_asset(

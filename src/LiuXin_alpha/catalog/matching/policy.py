@@ -651,6 +651,11 @@ def _identifier_rows(
         "identifier-owners",
         lambda index: index.ids_for(keys),
         keys=_identifier_key,
+        columns=(
+            "entity_identifier_entity_type",
+            "entity_identifier_scheme",
+            "entity_identifier_value",
+        ),
     )
     return tuple(repository._all_rows()) if rows is None else rows
 

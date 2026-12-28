@@ -549,6 +549,7 @@ class WorkMatcher:
                 title, self.policy.approximate_text_threshold
             ),
             texts=lambda row: [value for _, value in self._row_titles(row)],
+            columns=("work_title", "work_canonical_title", "work_sort_title"),
         )
         return repository._all_rows() if rows is None else rows
 

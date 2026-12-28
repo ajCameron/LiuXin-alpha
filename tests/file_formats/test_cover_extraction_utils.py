@@ -238,6 +238,42 @@ def test_render_html_svg_workaround_uses_qt_renderer_when_no_static_cover(
     assert cover_module.render_html_svg_workaround(str(html), log=None, width=123, height=456).endswith(b":123x456")
 
 
+def test_no_process_is_started_to_draw_a_cover_without_a_renderer(
+    cover_module,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    """
+    Start a process to draw a cover only where PyQt5, which it needs, is installed.
+
+    Example:
+        python -m pytest -q tests/file_formats/test_cover_extraction_utils.py -k no_process
+
+
+    :param cover_module: Module offering the cover fallback.
+    :param monkeypatch: Pretends that PyQt5 is or isn't installed.
+    :param tmp_path: Folder holding a page without a cover.
+    :return: None.
+    """
+    from LiuXin_alpha.utils.ipc import simple_worker
+
+    html = tmp_path / "chapter.xhtml"
+    html.write_text("<html><body><p>Text</p></body></html>", encoding="utf-8")
+    started = []
+
+    def fork_job(*args, **options):
+        started.append(args)
+        return {"result": b"drawn"}
+
+    monkeypatch.setattr(simple_worker, "fork_job", fork_job)
+    monkeypatch.setattr(cover_module, "find_spec", lambda name: None)
+    assert cover_module.render_html_svg_workaround(str(html), log=None) is None
+    assert not started
+    monkeypatch.setattr(cover_module, "find_spec", lambda name: object())
+    assert cover_module.render_html_svg_workaround(str(html), log=None) == b"drawn"
+    assert len(started) == 1
+
+
 def test_gui2_compatibility_module_is_importable() -> None:
     """
     Perform the test gui2 compatibility module is importable operation under explicit file-format and conversion rules.

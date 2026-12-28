@@ -15,6 +15,7 @@ from collections.abc import Iterable, Iterator
 from LiuXin_alpha_plugins.api.storage.models import StoreUUID
 from LiuXin_alpha_plugins.api.storage.placement_hints_api import StoragePlacementHints
 from LiuXin_alpha.storage.api.storage_manager_api.models import (
+    READABLE_REPLICA_STATES,
     CompositeDigitalAssetID,
     CompositeDigitalAssetVerificationReport,
     DigitalAssetVerificationReport,
@@ -79,6 +80,26 @@ class ReplicaLifecycleAPI(abc.ABC):
         :return: Iterator of Replica records satisfying the selected filters.
         """
         ...
+
+    def iter_store_files(
+        self, store_ref: StoreUUID
+    ) -> Iterator[tuple[DigitalAssetID, str, int | None]]:
+        """
+        List a Store's readable files, without the rest of what their records hold.
+
+        This default reads each Replica's record; a manager which can do better overrides it.
+
+        Example:
+            >>> files = tuple(manager.iter_store_files(store_uuid))  # doctest: +SKIP
+
+
+        :param store_ref: The Store's UUID.
+        :return: Asset ID, key, and the Asset's size where that needs no further read. An
+            Asset with several readable Replicas in the Store comes once for each.
+        """
+        for record in self.iter_replica_records(store_ref=store_ref):
+            if record.observation.state in READABLE_REPLICA_STATES:
+                yield record.digital_asset_id, str(record.location.key), None
 
     @abc.abstractmethod
     def replicate_digital_asset(
