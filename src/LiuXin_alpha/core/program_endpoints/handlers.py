@@ -1213,8 +1213,8 @@ class DatabaseSchemaHandlers(Protocol):
 
         :param runtime: Runtime providing the selected writable preference store.
         :param command: Command with text-normalized key, required value, and optional scope defaulting to library.
-        :return: Scope, key, original supplied value, and updated=True after the write call returns.
-        :raises CoreDispatchError: If payload/scope is invalid, key is absent/blank, or value is absent.
+        :return: Scope, key, the value stored, and updated=True after the write call returns.
+        :raises CoreDispatchError: If payload/scope is invalid, key is absent/blank, value is absent, or a library setting can't take the value.
         """
         ...
 
