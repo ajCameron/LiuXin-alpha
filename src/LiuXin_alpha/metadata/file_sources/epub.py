@@ -395,11 +395,10 @@ def get_metadata(stream_or_path, extract_cover: bool = True, calibre_metadata: b
                 cdata = get_cover(raster_cover_path, first_spine_item_path, reader)
                 if cdata:
                     fmt = _cover_format_from_path(raster_cover_path)
-                    if raster_cover_path:
-                        try:
-                            fmt, _w, _h = identify(cdata)
-                        except Exception:
-                            pass
+                    try:
+                        fmt, _w, _h = identify(cdata)
+                    except Exception:
+                        pass
                     mi.cover_data = (fmt, cdata)
             except Exception as err:
                 default_log.log_exception(
