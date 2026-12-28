@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from LiuXin_alpha.databases.dbprefs import DBPrefs
     from LiuXin_alpha.library import Library
     from LiuXin_alpha.storage.durable_manager import StorageManager
+    from LiuXin_alpha.storage.utils.migrations import StorageMigrationReport
 
 
 @dataclass
@@ -284,6 +285,7 @@ class LibraryServices:
         strict_storage_manager_bootstrap: bool = False,
         storage_startup_on_add: bool = False,
         defer_storage_bootstrap: bool = False,
+        storage_prepared: StorageMigrationReport | None = None,
         repair_bootstrap_rows: bool = True,
         enable_maintenance: bool = True,
         catalog: Catalog | None = None,
@@ -304,6 +306,8 @@ class LibraryServices:
         is a separate offline operation with a mandatory recovery backup.
         ``defer_storage_bootstrap=True`` attaches an empty storage manager; the caller
         must then use :meth:`bootstrap_storage` before relying on any Store.
+        ``storage_prepared`` is the report of a storage manager which has prepared
+        this catalogue and still holds it, so that this one need not do so again.
 
         Capture a concrete application store and resolve connection metadata before
         opening resources. Construction and rollback bind that store. The returned
@@ -376,6 +380,7 @@ class LibraryServices:
 
                     storage = StorageManager(
                         db=database,
+                        prepared=storage_prepared,
                         startup_on_add=storage_startup_on_add,
                     )
                     database.storage = storage

@@ -111,6 +111,7 @@ class StorageManager(_StorageManagerOrchestrator):
         encryption_key_provider: Any | None = None,
         db: Any | None = None,
         cache: Any | None = None,
+        prepared: StorageMigrationReport | None = None,
         startup_on_add: bool = True,
         default_store_ref: storage_models.StoreUUID | None = None,
         **kwargs: Any,
@@ -145,6 +146,7 @@ class StorageManager(_StorageManagerOrchestrator):
         :param encryption_key_provider: Non-None override for the encryption provider; None preserves the supplied context value.
         :param db: Borrowed database used for capability/migration checks and, when supported, durable metadata.
         :param cache: Optional shared cache used only when binding a supported metadata repository.
+        :param prepared: Report of another manager which has already prepared this catalogue, as :meth:`bind_database` takes.
         :param startup_on_add: Bool-converted default for explicit Store attachment and load_from_database calls without a startup override.
         :param default_store_ref: Optional Store UUID selected after supplied registrations attach; absence leaves inherited default selection.
         :param kwargs: Additional orchestrator initialization arguments; conflicting explicit base keywords or unsupported names raise.
@@ -199,7 +201,7 @@ class StorageManager(_StorageManagerOrchestrator):
             **kwargs,
         )
         if db is not None:
-            self.bind_database(db, cache=cache)
+            self.bind_database(db, cache=cache, prepared=prepared)
         for configuration, store in registrations:
             self.attach_store(
                 configuration,
@@ -247,6 +249,7 @@ class StorageManager(_StorageManagerOrchestrator):
         db: Any,
         *,
         cache: Any | None | object = _CACHE_UNSET,
+        prepared: StorageMigrationReport | None = None,
     ) -> None:
         """
         Atomically select one database as both metadata owner and Store-configuration source.
@@ -258,11 +261,16 @@ class StorageManager(_StorageManagerOrchestrator):
         database reads. A durable manager refuses a downgrade to a database without durable storage
         metadata, and a non-empty transient catalogue is not silently discarded during promotion.
 
+        Looking for records of an older version reads every record, so it takes longer as a library
+        grows. ``prepared`` leaves it out, for a catalogue which another manager has prepared and
+        still holds exclusively, as Core does while its jobs run.
+
         Example:
             >>> manager.bind_database(database)  # doctest: +SKIP
 
         :param db: Borrowed database that becomes the sole owner/source for storage state.
         :param cache: Optional replacement metadata cache; omission preserves the current cache.
+        :param prepared: That other manager's report, or None to migrate whatever needs it.
         :return: None after the complete binding is installed; validation and migration failures leave the prior binding selected.
         """
 
@@ -276,7 +284,9 @@ class StorageManager(_StorageManagerOrchestrator):
         resembles_catalogue = (
             DatabaseStorageMetadataRepository.resembles_storage_catalogue(db)
         )
-        if resembles_catalogue and can_migrate_storage_schema(db):
+        if prepared is not None:
+            migration_report = prepared
+        elif resembles_catalogue and can_migrate_storage_schema(db):
             try:
                 migration_report = migrate_storage_schema(db)
             except Exception as error:
@@ -308,6 +318,7 @@ class StorageManager(_StorageManagerOrchestrator):
                 db,
                 cache=selected_cache,
                 migration_report=migration_report,
+                migrate_envelopes=prepared is None,
             )
             self.db = db
             return
@@ -339,6 +350,7 @@ class StorageManager(_StorageManagerOrchestrator):
         *,
         cache: Any | None = None,
         migration_report: StorageMigrationReport | None = None,
+        migrate_envelopes: bool = True,
     ) -> None:
         """
         Replace transient metadata maps with one complete repository-backed binding. Delegate
@@ -353,6 +365,8 @@ class StorageManager(_StorageManagerOrchestrator):
 
         :param db: Database already determined suitable for durable manager metadata.
         :param cache: Optional shared cache passed to the newly constructed repository.
+        :param migration_report: Report of the schema migration to retain.
+        :param migrate_envelopes: Whether to look for records of an older version.
         :return: None after installing all repository views; migration, decoding, or adapter failures propagate.
         """
 
@@ -367,6 +381,7 @@ class StorageManager(_StorageManagerOrchestrator):
             ),
             cache=cache,
             migration_report=migration_report,
+            migrate_envelopes=migrate_envelopes,
         )
         self.storage_migration_report = binding.migration_report
         self._metadata_repository = binding.repository
