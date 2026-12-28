@@ -400,6 +400,11 @@ class Run:
         with self.alone() as library:
             return list(library.db.macros.get_rows(table, where=where or None))
 
+    def count(self, table: str) -> int:
+        """Count a table's rows without reading them, since there may be a million."""
+        with self.alone() as library:
+            return int(library.db.macros.aggregate_rows(table)["count"])
+
     def store(self, name: str) -> Any:
         """Find one Store by name."""
         found = self.rows("stores", store_name=name)
@@ -536,7 +541,7 @@ def import_folder(run: Run) -> dict[str, Any]:
 @stage
 def metadata(run: Run) -> dict[str, Any]:
     """Plan and write the books' own metadata, in batches, as the import screen does."""
-    store, before = run.store("Originals")["store_id"], len(run.rows("works"))
+    store, before = run.store("Originals")["store_id"], run.count("works")
     totals: Counter[str] = Counter()
     seconds: Counter[str] = Counter()
     # The originals are read-only, so covers go with the managed copies.
@@ -575,7 +580,7 @@ def metadata(run: Run) -> dict[str, Any]:
         after = planned["last_folder"]
         if not planned["summary"]["files_skipped"].get("over_limit"):
             break
-    check(len(run.rows("works")) == before + totals["works"], "Works are missing")
+    check(run.count("works") == before + totals["works"], "Works are missing")
     check(totals["works"] > 0, "No Works were made")
     check(totals["covers"] > 0 or not managed, "No covers were saved")
     return {**totals, **{name: round(value, 1) for name, value in seconds.items()}}
