@@ -484,6 +484,10 @@ class SchemaBackedSameTableField(_DefaultCacheOneOneInSameTableFieldAPI[Any]):
         :return: Stored value, or None when the ID is absent.
         """
 
+        table = self._table_cache()
+        if self._values is None and table.rows_deferred:
+            row_id = int(table_id)
+            return table.get_cell(row_id, self.column_name) if table.has_id(row_id) else None
         return self._ids_values_map.get(int(table_id))
 
     def get_ids_from_value(self, value: Any) -> list[int]:
@@ -874,9 +878,8 @@ class SchemaBackedTwoTableOneOneField(
         """
 
         src_ids: list[int] = []
-        for dst_id, dst_value in sorted(self._dst_to_values.items()):
-            if dst_value == value:
-                src_ids.extend(self._dst_to_src_ids.get(dst_id, ()))
+        for dst_id in self._dst_ids_with_value(value):
+            src_ids.extend(self._linked_src_ids(dst_id))
         return sorted(src_ids)
 
     def get_dst_ids_from_value(self, value: Any) -> list[int]:

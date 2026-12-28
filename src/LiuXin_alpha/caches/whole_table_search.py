@@ -13,7 +13,7 @@ keeps no such rows or some link leads nowhere, there is no result, and the calle
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence, Set
 from typing import Any, Protocol, cast, runtime_checkable
 
 from LiuXin_alpha_plugins.api.database.macro_types import LINK_TYPE_UNSET
@@ -36,35 +36,27 @@ from LiuXin_alpha.databases.search_functions import (
     text_key,
 )
 
-Row = Mapping[str, Any]
-
-
-class StoredLink(Protocol):
-    """
-    One cached link, seen from the table where a search starts.
-
-    Example:
-        ``link.src_id`` is the Work and ``link.row_dict`` holds the link's own columns.
-    """
-
-    src_id: int
-    row_dict: Row
+# A column's values by row ID, without empty ones.
+Column = Mapping[int, Any]
 
 
 @runtime_checkable
 class WholeTable(Protocol):
     """
-    A cached table whose rows can be read in place.
+    A cached table which can give whole columns.
 
     Example:
-        A snapshot cache offers its rows; a view which loads rows on demand does not.
+        A snapshot cache gives them; a view which loads rows on demand does not.
     """
 
-    def stored_rows(self) -> Mapping[int, Row] | None:
-        """
-        Return every row by ID, which callers must not change.
+    id_column: str
 
-        :return: Live rows, or None when they are not all in memory.
+    def search_columns(self, columns: Collection[str]) -> Mapping[str, Column] | None:
+        """
+        Return at least these columns, which callers must not change.
+
+        :param columns: Physical columns of the table.
+        :return: Each column by name, or None when they can't be read all at once.
         """
         ...
 
@@ -75,14 +67,14 @@ class ReversibleLinks(Protocol):
     A cached relation whose links can be found from their destination.
 
     Example:
-        ``links.stored_links_to()[tag_id]`` lists the links which lead to one Tag.
+        ``links.links_back()[tag_id]`` lists the links which lead to one Tag.
     """
 
-    def stored_links_to(self) -> Mapping[int, Sequence[StoredLink]]:
+    def links_back(self) -> Mapping[int, Sequence[tuple[int, int, Any]]]:
         """
         Return every link by destination ID, which callers must not change.
 
-        :return: Live links by destination.
+        :return: Each link's source ID, destination ID and type.
         """
         ...
 
@@ -143,8 +135,9 @@ class WholeTableSearch:
         :param engine: Engine whose storage is searched.
         """
         self._engine = engine
-        self._rows: dict[str, Mapping[int, Row]] = {}
-        self._links: dict[tuple[str, str], Mapping[int, Sequence[StoredLink]]] = {}
+        self._links: dict[
+            tuple[str, str], Mapping[int, Sequence[tuple[int, int, Any]]]
+        ] = {}
         self._found: list[tuple[str, RowPredicate, set[int]]] = []
 
     def matching(self, table: str, predicate: RowPredicate) -> set[int] | None:
@@ -165,18 +158,23 @@ class WholeTableSearch:
         except _CannotSearchBackwards:
             return None
 
-    def _stored(self, table: str) -> Mapping[int, Row]:
-        """Return a table's rows, or give up if they are not all in memory."""
-        rows = self._rows.get(table)
-        if rows is None:
-            cached = self._engine._table(table)
-            found = cached.stored_rows() if isinstance(cached, WholeTable) else None
-            if found is None:
-                raise _CannotSearchBackwards
-            rows = self._rows[table] = found
-        return rows
+    def _columns(self, table: str, *columns: str) -> list[Column]:
+        """Give a table's columns, or give up if it can't give whole ones."""
+        cached = self._engine._table(table)
+        found = (
+            cached.search_columns(columns) if isinstance(cached, WholeTable) else None
+        )
+        if found is None:
+            raise _CannotSearchBackwards
+        return [found[column] for column in columns]
 
-    def _links_to(self, node: LinkedMatch) -> Mapping[int, Sequence[StoredLink]]:
+    def _ids(self, table: str) -> Set[int]:
+        """Give the ID of every row of a table."""
+        return self._columns(table, str(self._engine._table(table).id_column))[0].keys()
+
+    def _links_to(
+        self, node: LinkedMatch
+    ) -> Mapping[int, Sequence[tuple[int, int, Any]]]:
         """Return a relation's links by destination, or give up if it has no such index."""
         spec = node.link_spec
         key = (spec.primary_table, spec.secondary_table)
@@ -185,61 +183,71 @@ class WholeTableSearch:
             cached = self._engine.storage.get_link_table(*key)
             if not isinstance(cached, ReversibleLinks):
                 raise _CannotSearchBackwards
-            links = self._links[key] = cached.stored_links_to()
-            if not links.keys() <= self._stored(spec.secondary_table).keys():
+            links = self._links[key] = cached.links_back()
+            if not links.keys() <= self._ids(spec.secondary_table):
                 raise _CannotSearchBackwards  # Some link leads nowhere.
         return links
 
-    def _column(self, table: str, column: str) -> Iterator[tuple[int, Any]]:
-        """Read one physical column of a table, without its null values."""
-        for row_id, row in self._stored(table).items():
-            value = row.get(column)
-            if value is not None:
-                yield row_id, value
-
-    def _check(self, table: str, node: RowPredicate) -> None:
+    def _check(self, table: str, predicate: RowPredicate) -> None:
         """
         Give up unless every reference which this predicate follows leads somewhere.
 
         The search from each candidate reports a dangling reference which it meets. To
         meet the same ones takes the same walk, so it is left to do so.
         """
-        columns = set(self._engine._table(table).column_headings)
-        self._stored(table)
+        wanted: dict[str, dict[str, None]] = {}
+        followed: list[tuple[str, LinkedMatch | ForeignMatch]] = []
+        self._plan(table, predicate, wanted, followed)
+        for name, columns in wanted.items():  # Each table is read once, if at all.
+            self._columns(name, *columns)
+        for name, node in followed:
+            if isinstance(node, LinkedMatch):
+                self._links_to(node)
+            elif node.require_target:
+                [known] = self._columns(node.table, node.remote_column)
+                [used] = self._columns(name, node.local_column)
+                if not set(used.values()) <= set(known.values()):
+                    raise _CannotSearchBackwards
+
+    def _plan(
+        self,
+        table: str,
+        node: RowPredicate,
+        wanted: dict[str, dict[str, None]],
+        followed: list[tuple[str, LinkedMatch | ForeignMatch]],
+    ) -> None:
+        """List the columns which a predicate looks at, and the references it follows."""
+        used: Iterable[str] = ()
         if isinstance(node, BooleanMatch):
             for child in node.operands:
-                self._check(table, child)
+                self._plan(table, child, wanted, followed)
         elif isinstance(node, LinkedMatch):
-            self._links_to(node)
-            self._check(node.link_spec.secondary_table, node.predicate)
+            followed.append((table, node))
+            self._plan(node.link_spec.secondary_table, node.predicate, wanted, followed)
         elif isinstance(node, ForeignMatch):
-            self._check(node.table, node.predicate)
-            remote_columns = self._engine._table(node.table).column_headings
-            if (
-                node.local_column not in columns
-                or node.remote_column not in remote_columns
-            ):
-                raise _CannotSearchBackwards
-            if node.require_target:
-                known = {
-                    value for _, value in self._column(node.table, node.remote_column)
-                }
-                if any(
-                    v not in known for _, v in self._column(table, node.local_column)
-                ):
-                    raise _CannotSearchBackwards
-        else:
-            used: Iterable[str]
-            if isinstance(node, TextMatch):
-                used = node.columns
-            elif isinstance(node, IdentifierMatch):
-                used = (node.scheme_column, node.value_column)
-            elif isinstance(node, (ValueMatch, ComparisonMatch)):
-                used = (node.column,)
-            else:  # Counts may be of related values, and providers choose for themselves.
-                raise _CannotSearchBackwards
-            if not columns.issuperset(used):
-                raise _CannotSearchBackwards
+            followed.append((table, node))
+            used = (node.local_column,)
+            self._want(node.table, (node.remote_column,), wanted)
+            self._plan(node.table, node.predicate, wanted, followed)
+        elif isinstance(node, TextMatch):
+            used = node.columns
+        elif isinstance(node, IdentifierMatch):
+            used = (node.scheme_column, node.value_column)
+        elif isinstance(node, (ValueMatch, ComparisonMatch)):
+            used = (node.column,)
+        else:  # Counts may be of related values, and providers choose for themselves.
+            raise _CannotSearchBackwards
+        self._want(table, used, wanted)
+
+    def _want(
+        self, table: str, columns: Iterable[str], wanted: dict[str, dict[str, None]]
+    ) -> None:
+        """Note some columns of a table to read, along with its ID."""
+        cached = self._engine._table(table)
+        chosen = dict.fromkeys(columns)
+        if not chosen.keys() <= set(cached.column_headings):
+            raise _CannotSearchBackwards
+        wanted.setdefault(table, {str(cached.id_column): None}).update(chosen)
 
     def _all(self, table: str, node: RowPredicate) -> set[int]:
         """Find every match in a table, once for all places which ask the same."""
@@ -258,16 +266,50 @@ class WholeTableSearch:
             return self._keep(table, self._linked(node), ids)
         if isinstance(node, ForeignMatch):
             return self._keep(table, self._foreign(table, node), ids)
-        rows = self._stored(table)
-        chosen: Iterable[tuple[int, Row]] = (
-            rows.items() if ids is None else ((row_id, rows[row_id]) for row_id in ids)
-        )
-        test = _row_test(node)
-        return {row_id for row_id, row in chosen if test(row)}
+        if isinstance(node, TextMatch):
+            return self._with_text(table, node, ids)
+        among = self._ids(table) if ids is None else ids
+        if isinstance(node, IdentifierMatch):
+            schemes, values = self._columns(
+                table, node.scheme_column, node.value_column
+            )
+            key = normalized_identifier_key(
+                node.normalized_scheme, node.normalized_value
+            )
+            return {
+                row_id
+                for row_id in among
+                if identifier_key(schemes.get(row_id), values.get(row_id)) == key
+            }
+        leaf = cast(ValueMatch | ComparisonMatch, node)
+        operator = leaf.operator if isinstance(leaf, ComparisonMatch) else "eq"
+        [column] = self._columns(table, leaf.column)
+        return {
+            row_id
+            for row_id in among
+            if compare(column.get(row_id), operator, leaf.value)
+        }
+
+    def _with_text(
+        self, table: str, node: TextMatch, ids: set[int] | None
+    ) -> set[int]:
+        """Find the rows with a term in any of some columns."""
+        test = text_test(node.term, exact=node.exact)
+        found: set[int] = set()
+        for column in self._columns(table, *node.columns):
+            chosen: Iterable[tuple[int, Any]] = (
+                column.items()
+                if ids is None
+                else ((row_id, column.get(row_id, "")) for row_id in ids - found)
+            )
+            found.update(
+                row_id for row_id, value in chosen if value != "" and test(value)
+            )
+        return found
 
     def _keep(self, table: str, found: set[int], ids: set[int] | None) -> set[int]:
         """Drop IDs which are not among the candidates, or have no row at all."""
-        return found & (self._stored(table).keys() if ids is None else ids)
+        return found & (self._ids(table) if ids is None else ids)
 
     def _boolean(
         self, table: str, node: BooleanMatch, ids: set[int] | None
@@ -278,7 +320,7 @@ class WholeTableSearch:
             for child in node.operands:
                 found |= self._among(table, child, ids)
             return found
-        everything = set(self._stored(table)) if ids is None else ids
+        everything = set(self._ids(table)) if ids is None else ids
         if node.operator == "not":
             return everything - self._among(table, node.operands[0], ids)
         for child in node.operands:
@@ -288,57 +330,29 @@ class WholeTableSearch:
     def _linked(self, node: LinkedMatch) -> set[int]:
         """Follow links back from the matches in the related table."""
         links = self._links_to(node)
-        kind, type_column = node.link_type, node.link_spec.type_link_col
+        kind = node.link_type
+        typed = node.link_spec.type_link_col is not None
         targets = self._all(node.link_spec.secondary_table, node.predicate)
         return {
-            link.src_id
+            source
             for target in targets & links.keys()
-            for link in links[target]
-            if kind is LINK_TYPE_UNSET
-            or (link.row_dict.get(type_column) if type_column is not None else None)
-            == kind
+            for source, _, stored in links[target]
+            if kind is LINK_TYPE_UNSET or (stored if typed else None) == kind
         }
 
     def _foreign(self, table: str, node: ForeignMatch) -> set[int]:
         """Find the rows whose value refers to a match in the other table."""
-        others = self._stored(node.table)
+        [others] = self._columns(node.table, node.remote_column)
         wanted = {
-            others[row_id].get(node.remote_column)
-            for row_id in self._all(node.table, node.predicate)
+            others.get(row_id) for row_id in self._all(node.table, node.predicate)
         }
         wanted.discard(None)
         if not wanted:
             return set()
         if node.local_column == self._engine._table(table).id_column:
             return cast(set[int], wanted)
-        return {
-            row_id
-            for row_id, value in self._column(table, node.local_column)
-            if value in wanted
-        }
-
-
-def _row_test(node: RowPredicate) -> Callable[[Row], bool]:
-    """Return the test of one row's own values which a leaf predicate asks for."""
-    if isinstance(node, TextMatch):
-        columns, test = node.columns, text_test(node.term, exact=node.exact)
-
-        def has_text(row: Row) -> bool:
-            for column in columns:
-                value = row.get(column)
-                if value is not None and value != "" and test(value):
-                    return True
-            return False
-
-        return has_text
-    if isinstance(node, IdentifierMatch):
-        scheme, value_column = node.scheme_column, node.value_column
-        key = normalized_identifier_key(node.normalized_scheme, node.normalized_value)
-        return lambda row: identifier_key(row.get(scheme), row.get(value_column)) == key
-    leaf = cast(ValueMatch | ComparisonMatch, node)
-    column, expected = leaf.column, leaf.value
-    operator = leaf.operator if isinstance(leaf, ComparisonMatch) else "eq"
-    return lambda row: compare(row.get(column), operator, expected)
+        [column] = self._columns(table, node.local_column)
+        return {row_id for row_id, value in column.items() if value in wanted}
 
 
 __all__ = ["ReversibleLinks", "WholeTable", "WholeTableSearch", "text_test"]

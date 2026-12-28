@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
 
 import dataclasses
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Hashable, Iterable, Mapping, Sequence
 from types import SimpleNamespace
 from typing import (
     TYPE_CHECKING,
@@ -372,6 +372,72 @@ class _SchemaBackedRelationFieldBase(_DefaultFieldBasicInterfaceAPI[T]):
 
         values = self._values_for_src_id(int(src_id), type_filter=type_filter)
         return values[0] if values else None
+
+    def _in_database(self) -> bool:
+        """
+        Tell whether this field can answer about one row without copying every link.
+
+        Example:
+            A field of a newly opened library asks the database for one Work's Tags.
+
+
+        :return: True while the links are deferred and nothing has needed them all.
+        """
+
+        return self._projection is None and self._link_table_cache().rows_deferred
+
+    def _values_linked_from(self, src_id: int) -> tuple[T | None, ...]:
+        """
+        Give one source's values in link order, reading only its links if they aren't held.
+
+        Example:
+            ``field._values_linked_from(7)`` returns ``("Fiction", "Classic")``.
+
+
+        :param src_id: Source row ID.
+        :return: Its linked values, or nothing if it has none.
+        """
+
+        if self._in_database():
+            return self._values_for_src_id(src_id, require_ordering=True)
+        return tuple(self._src_to_values.get(src_id, ()))
+
+    def _dst_ids_with_value(self, value: Any) -> list[int]:
+        """
+        Find the destinations holding a value, in ID order.
+
+        Example:
+            ``field._dst_ids_with_value("Fiction")`` returns ``[4]``.
+
+
+        :param value: Value compared by Python's equality.
+        :return: Destination row IDs.
+        """
+
+        if self._in_database() and isinstance(value, Hashable):
+            column = self.dst_table_cache_col
+            return sorted(self.dst_table.get_ids_for_value(column, value))
+        return sorted(
+            dst_id for dst_id, held in self._dst_to_values.items() if held == value
+        )
+
+    def _linked_src_ids(self, dst_id: int) -> tuple[int, ...]:
+        """
+        Give the existing sources linked to a destination.
+
+        Example:
+            ``field._linked_src_ids(4)`` returns the Works with Tag 4.
+
+
+        :param dst_id: Destination row ID.
+        :return: Source row IDs.
+        """
+
+        if not self._in_database():
+            return self._dst_to_src_ids.get(dst_id, ())
+        src_ids = self._ordered_src_ids_for_dst(dst_id)
+        cast(SchemaBackedMainTableCache, self.src_table).gather(src_ids)
+        return tuple(src_id for src_id in src_ids if self.src_table.has_id(src_id))
 
     def _project(self) -> _Projection[T]:
         """

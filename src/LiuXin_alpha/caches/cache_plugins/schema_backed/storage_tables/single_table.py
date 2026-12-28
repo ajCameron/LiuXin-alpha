@@ -21,7 +21,17 @@ if TYPE_CHECKING:
 import bisect
 from collections import defaultdict
 from copy import deepcopy
-from typing import Any, Iterable, Mapping, Optional, Sequence, cast
+from typing import (
+    Any,
+    Collection,
+    Iterable,
+    Iterator,
+    Mapping,
+    Optional,
+    Sequence,
+    cast,
+    override,
+)
 
 from LiuXin_alpha_plugins.api.database.schema import StorageTableSpec
 
@@ -39,10 +49,19 @@ from LiuXin_alpha.caches.cache_plugins.schema_backed.common import (
     _default_value_column,
     _ensure_db,
 )
+from LiuXin_alpha.caches.cache_plugins.schema_backed.first_use import (
+    FEW_ROWS,
+    ReadOnFirstUse,
+    keep_answers,
+    known_rows,
+)
+from LiuXin_alpha.caches.cache_plugins.schema_backed.search_copies import (
+    ColumnCopies,
+)
 from LiuXin_alpha.databases.row import Row
 
 
-class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
+class SchemaBackedMainTableCache(ReadOnFirstUse, _DefaultStorageCacheSingleTableAPI):
     """
     Own one main table's row snapshots, ID order and column value indexes.
 
@@ -59,6 +78,10 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
     """
 
     spec: StorageTableSpec
+    _ROW_STATE = ("_rows_by_id", "_row_order", "_value_indexes")
+    _rows_by_id: dict[int, dict[str, Any]]
+    _row_order: list[int]
+    _value_indexes: dict[str, dict[Any, set[int]]]
 
     def __init__(self, spec: StorageTableSpec, db: DatabaseAPI) -> None:
         """
@@ -84,10 +107,88 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
         )
         super().__init__(table=spec.name, db=db, metadata=metadata)
         self.spec = spec
-        self._rows_by_id: dict[int, dict[str, Any]] = {}
-        self._row_order: list[int] = []
-        self._value_indexes: dict[str, dict[Any, set[int]]] = {}
+        self._rows_by_id = {}
+        self._row_order = []
+        self._value_indexes = {}
         self._loaded = False
+        self._answers: dict[int, dict[str, Any] | None] = {}
+        self._copies = ColumnCopies()
+
+    @override
+    def forget_copies(self) -> None:
+        """
+        Forget the columns copied for searches.
+
+        Example:
+            ``table.forget_copies()`` makes the next search read its columns again.
+
+
+        :return: None.
+        """
+
+        self._copies = ColumnCopies()
+
+    @override
+    def forget_answers(self) -> None:
+        """
+        Forget the rows which were read one at a time.
+
+        Example:
+            ``table.forget_answers()`` makes the next ``get_row`` ask the database.
+
+
+        :return: None.
+        """
+
+        self._answers = {}
+
+    def gather(self, row_ids: Iterable[int]) -> None:
+        """
+        Read some rows together, if they aren't in memory, ready to be asked for singly.
+
+        Example:
+            ``works.gather(page_ids)`` makes one query of what would be fifty. Asked for
+            most of a library, it reads the whole table.
+
+
+        :param row_ids: Row IDs about to be used.
+        :return: None.
+        """
+
+        if not self.rows_deferred:
+            return
+        wanted = [int(row_id) for row_id in row_ids]
+        if len(wanted) > FEW_ROWS:
+            self.hold_rows()
+        else:
+            keep_answers(self, self._answers, wanted, self._read_some)
+
+    def _read_some(self, row_ids: Collection[int]) -> dict[int, dict[str, Any] | None]:
+        """Read rows by ID from the database, answering None for those not there."""
+        answers: dict[int, dict[str, Any] | None] = dict.fromkeys(row_ids)
+        for row in self._rows_with(self.id_column, row_ids):
+            answers[int(row[self.id_column])] = row
+        return answers
+
+    def _rows_with(
+        self, column: str, values: Collection[Any]
+    ) -> Iterator[dict[str, Any]]:
+        """Read the rows holding some values from the database."""
+        return known_rows(
+            _ensure_db(self.db),
+            self.table,
+            self.column_headings,
+            column,
+            values,
+            id_column=self.id_column,
+        )
+
+    def _stored_row(self, row_id: int) -> dict[str, Any] | None:
+        """Give one row without copying it, from memory or else from the database."""
+        if self.rows_deferred:
+            self.gather((row_id,))
+            return self._answers[row_id]
+        return self._rows_by_id.get(row_id)
 
     @property
     def id_column(self) -> str:
@@ -104,6 +205,11 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
 
         if self.spec.id_column is None:
             raise RuntimeError(f"Table {self.table!r} does not expose an id column")
+        return self.spec.id_column
+
+    @property
+    def _id_column(self) -> str | None:
+        """Name the ID column as link views do, so that either can be read alike."""
         return self.spec.id_column
 
     @property
@@ -265,6 +371,7 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
         self._row_order = ordered_ids
         self._value_indexes = {}
         self._loaded = True
+        self.forget_copies()
 
     def read(self, db: DatabaseAPI | None) -> None:
         """
@@ -293,6 +400,20 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
         except AttributeError:
             rows = db.get_all_rows(self.table, iterator_return=False)
             row_dicts = [cast(dict[str, Any], row.row_dict) for row in rows]
+        self._replace_rows(row_dicts)
+
+    def take_rows(self, row_dicts: Sequence[Mapping[str, Any]]) -> None:
+        """
+        Hold rows which have been read elsewhere as every row of this table.
+
+        Example:
+            ``table.take_rows([{"work_id": 7}])`` leaves the table holding Work 7 alone.
+
+
+        :param row_dicts: All the table's rows.
+        :return: None.
+        """
+
         self._replace_rows(row_dicts)
 
     def reload(self, db: DatabaseAPI | None) -> None:
@@ -374,7 +495,31 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
         :raises TypeError: The lookup value is unhashable.
         """
 
+        if self.rows_deferred and self._can_find(column, value):
+            # The database may compare text more loosely than Python does.
+            found: dict[int, dict[str, Any] | None] = {
+                int(row[self.id_column]): row
+                for row in self._rows_with(column, (value,))
+                if row[column] == value
+            }
+            keep_answers(self, self._answers, found, lambda missing: found)
+            return set(found)
         return set(self._index_for(column).get(value, ()))
+
+    def _can_find(self, column: str, value: Any) -> bool:
+        """
+        Tell whether the database finds every row whose value equals this one.
+
+        It does for text in a text column and whole numbers in an integer one. Anything
+        else is looked up among the rows themselves, by Python's equality.
+        """
+        self._require_column(column)
+        if value is None:
+            return True
+        declared = (self.column_types.get(column) or "").upper()
+        if type(value) is str:
+            return "CHAR" in declared or "TEXT" in declared
+        return type(value) is int and "INT" in declared and -(2**63) <= value < 2**63
 
     def get_col_value_from_id(self, table_id: int) -> Any:
         """
@@ -403,21 +548,22 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
         Test an integer-converted ID against the cached row dictionary.
 
         Example:
-            A row added externally remains absent until an explicit refresh.
+            Once every row is held, a row added externally remains absent until a
+            refresh. Before that, the database is asked.
 
 
         :param table_id: Requested row ID converted with int.
-        :return: True if the ID is present, without database fallback or refresh.
+        :return: True if the ID is present.
         """
 
-        return int(table_id) in self._rows_by_id
+        return self._stored_row(int(table_id)) is not None
 
     def get_row_snapshot(self, table_id: int) -> dict[str, Any]:
         """
         Deep-copy the complete cached payload for one row identity.
 
-        A duplicate loaded ID resolves to its last stored payload. No database
-        read or field dependency refresh occurs.
+        A duplicate loaded ID resolves to its last stored payload. The database is
+        read only if the rows aren't held; no field dependency is refreshed.
 
         Example:
             Changing a nested value in the returned snapshot leaves cached row data intact.
@@ -428,25 +574,46 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
         :raises KeyError: The integer row ID is absent from the cached dictionary.
         """
 
-        row_id = int(table_id)
-        if row_id not in self._rows_by_id:
-            raise KeyError(row_id)
-        return _copy_row(self._rows_by_id[row_id])
+        row = self._stored_row(int(table_id))
+        if row is None:
+            raise KeyError(int(table_id))
+        return _copy_row(row)
 
-    def stored_rows(self) -> Mapping[int, Mapping[str, Any]] | None:
+    def search_columns(
+        self, columns: Collection[str]
+    ) -> Mapping[str, Mapping[int, Any]] | None:
         """
-        Return the rows themselves by ID, for a search which must read them all.
+        Give some whole columns for a search, copying those not copied before.
 
         Callers must not change or keep them.
 
         Example:
-            ``works.stored_rows()[7]["work_title"]`` reads a title without a copy.
+            ``works.search_columns(["work_title"])["work_title"][7]`` is a Work's title.
 
 
-        :return: Live rows, or None in a view which loads rows on demand.
+        :param columns: Columns of this table.
+        :return: Each column's values by row ID, without empty ones; or None in a view
+            which holds only the rows that one query asked for.
         """
 
-        return self._rows_by_id
+        missing = self._copies.missing(columns)
+        if missing:
+            source = self._row_source
+            if self.rows_deferred and source is not None:
+                read = list(dict.fromkeys([self.id_column, *missing]))
+                found = dict(
+                    zip(read, source.read_columns(self, read), strict=True)
+                )
+                ids: Collection[int] = found[self.id_column]
+            else:
+                rows = self._rows_by_id
+                ids = rows.keys()
+                found = {
+                    name: [row.get(name) for row in rows.values()] for name in missing
+                }
+            for name in missing:
+                self._copies.add(name, ids, found[name])
+        return self._copies.columns
 
     def get_cell(self, table_id: int, column: str) -> Any:
         """
@@ -459,10 +626,13 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
         :param table_id: Row ID converted with int.
         :param column: Column to read.
         :return: The value, or None when the row has no such column.
-        :raises KeyError: The row is not cached.
+        :raises KeyError: There is no such row.
         """
 
-        return _copy_value(self._rows_by_id[int(table_id)].get(column))
+        row = self._stored_row(int(table_id))
+        if row is None:
+            raise KeyError(int(table_id))
+        return _copy_value(row.get(column))
 
     def get_row(self, table_id: int) -> Row:
         """
@@ -529,7 +699,8 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
 
         Require the table's current database before ID conversion, including for
         empty input. Read every ID together, then for each remove old value-index entries
-        and reindex a surviving row or evict an absent one. Insert new IDs
+        and reindex a surviving row or evict an absent one. A table whose rows are not
+        held only forgets what it was told of these. Insert new IDs
         with bisect into sorted row order. No full scan or field refresh is performed.
 
         The load flag is unchanged. Iteration order follows a set, and failures can
@@ -547,10 +718,19 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
 
         db = _ensure_db(self.db)
         changed = {int(value) for value in table_ids}
+        if self.rows_deferred:
+            for row_id in changed:
+                self._answers.pop(row_id, None)
+            if self._copies.columns:
+                self.gather(changed)
+                for row_id in changed:
+                    self._copies.repair(row_id, self._stored_row(row_id))
+            return
         current = _current_rows(db, self.table, changed)
         for row_id in changed:
             old_row = self._rows_by_id.get(row_id)
             new_row = current.get(row_id)
+            self._copies.repair(row_id, new_row)
             if new_row is None:
                 if old_row is None:
                     continue
@@ -819,9 +999,8 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
                     f"Table {self.table!r} has no sensible default value column"
                 )
 
-            current_value = None
-            if self.has_id(row_id):
-                current_value = self._rows_by_id[row_id].get(chosen_column)
+            stored = self._stored_row(row_id)
+            current_value = None if stored is None else stored.get(chosen_column)
 
             new_value = payload.get(chosen_column)
             if (
@@ -878,6 +1057,12 @@ class SchemaBackedMainTableCache(_DefaultStorageCacheSingleTableAPI):
         """
 
         deleted = {int(table_id) for table_id in table_ids}
+        for row_id in deleted:
+            self._copies.repair(row_id, None)
+        if self.rows_deferred:
+            for row_id in deleted:
+                self._answers.pop(row_id, None)
+            return
         self._rows_by_id = {
             row_id: row_dict
             for row_id, row_dict in self._rows_by_id.items()

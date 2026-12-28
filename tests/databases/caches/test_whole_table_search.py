@@ -244,6 +244,7 @@ def test_a_dangling_link_is_still_reported(library):
     linked = next(iter(cache.storage.get_link_table("works", "tags")._by_dst))
     row = tags._rows_by_id.pop(linked)
     tags._row_order.remove(linked)
+    tags.forget_copies()
     try:
         cache._query_engine.reset()
         assert WholeTableSearch(cache._query_engine).matching("works", where) is None
@@ -253,6 +254,7 @@ def test_a_dangling_link_is_still_reported(library):
         tags._rows_by_id[linked] = row
         tags._row_order.append(linked)
         tags._row_order.sort()
+        tags.forget_copies()
 
 
 def test_a_search_does_not_follow_the_links_of_every_candidate(library, monkeypatch):

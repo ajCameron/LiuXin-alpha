@@ -20,6 +20,7 @@ from LiuXin_alpha.surfaces.read_model import ReadModelBackend
 from LiuXin_alpha.surfaces.web_readonly.app import ReadOnlyWebApplication, ReadOnlyWebConfig
 from LiuXin_alpha.metadata.standardization import make_tag_search_term
 from tests.support._surface_storage_tables import ensure_surface_asset_tables
+from tests.support.cache_rows import hold_every_row
 
 
 def _build_backend(
@@ -579,7 +580,8 @@ def test_read_model_can_use_cache_read_source_without_database_fallback(
 
         cache = create_storage_cache(db, "schema_backed")
         cache.read()
-        cache = Cache.from_storage(cache)
+        # Rows left in the database would show the later Work as well.
+        cache = hold_every_row(Cache.from_storage(cache))
         read_source = CacheMetadataReadSource(
             cache,
             database=db,

@@ -418,9 +418,8 @@ class SchemaBackedManyOneField(
         """
 
         src_ids: list[int] = []
-        for dst_id, dst_value in sorted(self._dst_to_values.items()):
-            if dst_value == value:
-                src_ids.extend(self._dst_to_src_ids.get(dst_id, ()))
+        for dst_id in self._dst_ids_with_value(value):
+            src_ids.extend(self._linked_src_ids(dst_id))
         return sorted(src_ids)
 
     def get_dst_ids_from_value(self, value: Any) -> list[int]:

@@ -96,6 +96,34 @@ def ids_not_ending_with(
     return [int(row[0]) for row in rows]
 
 
+def has_repeats(macros: Any, table: str, column: str, other: str) -> bool:
+    """
+    Tell whether two rows hold the same value in a column, looking no further than the first.
+
+    Example:
+        >>> has_repeats(db.macros, "tag_work_links", "tag_work_link_work_id", "tag_work_link_tag_id")  # doctest: +SKIP
+        True
+
+
+    :param macros: The database's portable SQL macros.
+    :param table: Table to read.
+    :param column: Column whose values may repeat.
+    :param other: Column which must not be NULL for a row to count, as in ``column``.
+    :return: True if any value is in two rows or more.
+    """
+    table = macros._physical_table(table)
+    macros._validate_columns(table, (column, other))
+    name = quote_identifier(column)
+    rows = _fetch(
+        macros,
+        f"SELECT 1 FROM {macros._macro_table_sql(table)} WHERE {name} IS NOT NULL"
+        f" AND {quote_identifier(other)} IS NOT NULL"
+        f" GROUP BY {name} HAVING COUNT(*) > 1 LIMIT 1",
+        (),
+    )
+    return bool(rows)
+
+
 def _fetch(macros: Any, sql: str, values: Sequence[Any]) -> list[tuple[Any, ...]]:
     """Run one read on the caller's connection, so that it sees an open transaction."""
     cursor = macros._macro_connection().execute(sql, tuple(values))
@@ -105,4 +133,4 @@ def _fetch(macros: Any, sql: str, values: Sequence[Any]) -> list[tuple[Any, ...]
         cursor.close()
 
 
-__all__ = ["ids_not_ending_with", "read_columns"]
+__all__ = ["has_repeats", "ids_not_ending_with", "read_columns"]

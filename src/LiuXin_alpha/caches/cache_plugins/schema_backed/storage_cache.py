@@ -33,7 +33,7 @@ if TYPE_CHECKING:
     from LiuXin_alpha.databases.api import DatabaseAPI
 
 from collections import defaultdict
-from typing import Any, Iterable, Optional, Sequence, Union
+from typing import Any, Callable, Iterable, Optional, Sequence, Union
 
 from LiuXin_alpha.caches.api.storage_cache_api.contracts import (
     FieldBasicInterfaceAPI,
@@ -56,6 +56,12 @@ from LiuXin_alpha.caches.cache_plugins.schema_backed.common import (
     _ensure_db,
     _is_cacheable,
 )
+from LiuXin_alpha.caches.cache_plugins.schema_backed.first_use import (
+    ReadScope,
+    can_defer,
+    every_value,
+    read_scope,
+)
 from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_fields.many_many_field import (
     SchemaBackedManyManyField,
 )
@@ -72,6 +78,7 @@ from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_fields.one_one_fiel
 from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.link_tables.link_table import (
     SchemaBackedLinkTable,
 )
+from LiuXin_alpha.databases.transaction_participants import after_transaction
 from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.single_table import (
     SchemaBackedMainTableCache,
 )
@@ -136,6 +143,10 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
         self._stale_link_tables: set[tuple[str, str]] = set()
         self._stale_fields: set[str] = set()
         self._stale_ids: dict[str, set[int]] = defaultdict(set)
+        # Called when rows read in a transaction are forgotten, so that whatever was
+        # worked out from them can be forgotten too.
+        self.on_forget: Callable[[], None] | None = None
+        self._read_in_transaction: list[Any] | None = None
 
     @property
     def is_loaded(self) -> bool:
@@ -404,15 +415,15 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
 
     def initialize_tables(self, db: DatabaseAPI | None = None) -> None:
         """
-        Read registered main tables before reading directed link-table snapshots.
+        Read again the tables whose rows are held, and leave the others until first used.
 
-        Use registry insertion order within each phase. Earlier reads remain
-        applied if a later one fails. The two views of one physical link table are
+        A newly built cache therefore reads no rows here. Without the portable SQL macros
+        every table is read. Use registry insertion order within each phase. Earlier reads
+        remain applied if a later one fails. The two views of one physical link table are
         loaded from one read of it.
 
         Example:
-            Endpoint row data is initialized before fields later project values
-            through the loaded link tables.
+            Opening a library reads no Works; the first search for a title does.
 
 
         :param db: Database override retained on the root and passed to each table reader.
@@ -420,16 +431,129 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
         """
 
         db = self._require_db(db)
+        deferring = can_defer(db)
         for table in self._main_tables.values():
-            table.read(db)
+            if deferring and not table.rows_held:
+                table.defer_rows(self)
+            else:
+                table.read(db)
         read: dict[str, SchemaBackedLinkTable] = {}
         for link_table in self._link_tables.values():
+            if deferring and not link_table.rows_held:
+                link_table.defer_rows(self)
+                continue
             other = read.get(link_table.table)
             if other is None:
                 link_table.read(db)
                 read[link_table.table] = link_table
             else:
                 link_table.read_same_rows(other)
+
+    def read_all(self, table: Any) -> None:
+        """
+        Read every row of a deferred table, the first time that something needs them all.
+
+        A link view shares its reverse's rows if those are held and current.
+
+        Example:
+            >>> cache.read_all(works)  # doctest: +SKIP
+
+
+        :param table: A registered main table or link view.
+        :return: None.
+        """
+
+        db = self._require_db()
+        if read_scope(db) is ReadScope.SNAPSHOT:
+            columns = tuple(db.driver.direct_get_column_headings(table.table))
+            values = every_value(db, table.table, columns, committed=True)
+            rows = [dict(zip(columns, row, strict=True)) for row in zip(*values)]
+            rows.sort(key=lambda row: row[table._id_column or columns[0]])
+            table.take_rows(rows)
+            return
+        if isinstance(table, SchemaBackedLinkTable):
+            key = (table.secondary_table, table.primary_table)
+            reverse = self._link_tables.get(key)
+            if (
+                reverse is not None
+                and reverse is not table
+                and reverse.rows_held
+                and key not in self._stale_link_tables
+            ):
+                table.read_same_rows(reverse)
+                self.note_read(table)
+                return
+        table.read(db)
+        self.note_read(table)
+
+    def read_columns(self, table: Any, columns: Sequence[str]) -> list[Sequence[Any]]:
+        """
+        Read some whole columns of a table, for searches.
+
+        Example:
+            >>> cache.read_columns(works, ["work_id", "work_title"])  # doctest: +SKIP
+
+
+        :param table: A registered main table or link view.
+        :param columns: Its columns to read.
+        :return: The values of each column, in one order of rows for all of them.
+        """
+
+        db = self._require_db()
+        committed = read_scope(db) is ReadScope.SNAPSHOT
+        if not committed:
+            self.note_read(table)
+        return every_value(db, table.table, columns, committed=committed)
+
+    def note_read(self, table: Any) -> None:
+        """
+        Remember to forget rows when the open transaction ends, if they may be wrong then.
+
+        Example:
+            >>> cache.note_read(works)  # doctest: +SKIP
+
+
+        :param table: A table which has just read some or all of its rows.
+        :return: None.
+        """
+
+        if self._read_in_transaction is None:
+            db = self._require_db()
+            scope = read_scope(db)
+            if scope is ReadScope.COMMITTED:
+                return
+            whole = scope is ReadScope.UNCOMMITTED
+            after_transaction(
+                db.macros, lambda: self._forget_read_in_transaction(whole=whole)
+            )
+            self._read_in_transaction = []
+        if not any(noted is table for noted in self._read_in_transaction):
+            self._read_in_transaction.append(table)
+
+    def _forget_read_in_transaction(self, *, whole: bool) -> None:
+        """
+        Forget what the transaction just ended may have shown wrongly.
+
+        That is everything read in one which wrote. In an older snapshot it is only what
+        was read about particular rows, since whole tables were read from committed rows.
+        """
+
+        noted, self._read_in_transaction = self._read_in_transaction or [], None
+        for table in noted:
+            if not whole:
+                table.forget_answers()
+                continue
+            table.defer_rows(self)
+            if isinstance(table, SchemaBackedLinkTable):
+                fields = self._fields_by_link.get(
+                    (table.primary_table, table.secondary_table), ()
+                )
+            else:
+                fields = self._fields_by_table.get(table.table, ())
+            for field in fields:
+                field.read(self._require_db())
+        if self.on_forget is not None:
+            self.on_forget()
 
     def read_fields(self, db: DatabaseAPI | None = None) -> None:
         """
@@ -1136,7 +1260,11 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
             else str(name)
         )
         table = self._main_tables[table_name]
-        table.reload(self._require_db(db))
+        db = self._require_db(db)
+        if table.rows_deferred:
+            table.defer_rows(self)
+        else:
+            table.reload(db)
         self._stale_main_tables.discard(table.table)
         self._stale_ids.pop(table.table, None)
         for field in self._fields_by_table.get(table.table, ()):
@@ -1250,7 +1378,11 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
                 f"Link table {src_name!r}->{dst_name!r} is "
                 f"{table.table_type}, not {table_type}"
             )
-        table.reload(self._require_db(db))
+        db = self._require_db(db)
+        if table.rows_deferred:
+            table.defer_rows(self)
+        else:
+            table.reload(db)
         key = (table.primary_table, table.secondary_table)
         self._stale_link_tables.discard(key)
         for field in self._fields_by_link.get(key, ()):

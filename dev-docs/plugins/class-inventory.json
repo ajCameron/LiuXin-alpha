@@ -114,7 +114,7 @@
         "has_id",
         "read",
         "row_ids",
-        "stored_rows"
+        "search_columns"
       ],
       "attributes": [],
       "host_aliases": [],
@@ -891,6 +891,32 @@
     },
     {
       "repository": "host",
+      "source": "src/LiuXin_alpha/caches/cache_plugins/schema_backed/first_use.py",
+      "name": "RowSource",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "note_read",
+        "read_all",
+        "read_columns"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.caches.cache_plugins.schema_backed.first_use.RowSource",
+      "family": "Cache host internals",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Composed cache/query/metadata service or private implementation helper; backend contracts are separately inventoried.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/caches/cache_plugins/schema_backed/first_use.py"
+      ]
+    },
+    {
+      "repository": "host",
       "source": "src/LiuXin_alpha/caches/cache_plugins/schema_backed/storage_cache.py",
       "name": "SchemaBackedStorageCache",
       "variants": 1,
@@ -905,6 +931,7 @@
         "_field_link_key",
         "_field_owner_table",
         "_field_tables",
+        "_forget_read_in_transaction",
         "_require_db",
         "_resolve_field_name",
         "clear",
@@ -937,7 +964,10 @@
         "iter_tables",
         "link_tables",
         "main_tables",
+        "note_read",
         "read",
+        "read_all",
+        "read_columns",
         "read_fields",
         "read_tables",
         "reload",
@@ -1180,6 +1210,7 @@
         "_column_for_extra",
         "_create_link",
         "_create_related_dst_row",
+        "_dst_ids_with_value",
         "_dst_to_src_ids",
         "_dst_to_values",
         "_ensure_existing_sequence_targets",
@@ -1187,11 +1218,13 @@
         "_existing_ordered_dst_ids_for_src",
         "_flattened_values",
         "_get_unique_dst_id_for_value",
+        "_in_database",
         "_init_relation_field",
         "_link_property_updates",
         "_link_row_snapshot",
         "_link_table",
         "_link_table_cache",
+        "_linked_src_ids",
         "_ordered_dst_ids_for_src",
         "_ordered_src_ids_for_dst",
         "_project",
@@ -1210,6 +1243,7 @@
         "_value_for_dst_id",
         "_value_from_link_property",
         "_values_for_src_id",
+        "_values_linked_from",
         "column_name",
         "dst_table_name",
         "field_key",
@@ -1247,6 +1281,7 @@
       "name": "SchemaBackedLinkTable",
       "variants": 1,
       "bases": [
+        "ReadOnFirstUse",
         "_DefaultStorageCacheOneToOneLinkTable[Any]",
         "_DefaultStorageCacheOneToManyLinkTable",
         "_DefaultStorageCacheManyToOneLinkTable",
@@ -1264,6 +1299,9 @@
         "_find_existing_pair_row",
         "_index_record",
         "_infer_table_type",
+        "_link_columns",
+        "_link_in",
+        "_links_at",
         "_make_link_object",
         "_observed_table_type",
         "_optional_single",
@@ -1274,7 +1312,9 @@
         "_records_for_dst",
         "_records_for_pair",
         "_records_for_src",
+        "_repeats",
         "_row_from_snapshot",
+        "_rows_with",
         "_set_pair_column",
         "_src_row",
         "_to_row_dicts",
@@ -1282,7 +1322,11 @@
         "_unique_single_columns",
         "column_headings",
         "column_types",
+        "defer_rows",
         "designated_secondary_col",
+        "forget_answers",
+        "forget_copies",
+        "gather",
         "get_dst_id",
         "get_dst_ids",
         "get_dst_ids_from_value",
@@ -1321,20 +1365,32 @@
         "has_srcs",
         "iter_links_from",
         "linked_source_ids",
+        "links_back",
         "primary_table",
         "read",
         "read_same_rows",
         "refresh_rows",
         "reload",
         "secondary_table",
-        "stored_links_to",
+        "table_type",
+        "take_rows",
         "update",
         "update_cache",
         "update_db",
         "update_precheck",
         "update_preflight"
       ],
-      "attributes": [],
+      "attributes": [
+        "_ROW_STATE",
+        "_by_dst",
+        "_by_pair",
+        "_by_row_id",
+        "_by_src",
+        "_next_sequence",
+        "_records",
+        "_repeated_dst",
+        "_repeated_src"
+      ],
       "host_aliases": [],
       "id": "LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.link_tables.link_table.SchemaBackedLinkTable",
       "family": "Concrete host plugin implementations",
@@ -1353,22 +1409,28 @@
       "name": "SchemaBackedMainTableCache",
       "variants": 1,
       "bases": [
+        "ReadOnFirstUse",
         "_DefaultStorageCacheSingleTableAPI"
       ],
       "methods": [
         "__init__",
         "_add_row_to_indexes",
+        "_can_find",
         "_create_to_cache",
         "_create_to_db",
         "_delete_from_cache",
         "_delete_from_db",
+        "_id_column",
         "_index_for",
         "_normalize_row_payload",
+        "_read_some",
         "_refresh_ids",
         "_remove_row_from_indexes",
         "_replace_rows",
         "_require_column",
         "_row_from_snapshot",
+        "_rows_with",
+        "_stored_row",
         "_update_cache",
         "_update_db",
         "column_headings",
@@ -1376,6 +1438,9 @@
         "create",
         "default_value_column",
         "delete",
+        "forget_answers",
+        "forget_copies",
+        "gather",
         "get_cell",
         "get_col_value_from_id",
         "get_ids_for_value",
@@ -1389,10 +1454,15 @@
         "read",
         "reload",
         "row_ids",
-        "stored_rows",
+        "search_columns",
+        "take_rows",
         "update"
       ],
       "attributes": [
+        "_ROW_STATE",
+        "_row_order",
+        "_rows_by_id",
+        "_value_indexes",
         "spec"
       ],
       "host_aliases": [],
@@ -2103,6 +2173,7 @@
         "_catch_up_locked",
         "_catch_up_plan",
         "_defer_refresh_until_transaction_ends",
+        "_forget_results",
         "_link_views",
         "_load_with_cursor",
         "_log_connection",
@@ -2163,36 +2234,11 @@
         "Protocol"
       ],
       "methods": [
-        "stored_links_to"
+        "links_back"
       ],
       "attributes": [],
       "host_aliases": [],
       "id": "LiuXin_alpha.caches.whole_table_search.ReversibleLinks",
-      "family": "Cache host internals",
-      "role": "internal",
-      "status": "host-owned",
-      "reason": "Composed cache/query/metadata service or private implementation helper; backend contracts are separately inventoried.",
-      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
-      "sdk_targets": [],
-      "evidence": [
-        "host:src/LiuXin_alpha/caches/whole_table_search.py"
-      ]
-    },
-    {
-      "repository": "host",
-      "source": "src/LiuXin_alpha/caches/whole_table_search.py",
-      "name": "StoredLink",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [],
-      "attributes": [
-        "row_dict",
-        "src_id"
-      ],
-      "host_aliases": [],
-      "id": "LiuXin_alpha.caches.whole_table_search.StoredLink",
       "family": "Cache host internals",
       "role": "internal",
       "status": "host-owned",
@@ -2212,9 +2258,11 @@
         "Protocol"
       ],
       "methods": [
-        "stored_rows"
+        "search_columns"
       ],
-      "attributes": [],
+      "attributes": [
+        "id_column"
+      ],
       "host_aliases": [],
       "id": "LiuXin_alpha.caches.whole_table_search.WholeTable",
       "family": "Cache host internals",

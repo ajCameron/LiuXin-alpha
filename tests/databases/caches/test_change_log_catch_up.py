@@ -24,6 +24,7 @@ from LiuXin_alpha.databases.database import Database
 from tests.databases.caches.test_metadata_api import (
     metadata_template as metadata_template,
 )
+from tests.support.cache_rows import hold_every_row
 
 SNAPSHOT_MODES = ("schema_backed", "numpy_vectorized")
 OPTIONS = dict(
@@ -166,7 +167,7 @@ def _fresh_snapshot(db, mode):
     :param mode: Snapshot backend name.
     :return: The new cache's snapshot.
     """
-    fresh = create_cache(db, mode)
+    fresh = hold_every_row(create_cache(db, mode))
     try:
         return _snapshot(fresh)
     finally:
@@ -212,7 +213,7 @@ def test_catch_up_matches_a_full_reload_without_reloading(catalogue, monkeypatch
     :return: ``None`` after comparing snapshots at each step.
     """
     with Database(metadata={"database_path": str(catalogue)}, **OPTIONS) as db:
-        cache = create_cache(db, mode)
+        cache = hold_every_row(create_cache(db, mode))
         assert cache._change_cursor is not None
         counter = _ReloadCounter(cache.storage, monkeypatch)
         link_reloads = []
@@ -285,7 +286,7 @@ def test_catch_up_shows_writes_from_another_connection(catalogue, monkeypatch, m
     """
     with Database(metadata={"database_path": str(catalogue)}, **OPTIONS) as first:
         with Database(metadata={"database_path": str(catalogue)}, **OPTIONS) as second:
-            cache = create_cache(first, mode)
+            cache = hold_every_row(create_cache(first, mode))
             counter = _ReloadCounter(cache.storage, monkeypatch)
             other = MetadataAPI(Catalog(second))
             work = _stack(other, "Elsewhere").work_id
@@ -322,7 +323,7 @@ def test_rolled_back_batch_and_committed_batch(catalogue, monkeypatch, mode):
     :return: ``None`` after checking both batches.
     """
     with Database(metadata={"database_path": str(catalogue)}, **OPTIONS) as db:
-        cache = create_cache(db, mode)
+        cache = hold_every_row(create_cache(db, mode))
         counter = _ReloadCounter(cache.storage, monkeypatch)
         api = CatalogCache(Catalog(db), cache=cache)
         before = _snapshot(cache)
@@ -376,7 +377,7 @@ def test_falls_back_to_a_full_reload_when_the_log_cannot_help(
     :return: ``None`` after checking both fallbacks.
     """
     with Database(metadata={"database_path": str(catalogue)}, **OPTIONS) as db:
-        cache = create_cache(db, mode)
+        cache = hold_every_row(create_cache(db, mode))
         counter = _ReloadCounter(cache.storage, monkeypatch)
         api = CatalogCache(Catalog(db), cache=cache)
         monkeypatch.setattr(type(cache), "CATCH_UP_LIMIT", 2)
@@ -394,7 +395,7 @@ def test_falls_back_to_a_full_reload_when_the_log_cannot_help(
         connection.execute("DROP TABLE catalog_changes")
         connection.execute("DROP TABLE catalog_changes_metadata")
     with Database(metadata={"database_path": str(catalogue)}, **OPTIONS) as db:
-        cache = create_cache(db, mode)
+        cache = hold_every_row(create_cache(db, mode))
         assert cache._change_cursor is None
         counter = _ReloadCounter(cache.storage, monkeypatch)
         api = CatalogCache(Catalog(db), cache=cache)
@@ -419,6 +420,6 @@ def test_uncovered_table_disables_catch_up(catalogue):
         name = change_log._sqlite_trigger_names("tags")[0]
         connection.execute(f'DROP TRIGGER "{name}"')
     with Database(metadata={"database_path": str(catalogue)}, **OPTIONS) as db:
-        cache = create_cache(db, "schema_backed")
+        cache = hold_every_row(create_cache(db, "schema_backed"))
         assert cache._change_cursor is None
         cache.close()
