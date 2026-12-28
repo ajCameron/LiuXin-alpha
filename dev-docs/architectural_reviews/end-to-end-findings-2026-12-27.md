@@ -96,6 +96,10 @@ as they did from memory. A search copies only the columns that it looks at
 ([how](../caches/searching.md#what-a-search-copies)): the first takes about 3 s, later ones
 0.5 s.
 
+**Covers on an EPUB's first page** were lost, with only a log entry, when LiuXin's scratch
+folder didn't exist yet. It is now made when needed. PNG covers found that way were also
+labelled as JPEG.
+
 Still open:
 
 - **Each job rechecks for old-format records** while holding Core's lock: just under a
@@ -103,9 +107,6 @@ Still open:
 
 ## Still open
 
-- **A missing scratch folder hides covers.** Reading an EPUB's cover page unpacks the book
-  into `LiuXin_scratch`, and nothing makes that folder when it is missing. The failure is
-  only logged, so a cover inside that page (an SVG, for one) is lost.
 - **Connections:** nearly every read and write opens one, and SQLite takes about 11 ms to
   read this schema (217 tables, 719 triggers) each time. Reusing connections would help
   every stage.
