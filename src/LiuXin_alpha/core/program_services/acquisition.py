@@ -27,6 +27,7 @@ from LiuXin_alpha.core.program_services.browse_rows import (
 from LiuXin_alpha.core.program_services.payloads import _payload
 from LiuXin_alpha.core.program_services.work_files import legacy_file_record, work_files
 from LiuXin_alpha.core.queries import CoreQuery
+from LiuXin_alpha.storage.api.storage_manager_api import READABLE_REPLICA_STATES
 from LiuXin_alpha.storage.utils.store_configuration import store_configuration_from_row
 
 if TYPE_CHECKING:
@@ -203,7 +204,8 @@ def _resource_row(
     if kind == "legacy-file":
         return get_row(runtime, "files", resource_id)
     if kind == "image":
-        return get_row(runtime, "images", resource_id)
+        row = get_row(runtime, "images", resource_id)
+        return None if row is None else _placed_image(runtime, row)
     if kind == "replica":
         macros = getattr(runtime.database, "macros", None)
         if macros is None or not callable(getattr(macros, "get_row", None)):
@@ -215,6 +217,47 @@ def _resource_row(
         )
         return None if value is None else dict(value)
     raise CoreDispatchError(f"Unknown acquisition kind `{kind}`.")
+
+
+def _placed_image(runtime: CoreRuntime, image: dict[str, Any]) -> dict[str, Any]:
+    """
+    Point an image at a file which can be read now, if its own has moved.
+
+    An image keeps the Store and key it was saved under. Its bytes are a Digital Asset,
+    which may since have been moved to another Store or lost its first copy.
+
+    Example:
+        >>> _placed_image(runtime, {"image_id": 3, "image_hash_sha256": None})  # doctest: +SKIP
+        {'image_id': 3, 'image_hash_sha256': None}
+
+
+    :param runtime: Runtime with the catalogue's Replicas.
+    :param image: The image's row.
+    :return: The row, with another Store and key when a readable copy is only there.
+    """
+    macros: Any = getattr(runtime.database, "macros", None)
+    sha256 = image.get("image_hash_sha256")
+    if not sha256 or not callable(getattr(macros, "get_rows", None)):
+        return image
+    places = [
+        (replica["asset_replica_store_id"], replica["asset_replica_storage_key"])
+        for asset in macros.get_rows(
+            "digital_assets", where={"digital_asset_hash_sha256": sha256}
+        )
+        for replica in macros.get_rows(
+            "asset_replicas",
+            where={"asset_replica_digital_asset_id": asset["digital_asset_id"]},
+            order_by=("asset_replica_id",),
+        )
+        if replica["asset_replica_presence_status"] in READABLE_REPLICA_STATES
+    ]
+    if not places or (image["image_store_id"], image["image_storage_key"]) in places:
+        return image
+    return {
+        **image,
+        "image_store_id": places[0][0],
+        "image_storage_key": places[0][1],
+    }
 
 
 def _resource_prefix(kind: str) -> str:
@@ -469,10 +512,11 @@ def acquisition_cover(
     if work is None:
         return {"work_id": work_id, "covers": []}
     covers = []
-    for image in related_rows(runtime, work, "images"):
+    for image in related_rows(runtime, work, "images", source_table="works"):
         image_id = image.get("image_id")
         if image_id is None:
             continue
+        image = _placed_image(runtime, image)
         covers.append(
             {
                 "kind": "image",

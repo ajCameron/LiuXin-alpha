@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+from LiuXin_alpha.ingest.embedded_metadata.covers import WaitingCovers, book_cover
 from LiuXin_alpha.ingest.embedded_metadata.models import (
     ROLE_METADATA_SOURCE,
     FileFacts,
@@ -75,6 +76,7 @@ def plan_store_metadata(
     after_folder: str | None = None,
     first_index: int = 1,
     log: RunLog | None = None,
+    covers: WaitingCovers | None = None,
 ) -> MetadataIngestPlan:
     """
     Read every unattached file in a Store and plan the books it would add.
@@ -104,6 +106,8 @@ def plan_store_metadata(
     :param after_folder: Optional folder to start after; an empty string is the top folder.
     :param first_index: Index of the first planned book.
     :param log: Optional run log for each file read.
+    :param covers: Where to keep each planned book's cover until the plan is applied;
+        None when the library doesn't save covers.
     :return: The plan, including skipped counts and per-file failures.
     :raises ValueError: If the Store does not exist.
     """
@@ -160,6 +164,7 @@ def plan_store_metadata(
                 reader=get_metadata,
                 max_bytes=max_bytes,
                 calibre_roots=calibre_roots,
+                keep_cover=None if covers is None else covers.keep,
             )
             if log is not None:
                 log.write(
@@ -177,6 +182,9 @@ def plan_store_metadata(
         plan.files_read = len(facts)
         reading_done = time.perf_counter()
         plan.books = plan_books(catalog, facts, start=first_index)
+        if covers is not None:
+            chosen = [book_cover(book.to_dict()) for book in plan.books]
+            covers.keep_only(str(found[0].get("sha256")) for found in chosen if found)
     if log is not None:
         log.write(
             "plan_finished",

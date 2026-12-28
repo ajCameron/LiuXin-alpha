@@ -293,7 +293,7 @@ def _check_claim(runtime: Any, claim: WorkerClaim, batch: MetadataBookBatch) -> 
 
 def submit(runtime: Any, command: CoreCommand) -> dict[str, Any]:
     from LiuXin_alpha.core import command_recovery
-    from LiuXin_alpha.core.program_services.ingest import _ingest_storage
+    from LiuXin_alpha.core.program_services.ingest import _ingest_storage, cover_writer
     from LiuXin_alpha.core.workflow_context import workflow_context
     from LiuXin_alpha.ingest.embedded_metadata.applying import apply_plan
 
@@ -306,12 +306,14 @@ def submit(runtime: Any, command: CoreCommand) -> dict[str, Any]:
 
     def apply(owner: Any, request: CoreCommand) -> dict[str, Any]:
         _check_claim(owner, claim, batch)
+        storage = _ingest_storage(owner)
         report = apply_plan(
             {"store": batch.store, "books": [batch.book]},
             metadata=owner.services.metadata,
             catalog=owner.services.catalog,
             database=owner.database,
-            storage=_ingest_storage(owner),
+            storage=storage,
+            covers=cover_writer(owner, storage),
         )
         _check_claim(owner, claim, batch)
         return {

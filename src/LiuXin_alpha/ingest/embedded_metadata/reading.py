@@ -61,6 +61,7 @@ _UNDETERMINED_LANGUAGES = frozenset({"", "und", "zxx"})
 _WHITESPACE = re.compile(r"\s+")
 
 MetadataReader = Callable[..., Any]
+CoverKeeper = Callable[[bytes], str | None]
 StreamOpener = Callable[[str], BinaryIO]
 
 
@@ -194,6 +195,7 @@ def read_file(
     max_bytes: int = DEFAULT_MAX_BYTES,
     today: date | None = None,
     calibre_roots: Collection[str] = (),
+    keep_cover: CoverKeeper | None = None,
 ) -> FileFacts | FileFailure | FileSkip:
     """
     Read one file's embedded metadata through its Store and normalise it.
@@ -225,6 +227,7 @@ def read_file(
     :param max_bytes: Largest file to read.
     :param today: Date used to spot dates whose month and day were filled in; defaults to today.
     :param calibre_roots: Folders holding calibre's ``metadata.db`` in this Store.
+    :param keep_cover: Optional callable which keeps the cover's bytes for the book.
     :return: Normalised facts, a skip for a metadata sidecar, or the failure
         that stopped this file.
     """
@@ -249,7 +252,10 @@ def read_file(
         return FileFailure(file, "too_large", str(exc))
     except Exception as exc:  # Readers raise many unrelated error types.
         return FileFailure(file, "read", _describe(exc))
-    facts = normalise(metadata, file, today=today)
+    try:
+        facts = normalise(metadata, file, today=today, keep_cover=keep_cover)
+    except OSError as exc:  # Only keeping the cover writes anything.
+        return FileFailure(file, "cover", _describe(exc))
     if role is not None:
         facts = replace(facts, role=role)
     if damage is None:
@@ -357,7 +363,11 @@ def _calibre_sidecar(
 
 
 def normalise(
-    metadata: Any, file: IngestFile, *, today: date | None = None
+    metadata: Any,
+    file: IngestFile,
+    *,
+    today: date | None = None,
+    keep_cover: CoverKeeper | None = None,
 ) -> FileFacts:
     """
     Turn a reader's metadata object into catalogue-ready facts with review notes.
@@ -376,6 +386,8 @@ def normalise(
     :param metadata: Reader result, or None.
     :param file: File the metadata came from.
     :param today: Date used to spot filled-in months and days; defaults to today.
+    :param keep_cover: Optional callable given the cover's bytes, which returns the
+        checksum it kept them under, or None.
     :return: Normalised facts.
     """
     book = _calibre_view(metadata)
@@ -390,6 +402,8 @@ def normalise(
     pubdate, date_notes = calendar_date(_field(book, "pubdate"), today=today)
     notes.extend(date_notes)
     series = _clean(_field(book, "series"))
+    cover_data = _field(book, "cover_data")
+    cover = _cover(cover_data)
     return FileFacts(
         file=file,
         title=title,
@@ -404,7 +418,10 @@ def normalise(
         series=series,
         series_index=_series_index(_field(book, "series_index")) if series else None,
         comments=_comments(_field(book, "comments")),
-        cover=_cover(_field(book, "cover_data")),
+        cover=cover,
+        cover_sha256=(
+            None if cover is None or keep_cover is None else keep_cover(cover_data[1])
+        ),
         notes=tuple(notes),
     )
 
@@ -799,7 +816,7 @@ def _series_index(value: Any) -> float | None:
 
 def _cover(value: Any) -> tuple[str, int] | None:
     """
-    Describe an embedded cover by format and size, without keeping its bytes.
+    Describe an embedded cover by format and size.
 
     Example:
         >>> _cover(("jpeg", b"1234")), _cover((None, None))
@@ -859,6 +876,7 @@ def _local_date(value: datetime) -> date:
 
 __all__ = [
     "DEFAULT_MAX_BYTES",
+    "CoverKeeper",
     "MetadataReader",
     "StreamOpener",
     "calendar_date",

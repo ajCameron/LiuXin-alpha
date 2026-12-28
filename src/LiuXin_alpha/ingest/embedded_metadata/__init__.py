@@ -22,6 +22,12 @@ from LiuXin_alpha.ingest.embedded_metadata.applying import (
     load_plan,
     write_report,
 )
+from LiuXin_alpha.ingest.embedded_metadata.covers import (
+    CoverWriter,
+    WaitingCovers,
+    cover_choice,
+    cover_folder,
+)
 from LiuXin_alpha.ingest.embedded_metadata.models import (
     FileFacts,
     FileFailure,
@@ -50,6 +56,7 @@ from LiuXin_alpha.ingest.embedded_metadata.runner import (
 __all__ = [
     "AppliedBook",
     "ApplyReport",
+    "CoverWriter",
     "DEFAULT_MAX_BYTES",
     "FileFacts",
     "FileFailure",
@@ -59,9 +66,12 @@ __all__ = [
     "PlannedBook",
     "Resolution",
     "RunLog",
+    "WaitingCovers",
     "WorkCheck",
     "apply_plan",
     "apply_result",
+    "cover_choice",
+    "cover_folder",
     "default_plan_path",
     "default_report_path",
     "load_plan",

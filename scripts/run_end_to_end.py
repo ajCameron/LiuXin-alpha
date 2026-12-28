@@ -29,12 +29,14 @@ import os
 import platform
 import random
 import shutil
+import struct
 import sys
 import tempfile
 import threading
 import time
 import traceback
 import zipfile
+import zlib
 from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, redirect_stderr, redirect_stdout, suppress
@@ -89,6 +91,7 @@ class Books:
             "date": f"{pick.randint(1890, 2025)}-{pick.randint(1, 12):02}-15",
             "tags": pick.sample(TAGS, 2),
             "isbn": _isbn(number),
+            "kib": self.kib,
             "size": int(self.kib * 1024 * pick.lognormvariate(-0.3, 0.8)),
         }
 
@@ -136,9 +139,35 @@ def _prose(book: dict[str, Any], sentences: int) -> str:
     )
 
 
+def _cover(book: dict[str, Any]) -> bytes | None:
+    """Draw a PNG for two books in three, half the size of a typical book here."""
+    if book["number"] % 3 == 0:
+        return None
+    pick, width = random.Random(book["number"]), 64
+    height = max(1, book["kib"] * 1024 // 2 // width)
+    pixels = b"".join(b"\0" + pick.randbytes(width) for _ in range(height))
+    parts = (
+        (b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)),
+        (b"IDAT", zlib.compress(pixels, 0)),
+        (b"IEND", b""),
+    )
+    return b"\x89PNG\r\n\x1a\n" + b"".join(
+        struct.pack(">I", len(data)) + name + data
+        + struct.pack(">I", zlib.crc32(name + data))
+        for name, data in parts
+    )
+
+
 def _write_epub(path: Path, book: dict[str, Any]) -> None:
     """Write a valid EPUB whose bytes depend only on the book."""
     subjects = "".join(f"<dc:subject>{tag}</dc:subject>" for tag in book["tags"])
+    cover = _cover(book)
+    named = "" if cover is None else '<meta name="cover" content="cover"/>'
+    listed = (
+        ""
+        if cover is None
+        else '<item id="cover" href="cover.png" media-type="image/png"/>'
+    )
     package = f"""<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="id">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"
@@ -148,10 +177,10 @@ def _write_epub(path: Path, book: dict[str, Any]) -> None:
 <dc:language>{book["language"]}</dc:language>
 <dc:publisher>{book["publisher"]}</dc:publisher><dc:date>{book["date"]}</dc:date>
 <dc:identifier id="id" opf:scheme="ISBN">{book["isbn"]}</dc:identifier>
-<dc:description>{_prose(book, 3)}</dc:description>{subjects}
+<dc:description>{_prose(book, 3)}</dc:description>{subjects}{named}
 </metadata>
 <manifest><item id="text" href="text.xhtml" media-type="application/xhtml+xml"/>
-<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/></manifest>
+<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>{listed}</manifest>
 <spine toc="ncx"><itemref idref="text"/></spine></package>"""
     text = f"""<?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml"><head><title>{book["title"]}</title></head>
@@ -175,6 +204,7 @@ def _write_epub(path: Path, book: dict[str, Any]) -> None:
             ("toc.ncx", contents, zipfile.ZIP_DEFLATED),
             ("text.xhtml", text, zipfile.ZIP_DEFLATED),
             ("images/plate.bin", picture, zipfile.ZIP_STORED),
+            *(() if cover is None else (("cover.png", cover, zipfile.ZIP_STORED),)),
         ):
             entry = zipfile.ZipInfo(name, (2020, 1, 1, 0, 0, 0))
             entry.compress_type = compression
@@ -509,6 +539,8 @@ def metadata(run: Run) -> dict[str, Any]:
     store, before = run.store("Originals")["store_id"], len(run.rows("works"))
     totals: Counter[str] = Counter()
     seconds: Counter[str] = Counter()
+    # The originals are read-only, so covers go with the managed copies.
+    managed = any(row["store_name"] == "Managed" for row in run.rows("stores"))
     after, index, stream = None, 1, "end-to-end"
     while totals["works"] < run.options.books_with_metadata:
         started = time.perf_counter()
@@ -535,6 +567,9 @@ def metadata(run: Run) -> dict[str, Any]:
         )
         seconds["apply_s"] += time.perf_counter() - started
         totals["works"] += applied["summary"]["works_created"]
+        totals["covers"] += applied["summary"]["covers_saved"]
+        lost = applied["summary"]["not_stored"].get("cover", 0)
+        check(not managed or not lost, f"{lost} covers were not saved")
         check(not applied["summary"]["outcomes"].get("failed"), applied["summary"])
         index += count or 250
         after = planned["last_folder"]
@@ -542,6 +577,7 @@ def metadata(run: Run) -> dict[str, Any]:
             break
     check(len(run.rows("works")) == before + totals["works"], "Works are missing")
     check(totals["works"] > 0, "No Works were made")
+    check(totals["covers"] > 0 or not managed, "No covers were saved")
     return {**totals, **{name: round(value, 1) for name, value in seconds.items()}}
 
 
@@ -569,6 +605,11 @@ def browse(run: Run) -> dict[str, Any]:
         check(items, f"Work {work} has no Items")
         exported = ask("metadata.opf.export", {"item_id": items[0]})
         check(b"<dc:title" in _bytes(exported["content"]), "An OPF has no title")
+        for cover in ask("acquisition.cover", {"work_id": work})["covers"]:
+            wanted = {"kind": "image", "id": cover["id"]}
+            if run.options.library is None:  # A borrowed library has no files.
+                picture = _bytes(ask("acquisition.read", wanted)["content"])
+                check(picture.startswith(b"\x89PNG"), "A cover is not a picture")
     for word in pick.sample(WORDS, 10):
         ask("metadata.search", {"query": word})
     ask("browse.categories", {})

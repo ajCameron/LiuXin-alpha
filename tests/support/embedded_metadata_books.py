@@ -38,6 +38,7 @@ def epub_bytes(
     series: str | None = None,
     series_index: float | None = None,
     description: str | None = None,
+    cover: bytes | None = None,
 ) -> bytes:
     """
     Return an EPUB 2 book carrying the given metadata.
@@ -57,6 +58,7 @@ def epub_bytes(
     :param series: calibre series name, or None.
     :param series_index: calibre series index, used with ``series``.
     :param description: ``dc:description`` text, or None.
+    :param cover: Cover image, named ``cover.jpg`` whatever it is, or None.
     :return: Zipped EPUB bytes.
     """
     metadata = [f"<dc:title>{escape(title)}</dc:title>"]
@@ -85,13 +87,19 @@ def epub_bytes(
             metadata.append(
                 f'<meta name="calibre:series_index" content="{series_index}"/>'
             )
+    pictures = ""
+    if cover is not None:
+        metadata.append('<meta name="cover" content="cover"/>')
+        pictures = '<item id="cover" href="cover.jpg" media-type="image/jpeg"/>'
     opf = (
         '<?xml version="1.0" encoding="utf-8"?>'
         '<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="bookid">'
         '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">'
         + "".join(metadata)
         + '</metadata><manifest><item id="c" href="c.xhtml" media-type="application/xhtml+xml"/>'
-        '</manifest><spine><itemref idref="c"/></spine></package>'
+        + pictures
+        + "</manifest>"
+        '<spine><itemref idref="c"/></spine></package>'
     )
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
@@ -99,6 +107,8 @@ def epub_bytes(
         archive.writestr("META-INF/container.xml", _CONTAINER, zipfile.ZIP_DEFLATED)
         archive.writestr("content.opf", opf, zipfile.ZIP_DEFLATED)
         archive.writestr("c.xhtml", _CHAPTER, zipfile.ZIP_DEFLATED)
+        if cover is not None:
+            archive.writestr("cover.jpg", cover)
     return buffer.getvalue()
 
 

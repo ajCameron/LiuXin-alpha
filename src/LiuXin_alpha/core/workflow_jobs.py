@@ -537,6 +537,9 @@ def run_ingest_metadata_plan_job(
     from LiuXin_alpha.ingest.embedded_metadata import (
         DEFAULT_MAX_BYTES,
         RunLog,
+        WaitingCovers,
+        cover_choice,
+        cover_folder,
         default_plan_path,
         log_path_for,
         plan_result,
@@ -578,6 +581,7 @@ def run_ingest_metadata_plan_job(
             create=False,
         ) as lifecycle,
     ):
+        choice = cover_choice(lifecycle.core_services.library_preferences)
         plan = plan_store_metadata(
             database=lifecycle.database,
             library=lifecycle.library,
@@ -590,6 +594,11 @@ def run_ingest_metadata_plan_job(
             after_folder=after_folder,
             first_index=int(first_index),
             log=log,
+            covers=(
+                None
+                if choice == "off"
+                else WaitingCovers(cover_folder(database_path))
+            ),
         )
     return plan_result(plan, write_plan(plan, target), run_log_path=log.path)
 
