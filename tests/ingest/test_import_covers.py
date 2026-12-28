@@ -404,3 +404,28 @@ def test_choosing_a_cover() -> None:
     assert cover_choice({"cover_store": "  "}) == "book"
     assert cover_choice({"cover_store": " My Store "}) == "My Store"
     assert image_extension(EMMA) == "png"
+
+
+def test_opening_does_not_read_how_every_cover_was_stored(
+    opened: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each stored cover leaves a record, and opening looks only for unfinished ones."""
+    with opened() as library:
+        shelf = library.store("Shelf", writable=True)
+        library.shelve("Shelf", {"Emma": epub_bytes("Emma", cover=EMMA)})
+        library.add_books(shelf)
+        macros = type(library.core.database.macros)
+    get_rows, read = macros.get_rows, []
+
+    def note(self: Any, table: str, **options: Any) -> Any:
+        rows = get_rows(self, table, **options)
+        if table == "storage_ingest_operations":
+            read.extend(rows)
+        return rows
+
+    monkeypatch.setattr(macros, "get_rows", note)
+    with opened() as library:
+        assert library.core.library.storage.recover_pending_ingests() == ()
+        assert not read
+        kept = library.core.database.macros.get_rows("storage_ingest_operations")
+        assert {row["storage_ingest_operation_state"] for row in kept} == {"committed"}
