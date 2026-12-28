@@ -65,6 +65,7 @@ class DurableMetadataBinding:
         additional_types: tuple[type[Any], ...] = (),
         cache: Any | None = None,
         migration_report: StorageMigrationReport | None = None,
+        migrate_envelopes: bool = True,
     ) -> DurableMetadataBinding:
         """Construct all views locally and return a complete immutable binding descriptor.
 
@@ -75,6 +76,7 @@ class DurableMetadataBinding:
         :param additional_types: Private journal value types accepted by the envelope decoder.
         :param cache: Optional borrowed shared metadata cache.
         :param migration_report: Existing schema report to augment with envelope migration count.
+        :param migrate_envelopes: False when every envelope is known to be current, which leaves the report as it is.
         :return: Complete database-owned repository, unit-of-work, mapping, and migration state.
         """
 
@@ -83,7 +85,11 @@ class DurableMetadataBinding:
             additional_types=additional_types,
             cache=cache,
         )
-        envelopes_migrated = repository.migrate_envelopes()
+        report = migration_report or StorageMigrationReport()
+        if migrate_envelopes:
+            report = dataclasses.replace(
+                report, envelope_rows_upgraded=repository.migrate_envelopes()
+            )
         factory = DatabaseStorageUnitOfWorkFactory(repository)
         assets = factory.asset_mapping()
         replicas = factory.replica_mapping()
@@ -106,10 +112,7 @@ class DurableMetadataBinding:
             replica_generation=int(
                 repository.macros.aggregate_rows("asset_replicas")["count"]
             ),
-            migration_report=dataclasses.replace(
-                migration_report or StorageMigrationReport(),
-                envelope_rows_upgraded=envelopes_migrated,
-            ),
+            migration_report=report,
         )
 
 

@@ -100,10 +100,10 @@ as they did from memory. A search copies only the columns that it looks at
 folder didn't exist yet. It is now made when needed. PNG covers found that way were also
 labelled as JPEG.
 
-Still open:
-
-- **Each job rechecks for old-format records** while holding Core's lock: just under a
-  second at 100,000 books, and it grows with the library. Core has checked them already.
+**Starting a job** held Core's lock for 0.7 s at 100,000 books, and longer in a larger
+library, to look through every storage record for old formats. Core has already done that
+when it opens, and nothing else may write to the library meanwhile, so its jobs now rely on
+it. They hold the lock for 0.03 s, whatever the library's size.
 
 ## Still open
 

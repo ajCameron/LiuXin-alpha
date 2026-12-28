@@ -624,6 +624,32 @@ def drain_workers(owner):
             owner._workers.wait()
 
 
+def _prepared_storage(runtime):
+    """
+    Give the report of the storage manager which prepared Core's catalogue, if one did.
+
+    Nothing but Core and its workers can write to the catalogue while Core owns it, and
+    they write only current records. So a worker need not look for old ones, which reads
+    every record while Core's other clients wait.
+
+    Example:
+        >>> _prepared_storage(runtime).envelope_rows_upgraded  # doctest: +SKIP
+        0
+
+
+    :param runtime: The Core which owns the catalogue.
+    :return: Its report, or None when the worker must prepare the catalogue itself.
+    """
+    database = runtime.library.db
+    storage = getattr(database, "storage", None)
+    if (
+        getattr(storage, "metadata_is_durable", False) is not True
+        or storage.db is not database
+    ):
+        return None
+    return storage.storage_migration_report
+
+
 @contextmanager
 def _owned_worker_library(owner, **options):
     """Issue an owner-controlled private graph; never transfer the primary handle.
@@ -643,7 +669,11 @@ def _owned_worker_library(owner, **options):
         defer = options.get("enable_storage_manager", True)
         with runtime._command_lock:
             owner.check()
-            services = LibraryServices.open(**options, defer_storage_bootstrap=defer)
+            services = LibraryServices.open(
+                **options,
+                defer_storage_bootstrap=defer,
+                storage_prepared=_prepared_storage(runtime),
+            )
             try:
                 _admit_database(owner, services.database)
                 # The facade contract lets a provider leave its lock unset.
