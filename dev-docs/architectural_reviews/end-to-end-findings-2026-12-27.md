@@ -89,12 +89,17 @@ A plan also started **a whole process for each EPUB without a cover**, to draw o
 PyQt5. That took about 0.1 s a book, and without PyQt5 it could never work, so it is now
 tried only where PyQt5 is installed.
 
+**Opening a library**, done since: rows stay in the database until something needs a whole
+table. Opening 100,000 books went from 71 s and 2.9 GB to 4 s and 0.1 GB
+([how](../caches/rows-on-demand.md)). Browsing one book takes 70 ms and exporting one 85 ms,
+as they did from memory.
+
 Still open, most important first:
 
 - **Each job rechecks for old-format records** while holding Core's lock: just under a
   second at 100,000 books, and it grows with the library. Core has checked them already.
-- **Opening 100,000 books takes 44 to 48 s** and 29 KB of memory for each. A million would
-  need about 29 GB, so that size needs rows left in the database.
+- **The first word search takes about 20 s** at 100,000 books, and the next about 1 s. It
+  reads whole tables into memory, where it needs only their text.
 
 ## Still open
 

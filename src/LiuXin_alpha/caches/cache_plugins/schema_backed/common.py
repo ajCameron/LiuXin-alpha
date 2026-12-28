@@ -9,7 +9,7 @@ returns a reference; the calling cache decides whether to retain it.
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from copy import deepcopy
 from datetime import date, datetime
 from decimal import Decimal
@@ -144,7 +144,16 @@ def _current_rows(
     read = getattr(getattr(db, "macros", None), "get_rows_by_ids", None)
     if callable(read):
         found = cast(Mapping[int, Mapping[str, Any]], read(table, wanted))
-        return {row_id: dict(row) for row_id, row in found.items()}
+        convert = cast(
+            Callable[..., dict[str, Any]] | None,
+            getattr(getattr(db, "driver", None), "_row_to_dict", None),
+        )
+        if convert is None:
+            return {row_id: dict(row) for row_id, row in found.items()}
+        return {
+            row_id: convert(table=table, headings=tuple(row), row=tuple(row.values()))
+            for row_id, row in found.items()
+        }
     rows = {row_id: db.get_row_from_id(table, row_id) for row_id in wanted}
     return {
         row_id: _copy_row(cast(dict[str, Any], row.row_dict))

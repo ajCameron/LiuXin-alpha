@@ -24,6 +24,7 @@ class CompletionFrame:
     """Collect publication and completion callbacks for a managed SQL scope."""
 
     owned: bool
+    writes: bool = True
     callbacks: list[Callable[[], None]] = field(default_factory=list)
     completion_callbacks: list[Callable[[], None]] = field(default_factory=list)
 
@@ -37,6 +38,16 @@ def owned_transaction_active(provider: object) -> bool:
     state = macro_transaction_state(provider)
     frames = getattr(state, "completion_frames", ())
     return bool(frames and frames[0].owned)
+
+
+def writing_transaction_active(provider: object) -> bool:
+    """Report whether this thread's managed outer unit may hold uncommitted rows.
+
+    A read-only snapshot has none, so what is read in one can be kept after it ends.
+    """
+    state = macro_transaction_state(provider)
+    frames = getattr(state, "completion_frames", ())
+    return bool(frames and frames[0].owned and frames[0].writes)
 
 
 def after_commit(provider: object, callback: Callable[[], None]) -> None:
@@ -82,7 +93,9 @@ def _complete_participants(frame: CompletionFrame) -> list[Exception]:
 
 
 @contextmanager
-def completion_frame(provider: object, *, owned: bool) -> Iterator[None]:
+def completion_frame(
+    provider: object, *, owned: bool, writes: bool = True
+) -> Iterator[None]:
     """Match publication lifetime to an outer SQL transaction or nested savepoint.
 
     On failure discard publication; on nested success transfer it to the parent.
@@ -95,7 +108,7 @@ def completion_frame(provider: object, *, owned: bool) -> Iterator[None]:
     if frames is None:
         frames = []
         state.completion_frames = frames
-    frame = CompletionFrame(owned)
+    frame = CompletionFrame(owned, writes)
     frames.append(frame)
     try:
         yield

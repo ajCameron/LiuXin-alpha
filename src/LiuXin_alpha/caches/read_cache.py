@@ -37,7 +37,7 @@ from LiuXin_alpha.caches.api.cache_api import (
 )
 from LiuXin_alpha.caches.api.storage_cache_api.contracts import StorageCacheAPI
 from LiuXin_alpha.caches.cache_plugins.registry import create_storage_cache
-from LiuXin_alpha.caches.query import CacheQueryEngine
+from LiuXin_alpha.caches.query import CacheQueryEngine, gather
 from LiuXin_alpha.databases import change_log
 from LiuXin_alpha.databases.change_log import (
     ChangeCursor,
@@ -126,6 +126,8 @@ class ReadCache(CacheAPI):
         self._pending_refresh_transactions: set[object] = set()
         self._change_cursor: ChangeCursor | None = None
         self._catch_up_required = False
+        if hasattr(self.storage, "on_forget"):
+            cast(Any, self.storage).on_forget = self._forget_results
         self._query_engine = CacheQueryEngine(
             self.storage,
             plan_cache_size=plan_cache_size,
@@ -270,6 +272,20 @@ class ReadCache(CacheAPI):
 
         self._generation += 1
         self._query_engine.reset()
+
+    def _forget_results(self) -> None:
+        """
+        Drop results worked out from rows that a finished transaction may have undone.
+
+        Example:
+            ``cache._forget_results()`` makes the next query read again.
+
+
+        :return: None; advances the generation.
+        """
+
+        with self._lock:
+            self._advance_generation()
 
     def _read_snapshot(self) -> AbstractContextManager[object]:
         """
@@ -1148,6 +1164,7 @@ class ReadCache(CacheAPI):
                 str(target_table),
                 type_filter=type_filter,
             )
+            gather(self.storage.get_main_table(str(target_table)), ids)
             records = tuple(
                 record
                 for row_id in ids

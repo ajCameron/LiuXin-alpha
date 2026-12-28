@@ -26,6 +26,9 @@ from LiuXin_alpha.utils.logging import LiuXin_debug_print, default_log
 
 
 if TYPE_CHECKING:
+    from LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver.value_casting_mixin import (
+        ValueCastingMixin,
+    )
     from LiuXin_alpha_plugins.api.database.query_types import SearchIndex
 
 from LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver._state import (
@@ -195,14 +198,16 @@ class SearchMixin(SQLDriverMixinState):
         active = driver_operations(self).macros.current_transaction_connection()
         boundary = nullcontext(active) if active is not None else closing(driver_operations(self).get_connection())
         with boundary as conn, closing(conn.execute(stmt)) as cursor:
-            return [
-                driver_operations(self)._row_to_dict(
+            return list(
+                cast("ValueCastingMixin", self)._rows_to_dicts(
                     table=table,
                     headings=headings,
-                    row=tuple(row[heading] for heading in headings) if isinstance(row, Mapping) else row,
+                    rows=(
+                        tuple(row[heading] for heading in headings) if isinstance(row, Mapping) else row
+                        for row in cursor
+                    ),
                 )
-                for row in cursor
-            ]
+            )
 
     # Todo: Not sure why reverse is not implemented - fix
     def direct_get_row_dict_iterator(

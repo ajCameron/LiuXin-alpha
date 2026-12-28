@@ -18,6 +18,7 @@ from LiuXin_alpha.databases.database import Database
 from tests.databases.caches.test_metadata_api import (
     metadata_template as metadata_template,
 )
+from tests.support.cache_rows import hold_every_row
 
 SNAPSHOT_MODES = ("schema_backed", "numpy_vectorized")
 OPTIONS = dict(
@@ -91,7 +92,7 @@ def test_reload_repeats_when_another_connection_commits_midway(
     first, second = two_connections
     other = MetadataAPI(Catalog(second))
     _stack(other, "Before")
-    cache = create_cache(first, mode)
+    cache = hold_every_row(create_cache(first, mode))
     api = CatalogCache(Catalog(first), cache=cache)
     wrapper_type = type(first.driver_wrapper)
     original = wrapper_type.get_all_rows
@@ -226,7 +227,7 @@ def test_exact_reuse_of_another_connections_row_refreshes_the_snapshot(
     :return: ``None`` after reading back the reused rows.
     """
     first, second = two_connections
-    cache = create_cache(first, mode)
+    cache = hold_every_row(create_cache(first, mode))
     api = CatalogCache(Catalog(first), cache=cache)
     other = MetadataAPI(Catalog(second))
     try:

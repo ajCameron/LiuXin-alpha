@@ -29,8 +29,8 @@ if TYPE_CHECKING:
 
 import bisect
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from typing import Any, cast
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from typing import Any, cast, override
 
 from LiuXin_alpha_plugins.api.database.schema import LinkCardinality, StorageLinkSpec
 
@@ -63,13 +63,29 @@ from LiuXin_alpha.caches.cache_plugins.schema_backed.common import (
     _current_rows,
     _ensure_db,
 )
+from LiuXin_alpha.caches.cache_plugins.schema_backed.first_use import (
+    FEW_ROWS,
+    ReadOnFirstUse,
+    RowSource,
+    keep_answers,
+    known_rows,
+)
 from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.single_table import (
     SchemaBackedMainTableCache,
 )
+from LiuXin_alpha.databases.column_reads import has_repeats
 from LiuXin_alpha.databases.row import Row
+
+_DECLARED_TYPES = {
+    LinkCardinality.ONE_TO_ONE: TableTypes.ONE_ONE,
+    LinkCardinality.ONE_TO_MANY: TableTypes.ONE_MANY,
+    LinkCardinality.MANY_TO_ONE: TableTypes.MANY_ONE,
+    LinkCardinality.MANY_TO_MANY: TableTypes.MANY_MANY,
+}
 
 
 class SchemaBackedLinkTable(
+    ReadOnFirstUse,
     _DefaultStorageCacheOneToOneLinkTable[Any],
     _DefaultStorageCacheOneToManyLinkTable,
     _DefaultStorageCacheManyToOneLinkTable,
@@ -92,6 +108,25 @@ class SchemaBackedLinkTable(
         >>> issubclass(SchemaBackedLinkTable, StorageCacheManyToManyLinkTable)
         True
     """
+
+    _ROW_STATE = (
+        "_records",
+        "_by_src",
+        "_by_dst",
+        "_by_pair",
+        "_by_row_id",
+        "_next_sequence",
+        "_repeated_src",
+        "_repeated_dst",
+    )
+    _records: list[_CachedLinkRecord]
+    _by_src: dict[int, list[_CachedLinkRecord]]
+    _by_dst: dict[int, list[_CachedLinkRecord]]
+    _by_pair: dict[tuple[int, int], list[_CachedLinkRecord]]
+    _by_row_id: dict[int, _CachedLinkRecord]
+    _next_sequence: int
+    _repeated_src: int
+    _repeated_dst: int
 
     def __init__(
         self,
@@ -142,19 +177,144 @@ class SchemaBackedLinkTable(
         self._dst_table_name = dst_table_name
         self._src_link_col = src_link_col
         self._dst_link_col = dst_link_col
-        self._records: list[_CachedLinkRecord] = []
-        self._by_src: dict[int, list[_CachedLinkRecord]] = {}
-        self._by_dst: dict[int, list[_CachedLinkRecord]] = {}
-        self._by_pair: dict[tuple[int, int], list[_CachedLinkRecord]] = {}
-        self._by_row_id: dict[int, _CachedLinkRecord] = {}
+        self._records = []
+        self._by_src = {}
+        self._by_dst = {}
+        self._by_pair = {}
+        self._by_row_id = {}
         self._next_sequence = 0
         self._repeated_src = 0
         self._repeated_dst = 0
         self._unique_columns: set[str] = set()
         self._id_column: str | None = None
+        self._stored_columns: tuple[str, ...] | None = None
+        self._links_from: dict[int, list[_CachedLinkRecord]] = {}
+        self._links_to: dict[int, list[_CachedLinkRecord]] = {}
         self._table_type = TableTypes.MANY_MANY
+        self._type_known = True
         self._priority = bool(link_spec.priority_link_col)
         self._typed = bool(link_spec.type_link_col)
+
+    @override
+    def defer_rows(self, source: RowSource) -> None:
+        """
+        Let go of the links, leaving them in the database until they are all wanted.
+
+        Example:
+            >>> links.defer_rows(cache)  # doctest: +SKIP
+
+
+        :param source: Reads this view when that happens.
+        :return: None.
+        """
+        super().defer_rows(source)
+        self._id_column = self._require_attachment().driver_wrapper.get_id_column(
+            self.table
+        )
+
+    @override
+    def forget_answers(self) -> None:
+        """
+        Forget the links read for particular rows, and the cardinality worked out.
+
+        Example:
+            ``links.forget_answers()`` makes the next getter ask the database.
+
+
+        :return: None.
+        """
+        self._links_from = {}
+        self._links_to = {}
+        self._type_known = self.rows_held
+
+    def gather(self, row_ids: Iterable[int], *, to: bool = False) -> None:
+        """
+        Read the links of some rows together, ready to be asked for singly.
+
+        Example:
+            ``works_to_tags.gather(page_ids)`` makes one query of what would be fifty.
+
+
+        :param row_ids: Source IDs, or destination IDs with ``to``.
+        :param to: Whether the IDs are destinations.
+        :return: None; does nothing if the links are in memory.
+        """
+        if not self.rows_deferred:
+            return
+        wanted = [int(row_id) for row_id in row_ids]
+        if len(wanted) > FEW_ROWS:
+            self.hold_rows()
+            return
+        kept = self._links_to if to else self._links_from
+        column = self._dst_link_col if to else self._src_link_col
+
+        def read(ids: Collection[int]) -> dict[int, list[_CachedLinkRecord]]:
+            """Read the links at one end of each row, in the order they were made."""
+            answers: dict[int, list[_CachedLinkRecord]] = {row_id: [] for row_id in ids}
+            for sequence, row in enumerate(self._rows_with(column, ids)):
+                record = self._record_from_row(row, sequence)
+                if record is not None:
+                    answers[int(row[column])].append(record)
+            return answers
+
+        keep_answers(self, kept, wanted, read)
+
+    def _rows_with(
+        self, column: str, values: Collection[int]
+    ) -> Iterator[dict[str, Any]]:
+        """Read the links holding some values from the database."""
+        db = self._require_attachment()
+        if self._stored_columns is None:
+            self._stored_columns = tuple(db.get_column_headings(self.table))
+        return known_rows(
+            db,
+            self.table,
+            self._stored_columns,
+            column,
+            values,
+            id_column=self._id_column or self._stored_columns[0],
+        )
+
+    def _links_at(
+        self, row_id: int, *, to: bool = False
+    ) -> Sequence[_CachedLinkRecord]:
+        """Give one row's links, from memory or else from the database."""
+        row_id = int(row_id)
+        if self.rows_deferred:
+            self.gather((row_id,), to=to)
+            return (self._links_to if to else self._links_from)[row_id]
+        return (self._by_dst if to else self._by_src).get(row_id, ())
+
+    @property
+    @override
+    def table_type(self) -> TableTypes:
+        """
+        Give the view's cardinality, asking the database if the links aren't held.
+
+        Example:
+            A deferred view of works to Tags is MANY_MANY as soon as a Work has two Tags
+            and a Tag has two Works, and stays deferred.
+
+
+        :return: The cardinality which reading every link would find.
+        """
+        if not self._type_known:
+            self._unique_columns = self._unique_single_columns()
+            settled = self.link_spec.cardinality in _DECLARED_TYPES or bool(
+                self._unique_columns & {self._src_link_col, self._dst_link_col}
+            )
+            self._table_type = self._observed_table_type(
+                not settled and self._repeats(self._src_link_col, self._dst_link_col),
+                not settled and self._repeats(self._dst_link_col, self._src_link_col),
+            )
+            self._type_known = True
+            if self._row_source is not None:
+                self._row_source.note_read(self)
+        return self._table_type
+
+    def _repeats(self, column: str, other: str) -> bool:
+        """Ask the database whether any row at one end has more than one link."""
+        return has_repeats(self._require_attachment().macros, self.table, column, other)
 
     @property
     def primary_table(self) -> str:
@@ -393,15 +553,9 @@ class SchemaBackedLinkTable(
         :return: TableTypes value for this view.
         """
 
-        cardinality = self.link_spec.cardinality
-        if cardinality == LinkCardinality.ONE_TO_ONE:
-            return TableTypes.ONE_ONE
-        if cardinality == LinkCardinality.ONE_TO_MANY:
-            return TableTypes.ONE_MANY
-        if cardinality == LinkCardinality.MANY_TO_ONE:
-            return TableTypes.MANY_ONE
-        if cardinality == LinkCardinality.MANY_TO_MANY:
-            return TableTypes.MANY_MANY
+        declared = _DECLARED_TYPES.get(self.link_spec.cardinality)
+        if declared is not None:
+            return declared
 
         unique_columns = self._unique_single_columns()
         self._unique_columns = unique_columns
@@ -487,6 +641,7 @@ class SchemaBackedLinkTable(
         self._repeated_src = sum(1 for value in self._by_src.values() if len(value) > 1)
         self._repeated_dst = sum(1 for value in self._by_dst.values() if len(value) > 1)
         self._table_type = self._infer_table_type(records)
+        self._type_known = self._loaded = True
 
     def _record_from_row(
         self, row_dict: Mapping[str, Any], sequence: int
@@ -627,9 +782,9 @@ class SchemaBackedLinkTable(
         if record.row_id is not None:
             self._by_row_id.pop(record.row_id, None)
 
-    def _observed_table_type(self) -> TableTypes:
+    def _observed_table_type(self, src_repeats: bool, dst_repeats: bool) -> TableTypes:
         """
-        Classify cardinality as ``_infer_table_type`` does, from maintained counts.
+        Classify cardinality as ``_infer_table_type`` does, knowing which ends repeat.
 
         The declared cardinality and unique-index metadata are reused from the last
         full read, so no database query or scan of the records is needed.
@@ -638,15 +793,12 @@ class SchemaBackedLinkTable(
             A second link for an existing source turns an inferred ONE_ONE view into ONE_MANY.
 
 
+        :param src_repeats: Whether any source has more than one link.
+        :param dst_repeats: Whether any destination has more than one link.
         :return: The view's cardinality for its current records.
         """
 
-        declared = {
-            LinkCardinality.ONE_TO_ONE: TableTypes.ONE_ONE,
-            LinkCardinality.ONE_TO_MANY: TableTypes.ONE_MANY,
-            LinkCardinality.MANY_TO_ONE: TableTypes.MANY_ONE,
-            LinkCardinality.MANY_TO_MANY: TableTypes.MANY_MANY,
-        }.get(self.link_spec.cardinality)
+        declared = _DECLARED_TYPES.get(self.link_spec.cardinality)
         if declared is not None:
             return declared
         src_unique = self._src_link_col in self._unique_columns
@@ -662,7 +814,7 @@ class SchemaBackedLinkTable(
             (True, False): TableTypes.ONE_MANY,
             (False, True): TableTypes.MANY_ONE,
             (True, True): TableTypes.MANY_MANY,
-        }[(self._repeated_src > 0, self._repeated_dst > 0)]
+        }[(src_repeats, dst_repeats)]
 
     def refresh_rows(self, row_ids: Iterable[int]) -> tuple[set[int], set[int]] | None:
         """
@@ -671,7 +823,8 @@ class SchemaBackedLinkTable(
         A changed row keeps its ordering position; a new row is placed after every
         existing one, as a full read of rows in ID order would place it. A row that
         no longer exists is dropped. Cardinality is reclassified from maintained
-        counts. Endpoint tables and relation fields are not touched.
+        counts. A table whose rows are not held only forgets what it was told, and
+        reports no changed ends, since no field has copied its links. Endpoint tables and relation fields are not touched.
 
         Example:
             After a Tag is linked to Work 7, ``refresh_rows({41})`` returns
@@ -683,6 +836,9 @@ class SchemaBackedLinkTable(
             None when the table has no ID column, so only a full read can refresh it.
         """
 
+        if self.rows_deferred:
+            self.forget_answers()
+            return set(), set()
         if self._id_column is None:
             return None
         db = self._require_attachment()
@@ -710,7 +866,9 @@ class SchemaBackedLinkTable(
             self._index_record(record)
             sources.add(record.src_id)
             destinations.add(record.dst_id)
-        self._table_type = self._observed_table_type()
+        self._table_type = self._observed_table_type(
+            self._repeated_src > 0, self._repeated_dst > 0
+        )
         return sources, destinations
 
     def read(self, db: DatabaseAPI | None) -> None:
@@ -732,6 +890,20 @@ class SchemaBackedLinkTable(
         db = _ensure_db(self.db, db)
         self.db = db
         self._rebuild_indices(self._to_row_dicts())
+
+    def take_rows(self, row_dicts: Sequence[Mapping[str, Any]]) -> None:
+        """
+        Hold rows which have been read elsewhere as every link of this table.
+
+        Example:
+            ``links.take_rows([])`` leaves the view holding no links.
+
+
+        :param row_dicts: All the table's rows, in ID order.
+        :return: None.
+        """
+
+        self._rebuild_indices(row_dicts)
 
     def read_same_rows(self, other: SchemaBackedLinkTable) -> None:
         """
@@ -791,7 +963,7 @@ class SchemaBackedLinkTable(
 
         Searches follow every link of every candidate, so nothing is copied or ordered.
         """
-        for record in self._by_src.get(int(src_id), ()):
+        for record in self._links_at(src_id):
             yield record.dst_id, record.row_dict
 
     def _records_for_src(
@@ -820,7 +992,7 @@ class SchemaBackedLinkTable(
 
         matches = [
             record
-            for record in self._by_src.get(int(src_id), [])
+            for record in self._links_at(src_id)
             if self._record_matches(record, type_filter)
         ]
         return self._ordered_records(matches, require_ordering=require_ordering)
@@ -851,7 +1023,7 @@ class SchemaBackedLinkTable(
 
         matches = [
             record
-            for record in self._by_dst.get(int(dst_id), [])
+            for record in self._links_at(dst_id, to=True)
             if self._record_matches(record, type_filter)
         ]
         return self._ordered_records(matches, require_ordering=require_ordering)
@@ -881,7 +1053,11 @@ class SchemaBackedLinkTable(
 
         matches = [
             record
-            for record in self._by_pair.get((int(src_id), int(dst_id)), [])
+            for record in (
+                [link for link in self._links_at(src_id) if link.dst_id == int(dst_id)]
+                if self.rows_deferred
+                else self._by_pair.get((int(src_id), int(dst_id)), [])
+            )
             if self._record_matches(record, type_filter)
         ]
         return self._ordered_records(matches)

@@ -476,7 +476,7 @@ class SQLPortableMacrosMixin(MacroHostState):
             if lock is not None and callable(getattr(lock, "acquire", None))
             else nullcontext()
         )
-        with boundary, completion_frame(self, owned=owned):
+        with boundary, completion_frame(self, owned=owned, writes=write):
             with self._macro_transaction_body(
                 serialized=serialized, require_outermost=require_outermost, write=write
             ) as connection:

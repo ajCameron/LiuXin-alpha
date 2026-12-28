@@ -219,6 +219,24 @@ def _sort_value(value: Any, *, require_total_order: bool = False) -> tuple[int, 
     return (4, repr(value))
 
 
+def gather(table: object, row_ids: Iterable[int], **options: bool) -> None:
+    """
+    Have a table read some rows together, if it is one that reads them as needed.
+
+    Example:
+        >>> gather(object(), [1, 2])
+
+
+    :param table: A main table or link table of any storage backend.
+    :param row_ids: Row IDs about to be used.
+    :param options: ``to`` for a link table asked by destination.
+    :return: None.
+    """
+    read = getattr(table, "gather", None)
+    if callable(read):
+        read(row_ids, **options)
+
+
 class CacheQueryEngine:
     """
     Evaluate common cache queries while retaining reusable text indexes.
@@ -1103,6 +1121,7 @@ class CacheQueryEngine:
 
         total_count = len(ids)
         visible = self._page_ids(query.table, ids, query.sort, offset, limit)
+        gather(self._table(query.table), visible)
         records = tuple(
             self._record(query.table, row_id, query.projection) for row_id in visible
         )
@@ -1131,11 +1150,13 @@ class CacheQueryEngine:
             starts from all IDs.
         :return: Independent set of matching identities after reference checks.
         """
-        if candidates is None:
+        known = self._few_candidates(query) if candidates is None else candidates
+        if known is None:
             ids = self._all_ids(query.table)
         else:
             table = self._table(query.table)
-            ids = {row_id for row_id in candidates if table.has_id(row_id)}
+            gather(table, known)
+            ids = {row_id for row_id in known if table.has_id(row_id)}
         if query.where is not None:
             found = (
                 WholeTableSearch(self).matching(query.table, query.where)
@@ -1175,6 +1196,29 @@ class CacheQueryEngine:
             ids &= self._text_candidate_ids(query.table, query.text, text_fields)
 
         return ids
+
+    def _few_candidates(self, query: CacheQuery) -> set[int] | None:
+        """
+        Find the rows that one exact filter allows, so that the others aren't read.
+
+        Example:
+            The Items of one Manifestation are found by its ID, not among every Item.
+
+
+        :param query: Validated query.
+        :return: IDs which may match, some perhaps of missing rows; or None when the
+            query has no such filter, or has others which must see every row.
+        """
+
+        if query.where is not None or query.text.strip():
+            return None
+        if query.relation is not None:
+            return self._ids_for_relation(query.table, query.relation)
+        for predicate in query.predicates:
+            found = self._candidate_ids_for_predicate(query.table, predicate)
+            if found is not None:
+                return found
+        return None
 
     def related_ids(
         self,
@@ -1225,6 +1269,8 @@ class CacheQueryEngine:
         if not callable(getter):
             raise TypeError("link table does not expose relation getters")
 
+        source_ids = [int(source_id) for source_id in source_ids]
+        gather(link_table, source_ids, to=id_attribute == "src_id")
         for source_id in source_ids:
             if supports_ordering:
                 raw_links = getter(

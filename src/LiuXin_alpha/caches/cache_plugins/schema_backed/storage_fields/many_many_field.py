@@ -327,7 +327,7 @@ class SchemaBackedManyManyField(
                 require_ordering=require_ordering,
                 type_filter=type_filter,
             )
-        return tuple(self._src_to_values.get(int(src_id), ()))
+        return self._values_linked_from(int(src_id))
 
     def get_value_from_dst_id(self, dst_id: int) -> Optional[Any]:
         """
@@ -420,9 +420,8 @@ class SchemaBackedManyManyField(
         """
 
         src_ids: list[int] = []
-        for dst_id, dst_value in sorted(self._dst_to_values.items()):
-            if dst_value == value:
-                src_ids.extend(self._dst_to_src_ids.get(dst_id, ()))
+        for dst_id in self._dst_ids_with_value(value):
+            src_ids.extend(self._linked_src_ids(dst_id))
         return sorted(src_ids)
 
     def get_dst_ids_from_value(self, value: Any) -> list[int]:
