@@ -253,7 +253,8 @@ def test_a_query_checks_the_schema_once(opened, monkeypatch):
     def counted(self):
         # The counter is only read where no earlier answer is known.
         known = metadata_mixin._known_versions.get()
-        if known is None or id(self) not in known:
+        # Another test's library may still be closing in the background.
+        if self is database.driver and (known is None or id(self) not in known):
             checks.append(self)
         return lookup(self)
 

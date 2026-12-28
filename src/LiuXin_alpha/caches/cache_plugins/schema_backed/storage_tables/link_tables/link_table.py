@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 import bisect
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from itertools import repeat
 from typing import Any, cast, override
 
 from LiuXin_alpha_plugins.api.database.schema import LinkCardinality, StorageLinkSpec
@@ -69,6 +70,10 @@ from LiuXin_alpha.caches.cache_plugins.schema_backed.first_use import (
     RowSource,
     keep_answers,
     known_rows,
+)
+from LiuXin_alpha.caches.cache_plugins.schema_backed.search_copies import (
+    Link,
+    LinkCopies,
 )
 from LiuXin_alpha.caches.cache_plugins.schema_backed.storage_tables.single_table import (
     SchemaBackedMainTableCache,
@@ -188,6 +193,7 @@ class SchemaBackedLinkTable(
         self._unique_columns: set[str] = set()
         self._id_column: str | None = None
         self._stored_columns: tuple[str, ...] | None = None
+        self._copies: LinkCopies | None = None
         self._links_from: dict[int, list[_CachedLinkRecord]] = {}
         self._links_to: dict[int, list[_CachedLinkRecord]] = {}
         self._table_type = TableTypes.MANY_MANY
@@ -642,6 +648,7 @@ class SchemaBackedLinkTable(
         self._repeated_dst = sum(1 for value in self._by_dst.values() if len(value) > 1)
         self._table_type = self._infer_table_type(records)
         self._type_known = self._loaded = True
+        self.forget_copies()
 
     def _record_from_row(
         self, row_dict: Mapping[str, Any], sequence: int
@@ -838,6 +845,17 @@ class SchemaBackedLinkTable(
 
         if self.rows_deferred:
             self.forget_answers()
+            if self._id_column is None:
+                self.forget_copies()
+            elif self._copies is not None:
+                wanted = {int(value) for value in row_ids}
+                found = {
+                    int(row[self._id_column]): row
+                    for row in self._rows_with(self._id_column, wanted)
+                }
+                for row_id in wanted:
+                    row = found.get(row_id)
+                    self._copies.put(row_id, None if row is None else self._link_in(row))
             return set(), set()
         if self._id_column is None:
             return None
@@ -853,6 +871,8 @@ class SchemaBackedLinkTable(
                 sources.add(old.src_id)
                 destinations.add(old.dst_id)
             row = current.get(row_id)
+            if self._copies is not None:
+                self._copies.put(row_id, None if row is None else self._link_in(row))
             if row is None:
                 continue
             if old is not None:
@@ -942,20 +962,69 @@ class SchemaBackedLinkTable(
         """
         return self._by_src.keys()
 
-    def stored_links_to(self) -> Mapping[int, Sequence[_CachedLinkRecord]]:
+    def links_back(self) -> Mapping[int, Sequence[Link]]:
         """
-        Return the links themselves by destination, for a search from its matches back.
+        Give every link by destination, for a search from its matches back.
 
         Callers must not change or keep them.
 
         Example:
-            ``works_to_tags.stored_links_to()[4]`` lists the links which lead to Tag 4.
+            ``works_to_tags.links_back()[4]`` lists the links which lead to Tag 4.
 
 
-        :return: Live link records by destination ID.
+        :return: Each link's source ID, destination ID and type, by destination ID.
         """
 
-        return self._by_dst
+        if self._copies is None:
+            copies = LinkCopies()
+            columns = self._link_columns()
+            if self.rows_deferred and self._row_source is not None:
+                values = self._row_source.read_columns(self, columns)
+            else:
+                rows = [record.row_dict for record in self._records]
+                values = [[row.get(name) for row in rows] for name in columns]
+            found = dict(zip(columns, values, strict=True))
+            sources = found[self._src_link_col]
+            kind = self.link_spec.type_link_col
+            copies.fill(
+                found[self._id_column] if self._id_column else range(len(sources)),
+                sources,
+                found[self._dst_link_col],
+                found[kind] if kind else repeat(None, len(sources)),
+            )
+            self._copies = copies
+        return self._copies.back
+
+    def _link_columns(self) -> list[str]:
+        """Name the columns which say where a link leads and what it is."""
+        names = (
+            self._id_column,
+            self._src_link_col,
+            self._dst_link_col,
+            self.link_spec.type_link_col,
+        )
+        return [name for name in dict.fromkeys(names) if name]
+
+    def _link_in(self, row: Mapping[str, Any]) -> Link | None:
+        """Read where a stored link leads, or None if an end is missing."""
+        source, destination = row.get(self._src_link_col), row.get(self._dst_link_col)
+        if source is None or destination is None:
+            return None
+        kind = self.link_spec.type_link_col
+        return int(source), int(destination), row.get(kind) if kind else None
+
+    @override
+    def forget_copies(self) -> None:
+        """
+        Forget the links copied for searches.
+
+        Example:
+            ``links.forget_copies()`` makes the next search read the links again.
+
+
+        :return: None.
+        """
+        self._copies = None
 
     def iter_links_from(self, src_id: int) -> Iterator[tuple[int, Mapping[str, Any]]]:
         """

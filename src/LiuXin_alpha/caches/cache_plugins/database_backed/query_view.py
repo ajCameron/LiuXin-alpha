@@ -8,7 +8,7 @@ or advertised as a transaction snapshot independently of the caller's SQL unit.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from copy import deepcopy
 from typing import Any
 
@@ -105,11 +105,12 @@ class _QueryTable(SchemaBackedMainTableCache):
         self._one(int(table_id))
         return super().get_row_snapshot(table_id)
 
-    def stored_rows(self) -> None:
+    def search_columns(self, columns: Collection[str]) -> None:
         """
-        Offer no rows, since this view holds just those which a query has asked for.
+        Offer no columns, since this view holds just the rows which a query asked for.
 
-        :return: None, so that a search follows links from its candidates.
+        :param columns: Columns which a search needs.
+        :return: None, so that the search follows links from its candidates.
         """
 
     def get_values_for(self, column: str) -> list[Any]:

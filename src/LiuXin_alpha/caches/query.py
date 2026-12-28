@@ -45,7 +45,7 @@ from LiuXin_alpha.caches.api.cache_api import (
 )
 from LiuXin_alpha.caches.predicates import PredicateEvaluator
 from LiuXin_alpha.caches.query_contracts import QueryLink, QueryStorage, QueryTable
-from LiuXin_alpha.caches.whole_table_search import WholeTableSearch
+from LiuXin_alpha.caches.whole_table_search import WholeTable, WholeTableSearch
 
 
 def _freeze_key(value: Any) -> Hashable:
@@ -595,7 +595,12 @@ class CacheQueryEngine:
         :return: Set of integer row identities with no traversal ordering guarantee.
         """
 
-        return {int(row_id) for row_id in self._table(table).row_ids}
+        cached = self._table(table)
+        if isinstance(cached, WholeTable):
+            columns = cached.search_columns([cached.id_column])
+            if columns is not None:
+                return set(columns[cached.id_column])
+        return {int(row_id) for row_id in cached.row_ids}
 
     def _candidate_ids_for_predicate(
         self,
@@ -738,7 +743,9 @@ class CacheQueryEngine:
 
         values = {}
         trigrams = {}
-        for row_id in self._all_ids(table):
+        ids = self._all_ids(table)
+        gather(self._table(table), ids)
+        for row_id in ids:
             text = _flatten_text(self.storage.get_cached_value(row_id, canonical))
             values[row_id] = text
             for trigram in _trigrams(text):
@@ -1151,22 +1158,24 @@ class CacheQueryEngine:
         :return: Independent set of matching identities after reference checks.
         """
         known = self._few_candidates(query) if candidates is None else candidates
-        if known is None:
-            ids = self._all_ids(query.table)
-        else:
-            table = self._table(query.table)
-            gather(table, known)
-            ids = {row_id for row_id in known if table.has_id(row_id)}
-        if query.where is not None:
-            found = (
-                WholeTableSearch(self).matching(query.table, query.where)
-                if candidates is None
-                else None
-            )
-            if found is None:
-                evaluator.check_references(query.table, query.where, ids)
-                found = evaluator.evaluate(query.table, query.where, ids)
+        table = self._table(query.table)
+        found = (
+            WholeTableSearch(self).matching(query.table, query.where)
+            if query.where is not None and candidates is None
+            else None
+        )
+        if found is not None:
             ids = found
+        else:
+            if known is None:
+                ids = self._all_ids(query.table)
+            else:
+                gather(table, known)
+                ids = {row_id for row_id in known if table.has_id(row_id)}
+            if query.where is not None:
+                gather(table, ids)
+                evaluator.check_references(query.table, query.where, ids)
+                ids = evaluator.evaluate(query.table, query.where, ids)
 
         if query.relation is not None:
             ids &= self._ids_for_relation(query.table, query.relation)
@@ -1178,6 +1187,7 @@ class CacheQueryEngine:
                 indexed = self._candidate_ids_for_predicate(query.table, predicate)
                 if indexed is not None:
                     ids &= indexed
+            gather(table, ids)
             ids = {
                 row_id
                 for row_id in ids

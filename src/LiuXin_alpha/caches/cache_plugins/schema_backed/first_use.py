@@ -28,7 +28,7 @@ Example:
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
-from contextlib import closing
+from contextlib import closing, nullcontext
 from enum import Enum
 from itertools import batched
 from typing import Any, Protocol
@@ -63,6 +63,20 @@ class RowSource(Protocol):
 
         :param table: The deferred table.
         :return: None.
+        """
+        ...
+
+    def read_columns(self, table: Any, columns: Sequence[str]) -> list[Sequence[Any]]:
+        """
+        Read some whole columns of a table.
+
+        Example:
+            >>> source.read_columns(works, ["work_id", "work_title"])  # doctest: +SKIP
+
+
+        :param table: The table.
+        :param columns: Its columns to read.
+        :return: The values of each column, in one order of rows for all of them.
         """
         ...
 
@@ -148,6 +162,7 @@ class ReadOnFirstUse:
         for name in self._ROW_STATE:
             vars(self).pop(name, None)
         self.forget_answers()
+        self.forget_copies()
 
     def hold_rows(self) -> None:
         """
@@ -167,6 +182,17 @@ class ReadOnFirstUse:
 
         Example:
             >>> ReadOnFirstUse().forget_answers()
+
+
+        :return: None.
+        """
+
+    def forget_copies(self) -> None:
+        """
+        Forget what was copied from every row for searches.
+
+        Example:
+            >>> ReadOnFirstUse().forget_copies()
 
 
         :return: None.
@@ -275,31 +301,36 @@ def read_scope(database: Any) -> ReadScope:
     return ReadScope.COMMITTED
 
 
-def committed_rows(database: Any, table: str) -> list[dict[str, Any]]:
+def every_value(
+    database: Any, table: str, columns: Sequence[str], *, committed: bool
+) -> list[Sequence[Any]]:
     """
-    Read a table's latest committed rows, whatever transaction is open on this thread.
+    Read some whole columns of a table.
 
     Example:
-        >>> rows = committed_rows(db, "works")  # doctest: +SKIP
+        >>> ids, titles = every_value(  # doctest: +SKIP
+        ...     db, "works", ["work_id", "work_title"], committed=False
+        ... )
 
 
     :param database: The attached database.
     :param table: Table to read.
-    :return: One dictionary for each row, in ID order, converted as other reads are.
+    :param columns: Its columns, which must come from its own schema.
+    :param committed: Read the latest committed rows on another connection, whatever
+        transaction is open on this thread; otherwise read what it sees.
+    :return: The values of each column, in one order of rows for all of them.
     """
     driver, macros = database.driver, database.macros
-    order = quote_identifier(macros._row_id_column(table, None))
-    columns = tuple(driver.direct_get_column_headings(table))
     chosen = ", ".join(quote_identifier(name) for name in columns)
-    with closing(driver.get_connection()) as connection:
-        cursor = connection.execute(
-            f"SELECT {chosen} FROM {macros._macro_table_sql(table)} ORDER BY {order}"
-        )
-        with closing(cursor):
-            return [
-                driver._row_to_dict(table=table, headings=columns, row=tuple(row))
-                for row in cursor
-            ]
+    sql = f"SELECT {chosen} FROM {macros._macro_table_sql(table)}"
+    connection = (
+        closing(driver.get_connection())
+        if committed
+        else nullcontext(macros._macro_connection())
+    )
+    with connection as conn, closing(conn.execute(sql)) as cursor:
+        rows = [tuple(row) for row in cursor]
+    return list(driver._converted_columns(table=table, headings=columns, rows=rows))
 
 
 def known_rows(
@@ -372,7 +403,7 @@ __all__ = [
     "RowSource",
     "ReadScope",
     "can_defer",
-    "committed_rows",
+    "every_value",
     "keep_answers",
     "known_rows",
     "read_scope",

@@ -2070,6 +2070,39 @@ class ValueCastingMixin(SQLDriverMixinState):
                 )
             )
 
+    def _converted_columns(
+        self, *, table: str, headings: Sequence[str], rows: Sequence[Sequence[Any]]
+    ) -> list[Sequence[Any]]:
+        """
+        Convert many rows as :meth:`_rows_to_dicts` does, but give whole columns.
+
+        A column with only values which are left alone is not walked in Python at all.
+
+        Example:
+            >>> caster = ValueCastingMixin()
+            >>> caster._declared_types_cache = {"sample": {"n": "INTEGER", "t": "TEXT"}}
+            >>> caster._converted_columns(
+            ...     table="sample", headings=("n", "t"), rows=[("12", "a"), (3, None)]
+            ... )
+            [[12, 3], ('a', None)]
+
+
+        :param table: Table spelling for the declared types.
+        :param headings: Column names, one for each value of a row.
+        :param rows: Every row.
+        :return: Each column's values, in the order of the rows.
+        """
+        declared = self.direct_get_declared_types_for_table(table)
+        columns: list[Sequence[Any]] = []
+        read: Iterable[tuple[Any, ...]] = zip(*rows) if rows else ((),) * len(headings)
+        for heading, values in zip(headings, read):
+            kind = declared.get(heading, "")
+            if set(map(type, values)) <= self._types_left_alone(kind):
+                columns.append(values)
+            else:
+                columns.append([self._coerce_db_value(value, kind) for value in values])
+        return columns
+
     def _types_left_alone(self, declared_type: str) -> frozenset[type]:
         """Give the exact Python types that a column's conversion returns unchanged."""
         kind = self._normalize_declared_type(declared_type)

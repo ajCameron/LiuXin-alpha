@@ -8,7 +8,9 @@ about 29 GB. It now copies nothing until something needs a whole table.
 | --- | --- | --- |
 | Open the library | 71 s | 4 s |
 | Memory once open | 2.9 GB | 0.1 GB |
-| Memory after browsing, exporting and searching | 2.9 GB | 0.85 GB |
+| Memory after browsing, exporting and searching | 2.9 GB | 0.6 GB |
+| First search | about 1 s | 3 s |
+| Later searches | 0.9 s | 0.5 s |
 
 ## How a question is answered
 
@@ -21,8 +23,8 @@ Each table and each link view is in one of two states:
   [`first_use.py`](../../src/LiuXin_alpha/caches/cache_plugins/schema_backed/first_use.py) does.
   Being asked for more than 10,000 rows together also does it.
 
-Browsing and exporting never hold a table. A search holds each table whose text it looks at,
-the first time it does.
+Browsing, exporting and searching never hold a table. A search copies only
+[some columns](searching.md#what-a-search-copies).
 
 Code which is about to ask for many rows should call `gather(ids)` first, which reads them
 together. `CacheQueryEngine` does so for pages and related rows.

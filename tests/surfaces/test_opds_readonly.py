@@ -22,6 +22,7 @@ from LiuXin_alpha.surfaces.opds.api import opds_nav_token
 from LiuXin_alpha.surfaces.web_calibre_readonly import CalibreReadOnlyWebApplication
 from LiuXin_alpha.surfaces.web_readonly.app import ReadOnlyWebApplication
 from tests.support._surface_storage_tables import ensure_surface_asset_tables
+from tests.support.cache_rows import hold_every_row
 
 
 def _call_app(app, path: str, *, method: str = "GET"):
@@ -326,6 +327,8 @@ def test_opds_readonly_cache_read_source_route_serves_snapshot(driver_spec, tmp_
                 metadata_cache_allow_database_fallback=False,
             ),
         )
+        # Rows left in the database would show the later Work as well.
+        hold_every_row(app._compatibility_core_session.runtime.cache)
         _insert_work_row(db, title="Uncached OPDS Route Title")
 
         status, headers, body = _call_app(app, "/opds/navcatalog/{}".format(opds_nav_token("titles")))

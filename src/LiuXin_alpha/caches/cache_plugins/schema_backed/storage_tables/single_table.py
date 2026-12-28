@@ -55,6 +55,9 @@ from LiuXin_alpha.caches.cache_plugins.schema_backed.first_use import (
     keep_answers,
     known_rows,
 )
+from LiuXin_alpha.caches.cache_plugins.schema_backed.search_copies import (
+    ColumnCopies,
+)
 from LiuXin_alpha.databases.row import Row
 
 
@@ -109,6 +112,21 @@ class SchemaBackedMainTableCache(ReadOnFirstUse, _DefaultStorageCacheSingleTable
         self._value_indexes = {}
         self._loaded = False
         self._answers: dict[int, dict[str, Any] | None] = {}
+        self._copies = ColumnCopies()
+
+    @override
+    def forget_copies(self) -> None:
+        """
+        Forget the columns copied for searches.
+
+        Example:
+            ``table.forget_copies()`` makes the next search read its columns again.
+
+
+        :return: None.
+        """
+
+        self._copies = ColumnCopies()
 
     @override
     def forget_answers(self) -> None:
@@ -187,6 +205,11 @@ class SchemaBackedMainTableCache(ReadOnFirstUse, _DefaultStorageCacheSingleTable
 
         if self.spec.id_column is None:
             raise RuntimeError(f"Table {self.table!r} does not expose an id column")
+        return self.spec.id_column
+
+    @property
+    def _id_column(self) -> str | None:
+        """Name the ID column as link views do, so that either can be read alike."""
         return self.spec.id_column
 
     @property
@@ -348,6 +371,7 @@ class SchemaBackedMainTableCache(ReadOnFirstUse, _DefaultStorageCacheSingleTable
         self._row_order = ordered_ids
         self._value_indexes = {}
         self._loaded = True
+        self.forget_copies()
 
     def read(self, db: DatabaseAPI | None) -> None:
         """
@@ -555,20 +579,41 @@ class SchemaBackedMainTableCache(ReadOnFirstUse, _DefaultStorageCacheSingleTable
             raise KeyError(int(table_id))
         return _copy_row(row)
 
-    def stored_rows(self) -> Mapping[int, Mapping[str, Any]] | None:
+    def search_columns(
+        self, columns: Collection[str]
+    ) -> Mapping[str, Mapping[int, Any]] | None:
         """
-        Return the rows themselves by ID, for a search which must read them all.
+        Give some whole columns for a search, copying those not copied before.
 
         Callers must not change or keep them.
 
         Example:
-            ``works.stored_rows()[7]["work_title"]`` reads a title without a copy.
+            ``works.search_columns(["work_title"])["work_title"][7]`` is a Work's title.
 
 
-        :return: Live rows, or None in a view which loads rows on demand.
+        :param columns: Columns of this table.
+        :return: Each column's values by row ID, without empty ones; or None in a view
+            which holds only the rows that one query asked for.
         """
 
-        return self._rows_by_id
+        missing = self._copies.missing(columns)
+        if missing:
+            source = self._row_source
+            if self.rows_deferred and source is not None:
+                read = list(dict.fromkeys([self.id_column, *missing]))
+                found = dict(
+                    zip(read, source.read_columns(self, read), strict=True)
+                )
+                ids: Collection[int] = found[self.id_column]
+            else:
+                rows = self._rows_by_id
+                ids = rows.keys()
+                found = {
+                    name: [row.get(name) for row in rows.values()] for name in missing
+                }
+            for name in missing:
+                self._copies.add(name, ids, found[name])
+        return self._copies.columns
 
     def get_cell(self, table_id: int, column: str) -> Any:
         """
@@ -676,11 +721,16 @@ class SchemaBackedMainTableCache(ReadOnFirstUse, _DefaultStorageCacheSingleTable
         if self.rows_deferred:
             for row_id in changed:
                 self._answers.pop(row_id, None)
+            if self._copies.columns:
+                self.gather(changed)
+                for row_id in changed:
+                    self._copies.repair(row_id, self._stored_row(row_id))
             return
         current = _current_rows(db, self.table, changed)
         for row_id in changed:
             old_row = self._rows_by_id.get(row_id)
             new_row = current.get(row_id)
+            self._copies.repair(row_id, new_row)
             if new_row is None:
                 if old_row is None:
                     continue
@@ -1007,6 +1057,8 @@ class SchemaBackedMainTableCache(ReadOnFirstUse, _DefaultStorageCacheSingleTable
         """
 
         deleted = {int(table_id) for table_id in table_ids}
+        for row_id in deleted:
+            self._copies.repair(row_id, None)
         if self.rows_deferred:
             for row_id in deleted:
                 self._answers.pop(row_id, None)

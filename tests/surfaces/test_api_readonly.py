@@ -26,6 +26,7 @@ from LiuXin_alpha.surfaces.api_readonly import (
 )
 from LiuXin_alpha.metadata.standardization import make_tag_search_term
 from tests.support._surface_storage_tables import ensure_surface_asset_tables
+from tests.support.cache_rows import hold_every_row
 
 
 def _call_app(app, path: str, *, method: str = "GET"):
@@ -413,6 +414,8 @@ def test_api_readonly_cache_read_source_route_serves_snapshot(driver_spec, tmp_p
                 metadata_cache_allow_database_fallback=False,
             ),
         )
+        # Rows left in the database would show the later Work as well.
+        hold_every_row(app._compatibility_core_session.runtime.cache)
         uncached_id = _insert_work_row(db, title="Uncached API Route Title")
 
         status, _headers, payload = _json(app, "/api/works?sort=title&limit=10")

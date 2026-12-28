@@ -114,7 +114,7 @@
         "has_id",
         "read",
         "row_ids",
-        "stored_rows"
+        "search_columns"
       ],
       "attributes": [],
       "host_aliases": [],
@@ -899,7 +899,8 @@
       ],
       "methods": [
         "note_read",
-        "read_all"
+        "read_all",
+        "read_columns"
       ],
       "attributes": [],
       "host_aliases": [],
@@ -966,6 +967,7 @@
         "note_read",
         "read",
         "read_all",
+        "read_columns",
         "read_fields",
         "read_tables",
         "reload",
@@ -1297,6 +1299,8 @@
         "_find_existing_pair_row",
         "_index_record",
         "_infer_table_type",
+        "_link_columns",
+        "_link_in",
         "_links_at",
         "_make_link_object",
         "_observed_table_type",
@@ -1321,6 +1325,7 @@
         "defer_rows",
         "designated_secondary_col",
         "forget_answers",
+        "forget_copies",
         "gather",
         "get_dst_id",
         "get_dst_ids",
@@ -1360,13 +1365,13 @@
         "has_srcs",
         "iter_links_from",
         "linked_source_ids",
+        "links_back",
         "primary_table",
         "read",
         "read_same_rows",
         "refresh_rows",
         "reload",
         "secondary_table",
-        "stored_links_to",
         "table_type",
         "take_rows",
         "update",
@@ -1415,6 +1420,7 @@
         "_create_to_db",
         "_delete_from_cache",
         "_delete_from_db",
+        "_id_column",
         "_index_for",
         "_normalize_row_payload",
         "_read_some",
@@ -1433,6 +1439,7 @@
         "default_value_column",
         "delete",
         "forget_answers",
+        "forget_copies",
         "gather",
         "get_cell",
         "get_col_value_from_id",
@@ -1447,7 +1454,7 @@
         "read",
         "reload",
         "row_ids",
-        "stored_rows",
+        "search_columns",
         "take_rows",
         "update"
       ],
@@ -2227,36 +2234,11 @@
         "Protocol"
       ],
       "methods": [
-        "stored_links_to"
+        "links_back"
       ],
       "attributes": [],
       "host_aliases": [],
       "id": "LiuXin_alpha.caches.whole_table_search.ReversibleLinks",
-      "family": "Cache host internals",
-      "role": "internal",
-      "status": "host-owned",
-      "reason": "Composed cache/query/metadata service or private implementation helper; backend contracts are separately inventoried.",
-      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
-      "sdk_targets": [],
-      "evidence": [
-        "host:src/LiuXin_alpha/caches/whole_table_search.py"
-      ]
-    },
-    {
-      "repository": "host",
-      "source": "src/LiuXin_alpha/caches/whole_table_search.py",
-      "name": "StoredLink",
-      "variants": 1,
-      "bases": [
-        "Protocol"
-      ],
-      "methods": [],
-      "attributes": [
-        "row_dict",
-        "src_id"
-      ],
-      "host_aliases": [],
-      "id": "LiuXin_alpha.caches.whole_table_search.StoredLink",
       "family": "Cache host internals",
       "role": "internal",
       "status": "host-owned",
@@ -2276,9 +2258,11 @@
         "Protocol"
       ],
       "methods": [
-        "stored_rows"
+        "search_columns"
       ],
-      "attributes": [],
+      "attributes": [
+        "id_column"
+      ],
       "host_aliases": [],
       "id": "LiuXin_alpha.caches.whole_table_search.WholeTable",
       "family": "Cache host internals",
