@@ -125,7 +125,7 @@ snapshot (CB-06).
   `CacheQuery.from_payload` and the shared predicate rules, dataclass returns,
   `typing.overload` for `_repository`, and the `api/` package rename.
 - **2026-12-02, protocols:** `CoreRuntime` and `CoreServices` type the library
-  as `CoreLibrary` (`core/collaborators.py`, the 16 members Core calls) and the
+  as `CoreLibrary` (`core/collaborators.py`, the members Core calls) and the
   database as `DatabaseAPI`. `LibraryServices` and `create_core` keep the
   concrete classes because they build the graph. The Catalog stays concrete:
   `Catalog` does not satisfy `CatalogAPI` (`db` and the repositories are

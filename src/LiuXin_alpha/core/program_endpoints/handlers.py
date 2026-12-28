@@ -3272,7 +3272,7 @@ class StorageFileHandlers(Protocol):
         self, runtime: CoreRuntime, query: CoreQuery
     ) -> Mapping[str, object]:
         """
-        Scan at most 10,000 managed files and return an iteration-ordered page.
+        Return one page of the managed files, in Asset ID order.
 
         See :func:`LiuXin_alpha.core.program_services.storage_files.storage_files_list`
         for the maintained implementation's validation and failure boundaries.
@@ -3281,7 +3281,7 @@ class StorageFileHandlers(Protocol):
             >>> result = handler.storage_files_list(runtime, query)  # doctest: +SKIP
 
 
-        :param runtime: Runtime whose library provides iter_files().
+        :param runtime: Runtime whose library provides page_files().
         :param query: Query carrying optional limit and offset page bounds.
         :return: Raw file/asset values in files, pre-page total_count, limit, and offset.
         """
@@ -3545,7 +3545,7 @@ class BrowseHandlers(Protocol):
         self, runtime: CoreRuntime, query: CoreQuery
     ) -> Mapping[str, object]:
         """
-        Page fully projected Works or category entities after reading, counting relationships, and sorting in memory.
+        Page Works or category entities, each entity with its number of Works.
 
         See :func:`LiuXin_alpha.core.program_services.browse.browse_category_items`
         for the maintained implementation's validation and failure boundaries.

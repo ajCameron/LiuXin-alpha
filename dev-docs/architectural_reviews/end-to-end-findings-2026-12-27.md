@@ -60,13 +60,15 @@ Measured on two cores with 7 GB, with 60 books imported into each library.
 | Memory once open | 1.25 GB → 0.37 GB | out of memory → 2.9 GB |
 | Import one book's metadata | 18.5 s → 0.10 s | → 0.12 s |
 
+**Browsing**, done since: `browse.works`, the categories and `storage.files.list` read whole
+tables to show one page, so a row budget refused them above 10,000 rows. The database now
+picks the page ([how](../core/browsing.md)). A page of 50 Works takes 34 ms at 100,000 books,
+and took 1 s at 2,000.
+
 Still open, most important first:
 
-- **Browsing refuses a library of more than 10,000 Works.** `browse.works`, the `all` and
-  `newest` categories, and `storage.files.list` read whole tables to show one page, so a
-  row budget (`core/execution_bounds.py`) stops them. Below it they are slow, about 2.8 s a
-  page at 5,000 books, and hold Core's lock meanwhile: an import with somebody browsing is
-  held up by them, at 1.8 s a book. They need pages read by the database.
+- **`metadata.search` takes about 25 s at 100,000 books**, and everybody else waits for it.
+  The cache tests each Work and all that is linked to it in Python.
 - **The first match in a large library** reads every title and identifier: 30 to 40 s
   at 100,000 books, during which others wait up to 19 s.
 - **Opening 100,000 books takes a minute** and 29 KB of memory for each. A million would

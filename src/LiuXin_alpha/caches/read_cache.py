@@ -868,6 +868,24 @@ class ReadCache(CacheAPI):
                 }
             )
 
+    def columns_of(self, table: str) -> tuple[str, ...] | None:
+        """
+        Name one cached table's columns without listing every other table's.
+
+        Example:
+            ``cache.columns_of("books")`` lists the cached book columns.
+
+
+        :param table: Main table name.
+        :return: Ordered column names, or None when the table is not cached.
+        """
+
+        with self._operation_lock():
+            self._assert_ready()
+            self._refresh_dirty()
+            found = self.storage.main_tables.get(table)
+            return None if found is None else tuple(map(str, found.column_headings))
+
     def _transaction_is_open(self) -> bool:
         """
         Inspect the attached database's macro transaction nesting state.

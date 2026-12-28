@@ -717,6 +717,11 @@ class _Library:
         """
         return iter(tuple(asset for asset, _location, _data in self.files.values()))
 
+    def page_files(self, *, offset=0, limit=100):
+        """Return one page of the registered Assets and their number."""
+        assets = tuple(self.iter_files())
+        return assets[offset : offset + limit], len(assets)
+
 
 class _Store:
     """

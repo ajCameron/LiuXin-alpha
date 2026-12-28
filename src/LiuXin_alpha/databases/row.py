@@ -78,6 +78,8 @@ class Row(RowAPI):
         database: DatabaseAPI,
         row_dict: Optional[dict[str, Any]] = None,
         read_only: bool = False,
+        *,
+        table: str | None = None,
     ) -> None:
         """
         Copy local values, infer schema metadata and configure synchronization.
@@ -97,6 +99,8 @@ class Row(RowAPI):
             starts unidentified and empty.
         :param read_only: Whether normal sync() calls should raise RowReadOnlyError;
             local field edits remain possible.
+        :param table: The table the values came from, where the caller knows. Working it
+            out compares the columns with those of every table, for every row.
         :return: None; initialize state without inserting a database row.
         :raises DatabaseDriverError: database is None.
         :raises DatabaseIntegrityError: Supplied fields cannot be assigned unambiguously
@@ -123,7 +127,7 @@ class Row(RowAPI):
         self.linkable_tables = []
         self.allowed_columns = set()
 
-        self.refresh_db_properties()
+        self.refresh_db_properties(table=table)
 
         if self.read_only:
             # Keep the existing per-instance binding: changing read_only later
@@ -509,7 +513,8 @@ class Row(RowAPI):
         if not resolved_table:
             raise DatabaseIntegrityError("Cannot identify a table for this row payload")
         table = resolved_table
-        if not set(row_dict) <= set(self.db.get_column_headings(table)):
+        allowed_columns = self.db.get_column_headings(table)
+        if not set(row_dict) <= set(allowed_columns):
             raise DatabaseIntegrityError(f"Row columns do not belong to {table!r}")
         object.__setattr__(self, "_table", table)
 
@@ -535,7 +540,6 @@ class Row(RowAPI):
         linkable_tables = self.db.driver_wrapper.get_interlinked_tables(table)
         object.__setattr__(self, "linkable_tables", linkable_tables)
 
-        allowed_columns = self.db.get_column_headings(table)
         object.__setattr__(self, "allowed_columns", allowed_columns)
 
     @property

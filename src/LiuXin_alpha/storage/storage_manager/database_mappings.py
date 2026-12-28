@@ -11,12 +11,13 @@ import dataclasses
 from collections.abc import (
     Callable,
     ItemsView,
+    Iterable,
     Iterator,
     Mapping,
     MutableMapping,
     ValuesView,
 )
-from typing import Any, Generic, Protocol, TypeVar, overload
+from typing import Any, Generic, Protocol, TypeVar, cast, overload
 
 from LiuXin_alpha.storage.api import storage_manager_api as manager_api
 from LiuXin_alpha.storage.storage_manager.mixins._types import _ItemTarget
@@ -98,6 +99,7 @@ class RepositoryRecordMapping(MutableMapping[_K, _V], Generic[_K, _V]):
         upsert: Callable[[_V], None],
         remove: Callable[[_K], None],
         key_of: Callable[[_V], _K] | None = None,
+        page: Callable[[int, int], tuple[tuple[_V, ...], int]] | None = None,
     ) -> None:
         """
         Retain repository callbacks without calling or validating them. key_of optionally protects
@@ -112,6 +114,8 @@ class RepositoryRecordMapping(MutableMapping[_K, _V], Generic[_K, _V]):
         :param upsert: Callable persisting the supplied value; the assignment key is not passed separately.
         :param remove: Callable removing one key after a successful lookup.
         :param key_of: Optional value-to-key extractor whose result must equal the assignment key.
+        :param page: Optional callable reading one page of records and their number; without
+            it page() loads every record.
         :return: None after retaining the callbacks.
         """
 
@@ -120,6 +124,26 @@ class RepositoryRecordMapping(MutableMapping[_K, _V], Generic[_K, _V]):
         self._upsert = upsert
         self._remove = remove
         self._key_of = key_of
+        self._page = page
+
+    def page(self, offset: int, limit: int) -> tuple[tuple[_V, ...], int]:
+        """
+        Read one page of records in key order, and how many there are.
+
+        Example:
+            >>> records, total = mapping.page(0, 50)  # doctest: +SKIP
+
+
+        :param offset: Records to skip.
+        :param limit: Most records to return.
+        :return: Records on the page and the number of records.
+        """
+
+        if self._page is not None:
+            return self._page(offset, limit)
+        records = self._load_all()
+        keys = sorted(cast(Iterable[Any], records))[offset : offset + limit]
+        return tuple(records[key] for key in keys), len(records)
 
     def __getitem__(self, key: _K) -> _V:
         """

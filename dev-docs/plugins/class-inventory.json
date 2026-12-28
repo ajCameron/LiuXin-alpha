@@ -2120,6 +2120,7 @@
         "catch_up",
         "clear",
         "close",
+        "columns_of",
         "from_storage",
         "generation",
         "get",
@@ -5371,6 +5372,7 @@
         "iter_files",
         "iter_stores",
         "locate_file",
+        "page_files",
         "publish_open_squashfs_store",
         "publish_squashfs_archive_from_file_ids",
         "refresh_storage",
@@ -9589,6 +9591,32 @@
       "sdk_targets": [],
       "evidence": [
         "host:src/LiuXin_alpha/databases/normalized_identities.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/databases/ordered_pages.py",
+      "name": "_Source",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__init__",
+        "_order",
+        "count",
+        "matching",
+        "select"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.databases.ordered_pages._Source",
+      "family": "Database host internals",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Database facade, schema, connection implementation or wrapper owned by the application; the low-level driver base is separate.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/databases/ordered_pages.py"
       ]
     },
     {
@@ -30351,6 +30379,7 @@
         "forget_digital_asset",
         "get_digital_asset_record",
         "iter_digital_asset_records",
+        "page_digital_asset_records",
         "set_digital_asset_attributes",
         "set_digital_asset_media_type",
         "set_digital_asset_name",
@@ -33926,6 +33955,7 @@
         "forget_digital_asset",
         "get_digital_asset_record",
         "iter_digital_asset_records",
+        "page_digital_asset_records",
         "set_digital_asset_attributes",
         "set_digital_asset_media_type",
         "set_digital_asset_name",
@@ -45652,6 +45682,7 @@
         "LiuXin_alpha.databases.maintenance.runtime.SQLConnection",
         "LiuXin_alpha.databases.maintenance.uninstall.SQLConnection",
         "LiuXin_alpha.databases.maintenance.upgrades.SQLConnection",
+        "LiuXin_alpha.databases.ordered_pages.SQLConnection",
         "LiuXin_alpha.utils.calibre_compat.custom_columns.adapter.SQLConnection",
         "LiuXin_alpha.utils.calibre_compat.custom_columns.api.SQLConnection",
         "LiuXin_alpha.utils.calibre_compat.custom_columns.facade.SQLConnection",
@@ -48388,6 +48419,7 @@
         "LiuXin_alpha.databases.db_types.query_types.StorageLinkSpec",
         "LiuXin_alpha.databases.driver_wrapper.StorageLinkSpec",
         "LiuXin_alpha.databases.metadata_sql._relationships.StorageLinkSpec",
+        "LiuXin_alpha.databases.ordered_pages.StorageLinkSpec",
         "LiuXin_alpha.databases.schema_specs.StorageLinkSpec"
       ],
       "id": "LiuXin_alpha_plugins.api.database.schema.StorageLinkSpec",

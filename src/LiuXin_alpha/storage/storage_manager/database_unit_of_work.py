@@ -336,6 +336,7 @@ class DatabaseStorageUnitOfWorkFactory(persistence_api.StorageUnitOfWorkFactoryA
             upsert=self.assets.upsert_record,
             remove=self.repository.remove_asset,
             key_of=lambda record: record.digital_asset_id,
+            page=self.repository.page_assets,
             ids_with_digests=self.repository.lookups.asset_ids_with_digests,
         )
 

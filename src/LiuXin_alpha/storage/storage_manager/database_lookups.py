@@ -11,7 +11,7 @@ fall back to a full scan when a lookup can't narrow the search.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any, cast
 
 from LiuXin_alpha.storage.api import models as storage_models
@@ -91,6 +91,25 @@ class StorageRowLookups:
             for row in self._macros().get_rows("digital_assets", where={column: value}):
                 found.add(int(row["digital_asset_id"]))
         return tuple(cast(manager_api.DigitalAssetID, item) for item in sorted(found))
+
+    def page_of_assets(
+        self, offset: int, limit: int
+    ) -> tuple[tuple[Mapping[str, Any], ...], int]:
+        """
+        Read one page of Asset rows by ID, and how many there are.
+
+        Example:
+            >>> rows, total = lookups.page_of_assets(0, 50)  # doctest: +SKIP
+
+
+        :param offset: Rows to skip.
+        :param limit: Most rows to return.
+        :return: Rows on the page and the number of Asset rows in the catalogue.
+        """
+
+        macros = self._macros()
+        rows, _ = macros.get_rows_page("digital_assets", limit=limit, offset=offset)
+        return rows, int(macros.aggregate_rows("digital_assets")["count"])
 
     def replica_ids_at(
         self, location: storage_models.Location

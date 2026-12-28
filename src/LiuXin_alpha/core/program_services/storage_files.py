@@ -16,10 +16,7 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from LiuXin_alpha.core.errors import CoreDispatchError
-from LiuXin_alpha.core.execution_bounds import (
-    PAGE_ROWS,
-    bounded_values,
-)
+from LiuXin_alpha.core.execution_bounds import PAGE_ROWS
 from LiuXin_alpha.core.payloads import boolean, optional_int
 from LiuXin_alpha.core.payloads import required_int as _required_int
 from LiuXin_alpha.core.payloads import required_text as _required_text
@@ -175,17 +172,16 @@ def storage_files_list(
     query: CoreQuery,
 ) -> dict[str, Any]:
     """
-    Scan at most 10,000 managed files and return an iteration-ordered page.
+    Return one page of the managed files, in Asset ID order.
 
-    Limit defaults to 100 and offset to zero, with nonnegative values and no
-    upper cap of 1,000. Explicit None becomes zero. A zero limit still enumerates all
-    files before producing the count; no extra sorting or asset projection occurs.
+    Limit defaults to 100, up to 1,000, and offset to zero. Explicit None becomes
+    zero. A zero limit only counts.
 
     Example:
         >>> page = storage_files_list(runtime, query)  # doctest: +SKIP
 
 
-    :param runtime: Runtime whose library provides iter_files().
+    :param runtime: Runtime whose library provides page_files().
     :param query: Query carrying optional limit and offset page bounds.
     :return: Raw file/asset values in files, pre-page total_count, limit, and offset.
     """
@@ -193,10 +189,10 @@ def storage_files_list(
     limit = int(optional_int(payload, "limit", default=100, minimum=0) or 0)
     offset = int(optional_int(payload, "offset", default=0, minimum=0) or 0)
     limit = min(limit, PAGE_ROWS)
-    assets = bounded_values(runtime.services.library.iter_files())
+    assets, total = runtime.services.library.page_files(offset=offset, limit=limit)
     return {
-        "files": [asset for asset in assets[offset : offset + limit]],
-        "total_count": len(assets),
+        "files": list(assets),
+        "total_count": total,
         "limit": limit,
         "offset": offset,
     }

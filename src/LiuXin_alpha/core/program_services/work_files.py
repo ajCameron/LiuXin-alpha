@@ -45,11 +45,9 @@ def work_item_ids(
     :return: Sorted unique integer Item IDs across the observed relationship paths.
     """
     item_ids: set[int] = set()
-    for expression in related_rows(runtime, work, "expressions"):
+    for expression in related_rows(runtime, work, "expressions", source_table="works"):
         manifestations = related_rows(
-            runtime,
-            expression,
-            "manifestations",
+            runtime, expression, "manifestations", source_table="expressions"
         )
         for manifestation in manifestations:
             manifestation_id = manifestation.get(
@@ -66,7 +64,7 @@ def work_item_ids(
                 item_id = item.get(table_id_column(runtime, "items"))
                 if item_id is not None:
                     item_ids.add(int(item_id))
-    for item in related_rows(runtime, work, "items"):
+    for item in related_rows(runtime, work, "items", source_table="works"):
         item_id = item.get(table_id_column(runtime, "items"))
         if item_id is not None:
             item_ids.add(int(item_id))
@@ -309,7 +307,7 @@ def work_files(
     item_ids = work_item_ids(runtime, work)
     legacy: list[dict[str, Any]] = []
     seen: set[int] = set()
-    for row in related_rows(runtime, work, "files"):
+    for row in related_rows(runtime, work, "files", source_table="works"):
         file_id = row.get("file_id")
         if file_id is not None:
             seen.add(int(file_id))
