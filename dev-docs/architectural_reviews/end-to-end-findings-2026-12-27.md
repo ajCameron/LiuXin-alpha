@@ -89,6 +89,10 @@ A plan also started **a whole process for each EPUB without a cover**, to draw o
 PyQt5. That took about 0.1 s a book, and without PyQt5 it could never work, so it is now
 tried only where PyQt5 is installed.
 
+**Covers on an EPUB's first page** were lost, with only a log entry, when LiuXin's scratch
+folder didn't exist yet. It is now made when needed. PNG covers found that way were also
+labelled as JPEG.
+
 Still open, most important first:
 
 - **Each job rechecks for old-format records** while holding Core's lock: just under a
@@ -98,9 +102,6 @@ Still open, most important first:
 
 ## Still open
 
-- **A missing scratch folder hides covers.** Reading an EPUB's cover page unpacks the book
-  into `LiuXin_scratch`, and nothing makes that folder when it is missing. The failure is
-  only logged, so a cover inside that page (an SVG, for one) is lost.
 - **Connections:** nearly every read and write opens one, and SQLite takes about 11 ms to
   read this schema (217 tables, 719 triggers) each time. Reusing connections would help
   every stage.

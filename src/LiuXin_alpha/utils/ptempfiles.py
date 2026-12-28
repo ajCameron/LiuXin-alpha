@@ -1024,6 +1024,7 @@ class TemporaryDirectory(object):
             prefix = ""
         if suffix is None:
             suffix = ""
+        self._makes_root = dir is None
         if dir is None:
             dir = LiuXin_scratch_folder
         self.prefix, self.suffix, self.dir, self.mode = prefix, suffix, dir, mode
@@ -1034,6 +1035,9 @@ class TemporaryDirectory(object):
         """
         Entry point for the with statement. Returns the path to the temporary folder.
 
+        The scratch folder is made if it is missing, since nothing else makes it. A folder
+        named by the caller must exist.
+
         Example:
             Exercise TemporaryDirectory.  enter   through a consuming regression::
 
@@ -1043,6 +1047,8 @@ class TemporaryDirectory(object):
         :return: The normalized value, metadata record, path, stream result or collection
             described above.
         """
+        if self._makes_root:
+            os.makedirs(self.dir, mode=0o700, exist_ok=True)
         self.path = make_path(self.suffix, self.prefix, self.dir)
 
         os.mkdir(self.path)
