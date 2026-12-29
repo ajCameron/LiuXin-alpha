@@ -11,7 +11,7 @@ first use inside a serialized write, so catalogues made before it need no
 schema revision.
 
 Rows are not foreign keys, so readers check that an entity still exists before
-trusting a row. SQLite reuses the highest deleted row id, so on SQLite a
+trusting a row. SQLite used to reuse the highest deleted row id, so on SQLite a
 delete trigger on each entity table removes the entity's rows; without it a
 new, unrelated Work could inherit an old link. PostgreSQL identity columns
 never reuse ids, so a stale row there only names a missing entity. Install

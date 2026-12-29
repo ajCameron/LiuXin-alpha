@@ -46170,6 +46170,7 @@
         "LiuXin_alpha.databases.preferences.DatabaseIntegrityError",
         "LiuXin_alpha.databases.query_indexes.DatabaseIntegrityError",
         "LiuXin_alpha.databases.row.DatabaseIntegrityError",
+        "LiuXin_alpha.databases.row_numbers.DatabaseIntegrityError",
         "LiuXin_alpha.databases.schema_revision.DatabaseIntegrityError",
         "LiuXin_alpha.databases.search_functions.DatabaseIntegrityError",
         "LiuXin_alpha.databases.view_reads.DatabaseIntegrityError",

@@ -15,8 +15,8 @@ were beside it.
   read only new rows. A Tag renamed during the import was not found, so making it again was
   refused and the book failed; a renamed author was made a second time. In one run 36 of 40
   books were lost. The index is now caught up before a book if anyone else has written.
-- **The same index missed rows with a reused number.** SQLite gives the number of the newest
-  row to the next one, once it has been deleted or rolled back.
+- **The same index missed rows with a reused number.** SQLite gave the number of the newest
+  row to the next one, once it had been deleted or rolled back.
 - **On SQLite, a job could fail or an edit be refused, now and then.** Reading a table's rows
   looked its column types up on a second connection, with the first read still open. A writer
   about to commit waits for open reads and lets no new one start, so the two waited for each
@@ -36,17 +36,17 @@ were beside it.
 - **A record which another client had just deleted was reported as `handler_error`,** like a
   fault in Core. The code is now `row_not_found`.
 
-## Not fixed: SQLite gives a deleted record's number to the next one
+## Fixed since: SQLite gave a deleted record's number to the next one
 
 Ann opens *Emma*, Work 7. Bob deletes it and adds *Dracula*, which becomes Work 7. Ann tags
 Work 7, and *Dracula* is tagged "Austen".
 
-- An edit which sends `expected_revision` is refused, so clients should send it.
-- An edit without one lands on the wrong record. So does a Tag or Agent number.
+- An edit which sent `expected_revision` was refused, so clients should send it.
+- An edit without one landed on the wrong record. So did a Tag or Agent number.
 - PostgreSQL never reuses a number.
 
-SQLite's `AUTOINCREMENT` prevents it, but every main table would have to be declared that way,
-in new catalogues and by a migration of existing ones.
+**Decided and fixed on 2026-12-29:** no number is given out twice, in new and existing
+libraries. See [row numbers](../databases/row-numbers.md).
 
 ## Smaller, not changed
 

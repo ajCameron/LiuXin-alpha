@@ -94,8 +94,8 @@ promotions of the same record.
 It is created on first use inside the promotion's write, as the command journal
 is, so existing catalogues need no schema revision. It is classified as an
 optional helper table. Rows are not foreign keys; readers check that an entity
-still exists. SQLite reuses the highest deleted row id, so on SQLite a delete
-trigger on each entity table removes the entity's links, and each promotion
+still exists. SQLite [used to reuse](../databases/row-numbers.md) the highest
+deleted row id, so on SQLite a delete trigger on each entity table removes the entity's links, and each promotion
 re-creates a missing trigger. PostgreSQL identity columns never reuse ids, so a
 stale row there only names a missing entity.
 

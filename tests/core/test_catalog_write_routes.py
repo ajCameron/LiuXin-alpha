@@ -139,3 +139,28 @@ def test_a_missing_record_has_its_own_error_code(db) -> None:
         assert refused.value.code == "row_not_found"
     finally:
         runtime.shutdown()
+
+
+def test_a_late_edit_never_lands_on_a_newer_record(db) -> None:
+    """A deleted book's number went to the next book, and then so did its edits."""
+    catalog = Catalog(db)
+    runtime = CoreRuntime(library=Library(database=db), catalog=catalog)
+    try:
+        deleted = catalog.works.create({"title": "Emma"})
+        catalog.works.delete(deleted)
+        newer = catalog.works.create({"title": "Persuasion"})
+
+        with pytest.raises(CoreHandlerError) as refused:
+            runtime.command(
+                "admin.row.update",
+                {
+                    "table": "works",
+                    "row_id": deleted,
+                    "updates": {"work_title": "Emma, corrected"},
+                },
+            )
+
+        assert refused.value.code == "row_not_found"
+        assert catalog.works.require(newer)["work_title"] == "Persuasion"
+    finally:
+        runtime.shutdown()

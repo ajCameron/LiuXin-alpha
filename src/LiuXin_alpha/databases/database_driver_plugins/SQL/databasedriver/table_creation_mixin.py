@@ -83,7 +83,7 @@ class TableCreationMixin(SQLDriverMixinState):
 
         table_head = """
             CREATE TABLE IF NOT EXISTS `{0}` (
-        `{1}_id` INTEGER PRIMARY KEY,
+        `{1}_id` INTEGER PRIMARY KEY AUTOINCREMENT,
 
             """.format(table_name, table_col)
 
