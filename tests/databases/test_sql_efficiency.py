@@ -331,18 +331,22 @@ def test_grouped_replica_counts_preserve_core_policy_labels(db, monkeypatch):
     rows = macros.get_rows(
         "asset_replicas", where={"asset_replica_digital_asset_id": asset}
     )
-    expected = storage_policies._assess_rows(asset_row, rows, None, None)
+    expected = storage_policies._assess_rows(asset_row, rows, None, None, 1)
     groups = db.metadata_sql.count_asset_replicas_for_assets([asset, 9876543])
     assert groups[9876543] == () and len(groups[asset]) == len(labels)
     assert (
         storage_policies._assess_rows(
-            asset_row, groups[asset], None, None, grouped=True
+            asset_row, groups[asset], None, None, 1, grouped=True
         )
         == expected
     )
-    monkeypatch.setattr(
-        macros, "get_rows", lambda *a, **k: pytest.fail("Replica payload read")
-    )
+    get_rows = macros.get_rows
+
+    def no_replicas(table, **options):
+        assert table != "asset_replicas", "Replica payload read"
+        return get_rows(table, **options)
+
+    monkeypatch.setattr(macros, "get_rows", no_replicas)
     assert storage_policies._assess(SimpleNamespace(database=db), asset) == expected
 
 
