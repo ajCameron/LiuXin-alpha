@@ -105,6 +105,42 @@ library, to look through every storage record for old formats. Core has already 
 when it opens, and nothing else may write to the library meanwhile, so its jobs now rely on
 it. They hold the lock for 0.03 s, whatever the library's size.
 
+## What a million books found
+
+Measured on 2026-12-28 with
+[`profile_large_library.py`](../hacking/testing/end-to-end.md#side-by-side-up-to-a-million-books),
+on 2 CPUs with 8 GB of memory. Times are medians.
+
+| | 10,000 | 100,000 | 1,000,000 |
+| --- | --- | --- | --- |
+| Open the library | 3.4 s | 4.4 s | 28 s |
+| The first search | 0.6 s | 4.4 s | 54 s |
+| Search for a common word | 0.09 s | 0.6 s | 5.9 s |
+| Search for an author | 0.04 s | 0.06 s | 0.4 s |
+| Browse the first page | 49 ms | 47 ms | 79 ms |
+| Browse Works with a Tag | 67 ms | 116 ms | 637 ms |
+| Open a book | 16 ms | 17 ms | 35 ms |
+| Change a title | 60 ms | 56 ms | 69 ms |
+| Plan an import of 50 books | 3.8 s | 8.7 s | 74 s |
+| Add those 50 books | 14 s | 15 s | 25 s |
+| Longest wait for a reader, during an import | 0.4 s | 0.4 s | 2.6 s |
+| Most memory | 0.4 GB | 0.8 GB | 5.8 GB |
+
+Browsing, opening and editing hold up. **Fixed with it:** opening read the record of every
+file ever stored, to find the unfinished ones. It now asks only for those, which took
+opening a million books from 41 s to 28 s, and let planning an import fit in 8 GB.
+
+What grows with the library:
+
+- **`storage.status` fails from 10,000 books.** It assesses policy Asset by Asset, and lists
+  every problem in one answer, which outgrows what Core may return. It takes 3 s at 600
+  books. The test library's folders are missing, so it has a problem for every file.
+- **Opening** spends most of its time looking for storage records of older formats.
+- **A search** copies whole columns and links into memory the first time, about 2.5 GB at a
+  million books, and each search for a word goes through all of them.
+- **Planning an import** builds the match indexes for the whole library, about 1.4 GB, once
+  each time Core starts.
+
 ## Still open
 
 - **Connections:** nearly every read and write opens one, and SQLite takes about 11 ms to

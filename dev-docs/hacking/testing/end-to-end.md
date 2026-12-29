@@ -77,7 +77,9 @@ python scripts/profile_large_library.py /data/profile --compare before.json --ch
 - **Libraries are kept** for the next time. Delete them after changing the database schema or
   the builder. Each size runs on a copy, in its own process, so memory is its own too.
 - **`--profile` samples each task** into `tasks-library-<size>/`.
-- A million books need about 25 GB of disk.
+- A million books need about 25 GB of disk, and at present 6 GB of memory. All three sizes
+  took under half an hour, from nothing.
+- If a size runs out of memory, the table still shows what was measured before that.
 
 ## In CI
 
