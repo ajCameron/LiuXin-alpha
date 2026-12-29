@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from LiuXin_alpha.core.commands import CoreCommand
     from LiuXin_alpha.core.queries import CoreQuery
     from LiuXin_alpha.core.runtime import CoreRuntime
+    from LiuXin_alpha.ingest.embedded_metadata import CoverWriter
 
 # A stream's name becomes one folder under ``ingest-plans``.
 _STREAM_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
@@ -252,6 +253,7 @@ def ingest_metadata_apply(
             catalog=services.catalog,
             database=runtime.database,
             storage=storage,
+            covers=cover_writer(runtime, storage),
             plan_path=str(Path(plan_path).expanduser().resolve()),
             limit=limit,
             log=log,
@@ -270,6 +272,33 @@ def ingest_metadata_apply(
         plan_digest=digest,
     )
     return result
+
+
+def cover_writer(runtime: CoreRuntime, storage: Any) -> CoverWriter:
+    """
+    Save covers where this library's ``cover_store`` setting says.
+
+    Example:
+        >>> covers = cover_writer(runtime, runtime.library.storage)  # doctest: +SKIP
+
+
+    :param runtime: Runtime with the library's settings and catalogue.
+    :param storage: StorageManager which writes the files.
+    :return: A writer for one application of a plan.
+    """
+    from LiuXin_alpha.ingest.embedded_metadata import (
+        CoverWriter,
+        WaitingCovers,
+        cover_choice,
+        cover_folder,
+    )
+
+    return CoverWriter(
+        storage,
+        runtime.database,
+        WaitingCovers(cover_folder(_database_path(runtime))),
+        cover_choice(runtime.services.library_preferences),
+    )
 
 
 def ingest_folder_refresh(runtime: CoreRuntime, command: CoreCommand) -> dict[str, Any]:

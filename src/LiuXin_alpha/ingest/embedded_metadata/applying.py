@@ -20,8 +20,9 @@ now:
 
 Each new Item is linked to its file's Asset as the primary payload, inside the
 book's transaction. A book whose ``action`` is ``skip`` in the plan is left alone. What the catalogue
-cannot hold yet (series positions, extra languages, covers) is reported as not
-stored for that book.
+cannot hold yet (series positions, extra languages) is reported as not stored for
+that book. So is a cover which couldn't be saved, with the reason; the book is still
+added. A cover goes into its Store before the book's transaction, which then links it.
 
 The report is written when the run ends. A run log, when given, records each
 book as soon as its transaction has finished, with how long it took, so a run
@@ -42,6 +43,12 @@ from uuid import UUID
 from LiuXin_alpha.catalog.matching.row_index import (
     catalog_repositories,
     refresh_indexes,
+)
+from LiuXin_alpha.ingest.embedded_metadata.covers import (
+    CoverNotStored,
+    CoverWriter,
+    StoredCover,
+    book_cover,
 )
 from LiuXin_alpha.ingest.embedded_metadata.identifiers import (
     SortedIdentifiers,
@@ -123,6 +130,7 @@ class AppliedBook:
     :ivar flags: The plan's review flags, carried through.
     :ivar authors: The planned author names, in file order.
     :ivar formats: The planned formats' extensions, primary first.
+    :ivar cover_image_id: The image recorded as the book's cover, if it was saved.
     """
 
     index: int
@@ -138,6 +146,7 @@ class AppliedBook:
     flags: tuple[str, ...] = ()
     authors: tuple[str, ...] = ()
     formats: tuple[str, ...] = ()
+    cover_image_id: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """
@@ -164,6 +173,7 @@ class AppliedBook:
             "flags": list(self.flags),
             "authors": list(self.authors),
             "formats": list(self.formats),
+            "cover_image_id": self.cover_image_id,
         }
 
 
@@ -216,6 +226,7 @@ class ApplyReport:
             "works_created": len(made),
             "manifestations_created": sum(len(book.manifestation_ids) for book in made),
             "files_attached": sum(len(book.file_ids) for book in made),
+            "covers_saved": sum(book.cover_image_id is not None for book in made),
             "names_created": dict(sorted(created.items())),
             "not_stored": dict(sorted(not_stored.items())),
         }
@@ -284,6 +295,7 @@ def apply_plan(
     limit: int | None = None,
     progress: Progress | None = None,
     log: RunLog | None = None,
+    covers: CoverWriter | None = None,
 ) -> ApplyReport:
     """
     Create the planned books, in plan order, each in its own transaction.
@@ -309,6 +321,7 @@ def apply_plan(
     :param limit: Optional maximum number of books to create.
     :param progress: Optional callback receiving books done and books planned.
     :param log: Optional run log for each book.
+    :param covers: Saves each book's cover; None reports covers as not stored.
     :return: One result per planned book.
     """
     store = dict(plan["store"])
@@ -318,6 +331,7 @@ def apply_plan(
         database=database,
         storage=storage,
         store=store,
+        covers=covers,
     )
     report = ApplyReport(store=store, plan_path=plan_path)
     books = list(plan["books"])
@@ -457,9 +471,10 @@ class _BookWriter:
         database: Any,
         storage: Any,
         store: Mapping[str, Any],
+        covers: CoverWriter | None = None,
     ) -> None:
         """
-        Bind the write API, lookups, database, storage and the plan's Store.
+        Bind the write API, lookups, database, storage, the plan's Store and covers.
 
         Example:
             >>> _BookWriter(metadata=None, catalog=None, database=None, storage=None, store={"store_id": 1})._store_id
@@ -471,12 +486,14 @@ class _BookWriter:
         :param database: Database whose macros run on the transaction's connection.
         :param storage: StorageManager holding the Store's Replicas and the Item links.
         :param store: The plan's Store row.
+        :param covers: Saves covers, or None.
         :return: None.
         """
         self._metadata = metadata
         self._catalog = catalog
         self._database = database
         self._storage = storage
+        self._covers = covers
         self._store_id = int(store["store_id"])
         self._store_ref = (
             UUID(str(store["store_uuid"])) if store.get("store_uuid") else None
@@ -502,8 +519,9 @@ class _BookWriter:
             return _book_result(
                 book, OUTCOME_SKIPPED, reason=f"unknown action {action!r}"
             )
+        cover = self._stored_cover(book)
         try:
-            receipt = self._metadata.batch(lambda api: self._write(api, book))
+            receipt = self._metadata.batch(lambda api: self._write(api, book, cover))
         except _SkipBook as skip:
             return _book_result(book, OUTCOME_SKIPPED, reason=str(skip))
         except (
@@ -512,9 +530,46 @@ class _BookWriter:
             return _book_result(
                 book, OUTCOME_FAILED, reason=f"{type(exc).__name__}: {exc}"[:300]
             )
+        if self._covers is not None and isinstance(cover, StoredCover):
+            self._covers.finished(cover.sha256)
         return receipt.result
 
-    def _write(self, api: Any, book: Mapping[str, Any]) -> AppliedBook:
+    def _stored_cover(self, book: Mapping[str, Any]) -> StoredCover | str | None:
+        """
+        Put a book's cover in its Store, before the book's own transaction.
+
+        If the book then fails, the cover stays there and is used when it is tried again.
+        A book whose file already belongs to an Item will be skipped, so it is left alone.
+
+        Example:
+            >>> writer._stored_cover({"formats": []}) is None  # doctest: +SKIP
+            True
+
+
+        :param book: Planned book.
+        :return: The cover; why it wasn't saved; or None when there is nothing to say.
+        """
+        chosen = book_cover(book)
+        if chosen is None:
+            return None
+        facts, file_id = chosen
+        described = f"{facts.get('format')}, {facts.get('bytes')} bytes"
+        if self._covers is None:
+            return described
+        if not self._covers.enabled:
+            return None
+        if file_id is not None and linked_item(self._database, int(file_id)):
+            return None
+        try:
+            return self._covers.store(
+                facts, title=str(book.get("title") or ""), book_store=self._store_ref
+            )
+        except CoverNotStored as exc:
+            return f"{described}; {exc}"
+
+    def _write(
+        self, api: Any, book: Mapping[str, Any], cover: StoredCover | str | None = None
+    ) -> AppliedBook:
         """
         Check every decision, then write the book's records and attach its files.
 
@@ -524,6 +579,7 @@ class _BookWriter:
 
         :param api: The batch's metadata API.
         :param book: Planned book.
+        :param cover: Its cover in a Store, or why there is none.
         :return: The created result.
         :raises _SkipBook: If a file or a reused name has changed since the plan.
         """
@@ -570,6 +626,12 @@ class _BookWriter:
         file_ids = [file_id for _facts, file_id in formats]
         for file_id, item_id in zip(file_ids, item_ids, strict=True):
             attach(self._storage, item_id, file_id)
+        image_id = None
+        if self._covers is not None and isinstance(cover, StoredCover):
+            chosen = book_cover(book)
+            image_id = self._covers.link(
+                cover, work_id=work_id, file_id=None if chosen is None else chosen[1]
+            )
         return _book_result(
             book,
             OUTCOME_CREATED,
@@ -578,13 +640,10 @@ class _BookWriter:
             item_ids=tuple(item_ids),
             file_ids=tuple(file_ids),
             created=names.created,
+            cover_image_id=image_id,
             not_stored=(
-                *_not_stored(
-                    book,
-                    basis if basis.get("cover") else primary,
-                    languages,
-                    names.unknown_languages,
-                ),
+                *_not_stored(book, languages, names.unknown_languages),
+                *((f"cover: {cover}",) if isinstance(cover, str) else ()),
                 *(
                     note
                     for facts in (
@@ -1003,7 +1062,6 @@ def _item_payload(facts: Mapping[str, Any], store_name: str) -> dict[str, Any]:
 
 def _not_stored(
     book: Mapping[str, Any],
-    primary: Mapping[str, Any],
     languages: Sequence[int | None],
     unknown_languages: Sequence[str],
 ) -> tuple[str, ...]:
@@ -1011,12 +1069,11 @@ def _not_stored(
     List values read from the files that the catalogue has no place for yet.
 
     Example:
-        >>> _not_stored({"series": {"value": "S"}, "series_index": 2.0}, {"cover": {"format": "jpeg", "bytes": 9}}, [1, 2], [])
-        ('series_position: 2', 'language: second and later languages', 'cover: jpeg, 9 bytes')
+        >>> _not_stored({"series": {"value": "S"}, "series_index": 2.0}, [1, 2], [])
+        ('series_position: 2', 'language: second and later languages')
 
 
     :param book: Planned book.
-    :param primary: The primary format's facts.
     :param languages: Resolved language ids, None where not seeded.
     :param unknown_languages: Codes that are not seeded.
     :return: ``kind: detail`` strings.
@@ -1028,9 +1085,6 @@ def _not_stored(
     if len([item for item in languages if item is not None]) > 1:
         values.append("language: second and later languages")
     values.extend(f"language: {code} is not seeded" for code in unknown_languages)
-    cover = primary.get("cover")
-    if isinstance(cover, Mapping):
-        values.append(f"cover: {cover.get('format')}, {cover.get('bytes')} bytes")
     return tuple(values)
 
 

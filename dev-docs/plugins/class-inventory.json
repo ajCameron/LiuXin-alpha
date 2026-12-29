@@ -16051,6 +16051,7 @@
         "_attach_manifestation_values",
         "_attach_work_values",
         "_checked_formats",
+        "_stored_cover",
         "_write",
         "apply"
       ],
@@ -16092,6 +16093,37 @@
       "sdk_targets": [],
       "evidence": [
         "host:src/LiuXin_alpha/ingest/embedded_metadata/applying.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/ingest/embedded_metadata/covers.py",
+      "name": "CoverWriter",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__init__",
+        "_destination",
+        "_known",
+        "_link",
+        "_store_id",
+        "_writable",
+        "enabled",
+        "finished",
+        "link",
+        "store"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.ingest.embedded_metadata.covers.CoverWriter",
+      "family": "Cache host internals",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Composed cache/query/metadata service or private implementation helper; backend contracts are separately inventoried.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/ingest/embedded_metadata/covers.py"
       ]
     },
     {
@@ -38247,6 +38279,36 @@
     },
     {
       "repository": "host",
+      "source": "src/LiuXin_alpha/surfaces/terminal/commands/settings.py",
+      "name": "SettingsCommand",
+      "variants": 1,
+      "bases": [
+        "TerminalCommandAPI"
+      ],
+      "methods": [
+        "_show",
+        "execute"
+      ],
+      "attributes": [
+        "aliases",
+        "name",
+        "summary",
+        "usage"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.surfaces.terminal.commands.settings.SettingsCommand",
+      "family": "Surface host internals",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Concrete presentation/session composition or a borrowed host-service port; terminal extension bases are SDK-owned.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/surfaces/terminal/commands/settings.py"
+      ]
+    },
+    {
+      "repository": "host",
       "source": "src/LiuXin_alpha/surfaces/terminal/commands/show.py",
       "name": "ShowAllCommand",
       "variants": 1,
@@ -56491,6 +56553,7 @@
       "host_aliases": [
         "LiuXin_alpha.core.collaborators.ReplicaMode",
         "LiuXin_alpha.core.storage_policy_mutations.ReplicaMode",
+        "LiuXin_alpha.ingest.embedded_metadata.covers.ReplicaMode",
         "LiuXin_alpha.ingest.folder.ReplicaMode",
         "LiuXin_alpha.ingest.native_disk.ReplicaMode",
         "LiuXin_alpha.ingest.stores.ReplicaMode",
@@ -57308,6 +57371,7 @@
         "LiuXin_alpha.surfaces.terminal.commands.on.TerminalCommandAPI",
         "LiuXin_alpha.surfaces.terminal.commands.quit.TerminalCommandAPI",
         "LiuXin_alpha.surfaces.terminal.commands.search.TerminalCommandAPI",
+        "LiuXin_alpha.surfaces.terminal.commands.settings.TerminalCommandAPI",
         "LiuXin_alpha.surfaces.terminal.commands.show.TerminalCommandAPI",
         "LiuXin_alpha.surfaces.terminal.commands.store_view.TerminalCommandAPI",
         "LiuXin_alpha.surfaces.terminal.commands.summary.TerminalCommandAPI",

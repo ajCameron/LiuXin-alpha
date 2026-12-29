@@ -137,6 +137,7 @@ class FileFacts:
     :ivar series_index: Position in the series, or None.
     :ivar comments: The description, as the file holds it (often HTML), or None.
     :ivar cover: ``(image extension, byte count)`` of an embedded cover, or None.
+    :ivar cover_sha256: Checksum of that cover when it was kept for its book, or None.
     :ivar notes: Flags raised while normalising this file.
     :ivar damage: Structural damage found in the file (see ``integrity``), or None.
     :ivar role: ``metadata_source`` for a calibre ``metadata.opf``, which supplies
@@ -157,6 +158,7 @@ class FileFacts:
     series_index: float | None = None
     comments: str | None = None
     cover: tuple[str, int] | None = None
+    cover_sha256: str | None = None
     notes: tuple[str, ...] = ()
     damage: str | None = None
     role: str | None = None
@@ -189,7 +191,11 @@ class FileFacts:
             "cover": (
                 None
                 if self.cover is None
-                else {"format": self.cover[0], "bytes": self.cover[1]}
+                else {
+                    "format": self.cover[0],
+                    "bytes": self.cover[1],
+                    "sha256": self.cover_sha256,
+                }
             ),
             "notes": list(self.notes),
             "damage": self.damage,

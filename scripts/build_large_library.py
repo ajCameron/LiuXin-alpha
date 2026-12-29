@@ -19,11 +19,13 @@ import hashlib
 import itertools
 import json
 import random
+import re
 import shutil
 import sqlite3
 import sys
 import tempfile
 import time
+import uuid
 from argparse import Namespace
 from collections.abc import Callable, Iterator
 from contextlib import closing
@@ -56,7 +58,12 @@ GROWN = (
     "comment_work_links",
     "tag_work_links",
     "digital_asset_item_links",
+    "images",
+    "image_work_links",
+    "digital_asset_image_links",
+    "storage_ingest_operations",
 )
+_DIGEST = re.compile(r'"value":"([0-9a-f]{64})"')
 ENTITIES = {
     "work": "works",
     "expression": "expressions",
@@ -142,6 +149,8 @@ class Multiplier:
             "comments": self._comment,
             "entity_identifiers": self._identifier,
             "items": self._item,
+            "images": self._image,
+            "storage_ingest_operations": self._operation,
         }
 
     @property
@@ -219,19 +228,58 @@ class Multiplier:
             .replace('"revision":"d-', f'"revision":"d-{number}-')
         )
 
-    def _replica(self, row: dict[str, Any], number: int) -> None:
-        digest = row["asset_replica_observed_hash_sha256"]
-        key = row["asset_replica_storage_key"]
+    def _other_key(self, key: str, digest: str, number: int) -> str:
+        """Say where another book's file is: under its own digest, or its own path."""
         fresh = self._other_digest(digest, number)
-        place = (
-            f"objects/sha256/{fresh[:2]}/{fresh}"
-            if digest in key
-            else f"{self._batch(number)}/{key}"
+        if digest in key:
+            return f"objects/sha256/{fresh[:2]}/{fresh}"
+        return f"{self._batch(number)}/{key}"
+
+    def _image(self, row: dict[str, Any], number: int) -> None:
+        digest = row["image_hash_sha256"]
+        row["image_storage_key"] = self._other_key(
+            row["image_storage_key"], digest, number
         )
+        row["image_hash_sha256"] = self._other_digest(digest, number)
+
+    def _operation(self, row: dict[str, Any], number: int) -> None:
+        """Say how another cover was stored, as saving it leaves behind."""
+        prefix = "storage_ingest_operation_"
+        operation = row[prefix + "uuid"]
+        fresh = str(uuid.uuid5(uuid.UUID(operation), str(self._batch(number))))
+        text = row[prefix + "scratch"].replace(operation, fresh)
+        for name, table in (
+            ("digital_asset_id", "digital_assets"),
+            ("asset_replica_id", "asset_replicas"),
+        ):
+            new = row[prefix + name]
+            if new is not None:
+                old = new - self.tables[table].step * number
+                stored = name.replace("asset_replica", "replica")
+                text = text.replace(f'"{stored}":{old},', f'"{stored}":{new},')
+        found = _DIGEST.search(text)
+        if found is not None:
+            digest = found[1]
+            key = row[prefix + "storage_key"]
+            if key is not None:
+                row[prefix + "storage_key"] = self._other_key(key, digest, number)
+                text = text.replace(
+                    _quoted(key), _quoted(row[prefix + "storage_key"])
+                )
+            text = text.replace(digest, self._other_digest(digest, number))
+        row[prefix + "uuid"], row[prefix + "scratch"] = fresh, text
+
+    def _replica(self, row: dict[str, Any], number: int) -> None:
+        key = row["asset_replica_storage_key"]
+        # A file which nobody has read back has no observed digest, but is named by it.
+        observed = row["asset_replica_observed_hash_sha256"]
+        digest = observed or key.rpartition("/")[2]
+        fresh = self._other_digest(digest, number)
+        place = self._other_key(key, digest, number)
         asset, replica = row["asset_replica_digital_asset_id"], row["asset_replica_id"]
         old_asset = asset - self.tables["digital_assets"].step * number
         old_replica = replica - self.tables["asset_replicas"].step * number
-        row["asset_replica_observed_hash_sha256"] = fresh
+        row["asset_replica_observed_hash_sha256"] = observed and fresh
         row["asset_replica_storage_key"] = place
         # The key goes first: it may hold the digest, or characters which JSON escapes.
         row["asset_replica_scratch"] = (

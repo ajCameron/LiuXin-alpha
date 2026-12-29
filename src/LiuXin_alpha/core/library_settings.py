@@ -1,0 +1,116 @@
+"""
+List the library settings which people can change, and check their values.
+
+A library's preferences hold anything a client stores there. The ones named here also
+change what LiuXin does, so Core refuses a value which it couldn't use.
+
+Example:
+    >>> LIBRARY_SETTINGS["cover_store"].default
+    'book'
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+from LiuXin_alpha.core.errors import CoreDispatchError
+
+if TYPE_CHECKING:
+    from LiuXin_alpha.core.runtime import CoreRuntime
+
+
+@dataclass(frozen=True, slots=True)
+class LibrarySetting:
+    """
+    Describe one setting.
+
+    Example:
+        >>> LibrarySetting("on", "Whether to do it.", ("on", "off"), lambda _, value: value).default
+        'on'
+
+
+    :ivar default: The value used when nothing is set.
+    :ivar summary: What it decides, for a list of settings.
+    :ivar choices: The values it takes, in words.
+    :ivar check: Returns the value to store, or raises ``CoreDispatchError``.
+    """
+
+    default: str
+    summary: str
+    choices: tuple[str, ...]
+    check: Callable[[CoreRuntime, Any], Any]
+
+
+def _cover_store(runtime: CoreRuntime, value: Any) -> str:
+    """
+    Check where covers should go: a named choice, or a Store in this library.
+
+    Example:
+        >>> _cover_store(None, "Default")
+        'default'
+
+
+    :param runtime: Runtime whose Stores may be named.
+    :param value: The value asked for.
+    :return: The value to store.
+    :raises CoreDispatchError: If it is not text, or names no one Store.
+    """
+    from LiuXin_alpha.core.program_services.ingest import _ingest_storage
+    from LiuXin_alpha.ingest.embedded_metadata.covers import (
+        COVERS_BOOK_STORE,
+        COVERS_DEFAULT_STORE,
+        COVERS_OFF,
+        CoverNotStored,
+        cover_choice,
+        named_store,
+    )
+
+    if not isinstance(value, str) or not value.strip():
+        raise CoreDispatchError("`cover_store` must be book, default, off or a Store.")
+    choice = cover_choice({"cover_store": value})
+    if choice in {COVERS_BOOK_STORE, COVERS_DEFAULT_STORE, COVERS_OFF}:
+        return choice
+    try:
+        named_store(_ingest_storage(runtime), choice)
+    except CoverNotStored as exc:
+        raise CoreDispatchError(f"`cover_store` can't be used: {exc}.") from exc
+    return choice
+
+
+LIBRARY_SETTINGS = {
+    "cover_store": LibrarySetting(
+        default="book",
+        summary="Where to save the covers found inside imported books.",
+        choices=(
+            "book: beside the book, or in the default Store if that is read-only",
+            "default: in the default Store",
+            "a Store's name or UUID: in that Store",
+            "off: nowhere",
+        ),
+        check=_cover_store,
+    ),
+}
+
+
+def checked_setting(runtime: CoreRuntime, key: str, value: Any) -> Any:
+    """
+    Check a value for a library preference, if it is one of these settings.
+
+    Example:
+        >>> checked_setting(None, "theme", "dark"), checked_setting(None, "cover_store", "OFF")
+        ('dark', 'off')
+
+
+    :param runtime: Runtime whose library it is for.
+    :param key: Preference key.
+    :param value: The value asked for.
+    :return: The value to store.
+    :raises CoreDispatchError: If a setting can't take that value.
+    """
+    setting = LIBRARY_SETTINGS.get(key)
+    return value if setting is None else setting.check(runtime, value)
+
+
+__all__ = ["LIBRARY_SETTINGS", "LibrarySetting", "checked_setting"]

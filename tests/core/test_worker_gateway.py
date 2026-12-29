@@ -512,8 +512,8 @@ def importing(tmp_path, monkeypatch):
     broken: set[str] = set()
     write = applying._BookWriter._write
 
-    def sometimes(writer, api, book):
-        result = write(writer, api, book)
+    def sometimes(writer, api, book, cover):
+        result = write(writer, api, book, cover)
         if book["title"] in broken:
             raise RuntimeError("disk on fire")
         return result

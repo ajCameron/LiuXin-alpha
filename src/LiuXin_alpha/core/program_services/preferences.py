@@ -18,6 +18,7 @@ from copy import deepcopy
 from typing import TYPE_CHECKING, Any, cast
 
 from LiuXin_alpha.core.errors import CoreDispatchError
+from LiuXin_alpha.core.library_settings import checked_setting
 from LiuXin_alpha.core.program_services.payloads import _payload, _required_text
 
 if TYPE_CHECKING:
@@ -169,7 +170,8 @@ def preferences_set(
 
     Value must be present but may be None. A setter's return value is ignored:
     updated means the call returned without raising, not that data changed or was
-    durably flushed. No readback or compensation is performed on store failures.
+    durably flushed. A library setting that LiuXin itself uses is checked first, and stored
+    in its usual form. No readback or compensation is performed on store failures.
 
     Example:
         >>> from types import SimpleNamespace
@@ -184,8 +186,8 @@ def preferences_set(
 
     :param runtime: Runtime providing the selected writable preference store.
     :param command: Command with text-normalized key, required value, and optional scope defaulting to library.
-    :return: Scope, key, original supplied value, and updated=True after the write call returns.
-    :raises CoreDispatchError: If payload/scope is invalid, key is absent/blank, or value is absent.
+    :return: Scope, key, the value stored, and updated=True after the write call returns.
+    :raises CoreDispatchError: If payload/scope is invalid, key is absent/blank, value is absent, or a library setting can't take the value.
     """
     payload = _payload(command)
     if payload.get("scope") == "plugin":
@@ -197,17 +199,20 @@ def preferences_set(
         raise CoreDispatchError("`value` is required.")
     scope = str(payload.get("scope") or "library").strip().lower()
     store = _preference_store(runtime, scope)
+    value = payload["value"]
+    if scope in {"library", "database", "db"}:
+        value = checked_setting(runtime, key, value)
     setter = getattr(store, "set", None)
     if isinstance(store, MutableMapping):
-        store[key] = payload["value"]
+        store[key] = value
     elif callable(setter):
-        setter(key, payload["value"])
+        setter(key, value)
     else:
-        store[key] = payload["value"]
+        store[key] = value
     return {
         "scope": scope,
         "key": key,
-        "value": payload["value"],
+        "value": value,
         "updated": True,
     }
 

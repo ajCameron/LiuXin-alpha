@@ -212,7 +212,8 @@ values (added 2026-12-06).
     rules as any other.
 - **A `metadata.opf` with no book file beside it** has nothing to describe. It is
   skipped as `metadata_sidecar`.
-- **`cover.jpg` is not stored yet:** there is no write path for cover images.
+- **`cover.jpg` is not stored yet.** Only a cover inside a book file is
+  [saved](#covers).
 
 ## Known limits
 
@@ -281,15 +282,46 @@ A date flagged `date_may_be_partial` stores only its year.
 
 Links carry the origin `ingest.embedded_metadata`.
 
+### Covers
+
+The cover inside a book is saved as an image and linked to the book's Work and to the
+file it came from. When several formats have one, the first format's is used.
+
+The library setting `cover_store` says where covers go:
+
+| Value | Where |
+| --- | --- |
+| `book` (used when nothing is set) | The book's own Store. If that is read-only, the default Store. If that is read-only too, the library's only other writable Store. |
+| `default` | The default Store. |
+| A Store's name or UUID | That Store. |
+| `off` | Nowhere. |
+
+In the terminal, `settings` shows it, `settings cover_store default` changes it and
+`settings cover_store --reset` puts it back. Other clients use `preferences.set` with the
+key `cover_store`. Core refuses a Store that the library doesn't have.
+
+The default Store is the first one attached, until somebody chooses another, and that
+choice lasts only until Core closes. So when several Stores can be written to and the
+default can't, name one in the setting.
+
+- **A cover that can't be saved** doesn't stop its book. The report lists it as not stored,
+  with the reason.
+- **Between the plan and its application**, covers wait in `ingest-plans/covers` beside the
+  catalogue, named by their SHA-256. Each is deleted once its book is added. So Core never
+  opens a book again while others wait for it.
+- **A plan that is never applied** leaves its covers there. They can be deleted, but then
+  that plan can only add its books without them.
+- **Books with the same cover** share one file and one image.
+- **If the file moves** to another Store, Core finds it there by its SHA-256.
+
+Books added before covers were saved don't get theirs.
+
 ### Not stored yet
 
 These are reported per book under `not_stored`:
 - **Series positions.** The native series model links Works to series without
   volume numbers.
 - **Second and later languages.** The Expression takes the first.
-- **Covers.** There is no write path yet for storing a cover's bytes as an image
-  in a managed Store. The cover stays inside its original file, which is never
-  deleted.
 - **Identifiers a Manifestation can't hold.** Each is reported as
   `identifier: <scheme>=<value> (<reason>)`, with the reason `no place on a
   Manifestation`, `not an ASIN` or `invalid value`.

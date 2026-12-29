@@ -70,6 +70,7 @@ from .on import (
 )
 from .quit import QuitCommand
 from .search import SearchCommand
+from .settings import SettingsCommand
 from .show import (
     ShowAllCommand,
     ShowGenresCommand,
@@ -110,6 +111,7 @@ DEFAULT_COMMAND_CLASSES = (
     JobsCancelCommand,
     JobsPanelCommand,
     TelemetryPanelCommand,
+    SettingsCommand,
     TopCommand,
     ListCommand,
     LinkCommand,

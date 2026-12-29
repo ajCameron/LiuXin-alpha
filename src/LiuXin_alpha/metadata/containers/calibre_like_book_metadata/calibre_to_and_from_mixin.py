@@ -81,7 +81,7 @@ class ToAndFromCalibreMetadataMixin:
         Construct this metadata class from supported attributes of a Calibre-like source.
 
         Read title/authors, sort and publication-date aliases, known external/internal
-        identifiers, application-id aliases, languages, producer, and cover path. A supplied
+        identifiers, application-id aliases, languages, producer, and the cover, as a path or as bytes. A supplied
         get_identifiers method is also read. The descriptive fields that to_calibre
         exports are imported when set: publisher, tags, subjects, comments, series with
         its index, the calibre rating, title sort, and rights. Fields not enumerated here are not
@@ -188,6 +188,9 @@ class ToAndFromCalibreMetadataMixin:
         # Transfer the cover
         if hasattr(calibre_md, "cover"):
             md.cover = calibre_md.cover
+        cover_data = getattr(calibre_md, "cover_data", None)
+        if cover_data and cover_data[1]:
+            md.cover_data = (cover_data[0], cover_data[1])
 
         return md
 
