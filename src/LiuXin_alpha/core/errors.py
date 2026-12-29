@@ -95,7 +95,8 @@ def _catalog_mutation_details(
     Classify refused Catalog mutations that a caller can act on.
 
     An identity collision names the row that already holds the identity; an
-    in-use refusal counts the link rows that ``detach=True`` would remove.
+    in-use refusal counts the link rows that ``detach=True`` would remove. A missing
+    row has its own code, as another client may have deleted it a moment ago.
 
     Example:
         >>> from LiuXin_alpha.catalog.api.common import CatalogInUseError
@@ -111,8 +112,11 @@ def _catalog_mutation_details(
     from LiuXin_alpha.catalog.api.common import (
         CatalogIdentityConflictError,
         CatalogInUseError,
+        CatalogNotFoundError,
     )
 
+    if isinstance(exc, CatalogNotFoundError):
+        return "row_not_found", {}
     if isinstance(exc, CatalogIdentityConflictError):
         return "identity_conflict", {
             "table": exc.table,

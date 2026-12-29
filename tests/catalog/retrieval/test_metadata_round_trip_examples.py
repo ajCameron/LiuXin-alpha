@@ -103,7 +103,7 @@ def test_example_full_wemi_metadata_relation_round_trip() -> None:
 
     assert report.changed is True
     assert report.target_table == "works"
-    assert list(rehydrated.tags.keys()) == ["Space Opera", "example-full-wemi"]
+    assert list(rehydrated.tags.keys()) == ["example-full-wemi", "Space Opera"]
 
 
 def test_example_sidecar_metadata_round_trip_without_legacy_payload() -> None:
@@ -137,7 +137,7 @@ def test_example_sidecar_metadata_round_trip_without_legacy_payload() -> None:
     rehydrated = metadata_facade.metadata_from_database(db, item_id=1)
 
     assert report.changed is True
-    assert list(rehydrated.tags.keys()) == ["Space Opera", "example-sidecar"]
+    assert list(rehydrated.tags.keys()) == ["example-sidecar", "Space Opera"]
 
 
 def test_example_calibre_metadata_view_round_trip() -> None:
@@ -164,7 +164,7 @@ def test_example_calibre_metadata_view_round_trip() -> None:
     assert calibre_metadata.db_id == 1
     assert report.changed is True
     assert report.target_table == "works"
-    assert list(rehydrated.tags.keys()) == ["Space Opera", "example-calibre-view"]
+    assert list(rehydrated.tags.keys()) == ["example-calibre-view", "Space Opera"]
 
 
 def test_example_standalone_wemi_bundle_round_trip() -> None:
@@ -190,7 +190,7 @@ def test_example_standalone_wemi_bundle_round_trip() -> None:
 
     assert report.changed is True
     assert report.target_table == "works"
-    assert list(rehydrated.tags.keys()) == ["Space Opera", "example-work-bundle"]
+    assert list(rehydrated.tags.keys()) == ["example-work-bundle", "Space Opera"]
 
 
 def test_example_opf_metadata_round_trip_writes_supported_fields_back_to_database() -> (

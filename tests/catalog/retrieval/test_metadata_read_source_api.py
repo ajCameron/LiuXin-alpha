@@ -45,6 +45,10 @@ from LiuXin_alpha.catalog.retrieval.hydration import (
     metadata_read_source_from,
 )
 from LiuXin_alpha.catalog.retrieval.hydration import __all__ as metadata_facade_all
+from LiuXin_alpha.catalog.retrieval.hydration.read_sources import (
+    each_once,
+    highest_priority_first,
+)
 from LiuXin_alpha.databases.row import Row
 
 
@@ -1750,3 +1754,13 @@ def test_related_reads_preserve_type_filters_and_completeness() -> None:
     cache.related.side_effect = RuntimeError("corrupt relation index")
     with pytest.raises(RuntimeError, match="corrupt relation index"):
         source.get_interlinked_rows(target, "tags")
+
+
+def test_links_come_highest_priority_first_and_records_once() -> None:
+    """A Core without a cache must list authors in the order a cached one does."""
+    first, last = {"x_priority": 3, "id": 1}, {"x_priority": 1, "id": 3}
+    unranked = {"x_priority": None, "id": 4}
+    assert highest_priority_first([last, unranked, first]) == [first, last, unranked]
+    assert highest_priority_first([{"id": 2}, {"id": 1}]) == [{"id": 2}, {"id": 1}]
+    assert highest_priority_first([]) == []
+    assert each_once([5, None, 5, 3, None], lambda row: row) == [5, None, 3, None]

@@ -11,7 +11,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from copy import deepcopy
-from contextlib import closing, contextmanager
+from contextlib import AbstractContextManager, closing, contextmanager
 from contextvars import ContextVar
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Literal, Never
@@ -981,6 +981,19 @@ class DatabaseDriver(
             yield
         finally:
             self._schema_read_version.reset(token)
+
+    def schema_lookup_scope(self) -> AbstractContextManager[None]:
+        """
+        Check the schema once for a whole query, as SQLite's driver does.
+
+        Example:
+            >>> with driver.schema_lookup_scope():  # doctest: +SKIP
+            ...     driver.direct_get_tables()
+
+
+        :return: A scope in which every lookup uses the first one's answer.
+        """
+        return self.schema_write_scope()
 
     def direct_get_schema_version(self) -> str | None:
         """

@@ -24,8 +24,8 @@ update and delete, including other processes' writes. Before each lookup outside
 a transaction, the index re-reads the rows the log names since its last look.
 Inside a write transaction it cannot read the log safely (the log would include
 the transaction's own entries, whose IDs SQLite reuses after a rollback), so it
-only adds rows with IDs above the highest it has seen. Changes to older rows are
-picked up at the next lookup or :func:`refresh_indexes` call outside a
+only adds rows with IDs above the highest it holds, and reads those again at the
+next catch-up in case they were rolled back. Changes to older rows are picked up at the next lookup or :func:`refresh_indexes` call outside a
 transaction; meanwhile the re-read of candidate rows keeps every result true.
 
 Indexes of an SQLite catalogue are shared by every Catalog the process opens on
@@ -233,6 +233,8 @@ class RowIndex:
         self._cursor: Any = None
         self._caught_up_at = 0.0
         self._max_id = 0
+        # Rows read inside transactions which may yet have been rolled back.
+        self._unsettled: set[int] = set()
         self._keys_by_id: dict[int, tuple[Hashable, ...]] = {}
         self._ids_by_key: dict[Hashable, set[int]] = {}
         self._postings: dict[str, array[int]] = {}
@@ -384,7 +386,7 @@ class RowIndex:
         """
         from LiuXin_alpha.databases import change_log
 
-        if self._schema() is not None:
+        if self._schema() is not None or self._unsettled:
             return False
         extrema = getattr(self._macros(), "get_column_extrema", None)
         if not callable(extrema):
@@ -469,6 +471,7 @@ class RowIndex:
         if not self._unbuilt():
             return
         self._cursor, self._max_id = fresh._cursor, fresh._max_id
+        self._unsettled = fresh._unsettled
         self._keys_by_id, self._ids_by_key = fresh._keys_by_id, fresh._ids_by_key
         self._postings = fresh._postings
         self._posted, self._stale = fresh._posted, fresh._stale
@@ -535,7 +538,9 @@ class RowIndex:
         while True:
             rows, complete = self._page(macros, self._max_id)
             for row in rows:
-                self._put(self._mapping(row))
+                added = self._put(self._mapping(row))
+                if added is not None:
+                    self._unsettled.add(added)
             if complete or not rows:
                 return
 
@@ -560,7 +565,7 @@ class RowIndex:
             entries, after = change_log.read_changes(
                 connection, self._cursor, schema=schema, limit=CATCH_UP_LIMIT
             )
-            changed: set[int] = set()
+            changed = set(self._unsettled)
             for entry in entries:
                 if entry.table != table:
                     continue
@@ -574,6 +579,10 @@ class RowIndex:
                         self._put(self._mapping(found[row_id]))
                     else:
                         self._drop(row_id)
+        if self._max_id not in self._keys_by_id:
+            # SQLite gives a deleted newest row's ID to the next one, which is then new.
+            self._max_id = max(self._keys_by_id, default=0)
+        self._unsettled.clear()
         self._cursor = after
 
     # Storing keys -------------------------------------------------------------------
@@ -591,6 +600,7 @@ class RowIndex:
         self.ready = False
         self._cursor = None
         self._max_id = 0
+        self._unsettled.clear()
         self._keys_by_id.clear()
         self._ids_by_key.clear()
         self._postings.clear()

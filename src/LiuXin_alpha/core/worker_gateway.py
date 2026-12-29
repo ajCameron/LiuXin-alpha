@@ -291,10 +291,37 @@ def _check_claim(runtime: Any, claim: WorkerClaim, batch: MetadataBookBatch) -> 
     return run
 
 
+def _last_change(runtime: Any) -> int | None:
+    """
+    Read the number of the newest change to the catalogue, including this transaction's.
+
+    Example:
+        >>> _last_change(runtime)  # doctest: +SKIP
+        412
+
+
+    :param runtime: Runtime with the catalogue.
+    :return: The number, or None if this catalogue doesn't log its changes.
+    """
+    from LiuXin_alpha.databases import change_log
+
+    try:
+        _, latest = runtime.database.macros.get_column_extrema(
+            change_log.LOG_TABLE, change_log.CHANGE_ID
+        )
+    except Exception:  # Not knowing only means catching up again.
+        return None
+    return None if latest is None else int(latest)
+
+
 def submit(runtime: Any, command: CoreCommand) -> dict[str, Any]:
     from LiuXin_alpha.core import command_recovery
     from LiuXin_alpha.core.program_services.ingest import _ingest_storage, cover_writer
     from LiuXin_alpha.core.workflow_context import workflow_context
+    from LiuXin_alpha.catalog.matching.row_index import (
+        catalog_repositories,
+        refresh_indexes,
+    )
     from LiuXin_alpha.ingest.embedded_metadata.applying import apply_plan
 
     require_capability(runtime)
@@ -323,6 +350,8 @@ def submit(runtime: Any, command: CoreCommand) -> dict[str, Any]:
             "generation": None,
         }
 
+    known_at: list[int | None] = []
+
     def commit(api: Any) -> dict[str, Any]:
         result = command_recovery.execute(runtime, semantic, apply, ("admin",))
         _check_claim(runtime, claim, batch)
@@ -330,13 +359,20 @@ def submit(runtime: Any, command: CoreCommand) -> dict[str, Any]:
         # this application repeat the failure after its cause had been removed.
         if result["book"]["outcome"] == "failed":
             raise _BookNotWritten(result["book"])
+        known_at.append(_last_change(runtime))
         return result
 
+    # Inside the book's transaction the name indexes only see new rows. If anyone else has
+    # written since the last book, perhaps renaming an author, catch up here, outside it.
+    if (latest := _last_change(runtime)) is None or latest != runtime.names_known_at:
+        refresh_indexes(catalog_repositories(runtime.services.catalog), at_most_every=0)
+    runtime.names_known_at = None  # A book which is undone leaves its names in them.
     try:
         with workflow_context(
             run_context(runtime, claim, run), claim.library_uuid
         ):
             receipt = runtime.services.metadata.batch(commit)
+        runtime.names_known_at = known_at[-1]
     except _BookNotWritten as failure:
         return {
             "book": failure.book,

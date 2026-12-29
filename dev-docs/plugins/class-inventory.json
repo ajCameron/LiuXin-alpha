@@ -8034,6 +8034,7 @@
         "direct_write_metadata",
         "exists",
         "get_connection",
+        "schema_lookup_scope",
         "schema_read_scope",
         "schema_write_scope",
         "user_version"

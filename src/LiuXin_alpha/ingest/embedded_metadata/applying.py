@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+from LiuXin_alpha.catalog.api.common import CatalogIdentityConflictError
 from LiuXin_alpha.catalog.matching.row_index import (
     catalog_repositories,
     refresh_indexes,
@@ -964,8 +965,13 @@ class _NameWriter:
             return int(current.entity_id)
         if current.decision == DECISION_ERROR:
             raise _SkipBook(f"could not look up {kind} {value!r}: {current.reason}")
+        try:
+            made = int(create(value))
+        except CatalogIdentityConflictError as exc:
+            # Something outside Core made it since the lookup. It is the same name.
+            return exc.existing_id
         self.created[kind] = self.created.get(kind, 0) + 1
-        return int(create(value))
+        return made
 
 
 def _work_payload(

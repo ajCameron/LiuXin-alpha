@@ -2749,8 +2749,8 @@ def test_catalog_write_container_adds_missing_relation_terms() -> None:
     assert ("works", 30, "metadata_write_back") in db.dirtied
 
     rehydrated = LiuXinWEMIMetadataHydrator(db).get_liuxin_wemi_metadata(item_id=1)
-    assert list(rehydrated.tags.keys()) == ["Space Opera", "Simulation"]
-    assert list(rehydrated.labels.keys()) == ["Science Fiction", "Needs Review"]
+    assert list(rehydrated.tags.keys()) == ["Simulation", "Space Opera"]
+    assert list(rehydrated.labels.keys()) == ["Needs Review", "Science Fiction"]
 
     no_change_report = _write_metadata(db, rehydrated, fields=("tags", "labels"))
     assert no_change_report.changed is False
@@ -2817,7 +2817,7 @@ def test_catalog_container_writer_obeys_column_case_sensitivity() -> None:
     assert [
         target.row_dict["note"]
         for target in rehydrated.get_wemi_related("work", "notes")
-    ] == ["Mind US", "Mind us"]
+    ] == ["Mind us", "Mind US"]
 
 
 def test_catalog_write_container_can_replace_relation_terms() -> None:
@@ -3259,8 +3259,8 @@ def test_liuxin_wemi_metadata_wemi_relation_edits_round_trip_to_database() -> No
 
     rehydrated = LiuXinWEMIMetadataHydrator(db).get_liuxin_wemi_metadata(item_id=1)
     assert list(rehydrated.tags.keys()) == [
-        "Space Opera",
         "WEMI Relation Round Trip",
+        "Space Opera",
     ]
 
 
@@ -3298,8 +3298,8 @@ def test_liuxin_wemi_metadata_sidecar_without_legacy_round_trips_wemi_relations(
 
     rehydrated = LiuXinWEMIMetadataHydrator(db).get_liuxin_wemi_metadata(item_id=1)
     assert list(rehydrated.tags.keys()) == [
-        "Space Opera",
         "Sidecar WEMI Round Trip",
+        "Space Opera",
     ]
 
 
@@ -3420,7 +3420,7 @@ def test_catalog_write_container_resolves_target_from_item_id() -> None:
     assert [row["text"] for row in report.rows_added] == ["Calibre Round Trip"]
 
     rehydrated = LiuXinWEMIMetadataHydrator(db).get_liuxin_wemi_metadata(item_id=1)
-    assert list(rehydrated.tags.keys()) == ["Space Opera", "Calibre Round Trip"]
+    assert list(rehydrated.tags.keys()) == ["Calibre Round Trip", "Space Opera"]
 
 
 def test_calibre_metadata_view_round_trips_tags_to_database() -> None:
@@ -3451,8 +3451,8 @@ def test_calibre_metadata_view_round_trips_tags_to_database() -> None:
 
     rehydrated = LiuXinWEMIMetadataHydrator(db).get_liuxin_wemi_metadata(item_id=1)
     assert list(rehydrated.tags.keys()) == [
-        "Space Opera",
         "Calibre View Round Trip",
+        "Space Opera",
     ]
 
 

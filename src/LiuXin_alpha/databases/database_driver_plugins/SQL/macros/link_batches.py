@@ -198,6 +198,56 @@ def upsert_links_batch(
     return tuple(actual[macros._link_identity(spec, link)] for link in prepared)
 
 
+def _shared_priorities(
+    macros: SQLPortableMacrosMixin,
+    conn: SQLConnection,
+    spec: StorageLinkSpec,
+    owners: Iterable[int],
+    linked: Iterable[int],
+) -> dict[int, int]:
+    """
+    Read the highest priority other owners use for each linked record.
+
+    A schema may keep priorities unique among the Works of one Tag, so another Work's
+    numbers must start above these.
+
+    Example:
+        >>> _shared_priorities(macros, conn, spec, [2], [7])  # doctest: +SKIP
+        {7: 1}
+
+
+    :param macros: Macros holding the link table.
+    :param conn: Connection of the active transaction.
+    :param spec: Ordered link table.
+    :param owners: Owners being written, whose own links do not count.
+    :param linked: Records they will link to.
+    :return: Highest whole priority by linked record, without those nobody else links to.
+    """
+    target = macros._macro_table_sql(spec.link_table)
+    owner_column, column = spec.primary_link_col, spec.secondary_link_col
+    if spec.priority_link_col is None:
+        return {}
+    with (
+        _stage(
+            macros, conn, spec.link_table, (column,), [{column: i} for i in set(linked)]
+        ) as wanted,
+        _stage(
+            macros,
+            conn,
+            spec.link_table,
+            (owner_column,),
+            [{owner_column: i} for i in set(owners)],
+        ) as scope,
+    ):
+        rows = conn.execute(
+            f"SELECT {_q(column)}, MAX({_q(spec.priority_link_col)}) FROM {target} "
+            f"WHERE {_q(column)} IN (SELECT {_q(column)} FROM {wanted}) "
+            f"AND {_q(owner_column)} NOT IN (SELECT {_q(owner_column)} FROM {scope}) "
+            f"GROUP BY {_q(column)}"
+        ).fetchall()
+    return {row[0]: math.ceil(row[1]) for row in rows if row[1] is not None}
+
+
 def replace_links_batch(
     macros: SQLPortableMacrosMixin,
     conn: SQLConnection,
@@ -216,6 +266,7 @@ def replace_links_batch(
             spec, link_type, live_allowed_types=allowed_types
         )
     desired: dict[int, tuple[LinkValue, ...]] = {}
+    unranked: list[int] = []
     for owner, links in replacements.items():
         prepared = tuple(
             macros._prepare_link_value(
@@ -229,6 +280,8 @@ def replace_links_batch(
                 "replace_links received duplicate logical link identities."
             )
         if spec.ordered:
+            if all(link.priority is None for link in prepared):
+                unranked.append(owner)
             prepared = tuple(
                 link
                 if link.priority is not None
@@ -246,6 +299,23 @@ def replace_links_batch(
         desired[owner] = prepared
     if not desired:
         return {}
+    if spec.ordered and unranked:
+        highest = _shared_priorities(
+            macros,
+            conn,
+            spec,
+            desired,
+            (link.secondary_id for owner in unranked for link in desired[owner]),
+        )
+        for owner in unranked:
+            links = desired[owner]
+            base = max((highest.get(link.secondary_id, 0) for link in links), default=0)
+            desired[owner] = tuple(
+                replace(link, priority=max(base, 0) + len(links) - index)
+                for index, link in enumerate(links)
+            )
+            for link in desired[owner]:
+                highest[link.secondary_id] = max(base, 0) + len(links)
 
     # Read all types for temporary-priority allocation, even for scoped replacement.
     existing = macros.get_link_rows_bulk(spec, desired)
