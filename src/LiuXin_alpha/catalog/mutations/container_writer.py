@@ -413,6 +413,7 @@ class CatalogContainerWriter:
             desired = self._filter_safe_terms(field_name, desired, report)
             existing = self._existing_terms(source_row, spec)
             desired_links = self._desired_relation_links(metadata, spec, actual_level)
+            added = []
             for text, row_id in desired.items():
                 key = self._term_key(text, spec)
                 if not key or key in existing:
@@ -423,7 +424,17 @@ class CatalogContainerWriter:
                         f"{field_name}: could not create/find row for {text!r}."
                     )
                     continue
-                if self._link_rows(source_row, target_row, desired_links.get(key)):
+                existing[key] = target_row
+                added.append((text, target_row, created, desired_links.get(key)))
+            # Each new link goes above the others, so the last term is linked first.
+            linked = [
+                self._link_rows(source_row, target_row, relation_link)
+                for _text, target_row, _created, relation_link in reversed(added)
+            ][::-1]
+            for (text, target_row, created, _link), succeeded in zip(
+                added, linked, strict=True
+            ):
+                if succeeded:
                     report.links_added.append(
                         {
                             "field": field_name,
@@ -448,7 +459,6 @@ class CatalogContainerWriter:
                             else None,
                         }
                     )
-                existing[key] = target_row
 
             if replace:
                 desired_keys = {self._term_key(text, spec) for text in desired}

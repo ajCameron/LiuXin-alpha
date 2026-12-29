@@ -546,7 +546,12 @@ class RowIndex:
 
     def _apply_log(self, change_log: Any) -> None:
         """
-        Re-read the rows the change log names since the cursor, in one read snapshot.
+        Re-read the rows the change log names since the cursor.
+
+        The log is read in one snapshot, and the rows after it. Reading them looks up the
+        schema on another connection, which must not happen while a snapshot is open: a
+        writer waiting for the snapshot to end would block it, and both would give up. A
+        row may be newer than the log read here, and is then read again next time.
 
         Example:
             >>> index._apply_log(change_log)  # doctest: +SKIP
@@ -572,13 +577,13 @@ class RowIndex:
                 if entry.row_id is None:
                     raise change_log.ChangeLogUnavailable(f"{table} changed as a whole")
                 changed.add(entry.row_id)
-            if changed:
-                found = macros.get_rows_by_ids(table, sorted(changed))
-                for row_id in sorted(changed):
-                    if row_id in found:
-                        self._put(self._mapping(found[row_id]))
-                    else:
-                        self._drop(row_id)
+        if changed:
+            found = macros.get_rows_by_ids(table, sorted(changed))
+            for row_id in sorted(changed):
+                if row_id in found:
+                    self._put(self._mapping(found[row_id]))
+                else:
+                    self._drop(row_id)
         if self._max_id not in self._keys_by_id:
             # SQLite gives a deleted newest row's ID to the next one, which is then new.
             self._max_id = max(self._keys_by_id, default=0)

@@ -373,7 +373,8 @@ def test_link_counts_distinguish_roles_and_prefetch_work_page(db, monkeypatch):
     rows = [catalog.works.require(work) for work in works]
     queries = _count_reads(db, monkeypatch)
     summaries = _work_summaries(runtime, rows)
-    assert [len(row["authors"]) for row in summaries] == [2, 1, 0]
+    # Someone who is both author and editor is still listed once.
+    assert [len(row["authors"]) for row in summaries] == [1, 1, 0]
     assert [table for table, _ in queries].count("agents") == 1
     assert [table for table, _ in queries].count(spec.link_table) == 1
 
