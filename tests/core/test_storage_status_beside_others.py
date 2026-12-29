@@ -18,7 +18,7 @@ from LiuXin_alpha.core.factory import create_core
 from LiuXin_alpha.storage import durable_manager
 
 
-@pytest.mark.parametrize("question", ["storage.status", "storage.reconcile.plan"])
+@pytest.mark.parametrize("question", ["storage.status", "storage.reconcile.plan", "storage.policy.violations"])
 def test_others_are_served_while_files_are_counted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, question: str
 ) -> None:
@@ -50,6 +50,6 @@ def test_others_are_served_while_files_are_counted(
                 other.result(timeout=20)
             finally:
                 served.set()
-            assert asked.result(timeout=30)["healthy"] is True
+            assert asked.result(timeout=30).get("healthy", True) is True
     finally:
         core.shutdown()

@@ -11,7 +11,6 @@ from LiuXin_alpha.catalog.catalog import Catalog
 from LiuXin_alpha.catalog.retrieval.hydration.read_sources import (
     DatabaseMetadataReadSource,
 )
-from LiuXin_alpha.core.program_services import storage_policies
 from LiuXin_alpha.core.program_services.browse import _work_summaries
 from LiuXin_alpha.databases.db_types.macro_types import LinkValue
 from LiuXin_alpha.databases.query_indexes import QUERY_INDEXES
@@ -302,7 +301,7 @@ def test_grouped_counts_bound_owner_bindings_including_filters(db, monkeypatch):
     assert groups[10001] == ()
 
 
-def test_grouped_replica_counts_preserve_core_policy_labels(db, monkeypatch):
+def test_grouped_replica_counts_keep_labels_apart(db):
     macros = db.macros
     asset = macros.insert_row(
         "digital_assets", {"digital_asset_name": "Aggregate policy"}
@@ -327,27 +326,9 @@ def test_grouped_replica_counts_preserve_core_policy_labels(db, monkeypatch):
                         "asset_replica_mode": mode,
                     },
                 )
-    asset_row = macros.get_row("digital_assets", asset)
-    rows = macros.get_rows(
-        "asset_replicas", where={"asset_replica_digital_asset_id": asset}
-    )
-    expected = storage_policies._assess_rows(asset_row, rows, None, None, 1)
     groups = db.metadata_sql.count_asset_replicas_for_assets([asset, 9876543])
     assert groups[9876543] == () and len(groups[asset]) == len(labels)
-    assert (
-        storage_policies._assess_rows(
-            asset_row, groups[asset], None, None, 1, grouped=True
-        )
-        == expected
-    )
-    get_rows = macros.get_rows
-
-    def no_replicas(table, **options):
-        assert table != "asset_replicas", "Replica payload read"
-        return get_rows(table, **options)
-
-    monkeypatch.setattr(macros, "get_rows", no_replicas)
-    assert storage_policies._assess(SimpleNamespace(database=db), asset) == expected
+    assert {group["row_count"] for group in groups[asset]} == {4}
 
 
 def test_link_counts_distinguish_roles_and_prefetch_work_page(db, monkeypatch):

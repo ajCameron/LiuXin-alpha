@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from LiuXin_alpha.catalog.catalog import Catalog
-from LiuXin_alpha.core.program_services import storage_policies, storage_resources
+from LiuXin_alpha.core.program_services import storage_resources
 from LiuXin_alpha.core.queries import CoreQuery
 from LiuXin_alpha.databases import metadata_sql
 from LiuXin_alpha.databases.api.metadata_sql_api import MetadataSQLAPI
@@ -306,52 +306,6 @@ def test_pages_bound_materialization_and_preserve_completion(db, monkeypatch):
     ):
         with pytest.raises(InputIntegrityError, match="physical table"):
             method("page_assets", **kwargs)
-
-
-def test_policy_scan_batches_shared_references_and_preserves_assessments(
-    db, monkeypatch
-):
-    replication = db.macros.insert_row(
-        "replication_policies",
-        {"replication_policy_name": "batch", "replication_policy_min_copies": 2},
-    )
-    backup = db.macros.insert_row(
-        "backup_policies",
-        {"backup_policy_name": "batch", "backup_policy_min_backup_copies": 1},
-    )
-    assets = [
-        db.macros.insert_row(
-            "digital_assets",
-            {
-                "digital_asset_name": f"policy-{i}",
-                "digital_asset_replication_policy_id": replication,
-                "digital_asset_backup_policy_id": backup,
-            },
-        )
-        for i in range(4)
-    ]
-    store = db.macros.insert_row("stores", {"store_name": "policy-store"})
-    for i, asset in enumerate(assets):
-        db.macros.insert_row(
-            "asset_replicas",
-            {
-                "asset_replica_digital_asset_id": asset,
-                "asset_replica_store_id": store,
-                "asset_replica_storage_key": str(i),
-                "asset_replica_mode": "active",
-            },
-        )
-    runtime = SimpleNamespace(database=db)
-    expected = [storage_policies._assess(runtime, asset) for asset in assets]
-    counts = _count_reads(db, monkeypatch)
-    result = storage_policies.storage_policy_violations(
-        runtime, CoreQuery("storage.policy.violations")
-    )
-    assert [row for row in result["records"] if row["asset_id"] in assets] == expected
-    assert [table for table, _ in counts].count("digital_assets") == 1
-    assert [table for table, _ in counts].count("asset_replicas") == 1
-    assert [table for table, _ in counts].count("replication_policies") == 1
-    assert [table for table, _ in counts].count("backup_policies") == 1
 
 
 def test_backup_readers_roundtrip_on_production_database(db, tmp_path, monkeypatch):

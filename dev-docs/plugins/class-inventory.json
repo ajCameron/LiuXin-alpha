@@ -34302,6 +34302,7 @@
         "_StorageManagerState"
       ],
       "methods": [
+        "_answering_stores",
         "_deferred_recovery_issues",
         "_file_counter",
         "_files_after",
@@ -34309,14 +34310,18 @@
         "_judge",
         "_look_operational_findings",
         "_policy_operational_findings",
+        "_policy_report",
         "_replica_operational_findings",
+        "_reported",
         "_situation_violations",
         "_store_operational_findings",
+        "file_policies",
         "file_problems",
         "get_operational_status",
         "get_operational_status_history",
         "list_ingest_operations",
         "operational_status_steps",
+        "policy_violation_steps",
         "recover_pending_ingests",
         "retry_ingest_operation"
       ],

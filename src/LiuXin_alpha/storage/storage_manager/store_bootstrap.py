@@ -137,11 +137,13 @@ class StoreBootstrapper:
                 )
             return manager_api.StorageBootstrapReport()
 
-        rows = tuple(database.get_all_rows("stores", iterator_return=False) or ())
+        # A Store's row is saved before it is registered. Read the other way round, one which
+        # is attached in between would look deleted, and be unloaded.
         existing_refs = {
             configuration.store_uuid
             for configuration in self.host.iter_store_configurations()
         }
+        rows = tuple(database.get_all_rows("stores", iterator_return=False) or ())
         active_database_refs: set[storage_models.StoreUUID] = set()
         issues: list[manager_api.StorageBootstrapIssue] = []
         loaded = skipped = failed = 0

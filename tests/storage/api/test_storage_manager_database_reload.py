@@ -40,7 +40,11 @@ from LiuXin_alpha.storage.api import (
     StoreUnavailable,
 )
 from LiuXin_alpha.storage.durable_manager import StorageManager
-from LiuXin_alpha.storage.stores import EncryptedStore, StaticEncryptionKeyProvider
+from LiuXin_alpha.storage.stores import (
+    EncryptedStore,
+    FilesystemStore,
+    StaticEncryptionKeyProvider,
+)
 
 
 def _insert_filesystem_store(
@@ -2105,3 +2109,42 @@ def test_database_refresh_applies_requested_startup_policy() -> None:
     assert report.ok
     assert database.storage.startup_on_add is True
     assert database.storage.startup_arguments == [True]
+
+
+def test_a_store_attached_during_a_refresh_is_kept(
+    driver_spec, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Attach a Store just after a refresh has read the Store rows. It used to be taken for a deleted
+    one, and unloaded.
+
+    Example:
+        python -m pytest -q tests/storage/api/test_storage_manager_database_reload.py
+
+
+    :param driver_spec: Selected database adapter.
+    :param tmp_path: Folder for the catalogue and the Store.
+    :param monkeypatch: Fixture which attaches the Store at that moment.
+    :return: None if the Store is still registered afterwards.
+    """
+    with Database(
+        metadata={"database_path": str(tmp_path / "library.sqlite")},
+        db_type=driver_spec.db_type,
+        create=True,
+        backup=False,
+        enable_storage_manager=True,
+    ) as database:
+        manager = database.storage
+        assert manager is not None
+        store = FilesystemStore(tmp_path / "shelf")
+        read = database.get_all_rows
+
+        def then_attach(table: str, *args: Any, **options: Any) -> Any:
+            rows = read(table, *args, **options)
+            if table == "stores" and store.store_ref not in _live_refs(database):
+                manager.attach_store(store.configuration, store)
+            return rows
+
+        monkeypatch.setattr(database, "get_all_rows", then_attach)
+        manager.synchronize_configurations()
+        assert store.store_ref in _live_refs(database)

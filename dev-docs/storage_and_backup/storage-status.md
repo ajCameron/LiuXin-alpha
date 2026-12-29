@@ -70,10 +70,37 @@ Other clients use `preferences.set`. It takes effect at once.
   those out.
 - The number is read in `storage/backup_copies.py`.
 
+## Which copies count?
+
+**Decided on 2026-12-29:** every command counts copies as `storage.status` does. Core had rules of
+its own for `storage.policy.violations`, `storage.policy.assess`, `storage.policy.plan` and
+`storage.asset.get`, and so missed files which the status reported.
+
+A copy counts if all of these are so:
+
+- it was verified when last recorded;
+- its Store answers now, and the policy allows that Store;
+- it is of the policy's kind, so an archive copy isn't a backup unless the file's own policy asks
+  for archive copies;
+- it is far enough from the others, if the policy asks for that.
+
+Core's old rule ignored the first two and the last, and took archive copies for backups.
+
+| In an assessment | Meaning |
+| --- | --- |
+| `healthy_copies` | Copies for which all but the last are so. |
+| `counted_copies` | Those far enough apart, up to the target. This decides `meets_minimum`. |
+| `problem` | Why a policy couldn't be read or applied. Usually empty. |
+
+- `storage.policy.violations` gives a `total`, equal to the number of files with a policy problem
+  in the status. It returns 4,000 at most, and counts the whole library for each page, with Core's
+  lock released. For a large library, `storage.problems.list` pages faster.
+- `storage.policy.plan` suggests a Store only for copies which are missing. It used to suggest one
+  even when nothing was. It doesn't suggest verifying a copy, which may be all that's needed.
+- The rule is `_policy_report` in `storage_manager/mixins/operational.py`. `assess_digital_asset`
+  has the same rule, and looks at the file's copies as well.
+
 ## Open
 
-- **The two still count copies differently.** `storage.status` counts verified backups, in Stores
-  which answer. `storage.policy.violations` also counts unverified ones and archive copies, and
-  doesn't ask the Store.
 - `storage.repair.plan` takes about 4 ms for each file, holding Core's lock: 0.4 s for its usual
   100 files, and 40 s for 10,000.

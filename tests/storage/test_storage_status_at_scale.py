@@ -190,6 +190,27 @@ def test_counting_agrees_with_judging_each_file(
         for issue in found.issues
         if issue.code.endswith("policy_violation")
     )
+    count, finish = manager.policy_violation_steps()
+    violations, total = finish(count())
+    assert total == len(violations)
+    listed: Counter[tuple[str, str]] = Counter()
+    for asset_id, report in violations:
+        assert manager.file_policies(asset_id) == report
+        assert report.problem is None and report.replication and report.backup
+        severity = "warning" if report.readable else "error"
+        for name, standing in (
+            ("replication", report.replication),
+            ("backup", report.backup),
+        ):
+            assert standing.counted <= min(standing.healthy, standing.target)
+            if not standing.meets_minimum:
+                listed[f"{name}_policy_violation", severity] += 1
+    assert listed == expected
+    broken = {asset_id for asset_id, _report in violations}
+    for asset in manager.iter_digital_asset_records():
+        kept = manager.file_policies(asset.digital_asset_id).kept
+        assert kept is (asset.digital_asset_id not in broken)
+
     replicas = tuple(manager.iter_replica_records())
     live = [copy for copy in replicas if copy.state is not api.ReplicaState.DELETED]
     assert found.usage is not None
@@ -238,6 +259,30 @@ def test_a_long_list_of_problems_is_cut_short_but_counted(
     assert len(status.recovery_actions) == FIRST_FILES
     assert not status.healthy
     assert len(looked) == LOOKED_AT
+
+
+def test_violations_are_paged_past_the_first_of_a_kind(manager: StorageManager) -> None:
+    """A status remembers 100 files of each kind, and a page can start after those."""
+    store = next(iter(manager.iter_stores()))
+    added = [
+        manager.ingest_bytes(
+            f"book {number}".encode(), preferred_store_ref=store.store_ref, verify=True
+        ).asset_record.digital_asset_id
+        for number in range(FIRST_FILES + 10)
+    ]
+    # A second kind, so that one page has to mix them.
+    for asset_id in added[::3]:
+        [replica] = manager.iter_replica_records(digital_asset_id=asset_id)
+        _record(manager, replica, api.ReplicaState.CORRUPT)
+    listed: list[int] = []
+    while True:
+        count, finish = manager.policy_violation_steps(offset=len(listed), limit=40)
+        page, total = finish(count())
+        assert total == len(added)
+        if not page:
+            break
+        listed.extend(asset_id for asset_id, _report in page)
+    assert listed == sorted(added)
 
 
 def test_a_store_which_cannot_be_shared_is_not_read_while_counting(

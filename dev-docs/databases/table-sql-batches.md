@@ -143,10 +143,10 @@ for bounded owner batches, retaining empty owner groups.
 
 `get_link_counts_bulk()` returns `links`, `distinct` existing destinations and
 `missing` endpoints per source. Callers select the appropriate meaning; the
-primitive does not silently redefine category popularity. Core's replica
-assessment uses `count_asset_replicas_for_assets()` raw label groups and applies
-the same Python health/default rules as before. These counts do not replace the
-storage manager's effective typed-record or cache semantics.
+primitive does not silently redefine category popularity.
+`count_asset_replicas_for_assets()` gives raw label groups, without judging them.
+Whether copies satisfy a policy is for the storage manager to say; see
+`dev-docs/storage_and_backup/storage-status.md`.
 
 ## Audit and rebuild declared comparison keys
 
