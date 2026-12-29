@@ -1905,10 +1905,10 @@ class DatabaseStorageMetadataRepository:
 
     def pending_ingests(self) -> tuple[tuple[UUID, str, dict[str, Any]], ...]:
         """
-        Load journal rows in ID order, excluding exactly committed and failed state strings. All
-        other states are included without transition validation. Require dictionary payloads and
-        parse row UUIDs; malformed entries fail the whole call rather than returning an earlier
-        partial tuple. Disabled journaling returns an empty tuple.
+        Load unfinished journal rows in ID order: every state but committed and failed. They are
+        asked for by state, since a library keeps a committed row for everything it has stored.
+        Require dictionary payloads and parse row UUIDs; malformed entries fail the whole call
+        rather than returning an earlier partial tuple. Disabled journaling returns an empty tuple.
 
         Example:
             >>> result = repository.pending_ingests()  # doctest: +SKIP
@@ -1920,13 +1920,15 @@ class DatabaseStorageMetadataRepository:
         if not self.has_ingest_journal:
             return ()
         pending: list[tuple[UUID, str, dict[str, Any]]] = []
-        for row in self.macros.get_rows(
-            "storage_ingest_operations",
-            order_by=("storage_ingest_operation_id",),
-        ):
-            state = str(row["storage_ingest_operation_state"])
-            if state in {"committed", "failed"}:
-                continue
+        unfinished = [
+            (int(row["storage_ingest_operation_id"]), state, row)
+            for state in ("started", "publishing", "published")
+            for row in self.macros.get_rows(
+                "storage_ingest_operations",
+                where={"storage_ingest_operation_state": state},
+            )
+        ]
+        for _row_id, state, row in sorted(unfinished):
             payload = self._load(row["storage_ingest_operation_scratch"])
             if not isinstance(payload, dict):
                 raise manager_api.StorageManagementError(

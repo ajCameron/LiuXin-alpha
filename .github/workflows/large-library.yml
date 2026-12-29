@@ -1,0 +1,76 @@
+name: Large Library
+
+# Time what people do on libraries of 10,000 and 100,000 books, and fail when anything takes
+# longer than it should. It runs every week, and by hand with other sizes: a million books
+# need about 25 GB of disk.
+on:
+  schedule:
+    - cron: "17 2 * * 0"
+  workflow_dispatch:
+    inputs:
+      books:
+        description: Library sizes, separated by commas
+        default: "10000,100000"
+      profile:
+        description: Sample where the time goes
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: large-library-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  large-library:
+    name: Large Library
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Build plugin SDK dependency
+        uses: ./.github/actions/plugin-sdk
+
+      - name: Install LiuXin
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[test,conversion]" psutil
+          rm -rf build src/*.egg-info
+
+      # Stop excusing a task once it is mended.
+      - name: Time each size
+        env:
+          BOOKS: ${{ inputs.books || '10000,100000' }}
+          PROFILE: ${{ (inputs.profile || github.event_name == 'schedule') && '--profile' || '' }}
+        run: |
+          python scripts/profile_large_library.py "$RUNNER_TEMP/large" --books "$BOOKS" \
+            --check --excuse "files: the state of every Store" $PROFILE
+
+      - name: Show the table
+        if: always()
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/large/profile.txt" >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: large-library
+          path: |
+            ${{ runner.temp }}/large/profile.*
+            ${{ runner.temp }}/large/tasks-*/
+            ${{ runner.temp }}/large/failed.txt
+          retention-days: 90
+          if-no-files-found: warn

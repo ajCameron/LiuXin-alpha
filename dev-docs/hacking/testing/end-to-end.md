@@ -57,7 +57,34 @@ python scripts/run_end_to_end.py --library /data/large.sqlite --books 200 --prof
 - The change log is not multiplied: the library looks freshly built, not long used.
 - A new table which importing a book writes to must be added to `GROWN` in the script.
 
+### Side by side, up to a million books
+
+[`scripts/profile_large_library.py`](../../../scripts/profile_large_library.py) builds a
+library of each size, then times what people do in it: open it, search, browse, open and
+change a book, and import 50 new books while somebody else browses.
+
+```bash
+python scripts/profile_large_library.py /data/profile                       # up to 1,000,000
+python scripts/profile_large_library.py /data/profile --books 10000,100000 --profile
+python scripts/profile_large_library.py /data/profile --compare before.json --check
+```
+
+- **The table puts the sizes side by side,** so a cost which grows with the library stands
+  out. `profile.txt` holds it, and `profile.json` everything measured.
+- **Each task has a limit** in the script, the longest it should take at any size. `--check`
+  fails when one takes longer, and `--excuse` names a task which is known to.
+- **A task which fails or is too slow** is left out of the larger sizes.
+- **Libraries are kept** for the next time. Delete them after changing the database schema or
+  the builder. Each size runs on a copy, in its own process, so memory is its own too.
+- **`--profile` samples each task** into `tasks-library-<size>/`.
+- A million books need about 25 GB of disk, and at present 6 GB of memory. All three sizes
+  took under half an hour, from nothing.
+- If a size runs out of memory, the table still shows what was measured before that.
+
 ## In CI
+
+The [`Large Library`](../../../.github/workflows/large-library.yml) workflow does this every
+week for 10,000 and 100,000 books, with `--check`. Start it by hand for other sizes.
 
 The [`End to End`](../../../.github/workflows/end-to-end.yml) workflow runs 100 books on
 Linux and on Windows for each pull request, and then, on Linux, adds books to a library of
