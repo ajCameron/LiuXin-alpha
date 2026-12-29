@@ -345,6 +345,44 @@ def test_a_lookup_inside_a_transaction_sees_its_new_rows(services: Any) -> None:
     assert _title_ids(catalog, "Persuasion") == {first}
 
 
+def test_a_reused_row_number_is_found_inside_a_transaction(services: Any) -> None:
+    """
+    SQLite gives the newest row's number away again once it is deleted or rolled back.
+
+    An import looks names up only inside its transactions, where the index reads just the
+    rows above the highest it holds. It then made a name again, or lost the book.
+
+    Example:
+        python -m pytest -q tests/catalog/test_row_index.py
+
+
+    :param services: Open catalogue.
+    :return: None.
+    """
+    catalog = services.core_services.catalog
+    macros = services.database.macros
+    catalog.works.create({"title": "Emma"})
+    doomed = catalog.works.create({"title": "Persuasion"})
+    assert _title_ids(catalog, "Persuasion") == {doomed}
+    catalog.works.delete(doomed)
+    refresh_indexes([catalog.works], at_most_every=0)
+    with macros.transaction():
+        again = catalog.works.create({"title": "Evelina"})
+        assert again == doomed
+        assert _title_ids(catalog, "Evelina") == {again}
+
+    with pytest.raises(RuntimeError, match="undo"), macros.transaction():
+        undone = catalog.works.create({"title": "Camilla"})
+        assert _title_ids(catalog, "Camilla") == {undone}
+        raise RuntimeError("undo")
+    refresh_indexes([catalog.works], at_most_every=0)
+    with macros.transaction():
+        again = catalog.works.create({"title": "Cecilia"})
+        assert again == undone
+        assert _title_ids(catalog, "Cecilia") == {again}
+        assert _title_ids(catalog, "Camilla") == set()
+
+
 def test_catalogues_opened_again_share_and_catch_up_the_index(tmp_path: Path) -> None:
     """
     A second Catalog on the same file reuses the index and sees writes made through the first.

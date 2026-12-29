@@ -75,7 +75,8 @@ class Library:
     def command(self, name: str, **payload: Any) -> Any:
         return self.core.execute_command(CoreCommand(name, payload)).result
 
-    def job(self, name: str, **payload: Any) -> dict[str, Any]:
+    def ended(self, name: str, **payload: Any) -> dict[str, Any]:
+        """Run a job to its end, and tell how it went."""
         identity = uuid4().hex
         command = CoreCommand(name, payload, command_id=identity)
         job = self.core.execute_command(command).result.get("job_id")
@@ -83,8 +84,12 @@ class Library:
         while job is None and time.monotonic() < deadline:
             time.sleep(0.05)
             job = self.query("commands.outcome", command_id=identity).get("job_id")
-        ended = self.query("jobs.result", job_id=job, timeout_s=60)["execution"]
-        assert ended["ok"], ended
+        return dict(self.query("jobs.result", job_id=job, timeout_s=60)["execution"])
+
+    def job(self, name: str, **payload: Any) -> dict[str, Any]:
+        """Run a job which must succeed, and give its result."""
+        ended = self.ended(name, **payload)
+        assert ended["ok"], "\n".join(f"{key}: {value}" for key, value in ended.items())
         return dict(ended["result"])
 
     def store(self, name: str, *, writable: bool) -> int:

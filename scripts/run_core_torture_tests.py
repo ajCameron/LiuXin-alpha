@@ -95,6 +95,11 @@ def run_cell(name, arguments, environment, artifacts, timeout):
         f"{name}: {'PASS' if passed else 'FAIL'} ({result['seconds']:.1f}s); {log}",
         flush=True,
     )
+    if not passed:
+        # Whoever reads this in CI may not be able to fetch the log.
+        lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+        told = [line for line in lines if line.startswith(("E  ", "FAILED", "  | "))]
+        print("\n".join(line[:400] for line in told[-60:]), flush=True)
     return result
 
 
@@ -102,7 +107,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--scope",
-        choices=("all", "contention", "lifecycle", "crash", "sync"),
+        choices=("all", "contention", "metadata", "lifecycle", "crash", "sync"),
         default="all",
     )
     parser.add_argument("--profile", choices=("smoke", "stress"), default="smoke")
@@ -212,6 +217,28 @@ def main():
         record(
             f"{backend}-{cache}-{transport}-{topology}-seed{seed}",
             ["tests/core/test_concurrency_torture.py"],
+            env,
+        )
+    # Every client shares the one owner, so topologies would only repeat these.
+    races = itertools.product(
+        choices(args.backend, BACKENDS),
+        choices(args.cache, ("none", "schema_backed", "numpy_vectorized")),
+        choices(args.transport, ("local", "http")),
+        args.seeds,
+    )
+    for backend, cache, transport, seed in (
+        races if args.scope in ("all", "metadata") else ()
+    ):
+        env = {
+            **environment,
+            "LIUXIN_TORTURE_BACKEND": backend,
+            "LIUXIN_TORTURE_CACHE": cache,
+            "LIUXIN_TORTURE_TRANSPORT": transport,
+            "LIUXIN_TORTURE_SEED": str(seed),
+        }
+        record(
+            f"metadata-{backend}-{cache}-{transport}-seed{seed}",
+            ["tests/core/test_metadata_races.py"],
             env,
         )
     # Existing deterministic interleavings complement the new catalogue storms.

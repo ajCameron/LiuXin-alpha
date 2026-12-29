@@ -1421,8 +1421,9 @@ def test_expression_hydrator_collect_interlink_edge_paths() -> None:
         secondary_table="works",
         source_entity_type="expression",
     )
-    assert links[0].extra["custom"] == "kept"
-    assert "unrelated" not in links[0].extra
+    (link,) = [link for link in links if "custom" in link.extra]
+    assert link.extra["custom"] == "kept"
+    assert "unrelated" not in link.extra
 
     db = _build_expression_db()
     hydrator = ExpressionMetadataHydrator(db)
@@ -1465,7 +1466,7 @@ def test_expression_hydrator_collect_interlink_edge_paths() -> None:
         secondary_table="works",
         source_entity_type="expression",
     )
-    assert links[0].target.row_dict["work_id"] == 30
+    assert {link.target.row_dict["work_id"] for link in links} == {30, 31}
 
     db = _build_expression_db()
     hydrator = ExpressionMetadataHydrator(db)

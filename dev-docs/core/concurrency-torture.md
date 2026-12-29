@@ -22,8 +22,8 @@ scheduling is not reproducible from a seed alone.
 
 The default matrix uses SQLite, schema-backed caching, local and HTTP clients,
 and both topologies. `--backend`, `--cache`, `--transport`, and `--topology` select
-individual cells or `all`. `--scope contention`, `lifecycle`, `crash` or `sync` runs
-only the chosen group for focused follow-up; the default runs all four. The backends are
+individual cells or `all`. `--scope contention`, `metadata`, `lifecycle`, `crash` or
+`sync` runs only the chosen group for focused follow-up; the default runs all five. The backends are
 SQLite, SQLite/APSW and PostgreSQL. PostgreSQL, and therefore `--backend all`, needs
 `LIUXIN_TEST_POSTGRES_URL` for a role which may create databases: each test gets a
 private one with a random name, and only those are dropped. A missing driver or server
@@ -76,6 +76,38 @@ cancellation, lease/ownership, blocked-wait, observer-overflow, admission limits
 and shutdown interleavings;
 the new catalogue storms complement them.
 
+## Racing metadata edits
+
+`--scope metadata` runs `test_metadata_races.py`, on every backend, over local and HTTP
+clients, with one seed in CI. `--cache all` adds a Core without a cache and the numpy one.
+
+**One order explains everything.** Clients make random edits to a few hot records, of every
+kind Core records: Works and the levels below them, credits, Tags, Series, vocabulary trees,
+merges, custom fields, preferences, batches and the older `catalog.*` and item routes. They
+read while others write, and the cache is reloaded meanwhile. Then `tests/support/core_replay.py`
+runs the same commands alone, on a fresh copy, in the order the catalogue recorded them:
+
+- every answer and refusal must be the same;
+- every read must match a moment between when it was asked and when it was answered;
+- an edit token which was accepted must stand for what the record still said;
+- both catalogues must end with the same rows, apart from times and random names;
+- a refusal must be one that another client's edit explains, not an internal error.
+
+So a stale cache, a torn read, a lost update or half a batch fails, without a rule written
+for each. To see it work, replace `CoreRuntime._command_lock` with a `nullcontext()`.
+
+**Beside clients:**
+
+- Code which shares the library in process, without Core's lock, reads and writes it.
+- An import adds books while editors rename and delete the authors, Tags and Series it uses,
+  delete its books and change where covers go. Every book is added once, whole.
+- Everyone promotes the same online record, and someone deletes the result. One Work is made.
+
+After each of these, a new Core which has remembered nothing must give the same answers.
+
+What it found is in the
+[findings](../architectural_reviews/metadata-races-2026-12-29.md).
+
 ## Crash recovery
 
 `--scope crash` runs `test_core_crash_recovery.py`. The owner is a separate process with
@@ -122,7 +154,7 @@ On PostgreSQL the `crash` scope also runs Core's other `test_*_postgres_live.py`
 
 The `Core Concurrency Torture` job in the
 [Tests workflow](../../.github/workflows/tests-on-push.yml) runs on every push and
-pull request, once per scope, and `Tests Passed` requires all four. It covers both
+pull request, once per scope, and `Tests Passed` requires all five. It covers both
 topologies on SQLite, SQLite/APSW and PostgreSQL, over local and HTTP clients, with eight
 clients and four rounds. Its logs, JUnit files and failing
 catalogues are uploaded even when it fails.

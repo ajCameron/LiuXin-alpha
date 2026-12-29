@@ -355,6 +355,8 @@ class CoreRuntime(CoreAPI):
         # Serialize shared-graph access. Only explicitly independent queries
         # (currently managed job waits/results) may bypass this lock.
         self._command_lock = threading.RLock()
+        # The last change which an import has seen in its name indexes, or None.
+        self.names_known_at: int | None = None
         self._dispatch_slots = threading.BoundedSemaphore(32)
         self._control_slots = threading.BoundedSemaphore(8)
         self._content_slots = threading.BoundedSemaphore(4)
@@ -1376,15 +1378,21 @@ class CoreRuntime(CoreAPI):
         :param command: The command being run.
         :return: The handler's final result, with the command lock held again.
         """
-        result = registration.handler(runtime, command)
+        # Metadata edits never change the schema, so once is enough to check it. On
+        # PostgreSQL one edit could otherwise check it 1,800 times, for 11 seconds.
+        edits = registration.serialized and token.startswith(("metadata.", "catalog."))
+        with self._schema_lookups("schema_write_scope") if edits else nullcontext():
+            result = registration.handler(runtime, command)
         if isinstance(result, OutsideLock):
             return self._resume(result, registration.serialized, token)
         return result
 
-    def _schema_lookups(self) -> AbstractContextManager[object]:
-        """Check the schema once for a query, which holds the lock its changes need."""
+    def _schema_lookups(
+        self, name: str = "schema_lookup_scope"
+    ) -> AbstractContextManager[object]:
+        """Check the schema once for a call, which holds the lock its changes need."""
         driver = getattr(self.database, "driver", None)
-        scope = getattr(driver, "schema_lookup_scope", None)
+        scope = getattr(driver, name, None)
         return scope() if callable(scope) else nullcontext()
 
     def _resume(self, deferred: OutsideLock, serialized: bool, token: str) -> object:

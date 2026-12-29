@@ -85,3 +85,57 @@ def test_administrative_identifier_crud_uses_catalog_validation(db) -> None:
         assert catalog.identifiers.get(row_id) is None
     finally:
         runtime.shutdown()
+
+
+def test_many_works_can_share_a_tag(db) -> None:
+    """The schema numbers Works within each Tag, so each new Work needs a free number."""
+    runtime = CoreRuntime(library=Library(database=db), catalog=Catalog(db))
+    try:
+        works = [runtime.catalog.works.create({"title": f"Work {n}"}) for n in range(3)]
+        for tag in ("Shared", "Other", "Shared"):
+            for work in works:
+                runtime.command(
+                    "catalog.field.write-one",
+                    {
+                        "src_table": "works",
+                        "dst_column": "tag",
+                        "src_id": work,
+                        "dst_value": tag,
+                    },
+                )
+                linked = runtime.query(
+                    "metadata.memberships.tags.list", {"work_id": work}
+                )
+                assert [m["member"]["fields"]["name"] for m in linked["memberships"]] == [
+                    tag
+                ]
+    finally:
+        runtime.shutdown()
+
+
+def test_a_missing_record_has_its_own_error_code(db) -> None:
+    """Another client may have deleted it, which is not a fault in Core."""
+    runtime = CoreRuntime(library=Library(database=db), catalog=Catalog(db))
+    try:
+        for command, payload in (
+            ("metadata.update", {"entity_id": 99, "data": {"title": "Gone"}}),
+            ("metadata.memberships.tags.add", {"work_id": 99, "text": "Gone"}),
+            ("metadata.tree.delete_subtree", {"kind": "genres", "entity_id": 99}),
+            (
+                "catalog.field.write-one",
+                {
+                    "src_table": "works",
+                    "dst_column": "tag",
+                    "src_id": 99,
+                    "dst_value": "Gone",
+                },
+            ),
+        ):
+            with pytest.raises(CoreHandlerError) as refused:
+                runtime.command(command, payload)
+            assert refused.value.code == "row_not_found"
+        with pytest.raises(CoreHandlerError) as refused:
+            runtime.query("metadata.read_for_edit", {"entity_id": 99})
+        assert refused.value.code == "row_not_found"
+    finally:
+        runtime.shutdown()

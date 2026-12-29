@@ -137,7 +137,8 @@ def test_core_runtime_metadata_write_appends_tags_and_emits_write_event() -> Non
         "configured": False,
         "reconciled": False,
     }
-    assert _metadata_tags(db) == ["Space Opera", "core-command-tag"]
+    # A new link takes the highest priority, and comes first with or without a cache.
+    assert _metadata_tags(db) == ["core-command-tag", "Space Opera"]
 
     assert runtime.wait_for_events(2)
     write_events = [event for event in events if event.event_type == "write.completed"]

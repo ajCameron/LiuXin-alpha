@@ -13,7 +13,7 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any, cast
 
 from LiuXin_alpha.caches.api import (
@@ -59,6 +59,62 @@ def as_row_mapping(row: Row | None) -> SupportsRowMapping | None:
     :return: The same object, typed as the protocol's row mapping.
     """
     return cast("SupportsRowMapping | None", row)
+
+
+def highest_priority_first(links: MetadataLinkRowSequence) -> MetadataLinkRowSequence:
+    """
+    Put link rows in the order caches keep them, so that the first author comes first.
+
+    ``Database.get_interlink_rows`` has the lowest priority first, unlike related rows
+    and caches. Links of equal priority keep their order; no priority counts as zero.
+
+    Example:
+        >>> rows = [{"link_priority": 1, "id": 2}, {"link_priority": 2, "id": 1}]
+        >>> [row["id"] for row in highest_priority_first(rows)]
+        [1, 2]
+
+
+    :param links: Link rows of one table, as rows or mappings.
+    :return: The same rows, highest priority first, or as given if they have none.
+    """
+    values = [getattr(link, "row_dict", link) for link in links]
+    column = next(
+        (name for name in (values[0] if values else ()) if name.endswith("_priority")),
+        None,
+    )
+    if column is None:
+        return links
+    order = sorted(
+        range(len(links)),
+        key=lambda place: float(values[place].get(column) or 0),
+        reverse=True,
+    )
+    return [links[place] for place in order]
+
+
+def each_once[RowT](rows: Iterable[RowT], identity: Callable[[RowT], Any]) -> list[RowT]:
+    """
+    Drop repeats of a row which several links lead to, keeping the first.
+
+    An Agent can be both author and editor of a Work, and is still one Agent.
+
+    Example:
+        >>> each_once([3, 1, 3, None, None], lambda row: row)
+        [3, 1, None, None]
+
+
+    :param rows: Related rows in order.
+    :param identity: Gives a row's ID, or None for a link which leads nowhere.
+    :return: The rows without repeats. Those with no ID all stay, to be reported.
+    """
+    seen: set[Any] = set()
+    kept = []
+    for row in rows:
+        found = identity(row)
+        if found is None or found not in seen:
+            seen.add(found)
+            kept.append(row)
+    return kept
 
 
 class DatabaseMetadataReadSource:
@@ -236,11 +292,13 @@ class DatabaseMetadataReadSource:
         :param primary_row: Row-like object exposing table and row_id for the primary link
             endpoint.
         :param secondary_table: Target table whose links or related rows are requested.
-        :return: Database-returned link-row sequence.
+        :return: Database link rows, highest priority first.
         """
-        return self.database.get_interlink_rows(
-            primary_row=primary_row,
-            secondary_table=secondary_table,
+        return highest_priority_first(
+            self.database.get_interlink_rows(
+                primary_row=primary_row,
+                secondary_table=secondary_table,
+            )
         )
 
     def get_interlinked_rows(
@@ -250,7 +308,9 @@ class DatabaseMetadataReadSource:
         type_filter: str | None = None,
     ) -> MetadataRowSequence:
         """
-        Delegate related-row traversal and the optional relation-type filter.
+        Read each related row once, as caches do, however many links lead to it.
+
+        ``get_interlink_rows`` gives every link.
 
         Example:
             Exercise the owning behavior with pytest::
@@ -262,13 +322,14 @@ class DatabaseMetadataReadSource:
             endpoint.
         :param secondary_table: Target table whose links or related rows are requested.
         :param type_filter: Optional relation-type filter forwarded unchanged.
-        :return: Database-returned related rows.
+        :return: Related rows, highest priority first.
         """
-        return self.database.get_interlinked_rows(
+        rows = self.database.get_interlinked_rows(
             target_row=target_row,
             secondary_table=secondary_table,
             type_filter=type_filter,
         )
+        return each_once(rows, lambda row: getattr(row, "row_id", None))
 
     def get_interlinked_counts_bulk(
         self, primary_table: str, primary_ids: Sequence[int], secondary_table: str
@@ -344,7 +405,12 @@ class DatabaseMetadataReadSource:
                 return dict.fromkeys(requested, ())
             spec = self.driver_wrapper.get_link_spec(primary_table, secondary_table)
             return {
-                owner: tuple(record.row for record in records)
+                owner: tuple(
+                    record.row
+                    for record in each_once(
+                        records, lambda record: record.link.secondary_id
+                    )
+                )
                 for owner, records in batch(spec, requested).items()
             }
         result = {}
@@ -755,9 +821,11 @@ class CacheMetadataReadSource:
         if records:
             return records
         if unavailable and self.allow_database_fallback:
-            return self.database.get_interlink_rows(
-                primary_row=primary_row,
-                secondary_table=secondary_table,
+            return highest_priority_first(
+                self.database.get_interlink_rows(
+                    primary_row=primary_row,
+                    secondary_table=secondary_table,
+                )
             )
         return ()
 

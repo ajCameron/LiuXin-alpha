@@ -624,6 +624,30 @@ def drain_workers(owner):
             owner._workers.wait()
 
 
+def _require_stores_read(database):
+    """
+    Refuse a job's library whose list of Stores could not be read at all.
+
+    One Store which won't open is no reason to stop a job that may not need it. But with
+    none known, the job would fail later with only the missing Store's UUID to go by.
+
+    Example:
+        >>> _require_stores_read(services.database)  # doctest: +SKIP
+
+
+    :param database: The job's catalogue, with its Store report.
+    :raises StorageManagementError: With the reason, if the list was not read.
+    """
+    from LiuXin_alpha.storage.api import StorageManagementError
+
+    report = getattr(database, "storage_bootstrap_report", None)
+    for issue in getattr(report, "issues", ()):
+        if issue.store_ref is None and issue.store_name is None:
+            raise StorageManagementError(
+                f"This job couldn't read the library's Stores: {issue.reason}"
+            )
+
+
 def _prepared_storage(runtime):
     """
     Give the report of the storage manager which prepared Core's catalogue, if one did.
@@ -699,6 +723,7 @@ def _owned_worker_library(owner, **options):
                     startup=options.get("storage_startup_on_add", False),
                     strict=options.get("strict_storage_manager_bootstrap", False),
                 )
+                _require_stores_read(services.database)
             from LiuXin_alpha.core.workflow_context import expected_library_uuid
 
             expected = expected_library_uuid()

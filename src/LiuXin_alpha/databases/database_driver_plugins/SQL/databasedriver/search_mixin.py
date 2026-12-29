@@ -126,6 +126,7 @@ class SearchMixin(SQLDriverMixinState):
         if direct:
             headings = driver_operations(self).direct_get_column_headings(target_table)
             stmt = "SELECT * FROM {} ORDER BY RANDOM() LIMIT 1".format(target_table)
+            self._learn_types(target_table)
             for row in c.execute(stmt):
                 this_row = driver_operations(self)._row_to_dict(
                     table=target_table, headings=headings, row=row
@@ -195,6 +196,7 @@ class SearchMixin(SQLDriverMixinState):
             else:
                 stmt = "SELECT * FROM {} ORDER BY {} DESC".format(table, sort_column)
 
+        self._learn_types(table)
         active = driver_operations(self).macros.current_transaction_connection()
         boundary = nullcontext(active) if active is not None else closing(driver_operations(self).get_connection())
         with boundary as conn, closing(conn.execute(stmt)) as cursor:
@@ -210,6 +212,23 @@ class SearchMixin(SQLDriverMixinState):
             )
 
     # Todo: Not sure why reverse is not implemented - fix
+    def _learn_types(self, table: str | None) -> None:
+        """
+        Look up a table's column types before reading its rows.
+
+        Converting the first row looks them up on another connection. A writer waiting for
+        this read to end would block that, and be waited for in turn, until both gave up.
+
+        Example:
+            >>> driver._learn_types("works")  # doctest: +SKIP
+
+
+        :param table: Table about to be read, or None for rows of no one table.
+        :return: None.
+        """
+        if table:
+            cast("ValueCastingMixin", self).direct_get_declared_types_for_table(table)
+
     def direct_get_row_dict_iterator(
         self, table: str, sort_column: str | None = None, reverse: bool = False
     ) -> Iterator[dict[str, Any]]:
@@ -359,6 +378,7 @@ class SearchMixin(SQLDriverMixinState):
         table_id_name = driver_operations(self).direct_get_id_column(table)
 
         stmt = "SELECT * FROM {} WHERE {} = ?".format(table, table_id_name)
+        self._learn_types(table)
 
         rows = []
         result = dict()
@@ -583,6 +603,7 @@ class SearchMixin(SQLDriverMixinState):
         :return: A generator of row dictionaries.
         """
         column_names = tuple(headings)
+        self._learn_types(table)
         conn = driver_operations(self).get_connection()
         c = conn.cursor()
         try:
@@ -667,6 +688,7 @@ class SearchMixin(SQLDriverMixinState):
                 dict(row)
                 for row in database.macros.get_rows(table, where={column: search_term})
             ]
+        self._learn_types(table)
         conn = driver_operations(self).get_connection()
         c = conn.cursor()
         try:
@@ -833,6 +855,7 @@ class SearchMixin(SQLDriverMixinState):
         conn = driver_operations(self).get_connection()
         c = conn.cursor()
         headings = driver_operations(self).direct_get_column_headings(target_table)
+        self._learn_types(target_table)
         if not iterator_return:
             all_results = []
             try:

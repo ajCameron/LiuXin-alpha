@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
+from LiuXin_alpha.catalog.api.common import CatalogNotFoundError
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.core.payloads import boolean, integer_value, optional_int
 from LiuXin_alpha.core.payloads import required_int as _required_int
@@ -467,6 +468,30 @@ def catalog_field_write(
     }
 
 
+def _require_source(runtime: CoreRuntime, table: str, row_id: object) -> None:
+    """
+    Refuse to write a field of a row which another client has deleted.
+
+    The database would refuse a link to it too, but as a fault rather than a missing row.
+
+    Example:
+        >>> _require_source(runtime, "works", 7)  # doctest: +SKIP
+
+
+    :param runtime: Runtime with the catalogue.
+    :param table: Table holding the row; an unknown one is left for the writer to report.
+    :param row_id: Its ID. Anything but an integer is left for the writer too.
+    :return: None.
+    :raises CatalogNotFoundError: If the row is not there.
+    """
+    database = getattr(runtime, "database", None)
+    macros = getattr(database, "macros", None)
+    if type(row_id) is not int or database is None or macros is None:
+        return
+    if table in database.get_tables() and not macros.get_rows_by_ids(table, (row_id,)):
+        raise CatalogNotFoundError(f"{table} row not found: {row_id}")
+
+
 def catalog_field_write_one(
     runtime: CoreRuntime,
     command: CoreCommand,
@@ -487,6 +512,7 @@ def catalog_field_write_one(
     :param command: Command with src_table, dst_column, dst_value, and optional src_id, kwargs, force_refresh, and destination_owned.
     :return: write_one result and cache configured/reconciled routing flags.
     :raises CoreDispatchError: If dst_value is absent or request text/kwargs validation fails.
+    :raises CatalogNotFoundError: If the source row is gone.
     """
     payload = _payload(command)
     if "dst_value" not in payload:
@@ -495,8 +521,10 @@ def catalog_field_write_one(
     if not isinstance(kwargs, Mapping):
         raise CoreDispatchError("`kwargs` must be an object.")
     target, cache_aware = _writer_target(runtime)
+    src_table = _required_text(payload, "src_table")
+    _require_source(runtime, src_table, payload.get("src_id"))
     result = target.write_one(
-        _required_text(payload, "src_table"),
+        src_table,
         _required_text(payload, "dst_column"),
         payload.get("src_id"),
         payload.get("dst_value"),

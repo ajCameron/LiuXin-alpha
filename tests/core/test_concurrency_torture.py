@@ -45,7 +45,7 @@ TRANSPORT = os.environ.get("LIUXIN_TORTURE_TRANSPORT", "local")
 TOPOLOGY = os.environ.get("LIUXIN_TORTURE_TOPOLOGY", "shared")
 
 
-def race(actions, *, salt=0):
+def race(actions, *, salt=0, limit=60):
     """Release all actors together and surface every exception within a deadline."""
     barrier = threading.Barrier(len(actions))
     outcomes = [None] * len(actions)
@@ -68,10 +68,12 @@ def race(actions, *, salt=0):
     ]
     for thread in threads:
         thread.start()
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + limit
     for thread in threads:
         thread.join(max(0, deadline - time.monotonic()))
-    assert not [t.name for t in threads if t.is_alive()], "Actors exceeded 60 seconds"
+    assert not [t.name for t in threads if t.is_alive()], (
+        f"Actors exceeded {limit} seconds"
+    )
     failures = [error for error in errors if error is not None]
     if failures:
         raise BaseExceptionGroup("Concurrent actor failures", failures)
@@ -100,7 +102,13 @@ def postgres_template():
 
 
 @pytest.fixture
-def clients(metadata_template, postgres_template, tmp_path):
+def grant():
+    """Say what HTTP clients may do."""
+    return CoreTransportPolicy.read_write("torture-writer")
+
+
+@pytest.fixture
+def clients(metadata_template, postgres_template, tmp_path, grant):
     path = tmp_path / "contended.sqlite"
     with ExitStack() as stack:
         if postgres_template is None:
@@ -137,9 +145,7 @@ def clients(metadata_template, postgres_template, tmp_path):
         endpoints = []
         if TRANSPORT == "http":
             for runtime in runtimes * (2 if TOPOLOGY == "independent" else 1):
-                daemon = CoreHttpDaemon(
-                    runtime, policy=CoreTransportPolicy.read_write("torture-writer")
-                )
+                daemon = CoreHttpDaemon(runtime, policy=grant)
                 daemon.start()
                 stack.callback(daemon.stop)
                 endpoints.append(daemon.base_url)

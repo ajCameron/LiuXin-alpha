@@ -2971,6 +2971,7 @@ class CatalogEntityHandlers(Protocol):
         :param command: Command with src_table, dst_column, dst_value, and optional src_id, kwargs, force_refresh, and destination_owned.
         :return: write_one result and cache configured/reconciled routing flags.
         :raises CoreDispatchError: If dst_value is absent or request text/kwargs validation fails.
+        :raises CatalogNotFoundError: If the source row is gone.
         """
         ...
 
