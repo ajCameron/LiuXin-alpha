@@ -410,7 +410,9 @@ There are two intentionally different path contracts:
   writability, capacity, catalogue Asset/Replica counts and bytes, Replica
   state/mode counts, and attributable warnings. Its summary reports overall
   Store, capacity, Replica, configuration-drift, and issue counts; the complete
-  manager health value remains in `status` for machine consumers.
+  manager health value remains in `status` for machine consumers. Every problem is
+  counted, and the first 100 of each kind are listed; `storage problems` lists the
+  rest, file by file, optionally of one `--code`.
   `replica_bytes` sums authoritative Asset size once per live Replica; it is
   not filesystem allocated-block usage. Use
   `--refresh` when a live backend probe is worth its cost. `storage reconcile

@@ -57,6 +57,7 @@ Composite export.
 | Archive/container behavior | [Backend behavior](backend-behavior.md) | concrete backend plugin and its contract tests |
 | Backup or other orchestration | [Storage design patterns](design-patterns.md) | `storage.api.workflow_api`; `storage.workflows` |
 | Runtime composition and durable state | [Component status](storage_component_status.md) | `storage.storage_manager`; `storage.durable_manager` |
+| State of storage at any size, and its problems | [Storage status](storage-status.md) | `storage.storage_manager.file_tally`; `storage.status`; `storage.problems.list` |
 | Vocabulary and identity boundaries | [Terminology](liuxin_terminology_and_conceptual_model.md) | domain model |
 
 ## Import narrowly

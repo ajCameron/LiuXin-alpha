@@ -10,6 +10,7 @@ import importlib
 import inspect
 import re
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import BinaryIO
@@ -31,7 +32,12 @@ from LiuXin_alpha.core.program_services import (
     storage_status,
     stores,
 )
-from LiuXin_alpha.storage.api import ReplicaMode, ReplicaState, StoreConfiguration
+from LiuXin_alpha.storage.api import (
+    ReplicaState,
+    StorageOperationalStatus,
+    StoreConfiguration,
+)
+from LiuXin_alpha.storage.storage_manager.file_tally import FileTally
 
 
 @pytest.mark.parametrize(
@@ -547,6 +553,38 @@ def test_reconcile_reload_failure_consumes_budget_but_not_final_health() -> None
     manager.verify_replica.assert_not_called()
 
 
+def test_reconcile_reports_a_long_run_within_what_core_can_return() -> None:
+    """
+    Count every verification, and list the failures before the rest.
+
+    The work was done, and then its whole receipt was refused as too long.
+
+    Example:
+        >>> test_reconcile_reports_a_long_run_within_what_core_can_return()
+
+
+    :return: None after the counts and the listed receipts are checked.
+    """
+    files = storage_integrity.RECEIPTS_LISTED + 500
+    manager = Mock()
+    manager.get_operational_status.return_value = SimpleNamespace(healthy=False)
+    manager.reload_stores.return_value = None
+    manager.iter_replica_records.return_value = [
+        SimpleNamespace(replica_id=number, state="present") for number in range(files)
+    ]
+    manager.verify_replica.side_effect = lambda number: SimpleNamespace(
+        healthy=number != files - 1
+    )
+    result = storage_integrity.storage_reconcile_apply(
+        SimpleNamespace(library=SimpleNamespace(storage=manager)),
+        SimpleNamespace(payload={"max_actions": 10_000}),
+    )
+    assert result["action_count"] == files + 1 and result["actions_failed"] == 1
+    assert result["actions_truncated"] is False
+    assert len(result["actions"]) == storage_integrity.RECEIPTS_LISTED
+    assert result["actions"][0]["replica_id"] == files - 1
+
+
 @pytest.mark.parametrize("failed_first", [False, True])
 def test_repair_counts_attempts_and_only_estimates_successful_transfers(
     monkeypatch: pytest.MonkeyPatch, failed_first: bool
@@ -620,15 +658,9 @@ def test_store_status_uses_observations_and_declared_sizes() -> None:
         message=None,
         warnings=["free-text warning only"],
     )
-    replicas = [
-        SimpleNamespace(
-            replica_id=index,
-            digital_asset_id=asset_id,
-            mode=ReplicaMode.ACTIVE,
-            state=ReplicaState.VERIFIED,
-        )
-        for index, asset_id in enumerate([1, 1, 99], start=1)
-    ]
+    files = FileTally()
+    files.add(1, 7, None, None, [(n, store_ref, "active", "verified") for n in (1, 2)])
+    files.add(99, None, None, None, [(3, store_ref, "active", "verified")])
     context = storage_status._StatusContext(
         storage_status._StoreInventory(
             {store_ref: configuration}, {store_ref: {"online_status": "offline"}}, [], 1
@@ -637,9 +669,8 @@ def test_store_status_uses_observations_and_declared_sizes() -> None:
         {store_ref: observation},
         set(),
         None,
-        {1: 7},
-        {store_ref: replicas},
-        SimpleNamespace(issues=[]),
+        {store.store_ref: store for store in files.usage().stores},
+        StorageOperationalStatus(datetime.now(UTC)),
     )
     result = storage_status._render_store_status(configuration, context)
     assert result["read_only"] is True and result["online_status"] == "offline"
@@ -672,7 +703,7 @@ def test_program_protocol_documentation_matches_its_service_owners() -> None:
         >>> test_program_protocol_documentation_matches_its_service_owners()
 
 
-    :return: None after checking all 182 declared endpoint methods and the facade's static alias documentation.
+    :return: None after checking all 183 declared endpoint methods and the facade's static alias documentation.
     """
     from LiuXin_alpha.core.program_api import CoreProgramAPI
     from LiuXin_alpha.core.program_endpoints import handlers
@@ -703,7 +734,7 @@ def test_program_protocol_documentation_matches_its_service_owners() -> None:
                 inspect.signature(owner).parameters
             )
             checked += 1
-    assert checked == 182
+    assert checked == 183
     for name, alias in vars(CoreProgramAPI).items():
         if isinstance(alias, staticmethod):
             function = getattr(CoreProgramAPI, name)

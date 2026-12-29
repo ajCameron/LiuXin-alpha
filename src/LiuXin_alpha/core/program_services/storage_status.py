@@ -7,6 +7,8 @@ Sources are sampled independently rather than in an atomic snapshot. Durable
 configuration wins in the presentation without reloading the manager, and missing
 observations remain distinct from explicit unavailability. Byte accounting uses
 declared Asset sizes, not backend disk usage or newly verified content lengths.
+Problems are counted in full, but only the first of each kind are listed, as a
+library can have one for every file.
 """
 
 from __future__ import annotations
@@ -17,8 +19,10 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
+from LiuXin_alpha.core.dispatch import OutsideLock
+from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.core.payloads import boolean
-from LiuXin_alpha.core.program_services.payloads import _payload, plain
+from LiuXin_alpha.core.program_services.payloads import _optional_int, _payload, plain
 from LiuXin_alpha.storage import api as storage_api
 from LiuXin_alpha.storage.utils.store_configuration import store_configuration_from_row
 
@@ -139,12 +143,12 @@ class _StatusContext:
 
     inventory and manager_configurations distinguish durable presentation from
     registrations; observations and live_store_refs distinguish reported status
-    from loaded instances. default_store_ref may be unknown. asset_sizes provides
-    canonical byte accounting, replicas_by_store groups supplied claims, and status
-    supplies attributed issues. Frozen fields retain mutable container references.
+    from loaded instances. default_store_ref may be unknown. usage adds up the
+    catalogue's claims on each Store, and status supplies attributed issues and their
+    counts. Frozen fields retain mutable container references.
 
     Example:
-        >>> context = _StatusContext(inventory, {}, {}, set(), None, {}, {}, status)  # doctest: +SKIP
+        >>> context = _StatusContext(inventory, {}, {}, set(), None, {}, status)  # doctest: +SKIP
     """
 
     inventory: _StoreInventory
@@ -152,8 +156,7 @@ class _StatusContext:
     observations: Mapping[UUID, storage_api.StoreStatus]
     live_store_refs: set[UUID]
     default_store_ref: UUID | None
-    asset_sizes: Mapping[storage_api.DigitalAssetID, int]
-    replicas_by_store: Mapping[UUID, list[storage_api.ReplicaRecord]]
+    usage: Mapping[UUID, storage_api.StoreUsage]
     status: storage_api.StorageOperationalStatus
 
 
@@ -162,7 +165,7 @@ def _render_store_status(
     context: _StatusContext,
 ) -> dict[str, Any]:
     """
-    Render one Store's configuration, observation, supplied replica accounting, and attributed issue health.
+    Render one Store's configuration, observation, supplied usage, and attributed issue health.
 
     Registered, loaded, and configuration_in_sync are separate facts; unregistered
     configurations report in-sync by convention. Missing observations yield unknown
@@ -170,7 +173,8 @@ def _render_store_status(
     except configured read-only. Present observations take precedence over those hints.
     Health priority is missing-observation offline/unknown, unavailable, attributed
     error, attributed warning, then healthy; free-text status warnings alone do not
-    change that label. Issues match Store UUID or one of its supplied replica IDs.
+    change that label. Issues match by Store UUID; issue_count and the health label
+    cover all of them, and issues lists those which the status lists.
 
     Replica bytes count declared Asset size per claim, while logical bytes count
     each distinct Asset once. Unknown Assets contribute zero bytes and increment
@@ -188,8 +192,6 @@ def _render_store_status(
     observations = context.observations
     persisted = context.inventory.persisted
     manager_configurations = context.manager_configurations
-    replicas_by_store = context.replicas_by_store
-    asset_sizes = context.asset_sizes
     status = context.status
     live_store_refs = context.live_store_refs
     default_store_ref = context.default_store_ref
@@ -203,26 +205,11 @@ def _render_store_status(
     )
     deliberately_offline = online_status in {"offline", "retired"}
 
-    replicas = replicas_by_store.get(store_ref, [])
-    asset_ids = {record.digital_asset_id for record in replicas}
-    replica_state_counts = Counter(record.state.value for record in replicas)
-    replica_mode_counts = Counter(record.mode.value for record in replicas)
-    replica_bytes = sum(
-        asset_sizes.get(record.digital_asset_id, 0) for record in replicas
-    )
-    logical_bytes = sum(asset_sizes.get(asset_id, 0) for asset_id in asset_ids)
-    unaccounted_replicas = sum(
-        record.digital_asset_id not in asset_sizes for record in replicas
-    )
-
-    replica_ids = {record.replica_id for record in replicas}
-    attributed_issues = [
-        issue
-        for issue in status.issues
-        if issue.store_ref == store_ref
-        or (issue.replica_id is not None and issue.replica_id in replica_ids)
+    usage = context.usage.get(store_ref) or storage_api.StoreUsage(store_ref)
+    attributed_counts = [
+        counted for counted in status.issue_counts if counted.store_ref == store_ref
     ]
-    severities = {issue.severity.value for issue in attributed_issues}
+    severities = {counted.severity.value for counted in attributed_counts}
     if current_status is None:
         health = "offline" if deliberately_offline else "unknown"
     elif not current_status.available:
@@ -279,13 +266,13 @@ def _render_store_status(
         "supported_replica_modes": sorted(
             mode.value for mode in configuration.supported_replica_modes
         ),
-        "assets": len(asset_ids),
-        "replicas": len(replicas),
-        "logical_bytes": logical_bytes,
-        "replica_bytes": replica_bytes,
-        "unaccounted_replicas": unaccounted_replicas,
-        "replica_states": dict(sorted(replica_state_counts.items())),
-        "replica_modes": dict(sorted(replica_mode_counts.items())),
+        "assets": usage.digital_assets,
+        "replicas": usage.replicas,
+        "logical_bytes": usage.logical_bytes,
+        "replica_bytes": usage.replica_bytes,
+        "unaccounted_replicas": usage.unaccounted_replicas,
+        "replica_states": dict(sorted(usage.replica_states.items())),
+        "replica_modes": dict(sorted(usage.replica_modes.items())),
         "total_bytes": total_bytes,
         "free_bytes": free_bytes,
         "used_bytes": used_bytes,
@@ -296,16 +283,19 @@ def _render_store_status(
         "checked_at": (None if current_status is None else current_status.checked_at),
         "message": (None if current_status is None else current_status.message),
         "warnings": ([] if current_status is None else list(current_status.warnings)),
-        "issues": [plain(issue) for issue in attributed_issues],
+        "issue_count": sum(counted.count for counted in attributed_counts),
+        "issues": [
+            plain(issue) for issue in status.issues if issue.store_ref == store_ref
+        ],
     }
 
 
 def storage_status(
     runtime: CoreRuntime,
     query: CoreQuery,
-) -> dict[str, Any]:
+) -> OutsideLock:
     """
-    Assemble an unpaged storage overview from manager status, durable configuration, Assets, and live replica claims.
+    Assemble a storage overview from manager status, durable configuration, and counted live replica claims.
 
     refresh_stores requests manager observation refresh, not a configuration reload.
     Durable rows override manager configuration only in the report. Default-reference
@@ -313,6 +303,10 @@ def storage_status(
     Only claims whose state is not the DELETED enum member enter live accounting.
     Stores sort by casefolded name then UUID; global Asset bytes include Assets
     without replicas, and replica totals can include claims for unconfigured Stores.
+
+    Files are judged by what the catalogue last recorded, and counted with the command
+    lock released. Totals cover every problem; at most 100 of each kind are listed, and
+    issues_not_listed says how many are not. storage.problems.list has every file's.
 
     Invalid rows, registered-configuration drift, and unregistered configurations
     not marked offline/retired add overview issues. Any such issue, even a warning,
@@ -325,13 +319,68 @@ def storage_status(
 
     :param runtime: Runtime providing storage observations/registries and canonical Store rows.
     :param query: Query with optional boolean refresh_stores=False; no paging/filter fields are consumed.
-    :return: Overall health/time, accounting summary, sorted Store records, invalid-row diagnostics, overview issues, and manager status projection.
+    :return: Overall health/time, accounting summary, issue counts, sorted Store records, invalid-row diagnostics, overview issues, and manager status projection.
     """
     payload = _payload(query)
-    manager = runtime.library.storage
-    status = manager.get_operational_status(
+    count, finish = runtime.library.storage.operational_status_steps(
         refresh_stores=boolean(payload, "refresh_stores", False)
     )
+    return OutsideLock(count, lambda files: _overview(runtime, finish(files)))
+
+
+def storage_problems_list(
+    runtime: CoreRuntime,
+    query: CoreQuery,
+) -> dict[str, Any]:
+    """
+    List every file's storage problems, a page at a time.
+
+    storage.status counts them all and lists only the first. A page looks through at
+    most 20,000 files, so it may hold few problems or none and still not be the last:
+    go on until next_after is None. A file's problems stay together, which can make a
+    page slightly longer than limit.
+
+    Example:
+        >>> page = storage_problems_list(runtime, query)  # doctest: +SKIP
+
+
+    :param runtime: Runtime whose storage manager judges the files.
+    :param query: Query with optional code, after (an Asset ID, default 0) and limit (default 100, at most 1,000).
+    :return: The problems in Asset order, and next_after to pass as after, or None at the end.
+    """
+    payload = _payload(query)
+    code = payload.get("code")
+    if code is not None and not isinstance(code, str):
+        raise CoreDispatchError("`code` must be text.")
+    after = _optional_int(payload, "after", default=0, minimum=0)
+    limit = _optional_int(payload, "limit", default=100, minimum=1)
+    assert after is not None and limit is not None
+    problems, next_after = runtime.library.storage.file_problems(
+        after=after, limit=min(limit, 1000), code=code
+    )
+    return {
+        "problems": [plain(problem) for problem in problems],
+        "next_after": next_after,
+    }
+
+
+def _overview(
+    runtime: CoreRuntime, status: storage_api.StorageOperationalStatus
+) -> dict[str, Any]:
+    """
+    Present a manager status together with the durable Store configuration.
+
+    Example:
+        >>> _overview(runtime, status)["healthy"]  # doctest: +SKIP
+        True
+
+
+    :param runtime: Runtime providing storage registries and canonical Store rows.
+    :param status: Manager status with counted usage.
+    :return: The overview which storage_status describes.
+    """
+    manager = runtime.library.storage
+    usage = status.usage or storage_api.StorageUsage()
     manager_configurations = {
         configuration.store_uuid: configuration
         for configuration in manager.iter_store_configurations()
@@ -353,20 +402,6 @@ def storage_status(
     except Exception:
         default_store_ref = None
 
-    asset_sizes = {
-        record.digital_asset_id: int(record.size_bytes)
-        for record in manager.iter_digital_asset_records()
-    }
-    all_replicas = tuple(manager.iter_replica_records())
-    live_replicas = tuple(
-        record
-        for record in all_replicas
-        if record.state is not storage_api.ReplicaState.DELETED
-    )
-    replicas_by_store: dict[UUID, list[storage_api.ReplicaRecord]] = {}
-    for record in live_replicas:
-        replicas_by_store.setdefault(record.location.store_ref, []).append(record)
-
     overview_issues: list[dict[str, Any]] = []
     if invalid_store_rows:
         overview_issues.append(
@@ -385,8 +420,7 @@ def storage_status(
         observations,
         live_store_refs,
         default_store_ref,
-        asset_sizes,
-        replicas_by_store,
+        {store.store_ref: store for store in usage.stores},
         status,
     )
     store_records = [
@@ -429,8 +463,12 @@ def storage_status(
             }
         )
 
-    issue_severities = Counter(issue.severity.value for issue in status.issues)
-    replica_state_counts = Counter(record.state.value for record in live_replicas)
+    issue_severities: Counter[str] = Counter()
+    for counted in status.issue_counts:
+        issue_severities[counted.severity.value] += counted.count
+    replica_state_counts: Counter[str] = Counter()
+    for store in usage.stores:
+        replica_state_counts.update(store.replica_states)
     known_statuses = [
         record for record in store_records if record["available"] is not None
     ]
@@ -454,14 +492,13 @@ def storage_status(
         "read_only_stores": sum(bool(record["read_only"]) for record in store_records),
         "configuration_drift": drifted_configurations,
         "unregistered_online_stores": unregistered_online_stores,
-        "digital_assets": len(asset_sizes),
-        "logical_bytes": sum(asset_sizes.values()),
-        "live_replicas": len(live_replicas),
-        "replica_bytes": sum(
-            asset_sizes.get(record.digital_asset_id, 0) for record in live_replicas
-        ),
+        "digital_assets": usage.digital_assets,
+        "logical_bytes": usage.logical_bytes,
+        "live_replicas": sum(store.replicas for store in usage.stores),
+        "replica_bytes": sum(store.replica_bytes for store in usage.stores),
         "replica_states": dict(sorted(replica_state_counts.items())),
-        "issues": len(status.issues) + len(overview_issues),
+        "issues": issue_severities.total() + len(overview_issues),
+        "issues_not_listed": issue_severities.total() - len(status.issues),
         "issue_severities": {
             severity: issue_severities.get(severity, 0)
             + sum(issue["severity"] == severity for issue in overview_issues)

@@ -78,7 +78,9 @@ class _StorageManagerSupportMixin(_StorageManagerState):
 
         return nullcontext()
 
-    def _ingest_journal_statuses(self) -> tuple[Mapping[str, object], ...]:
+    def _ingest_journal_statuses(
+        self, *, unfinished: bool = False
+    ) -> tuple[Mapping[str, object], ...]:
         """
         Return no durable progress entries for the transient implementation.
 
@@ -90,9 +92,11 @@ class _StorageManagerSupportMixin(_StorageManagerState):
             ()
 
 
+        :param unfinished: Whether to leave out committed entries, of which there are none here.
         :return: Empty tuple, independently of in-memory completed operations.
         """
 
+        del unfinished
         return ()
 
     def _allocate_metadata_id_locked(

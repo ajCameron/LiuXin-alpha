@@ -8,14 +8,296 @@ separate from those actions.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
-from typing import override
+from typing import TypedDict, override
 from uuid import UUID
 
 from LiuXin_alpha.storage.api import errors as storage_errors
 from LiuXin_alpha.storage.api import storage_manager_api as manager_api
+from LiuXin_alpha.storage.api import store_api
+from LiuXin_alpha.storage.api.models import Location
+from LiuXin_alpha.storage.storage_manager.file_tally import (
+    FIRST_FILES,
+    File,
+    FileTally,
+    Situation,
+    record_files,
+    situation_of,
+    tally_records,
+)
 from LiuXin_alpha.storage.storage_manager.mixins._state import _StorageManagerState
+
+# Files which one page of problems looks through at most.
+FILES_A_PAGE = 20_000
+_SEVERITY = manager_api.StorageOperationalSeverity
+_STATE = manager_api.ReplicaState
+# Issue code, severity and suggested action for a Replica recorded in each of these states.
+_REPLICA_FINDINGS = {
+    _STATE.MISSING.value: (
+        "replica_unavailable",
+        _SEVERITY.ERROR,
+        "replicate_digital_asset",
+    ),
+    _STATE.UNAVAILABLE.value: (
+        "replica_unavailable",
+        _SEVERITY.WARNING,
+        "replicate_digital_asset",
+    ),
+    _STATE.CORRUPT.value: (
+        "replica_corrupt",
+        _SEVERITY.ERROR,
+        "replicate_digital_asset",
+    ),
+    _STATE.DELETING.value: (
+        "replica_deletion_pending",
+        _SEVERITY.WARNING,
+        "inspect_replica_deletion",
+    ),
+}
+
+
+class _Attribution(TypedDict):
+    """Name what a finding about one Replica concerns."""
+
+    digital_asset_id: manager_api.DigitalAssetID
+    replica_id: manager_api.ReplicaID
+    store_ref: UUID
+
+
+# Issue code, severity, suggested action if there is one, and the reason for either.
+_Violation = tuple[str, manager_api.StorageOperationalSeverity, str | None, str]
+
+
+def _file_finding(
+    asset_id: int,
+    code: str,
+    severity: manager_api.StorageOperationalSeverity,
+    action: str | None,
+    reason: str,
+) -> tuple[
+    manager_api.StorageOperationalIssue, manager_api.StorageRecoveryAction | None
+]:
+    """Describe one file's problem with a policy, and what to do about it."""
+    asset = manager_api.DigitalAssetID(asset_id)
+    recoverability = manager_api.StorageOperationalRecoverability
+    if action is None:
+        message = f"Could not assess Digital Asset {asset_id}: {reason}"
+        suggested = None
+    else:
+        message = f"Digital Asset {asset_id} does not meet its {code.removesuffix('_violation').replace('_', ' ')}."
+        suggested = manager_api.StorageRecoveryAction(
+            action, reason, digital_asset_id=asset
+        )
+    return (
+        manager_api.StorageOperationalIssue(
+            code,
+            severity,
+            message,
+            digital_asset_id=asset,
+            recoverability=recoverability.RETRYABLE
+            if action is None
+            else recoverability.MANUAL,
+        ),
+        suggested,
+    )
+
+
+def _replica_finding(
+    replica: manager_api.ReplicaRecord,
+) -> tuple[manager_api.StorageOperationalIssue, manager_api.StorageRecoveryAction]:
+    """Describe one copy which is recorded as lost, damaged or being deleted."""
+    code, severity, action = _REPLICA_FINDINGS[replica.state.value]
+    attributed: _Attribution = {
+        "digital_asset_id": replica.digital_asset_id,
+        "replica_id": replica.replica_id,
+        "store_ref": replica.location.store_ref,
+    }
+    if replica.state is _STATE.DELETING:
+        message = (
+            f"Replica {replica.replica_id} has deletion reservation {replica.revision};"
+            " byte outcome may be unknown."
+        )
+        reason = (
+            "Stop the original operation; inspect bytes and exact reservation revision"
+            " before privileged metadata repair."
+        )
+    else:
+        message = (
+            f"Replica {replica.replica_id} for Digital Asset {replica.digital_asset_id}"
+            f" is {replica.state.value}."
+        )
+        reason = "Create and verify another Replica from a healthy source."
+    return (
+        manager_api.StorageOperationalIssue(
+            code,
+            severity,
+            message,
+            recoverability=manager_api.StorageOperationalRecoverability.MANUAL,
+            **attributed,
+        ),
+        manager_api.StorageRecoveryAction(action, reason, **attributed),
+    )
+
+
+def _shares_reads(store: store_api.StoreAPI) -> bool:
+    """Trust only a Store's own claim that it can be read beside other work."""
+    try:
+        claim = store.capabilities.concurrency
+        return bool(claim.thread_safe and claim.concurrent_reads)
+    except Exception:
+        return False
+
+
+class _Findings:
+    """
+    Count every finding, and list the first of each kind.
+
+    Example:
+        >>> findings = _Findings()
+        >>> findings.count("backup_policy_violation", _SEVERITY.WARNING, "plan_backup", 5)
+        >>> status = findings.status((), None)
+        >>> status.healthy, status.issue_counts[0].count, status.issues
+        (False, 5, ())
+    """
+
+    def __init__(self) -> None:
+        """
+        Start with no findings.
+
+        Example:
+            >>> _Findings().status((), None).healthy
+            True
+
+
+        :return: None.
+        """
+        self._issues: list[manager_api.StorageOperationalIssue] = []
+        self._actions: dict[manager_api.StorageRecoveryAction, None] = {}
+        self._listed: Counter[str] = Counter()
+        self._issue_counts: Counter[
+            tuple[str, manager_api.StorageOperationalSeverity, UUID | None]
+        ] = Counter()
+        self._action_counts: Counter[str] = Counter()
+
+    def count(
+        self,
+        code: str,
+        severity: manager_api.StorageOperationalSeverity,
+        action: str | None,
+        number: int,
+        store_ref: UUID | None = None,
+    ) -> None:
+        """
+        Count some issues of one kind, and the action suggested for each.
+
+        Example:
+            >>> _Findings().count("replica_corrupt", _SEVERITY.ERROR, None, 1)
+
+
+        :param code: Issue code.
+        :param severity: The issues' severity.
+        :param action: Name of the action suggested for each of them, if any.
+        :param number: How many there are.
+        :param store_ref: The Store they all concern, if they concern one.
+        :return: None.
+        """
+        self._issue_counts[code, severity, store_ref] += number
+        if action is not None:
+            self._action_counts[action] += number
+
+    def list_issue(self, issue: manager_api.StorageOperationalIssue) -> None:
+        """
+        List an issue which is counted elsewhere, unless enough of its kind are.
+
+        Example:
+            >>> findings.list_issue(issue)  # doctest: +SKIP
+
+
+        :param issue: The issue.
+        :return: None.
+        """
+        self._listed[issue.code] += 1
+        if self._listed[issue.code] <= FIRST_FILES:
+            self._issues.append(issue)
+
+    def list_action(self, action: manager_api.StorageRecoveryAction) -> None:
+        """
+        List an action which is counted elsewhere, unless enough of its kind are.
+
+        Example:
+            >>> findings.list_action(action)  # doctest: +SKIP
+
+
+        :param action: The suggested action.
+        :return: None.
+        """
+        self._listed[action.action] += 1
+        if self._listed[action.action] <= FIRST_FILES:
+            self._actions[action] = None
+
+    def issue(self, issue: manager_api.StorageOperationalIssue) -> None:
+        """
+        Count one issue, and list it if there is room.
+
+        Example:
+            >>> findings.issue(issue)  # doctest: +SKIP
+
+
+        :param issue: The issue.
+        :return: None.
+        """
+        self.count(issue.code, issue.severity, None, 1, issue.store_ref)
+        self.list_issue(issue)
+
+    def action(self, action: manager_api.StorageRecoveryAction) -> None:
+        """
+        Count one action and list it if there is room, unless it is listed already.
+
+        Example:
+            >>> findings.action(action)  # doctest: +SKIP
+
+
+        :param action: The suggested action.
+        :return: None.
+        """
+        if action not in self._actions:
+            self._action_counts[action.action] += 1
+            self.list_action(action)
+
+    def status(
+        self,
+        store_statuses: tuple[manager_api.StoreStatusObservation, ...],
+        usage: manager_api.StorageUsage | None,
+    ) -> manager_api.StorageOperationalStatus:
+        """
+        Put the findings together, stamped with the time now.
+
+        Example:
+            >>> _Findings().status((), None).issues
+            ()
+
+
+        :param store_statuses: What was observed of each Store.
+        :param usage: What the catalogue holds.
+        :return: The status.
+        """
+        return manager_api.StorageOperationalStatus(
+            checked_at=datetime.now(UTC),
+            store_statuses=store_statuses,
+            issues=tuple(self._issues),
+            recovery_actions=tuple(self._actions),
+            issue_counts=tuple(
+                manager_api.StorageIssueCount(code, severity, number, store_ref)
+                for (code, severity, store_ref), number in self._issue_counts.items()
+            ),
+            action_counts=tuple(
+                manager_api.StorageActionCount(name, number)
+                for name, number in self._action_counts.items()
+            ),
+            usage=usage,
+        )
 
 
 class StorageOperationalStatusMixin(_StorageManagerState):
@@ -38,9 +320,13 @@ class StorageOperationalStatusMixin(_StorageManagerState):
     ) -> manager_api.StorageOperationalStatus:
         """
         Materialize attributable Store status, then collect Store, ingest, Replica, and policy
-        findings in that order and append deferred-recovery issues. Exact-equal hashable recovery
-        actions are deduplicated in first-seen order; issues are retained. checked_at is UTC time
-        sampled after collection.
+        findings in that order and append deferred-recovery issues. Every finding is counted, and
+        the first 100 of each code are listed. checked_at is UTC time sampled after collection.
+
+        Files are judged by what the catalogue last recorded about them, and by whether their
+        Stores answer now. Only 20 files spread over each Store are looked at, which finds an
+        unmounted or emptied one. A single lost file in a larger Store may only show up once an
+        audit has recorded that.
 
         Separate reads do not form one atomic snapshot. Helper/iteration errors propagate except
         where an individual helper explicitly translates them; this method applies no recovery or
@@ -51,31 +337,172 @@ class StorageOperationalStatusMixin(_StorageManagerState):
 
 
         :param refresh_stores: Flag forwarded to Store status enumeration.
-        :return: New aggregate status with ordered issues and deduplicated suggested actions.
+        :return: New aggregate status with complete counts, and the first issues and actions of each kind.
         """
 
-        store_statuses = tuple(self.iter_store_statuses(refresh=refresh_stores))
-        issues: list[manager_api.StorageOperationalIssue] = []
-        actions: list[manager_api.StorageRecoveryAction] = []
-        for found_issues, found_actions in (
-            self._store_operational_findings(store_statuses),
-            self._ingest_operational_findings(),
-            self._replica_operational_findings(),
-            self._policy_operational_findings(),
-        ):
-            issues.extend(found_issues)
-            actions.extend(found_actions)
-        issues.extend(self._deferred_recovery_issues())
+        count, finish = self.operational_status_steps(refresh_stores=refresh_stores)
+        return finish(count())
 
-        status = manager_api.StorageOperationalStatus(
-            checked_at=datetime.now(UTC),
-            store_statuses=store_statuses,
-            issues=tuple(issues),
-            recovery_actions=tuple(dict.fromkeys(actions)),
-        )
+    def operational_status_steps(
+        self,
+        *,
+        refresh_stores: bool = False,
+    ) -> tuple[
+        Callable[[], FileTally],
+        Callable[[FileTally], manager_api.StorageOperationalStatus],
+    ]:
+        """
+        Observe the Stores now, and leave counting the files and judging them as two more steps.
+
+        Counting takes seconds in a very large library. It uses only Stores which allow it beside
+        others, and nothing else of the manager's, so a caller with other clients waiting can let
+        them in meanwhile.
+
+        Example:
+            >>> count, finish = manager.operational_status_steps()  # doctest: +SKIP
+            >>> status = finish(count())  # doctest: +SKIP
+
+
+        :param refresh_stores: Flag forwarded to Store status enumeration.
+        :return: The counting, and the step which turns its result into a status.
+        """
+        store_statuses = tuple(self.iter_store_statuses(refresh=refresh_stores))
         with self._lock:
-            self._operational_status_history.append(status)
-        return status
+            stores = {
+                observation.store_ref: self._stores[observation.store_ref]
+                for observation in store_statuses
+                if observation.status.available
+                and observation.store_ref in self._stores
+            }
+
+        def finish(files: FileTally) -> manager_api.StorageOperationalStatus:
+            """Judge the counted files, and keep the status in the history."""
+            for store_ref in stores.keys() - files.looks.keys():
+                files.look_at(store_ref, stores[store_ref])
+            findings = _Findings()
+            for issues, actions in (
+                self._store_operational_findings(store_statuses),
+                self._ingest_operational_findings(),
+            ):
+                for issue in issues:
+                    findings.issue(issue)
+                for action in actions:
+                    findings.action(action)
+            self._look_operational_findings(files, findings)
+            self._replica_operational_findings(files, findings)
+            self._policy_operational_findings(files, store_statuses, findings)
+            for issue in self._deferred_recovery_issues():
+                findings.issue(issue)
+            status = findings.status(store_statuses, files.usage())
+            with self._lock:
+                self._operational_status_history.append(status)
+            return status
+
+        shared = {
+            store_ref: store
+            for store_ref, store in stores.items()
+            if _shares_reads(store)
+        }
+        count_files = self._file_counter()
+
+        def count() -> FileTally:
+            """Count the files, and look at a few in Stores which others may be using."""
+            files = count_files()
+            for store_ref, store in shared.items():
+                files.look_at(store_ref, store)
+            return files
+
+        return count, finish
+
+    def file_problems(
+        self, *, after: int = 0, limit: int = FIRST_FILES, code: str | None = None
+    ) -> tuple[tuple[manager_api.StorageOperationalIssue, ...], int | None]:
+        """
+        List files' problems a page at a time, by the rules of get_operational_status.
+
+        A page looks through at most 20,000 files, so it can come back short, or empty, with more
+        to follow. A file's problems are never split over two pages.
+
+        Example:
+            >>> issues, after = manager.file_problems(limit=100)  # doctest: +SKIP
+
+
+        :param after: The last file already looked at, or 0 to start.
+        :param limit: Problems after which to stop.
+        :param code: The one kind of problem to list, or None for all.
+        :return: The problems in file order, and what to pass as after next, or None at the end.
+        """
+        available = {
+            observation.store_ref
+            for observation in self.iter_store_statuses()
+            if observation.status.available
+        }
+        judged: dict[Situation, list[_Violation]] = {}
+        problems: list[manager_api.StorageOperationalIssue] = []
+        files = self._files_after(after, FILES_A_PAGE)
+        for asset_id, size_bytes, replication, backup, copies in files:
+            if len(problems) >= limit:
+                return tuple(problems), after
+            after = asset_id
+            for replica_id, _store, _mode, state in copies:
+                replica = (
+                    self._replicas.get(manager_api.ReplicaID(replica_id))
+                    if state in _REPLICA_FINDINGS
+                    else None
+                )
+                if replica is not None and replica.state.value in _REPLICA_FINDINGS:
+                    issue, _suggested = _replica_finding(replica)
+                    if code in (None, issue.code):
+                        problems.append(issue)
+            situation = situation_of(size_bytes, replication, backup, copies)
+            if situation is None or not situation.recorded:
+                continue
+            violations = judged.get(situation)
+            if violations is None:
+                violations = self._judge(situation, available)
+                judged[situation] = violations
+            problems.extend(
+                _file_finding(asset_id, *violation)[0]
+                for violation in violations
+                if code in (None, violation[0])
+            )
+        return tuple(problems), after if len(files) == FILES_A_PAGE else None
+
+    def _files_after(self, after: int, limit: int) -> list[File]:
+        """
+        Give the next files, in ID order. A manager with a catalogue reads them there.
+
+        Example:
+            >>> manager._files_after(0, 100)  # doctest: +SKIP
+            []
+
+
+        :param after: The last Asset ID already given.
+        :param limit: Most files to give.
+        :return: The files, with their copies' Stores named by UUID.
+        """
+        files = record_files(
+            tuple(self.iter_digital_asset_records()), self.iter_replica_records()
+        )
+        return sorted(
+            (file for file in files if file[0] > after), key=lambda file: file[0]
+        )[:limit]
+
+    def _file_counter(self) -> Callable[[], FileTally]:
+        """
+        Capture the records in memory, and offer to count them. A manager with a catalogue
+        overrides this to count there.
+
+        Example:
+            >>> manager._file_counter()().groups  # doctest: +SKIP
+            {}
+
+
+        :return: The counting, which needs no manager state.
+        """
+        assets = tuple(self.iter_digital_asset_records())
+        replicas = tuple(self.iter_replica_records())
+        return lambda: tally_records(assets, replicas)
 
     def get_operational_status_history(
         self,
@@ -188,7 +615,7 @@ class StorageOperationalStatusMixin(_StorageManagerState):
 
         issues: list[manager_api.StorageOperationalIssue] = []
         actions: list[manager_api.StorageRecoveryAction] = []
-        for journal in self._ingest_journal_statuses():
+        for journal in self._ingest_journal_statuses(unfinished=True):
             state = str(journal.get("state") or "unknown")
             if state == "committed":
                 continue
@@ -235,158 +662,213 @@ class StorageOperationalStatusMixin(_StorageManagerState):
             )
         return issues, actions
 
-    def _replica_operational_findings(
-        self,
-    ) -> tuple[
-        list[manager_api.StorageOperationalIssue],
-        list[manager_api.StorageRecoveryAction],
-    ]:
+    def _look_operational_findings(self, files: FileTally, findings: _Findings) -> None:
         """
-        Inspect stored Replica state without reading or verifying bytes. MISSING and CORRUPT produce
-        error severity; UNAVAILABLE produces warning severity. Corruption has its own issue code,
-        while missing/unavailable share replica_unavailable. Each receives a replication suggestion.
-        DELETING produces a pending-deletion warning and a manual inspection action; it must not
-        trigger automatic repair while the byte operation may still be running. Other states are ignored.
+        Report each Store where some of the files looked at weren't as recorded, and suggest
+        verifying those.
 
         Example:
-            >>> issues, actions = manager._replica_operational_findings()  # doctest: +SKIP
+            >>> manager._look_operational_findings(files, findings)  # doctest: +SKIP
 
 
-        :return: Pair of attributed Replica issue/action lists in repository iteration order.
+        :param files: The counted files, with what was found of the few looked at.
+        :param findings: Receives an error for each such Store, and a suggestion for each file.
+        :return: None.
         """
-
-        issues: list[manager_api.StorageOperationalIssue] = []
-        actions: list[manager_api.StorageRecoveryAction] = []
-        unhealthy_states = {
-            manager_api.ReplicaState.MISSING,
-            manager_api.ReplicaState.UNAVAILABLE,
-            manager_api.ReplicaState.CORRUPT,
-        }
-        for replica in self.iter_replica_records():
-            if replica.state is manager_api.ReplicaState.DELETING:
-                issues.append(
-                    manager_api.StorageOperationalIssue(
-                        "replica_deletion_pending",
-                        manager_api.StorageOperationalSeverity.WARNING,
-                        f"Replica {replica.replica_id} has deletion reservation {replica.revision}; byte outcome may be unknown.",
-                        digital_asset_id=replica.digital_asset_id,
-                        replica_id=replica.replica_id,
-                        store_ref=replica.location.store_ref,
-                        recoverability=manager_api.StorageOperationalRecoverability.MANUAL,
-                    )
-                )
-                actions.append(
-                    manager_api.StorageRecoveryAction(
-                        "inspect_replica_deletion",
-                        "Stop the original operation; inspect bytes and exact reservation revision before privileged metadata repair.",
-                        digital_asset_id=replica.digital_asset_id,
-                        replica_id=replica.replica_id,
-                        store_ref=replica.location.store_ref,
-                    )
-                )
+        for store_ref, look in files.looks.items():
+            if not look.lost:
                 continue
-            if replica.state not in unhealthy_states:
-                continue
-            corrupt = replica.state is manager_api.ReplicaState.CORRUPT
-            issues.append(
+            findings.issue(
                 manager_api.StorageOperationalIssue(
-                    "replica_corrupt" if corrupt else "replica_unavailable",
-                    (
-                        manager_api.StorageOperationalSeverity.ERROR
-                        if corrupt or replica.state is manager_api.ReplicaState.MISSING
-                        else manager_api.StorageOperationalSeverity.WARNING
-                    ),
-                    f"Replica {replica.replica_id} for Digital Asset {replica.digital_asset_id} is {replica.state.value}.",
-                    digital_asset_id=replica.digital_asset_id,
-                    replica_id=replica.replica_id,
-                    store_ref=replica.location.store_ref,
+                    "store_files_missing",
+                    _SEVERITY.ERROR,
+                    f"{len(look.lost)} of {look.looked_at} files looked at in Store {store_ref} are missing, unreadable or of another size. Check that its disk is mounted, then audit it.",
+                    store_ref=store_ref,
                     recoverability=manager_api.StorageOperationalRecoverability.MANUAL,
                 )
             )
-            actions.append(
-                manager_api.StorageRecoveryAction(
-                    "replicate_digital_asset",
-                    "Create and verify another Replica from a healthy source.",
-                    digital_asset_id=replica.digital_asset_id,
-                    replica_id=replica.replica_id,
-                    store_ref=replica.location.store_ref,
+            for replica_id in look.lost:
+                findings.action(
+                    manager_api.StorageRecoveryAction(
+                        "verify_replica",
+                        "Verify the file, which was not found as recorded.",
+                        replica_id=manager_api.ReplicaID(replica_id),
+                        store_ref=store_ref,
+                    )
                 )
-            )
-        return issues, actions
+
+    def _replica_operational_findings(
+        self, files: FileTally, findings: _Findings
+    ) -> None:
+        """
+        Report Replicas recorded as missing, corrupt, unavailable or being deleted, reading no
+        bytes. MISSING and CORRUPT are errors, UNAVAILABLE is a warning. Corruption has its own
+        issue code, while missing/unavailable share replica_unavailable. Each receives a
+        replication suggestion. DELETING produces a pending-deletion warning and a manual
+        inspection action; it must not trigger automatic repair while the byte operation may
+        still be running.
+
+        Example:
+            >>> manager._replica_operational_findings(files, findings)  # doctest: +SKIP
+
+
+        :param files: The counted files.
+        :param findings: Receives a count for each state and Store, and the first Replicas by ID.
+        :return: None.
+        """
+        for situation, group in files.groups.items():
+            for store_ref, _mode, state in situation.claims:
+                kind = _REPLICA_FINDINGS.get(state)
+                if kind is not None:
+                    code, severity, action = kind
+                    findings.count(code, severity, action, group.files, store_ref)
+        first = sorted(
+            replica_id
+            for state in files.troubled
+            for replica_id in sorted(files.troubled[state])[:FIRST_FILES]
+        )
+        for replica_id in first:
+            replica = self._replicas.get(manager_api.ReplicaID(replica_id))
+            # It may have been mended since it was counted.
+            if replica is None or replica.state.value not in _REPLICA_FINDINGS:
+                continue
+            issue, suggested = _replica_finding(replica)
+            findings.list_issue(issue)
+            findings.list_action(suggested)
 
     def _policy_operational_findings(
         self,
-    ) -> tuple[
-        list[manager_api.StorageOperationalIssue],
-        list[manager_api.StorageRecoveryAction],
-    ]:
+        files: FileTally,
+        store_statuses: tuple[manager_api.StoreStatusObservation, ...],
+        findings: _Findings,
+    ) -> None:
         """
-        Assess each Asset and report unsatisfied replication/backup policy with planning
-        suggestions. An Exception from the assessment call becomes a policy_assessment_failed error
-        and skips that Asset. Unsatisfied policies are errors when the assessment says unavailable,
-        otherwise warnings. Asset iteration and later assessment-property errors are outside that
-        catch.
+        Judge each situation once, and report the files in those which miss the minimum of their
+        replication or backup policy. A policy which can't be read or applied becomes a
+        policy_assessment_failed error for each of its files. Violations are errors when no copy
+        is readable, otherwise warnings.
 
         Example:
-            >>> issues, actions = manager._policy_operational_findings()  # doctest: +SKIP
+            >>> manager._policy_operational_findings(files, (), findings)  # doctest: +SKIP
 
 
-        :return: Pair of policy issue/action lists; failed assessments contribute an issue without a suggested action.
+        :param files: The counted files.
+        :param store_statuses: Which Stores answer now.
+        :param findings: Receives a count for each situation, and the first files by ID.
+        :return: None.
         """
-
-        issues: list[manager_api.StorageOperationalIssue] = []
-        actions: list[manager_api.StorageRecoveryAction] = []
-        for asset in self.iter_digital_asset_records():
-            try:
-                assessment = self.assess_digital_asset(asset.digital_asset_id)
-            except Exception as error:
-                issues.append(
-                    manager_api.StorageOperationalIssue(
-                        "policy_assessment_failed",
-                        manager_api.StorageOperationalSeverity.ERROR,
-                        f"Could not assess Digital Asset {asset.digital_asset_id}: {str(error) or type(error).__name__}",
-                        digital_asset_id=asset.digital_asset_id,
-                        recoverability=manager_api.StorageOperationalRecoverability.RETRYABLE,
-                    )
-                )
+        available = {
+            observation.store_ref
+            for observation in store_statuses
+            if observation.status.available
+        }
+        first: list[
+            tuple[
+                int,
+                manager_api.StorageOperationalIssue,
+                manager_api.StorageRecoveryAction | None,
+            ]
+        ] = []
+        for situation, group in files.groups.items():
+            if not situation.recorded:
                 continue
-            for code, satisfied, action, reason in (
-                (
-                    "replication_policy_violation",
-                    assessment.replication_satisfied,
-                    "plan_replication",
-                    "Plan or execute additional live Replica placement.",
-                ),
-                (
-                    "backup_policy_violation",
-                    assessment.backup_satisfied,
-                    "plan_backup",
-                    "Plan or execute an additional backup/archive Replica.",
-                ),
-            ):
-                if satisfied:
-                    continue
-                issues.append(
-                    manager_api.StorageOperationalIssue(
-                        code,
-                        (
-                            manager_api.StorageOperationalSeverity.ERROR
-                            if assessment.unavailable
-                            else manager_api.StorageOperationalSeverity.WARNING
-                        ),
-                        f"Digital Asset {asset.digital_asset_id} does not meet its {code.replace('_', ' ')}.",
-                        digital_asset_id=asset.digital_asset_id,
-                        recoverability=manager_api.StorageOperationalRecoverability.MANUAL,
-                    )
-                )
-                actions.append(
-                    manager_api.StorageRecoveryAction(
-                        action,
-                        reason,
-                        digital_asset_id=asset.digital_asset_id,
-                    )
-                )
-        return issues, actions
+            violations = self._judge(situation, available)
+            for code, severity, action, _why in violations:
+                findings.count(code, severity, action, group.files)
+            first.extend(
+                (asset_id, *_file_finding(asset_id, *violation))
+                for violation in violations
+                for asset_id in group.first
+            )
+        for _asset_id, issue, suggested in sorted(first, key=lambda found: found[0]):
+            findings.list_issue(issue)
+            if suggested is not None:
+                findings.list_action(suggested)
+
+    def _judge(self, situation: Situation, available: set[UUID]) -> list[_Violation]:
+        """
+        Find what is wrong with files in one situation, which may be that nobody can tell.
+
+        Example:
+            >>> manager._judge(situation, set())  # doctest: +SKIP
+
+
+        :param situation: Policies and copies which some files have in common.
+        :param available: Stores which answer now.
+        :return: Unmet policies, or the reason why they couldn't be read or applied.
+        """
+        try:
+            return self._situation_violations(situation, available)
+        except Exception as error:
+            reason = str(error) or type(error).__name__
+            return [("policy_assessment_failed", _SEVERITY.ERROR, None, reason)]
+
+    def _situation_violations(
+        self, situation: Situation, available: set[UUID]
+    ) -> list[_Violation]:
+        """
+        Apply both policies to one situation, by the rules which assess a single Asset, except
+        that recorded copies in a Store which answers count as readable without being looked at.
+
+        Example:
+            >>> manager._situation_violations(situation, set())  # doctest: +SKIP
+
+
+        :param situation: Policies and copies which some files have in common.
+        :param available: Stores which answer now.
+        :return: Issue code, severity, suggested action and its reason for each unmet policy.
+        """
+        readable = [
+            manager_api.ReplicaRecord(
+                manager_api.ReplicaID(number),
+                manager_api.DigitalAssetID(1),
+                Location(store_ref, "any"),
+                manager_api.ReplicaMode(mode),
+                manager_api.ReplicaObservation(_STATE(state)),
+            )
+            for number, (store_ref, mode, state) in enumerate(situation.claims, 1)
+            if state in manager_api.READABLE_REPLICA_STATES and store_ref in available
+        ]
+        severity = (
+            manager_api.StorageOperationalSeverity.WARNING
+            if readable
+            else manager_api.StorageOperationalSeverity.ERROR
+        )
+        replication: manager_api.ReplicationPolicy = self._default_replication_policy
+        backup: manager_api.BackupPolicy = self._default_backup_policy
+        if situation.replication_policy_id is not None:
+            replication = self.get_replication_policy_record(
+                manager_api.ReplicationPolicyID(situation.replication_policy_id)
+            ).policy
+        if situation.backup_policy_id is not None:
+            backup = self.get_backup_policy_record(
+                manager_api.BackupPolicyID(situation.backup_policy_id)
+            ).policy
+        violations: list[_Violation] = []
+        for policy, code, action, reason in (
+            (
+                replication,
+                "replication_policy_violation",
+                "plan_replication",
+                "Plan or execute additional live Replica placement.",
+            ),
+            (
+                backup,
+                "backup_policy_violation",
+                "plan_backup",
+                "Plan or execute an additional backup/archive Replica.",
+            ),
+        ):
+            healthy = [
+                copy
+                for copy in readable
+                if copy.mode is policy.mode
+                and copy.state is _STATE.VERIFIED
+                and self._store_satisfies_policy(copy.location.store_ref, policy)
+            ]
+            if self._separated_copy_capacity(healthy, policy) < policy.min_copies:
+                violations.append((code, severity, action, reason))
+        return violations
 
     def _deferred_recovery_issues(self) -> list[manager_api.StorageOperationalIssue]:
         """

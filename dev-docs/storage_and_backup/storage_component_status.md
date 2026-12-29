@@ -380,8 +380,9 @@ and committed deletion, source registration, and placement-policy inspection.
 catalogue Asset/Replica records. The concise summary and per-Store records make
 folder support, roots, roles, offline/unregistered configuration, capacity,
 writability, Replica states and byte totals visible without hiding malformed
-Store rows or configuration drift; the original full operational-health report
-is retained alongside that overview. Replica byte totals are catalogue claims
+Store rows or configuration drift; the original operational-health report
+is retained alongside that overview, listing the first 100 problems of each kind
+([how it works at any size](storage-status.md)). Replica byte totals are catalogue claims
 (authoritative Asset size per live Replica), not allocated filesystem blocks.
 Typed Store/source creation is available for the common cases while complete
 JSON objects remain supported. Integrity verification and bounded audit now

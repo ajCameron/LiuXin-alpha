@@ -28,6 +28,7 @@ from threading import local
 from typing import Any, TypeVar, cast
 from uuid import UUID
 
+from LiuXin_alpha.databases.column_reads import rows_holding
 from LiuXin_alpha.storage.api import errors as storage_errors
 from LiuXin_alpha.storage.api import models as storage_models
 from LiuXin_alpha.storage.api import placement_hints_api
@@ -1920,15 +1921,8 @@ class DatabaseStorageMetadataRepository:
         if not self.has_ingest_journal:
             return ()
         pending: list[tuple[UUID, str, dict[str, Any]]] = []
-        unfinished = [
-            (int(row["storage_ingest_operation_id"]), state, row)
-            for state in ("started", "publishing", "published")
-            for row in self.macros.get_rows(
-                "storage_ingest_operations",
-                where={"storage_ingest_operation_state": state},
-            )
-        ]
-        for _row_id, state, row in sorted(unfinished):
+        for row in self._journal_rows("started", "publishing", "published"):
+            state = str(row["storage_ingest_operation_state"])
             payload = self._load(row["storage_ingest_operation_scratch"])
             if not isinstance(payload, dict):
                 raise manager_api.StorageManagementError(
@@ -1938,6 +1932,11 @@ class DatabaseStorageMetadataRepository:
                 (UUID(str(row["storage_ingest_operation_uuid"])), state, payload)
             )
         return tuple(pending)
+
+    def _journal_rows(self, *states: str) -> list[Mapping[str, Any]]:
+        """Read the journal rows in some states, through the indexed column."""
+        table = "storage_ingest_operations"
+        return rows_holding(self.macros, table, f"{table[:-1]}_state", states)
 
     def ingest_journal_entry(
         self,
@@ -1973,22 +1972,27 @@ class DatabaseStorageMetadataRepository:
             None if error in (None, "") else str(error),
         )
 
-    def ingest_journal_statuses(self) -> tuple[dict[str, object], ...]:
+    def ingest_journal_statuses(
+        self, *, unfinished: bool = False
+    ) -> tuple[dict[str, object], ...]:
         """
         Return ID-ordered journal summaries without decoding scratch requests. UUID is parsed and
         state stringified, while last_error, store_ref, and storage_key retain raw row values.
         Excluding the payload does not redact sensitive text already present in those scalar
-        columns. Disabled support returns an empty tuple.
+        columns. Disabled support returns an empty tuple. A library keeps a committed entry for
+        everything it has stored, so the unfinished ones are asked for by state.
 
         Example:
             >>> result = repository.ingest_journal_statuses()  # doctest: +SKIP
 
 
-        :return: A tuple of summary dictionaries, including entries from every journal state.
+        :param unfinished: Whether to leave out the committed entries.
+        :return: A tuple of summary dictionaries in ID order.
         """
 
         if not self.has_ingest_journal:
             return ()
+        committed = () if unfinished else ("committed",)
         return tuple(
             {
                 "operation_id": UUID(str(row["storage_ingest_operation_uuid"])),
@@ -1997,9 +2001,8 @@ class DatabaseStorageMetadataRepository:
                 "store_ref": row.get("storage_ingest_operation_store_uuid"),
                 "storage_key": row.get("storage_ingest_operation_storage_key"),
             }
-            for row in self.macros.get_rows(
-                "storage_ingest_operations",
-                order_by=("storage_ingest_operation_id",),
+            for row in self._journal_rows(
+                "started", "publishing", "published", "failed", *committed
             )
         )
 

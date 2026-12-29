@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
+from LiuXin_alpha.core.dispatch import OutsideLock
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.core.payloads import boolean, integer_value
 from LiuXin_alpha.core.program_services.payloads import (
@@ -26,18 +27,25 @@ if TYPE_CHECKING:
     from LiuXin_alpha.core.commands import CoreCommand
     from LiuXin_alpha.core.queries import CoreQuery
     from LiuXin_alpha.core.runtime import CoreRuntime
+    from LiuXin_alpha.storage.api import StorageOperationalStatus
+
+
+# Ten thousand receipts are more than Core can return in one answer.
+RECEIPTS_LISTED = 1000
 
 
 def storage_reconcile_plan(
     runtime: CoreRuntime,
     query: CoreQuery,
-) -> dict[str, Any]:
+) -> OutsideLock:
     """
     Partition current recovery suggestions into reload/verification actions and explicitly deferred operations.
 
     Classification uses action names only, retaining manager order without executing
     them. refresh_stores must be a boolean and may request fresh backend observations.
     The advertised safe scope is a declaration, not validation of each action payload.
+    action_counts covers every suggestion; at most 100 of each name are listed. Files
+    are counted with the command lock released.
 
     Example:
         >>> plan = storage_reconcile_plan(runtime, query)  # doctest: +SKIP
@@ -45,12 +53,27 @@ def storage_reconcile_plan(
 
     :param runtime: Runtime whose storage manager supplies operational status and recovery actions.
     :param query: Query with optional refresh_stores=False.
-    :return: Status health/projection and automatic/deferred action lists, with the fixed apply-scope explanation.
+    :return: Status health/projection, action counts and automatic/deferred action lists, with the fixed apply-scope explanation.
     """
     payload = _payload(query)
-    status = runtime.library.storage.get_operational_status(
+    count, finish = runtime.library.storage.operational_status_steps(
         refresh_stores=boolean(payload, "refresh_stores", False)
     )
+    return OutsideLock(count, lambda files: _reconcile_plan(finish(files)))
+
+
+def _reconcile_plan(status: StorageOperationalStatus) -> dict[str, Any]:
+    """
+    Sort a status's suggestions into what reconciliation does itself and what it leaves.
+
+    Example:
+        >>> _reconcile_plan(status)["automatic_actions"]  # doctest: +SKIP
+        []
+
+
+    :param status: Manager status with its recovery actions.
+    :return: The plan which storage_reconcile_plan describes.
+    """
     automatic = []
     deferred = []
     for action in status.recovery_actions:
@@ -62,6 +85,9 @@ def storage_reconcile_plan(
     return {
         "healthy": bool(status.healthy),
         "status": plain(status),
+        "action_counts": {
+            counted.action: counted.count for counted in status.action_counts
+        },
         "automatic_actions": automatic,
         "deferred_actions": deferred,
         "safe_apply_scope": (
@@ -240,6 +266,9 @@ def storage_reconcile_apply(
     by numeric ID. Ordinary reload/verification failures become receipts; successful
     result projection, enumeration, and before/after status errors still propagate.
 
+    action_count and actions_failed cover every action. At most 1,000 receipts are
+    listed, failures first when there are more, as Core can't return a longer answer.
+
     Final ok uses after.healthy, not whether every action succeeded or all candidates
     fit. No supplied plan is executed and no placement/deletion/ingest retry occurs.
 
@@ -307,11 +336,18 @@ def storage_reconcile_apply(
                 }
             )
     after = manager.get_operational_status(refresh_stores=False)
+    failed = [receipt for receipt in receipts if not receipt["ok"]]
+    listed = receipts
+    if len(receipts) > RECEIPTS_LISTED:
+        listed = failed + [receipt for receipt in receipts if receipt["ok"]]
+        listed = listed[:RECEIPTS_LISTED]
     return {
         "ok": bool(after.healthy),
         "before": plain(before),
         "after": plain(after),
-        "actions": receipts,
+        "actions": listed,
+        "action_count": len(receipts),
+        "actions_failed": len(failed),
         "actions_truncated": len(candidates) > remaining,
         "deferred": (
             "Replica placement, deletion, and ingest retry require their "

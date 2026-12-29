@@ -8,6 +8,8 @@ reported issues rather than probing Stores or performing recovery.
 from __future__ import annotations
 
 import dataclasses
+from collections import Counter
+from collections.abc import Mapping
 from datetime import datetime
 from enum import StrEnum
 from typing import cast
@@ -201,12 +203,108 @@ class StorageRecoveryAction:
 
 
 @dataclasses.dataclass(slots=True, frozen=True)
+class StorageIssueCount:
+    """
+    Count the issues of one kind, whether or not each of them is listed.
+
+    Example:
+        >>> StorageIssueCount(
+        ...     "backup_policy_violation", StorageOperationalSeverity.WARNING, 16100
+        ... ).count
+        16100
+
+
+    :ivar code: The issues' code.
+    :ivar severity: Their severity.
+    :ivar count: How many there are.
+    :ivar store_ref: The Store they all concern, or None if they name no Store.
+    """
+
+    code: str
+    severity: StorageOperationalSeverity
+    count: int
+    store_ref: StoreUUID | None = None
+
+
+@dataclasses.dataclass(slots=True, frozen=True)
+class StorageActionCount:
+    """
+    Count the suggested recovery actions of one name, whether or not each is listed.
+
+    Example:
+        >>> StorageActionCount("plan_backup", 16100).count
+        16100
+
+
+    :ivar action: The actions' name.
+    :ivar count: How many there are.
+    """
+
+    action: str
+    count: int
+
+
+@dataclasses.dataclass(slots=True, frozen=True)
+class StoreUsage:
+    """
+    Add up what the catalogue says one Store holds, leaving out deleted Replicas.
+
+    Example:
+        >>> StoreUsage(UUID(int=1), digital_assets=1, replicas=2, replica_bytes=14).replicas
+        2
+
+
+    :ivar store_ref: The Store, which may no longer be configured.
+    :ivar digital_assets: Different Assets with a Replica there.
+    :ivar replicas: Replicas there.
+    :ivar logical_bytes: Size of those Assets, each counted once.
+    :ivar replica_bytes: Size of those Replicas, by their Assets' recorded sizes.
+    :ivar unaccounted_replicas: Replicas whose Asset has no recorded size.
+    :ivar replica_states: Replicas in each state.
+    :ivar replica_modes: Replicas in each mode.
+    """
+
+    store_ref: StoreUUID
+    digital_assets: int = 0
+    replicas: int = 0
+    logical_bytes: int = 0
+    replica_bytes: int = 0
+    unaccounted_replicas: int = 0
+    replica_states: Mapping[str, int] = dataclasses.field(default_factory=dict)
+    replica_modes: Mapping[str, int] = dataclasses.field(default_factory=dict)
+
+
+@dataclasses.dataclass(slots=True, frozen=True)
+class StorageUsage:
+    """
+    Add up every Asset in the catalogue, and what each Store holds.
+
+    Example:
+        >>> StorageUsage().digital_assets
+        0
+
+
+    :ivar digital_assets: Assets, with or without a Replica.
+    :ivar logical_bytes: Their size, each counted once.
+    :ivar stores: What each Store with a Replica holds.
+    """
+
+    digital_assets: int = 0
+    logical_bytes: int = 0
+    stores: tuple[StoreUsage, ...] = ()
+
+
+@dataclasses.dataclass(slots=True, frozen=True)
 class StorageOperationalStatus:
     """
     Retain a timestamp, Store observations, issues, and suggested recovery actions.
 
+    A library can have a problem with every file it holds, so a manager lists only the first of
+    each kind. ``issue_counts`` and ``action_counts`` count all of them, and ``healthy`` goes by
+    the counts. Left out, they are counted from the lists.
+
     The timestamp must be aware; supplied collections are not copied, coerced, or cross-validated.
-    ``healthy`` derives only from issue severities and does not independently inspect Store status
+    ``healthy`` derives only from the counted severities and does not independently inspect Store status
     or execute suggested actions. Managers retain bounded history separately so an immutable status
     snapshot does not recursively contain earlier snapshots.
 
@@ -220,17 +318,24 @@ class StorageOperationalStatus:
     :ivar store_statuses: Attributable Store observations retained as supplied.
     :ivar issues: Ordered condition records used by healthy and issues_for.
     :ivar recovery_actions: Suggested operations, without automatic execution or deduplication here.
+    :ivar issue_counts: How many issues there are of each code, severity and Store.
+    :ivar action_counts: How many suggestions there are of each name.
+    :ivar usage: What the catalogue holds, or None if it was not added up.
     """
 
     checked_at: datetime
     store_statuses: tuple[StoreStatusObservation, ...] = ()
     issues: tuple[StorageOperationalIssue, ...] = ()
     recovery_actions: tuple[StorageRecoveryAction, ...] = ()
+    issue_counts: tuple[StorageIssueCount, ...] = ()
+    action_counts: tuple[StorageActionCount, ...] = ()
+    usage: StorageUsage | None = None
 
     def __post_init__(self) -> None:
         """
-        Require timestamp timezone information and a non-None UTC offset. No datetime isinstance
-        check or UTC conversion occurs, and collection contents remain unchecked.
+        Require timestamp timezone information and a non-None UTC offset, and count the listed
+        issues and actions if no counts were given. No datetime isinstance check or UTC
+        conversion occurs, and collection contents remain unchecked.
 
         Example:
             >>> from datetime import datetime
@@ -245,11 +350,30 @@ class StorageOperationalStatus:
 
         if self.checked_at.tzinfo is None or self.checked_at.utcoffset() is None:
             raise ValueError("checked_at must be timezone-aware.")
+        if not self.issue_counts:
+            issues = Counter(
+                (issue.code, issue.severity, issue.store_ref) for issue in self.issues
+            )
+            object.__setattr__(
+                self,
+                "issue_counts",
+                tuple(
+                    StorageIssueCount(code, severity, count, store_ref)
+                    for (code, severity, store_ref), count in issues.items()
+                ),
+            )
+        if not self.action_counts:
+            actions = Counter(action.action for action in self.recovery_actions)
+            object.__setattr__(
+                self,
+                "action_counts",
+                tuple(StorageActionCount(*counted) for counted in actions.items()),
+            )
 
     @property
     def healthy(self) -> bool:
         """
-        Return false when any issue severity compares equal to WARNING or ERROR. Store availability,
+        Return false when any counted severity compares equal to WARNING or ERROR. Store availability,
         suggested actions, and issue codes are ignored. Severity is not coerced here; string values
         equal to the StrEnum members also match.
 
@@ -259,16 +383,16 @@ class StorageOperationalStatus:
             True
 
 
-        :return: True when no listed issue has warning/error severity.
+        :return: True when no counted issue has warning/error severity.
         """
 
         return not any(
-            issue.severity
+            counted.severity
             in {
                 StorageOperationalSeverity.WARNING,
                 StorageOperationalSeverity.ERROR,
             }
-            for issue in self.issues
+            for counted in self.issue_counts
         )
 
     def issues_for(self, code: str) -> tuple[StorageOperationalIssue, ...]:
@@ -291,9 +415,13 @@ class StorageOperationalStatus:
 
 
 __all__ = [
+    "StorageActionCount",
+    "StorageIssueCount",
     "StorageOperationalIssue",
     "StorageOperationalRecoverability",
     "StorageOperationalSeverity",
     "StorageOperationalStatus",
     "StorageRecoveryAction",
+    "StorageUsage",
+    "StoreUsage",
 ]

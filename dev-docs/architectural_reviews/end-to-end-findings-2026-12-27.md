@@ -132,9 +132,9 @@ opening a million books from 41 s to 28 s, and let planning an import fit in 8 G
 
 What grows with the library:
 
-- **`storage.status` fails from 10,000 books.** It assesses policy Asset by Asset, and lists
-  every problem in one answer, which outgrows what Core may return. It takes 3 s at 600
-  books. The test library's folders are missing, so it has a problem for every file.
+- **`storage.status` failed from 10,000 books.** It assessed policy Asset by Asset, and listed
+  every problem in one answer, which outgrew what Core may return. **Fixed on 2026-12-29:** it
+  takes 25 s at a million books, and [holds nobody up](../storage_and_backup/storage-status.md).
 - **Opening** spends most of its time looking for storage records of older formats.
 - **A search** copies whole columns and links into memory the first time, about 2.5 GB at a
   million books, and each search for a word goes through all of them.
