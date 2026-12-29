@@ -85,7 +85,7 @@ class _StorageManagerState(
         :param store_factory: Optional retained callable used later by Store lifecycle operations.
         :param default_store_ref: Optional default UUID retained before attachment and checked against attached facades afterwards.
         :param default_replication_policy: Optional retained policy value; None constructs ReplicationPolicy().
-        :param default_backup_policy: Optional retained policy value; None constructs BackupPolicy().
+        :param default_backup_policy: Optional retained policy value; None goes by the library's backup_copies setting.
         :param artifact_resolver: Optional external-artefact availability provider retained for later recovery decisions.
         :return: None after state setup and Store attachment/default validation; failures may leave earlier Store startup and registration effects.
         """
@@ -144,11 +144,7 @@ class _StorageManagerState(
             if default_replication_policy is None
             else default_replication_policy
         )
-        self._default_backup_policy = (
-            manager_api.BackupPolicy()
-            if default_backup_policy is None
-            else default_backup_policy
-        )
+        self._default_backup_policy = default_backup_policy
 
         for configuration, store in store_registrations:
             self.attach_store(configuration, store)

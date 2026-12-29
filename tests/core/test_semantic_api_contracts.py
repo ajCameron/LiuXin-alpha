@@ -310,6 +310,7 @@ def test_graph_plan_can_select_one_store_for_each_zero_shortfall() -> None:
     replica = {"asset_replica_store_id": 1, "asset_replica_mode": "active"}
     macros.get_rows.side_effect = [
         [replica],
+        [{"preference_value": "0"}],  # The library wants no backups.
         [replica],
         [{"store_id": 2, "store_name": "destination"}],
     ]

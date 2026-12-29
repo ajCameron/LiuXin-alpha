@@ -33214,6 +33214,7 @@
       "methods": [
         "__init__",
         "_allocate_metadata_id_locked",
+        "_backup_copies_wanted",
         "_bind_database_metadata",
         "_file_counter",
         "_files_after",
@@ -34341,6 +34342,7 @@
         "_StorageManagerState"
       ],
       "methods": [
+        "_backup_copies_wanted",
         "_update_digital_asset_policy_references",
         "assess_backup",
         "assess_composite_digital_asset_storage",

@@ -14,6 +14,7 @@ from typing import override
 
 from LiuXin_alpha.storage.api import errors as storage_errors
 from LiuXin_alpha.storage.api import storage_manager_api as manager_api
+from LiuXin_alpha.storage.backup_copies import DEFAULT_BACKUP_COPIES
 from LiuXin_alpha.storage.storage_manager.mixins._state import _StorageManagerState
 
 
@@ -53,19 +54,35 @@ class StoragePolicyMixin(_StorageManagerState):
     @override
     def default_backup_policy(self) -> manager_api.BackupPolicy:
         """
-        Return the manager-level backup fallback retained during initialization.
+        Return the backup fallback given during initialization, or else one which wants as many
+        copies as the library's backup_copies setting says now.
 
         BackupPolicy is frozen, so callers cannot mutate manager state through the returned value.
         Explicit Asset assignments and Store policy IDs are not consulted.
 
         Example:
-            >>> manager.default_backup_policy is manager._default_backup_policy  # doctest: +SKIP
-            True
+            >>> manager.default_backup_policy.min_copies  # doctest: +SKIP
+            1
 
-        :return: Retained manager-level fallback backup/archive definition.
+        :return: Manager-level fallback backup/archive definition.
         """
 
-        return self._default_backup_policy
+        if self._default_backup_policy is not None:
+            return self._default_backup_policy
+        return manager_api.BackupPolicy(min_copies=self._backup_copies_wanted())
+
+    def _backup_copies_wanted(self) -> int:
+        """
+        Give the usual number of backup copies. A manager with a catalogue reads its setting.
+
+        Example:
+            >>> manager._backup_copies_wanted()  # doctest: +SKIP
+            1
+
+
+        :return: Copies wanted of a file without a policy of its own.
+        """
+        return DEFAULT_BACKUP_COPIES
 
     @override
     def create_replication_policy(
@@ -635,7 +652,7 @@ class StoragePolicyMixin(_StorageManagerState):
 
         return manager_api.ResolvedStoragePolicies(
             self._default_replication_policy if replication is None else replication,
-            self._default_backup_policy if backup is None else backup,
+            self.default_backup_policy if backup is None else backup,
             replication_source,
             backup_source,
         )
@@ -924,7 +941,8 @@ class StoragePolicyMixin(_StorageManagerState):
         Source IDs may come from any mode, including a retained backup copy, and must pass the current
         state/status/size readability helper.
 
-        A zero target proposes all policy-mode claims for removal. For a positive target, surplus
+        Going by the library's backup_copies setting, nothing is proposed for removal. Going by a
+        policy, a zero target proposes all policy-mode claims for removal. For a positive target, surplus
         healthy claims are proposed only when the retained subset plus planned destinations can
         reach the target; removals therefore preserve the declared spread. Every policy-mode claim
         except VERIFIED and DELETED is proposed for verification. Destination shortages and a
@@ -943,7 +961,13 @@ class StoragePolicyMixin(_StorageManagerState):
         """
 
         asset = self.get_digital_asset_record(digital_asset_id)
-        policy = self.resolve_effective_policies(digital_asset_id).backup
+        effective = self.resolve_effective_policies(digital_asset_id)
+        policy = effective.backup
+        # The library's setting says how many copies are needed, and never that some are too many.
+        by_setting = (
+            effective.backup_source == "manager_default"
+            and self._default_backup_policy is None
+        )
         records = tuple(
             self.iter_replica_records(
                 digital_asset_id=digital_asset_id,
@@ -973,7 +997,9 @@ class StoragePolicyMixin(_StorageManagerState):
         )
         retained_ids = {record.replica_id for record in retained}
         remove = (
-            tuple(record.replica_id for record in records)
+            ()
+            if by_setting
+            else tuple(record.replica_id for record in records)
             if target == 0
             else (
                 tuple(

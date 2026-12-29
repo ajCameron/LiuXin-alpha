@@ -49,10 +49,31 @@ until `next_after` is empty.
   5,000 actions. It now counts them all, and lists 1,000 at most, failures first.
 - Each status is kept in memory, up to 100 of them. They held every problem too.
 
+## Does a file need a backup?
+
+**Decided on 2026-12-29:** it is a setting of the library, and every command goes by it.
+`storage.status` used to want one backup copy of each file, while `storage.policy.violations`
+wanted none.
+
+| `backup_copies` | Meaning |
+| --- | --- |
+| `1` (used when nothing is set) | A file with no backup is a problem. |
+| `2` or more, up to 100 | So is a file with fewer than that. |
+| `0` or `off` | A file needs no backup, and a library without any can be healthy. |
+
+In the terminal: `settings backup_copies 0`, and `settings backup_copies --reset` to put it back.
+Other clients use `preferences.set`. It takes effect at once.
+
+- **A file with its own backup policy** keeps to that.
+- **It never leads to removing a backup.** It says how many are needed, and not that some are too
+  many. Only an explicit policy with a lower target proposes removals, and repairs don't carry
+  those out.
+- The number is read in `storage/backup_copies.py`.
+
 ## Open
 
-- **Core gives two answers about backups.** Here, a file with no policy of its own needs one
-  backup copy, as in the storage manager's default. `storage.policy.assess` and
-  `storage.policy.violations` ask for none.
+- **The two still count copies differently.** `storage.status` counts verified backups, in Stores
+  which answer. `storage.policy.violations` also counts unverified ones and archive copies, and
+  doesn't ask the Store.
 - `storage.repair.plan` takes about 4 ms for each file, holding Core's lock: 0.4 s for its usual
   100 files, and 40 s for 10,000.

@@ -835,7 +835,7 @@ class StorageOperationalStatusMixin(_StorageManagerState):
             else manager_api.StorageOperationalSeverity.ERROR
         )
         replication: manager_api.ReplicationPolicy = self._default_replication_policy
-        backup: manager_api.BackupPolicy = self._default_backup_policy
+        backup: manager_api.BackupPolicy = self.default_backup_policy
         if situation.replication_policy_id is not None:
             replication = self.get_replication_policy_record(
                 manager_api.ReplicationPolicyID(situation.replication_policy_id)

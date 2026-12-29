@@ -25,6 +25,7 @@ from LiuXin_alpha.core.program_services.storage_resource_specs import (
     storage_macros,
 )
 from LiuXin_alpha.storage.api import DigitalAssetID
+from LiuXin_alpha.storage.backup_copies import library_backup_copies
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.commands import CoreCommand
@@ -117,7 +118,7 @@ def _assess(runtime: CoreRuntime, asset_id: int) -> dict[str, Any]:
     Compare row-label-filtered Replica counts with the Asset's explicit replication/backup policy rows.
 
     Missing policy rows default replication minimum to one and backup minimum
-    to zero. Falsey targets, including zero, fall back to the selected minimum.
+    to the library's backup_copies setting, as the storage manager does. Falsey targets, including zero, fall back to the selected minimum.
     Missing/falsey Replica mode counts as active; mode comparisons are otherwise
     case-sensitive. Counts include multiple claims on one Store and do not
     check byte verification, availability, separation, tags, or inherited policies.
@@ -183,6 +184,7 @@ def _assess(runtime: CoreRuntime, asset_id: int) -> dict[str, Any]:
         replicas,
         replication_policy,
         backup_policy,
+        library_backup_copies(macros),
         grouped=grouped,
     )
 
@@ -192,6 +194,7 @@ def _assess_rows(
     replicas: Sequence[Mapping[str, Any]],
     replication_policy: Mapping[str, Any] | None,
     backup_policy: Mapping[str, Any] | None,
+    default_backup_copies: int,
     *,
     grouped: bool = False,
 ) -> dict[str, Any]:
@@ -200,7 +203,8 @@ def _assess_rows(
     Selection, truthiness and defaults remain Core policy. SQL readers only
     supply raw label groups or rows; they do not consult or replace the
     storage manager's cache. Group counts preserve these row-label rules
-    without loading each Replica payload.
+    without loading each Replica payload. default_backup_copies is the library's
+    setting, for an Asset without a backup policy of its own.
     """
     asset_id = int(asset["digital_asset_id"])
     replication_policy_id = asset.get("digital_asset_replication_policy_id")
@@ -229,7 +233,11 @@ def _assess_rows(
         (replication_policy or {}).get("replication_policy_target_copies")
         or replication_min
     )
-    backup_min = int((backup_policy or {}).get("backup_policy_min_backup_copies", 0))
+    backup_min = int(
+        (backup_policy or {}).get(
+            "backup_policy_min_backup_copies", default_backup_copies
+        )
+    )
     backup_target = int(
         (backup_policy or {}).get("backup_policy_target_backup_copies") or backup_min
     )
@@ -386,7 +394,7 @@ def storage_policy_violations(
 
     The historical route summary mentions targets; selection actually uses
     meets_minimum. All Asset/Replica/policy reads precede pagination. limit is
-    validated as integers and clamped to 0..10,000 and offset to nonnegative; defaults are
+    validated as integers and clamped to 0..5,000, about as many as Core can return, and offset to nonnegative; defaults are
     100/0. Replica and explicit-policy references are batched; assessment stays
     here. Reads are not a pinned snapshot; malformed row data can abort the scan.
 
@@ -399,7 +407,7 @@ def storage_policy_violations(
     :return: records window in Asset-ID order, normalized pagination, and completeness relative to the violating subset.
     """
     payload = _payload(query)
-    limit = max(0, min(integer_value(payload.get("limit", 100), "limit"), 10_000))
+    limit = max(0, min(integer_value(payload.get("limit", 100), "limit"), 5_000))
     offset = max(0, integer_value(payload.get("offset", 0), "offset"))
     assets = storage_macros(runtime).get_rows(
         "digital_assets",
@@ -413,7 +421,9 @@ def storage_policy_violations(
     replicas: Mapping[int, Sequence[Mapping[str, Any]]] = {}
     replication: Mapping[int, Mapping[str, Any]] = {}
     backup: Mapping[int, Mapping[str, Any]] = {}
+    backup_copies = 0
     if sql is not None:
+        backup_copies = library_backup_copies(storage_macros(runtime))
         replica_reader: _ReplicaReader = (
             counter
             if counter is not None and grouped
@@ -441,6 +451,7 @@ def storage_policy_violations(
                 replicas[asset_id],
                 replication.get(asset.get("digital_asset_replication_policy_id")),
                 backup.get(asset.get("digital_asset_backup_policy_id")),
+                backup_copies,
                 grouped=grouped,
             )
         )

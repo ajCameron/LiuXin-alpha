@@ -79,6 +79,27 @@ def _cover_store(runtime: CoreRuntime, value: Any) -> str:
     return choice
 
 
+def _backup_copies(_runtime: CoreRuntime, value: Any) -> int:
+    """
+    Check how many backup copies to want.
+
+    Example:
+        >>> _backup_copies(None, "2"), _backup_copies(None, "off")
+        (2, 0)
+
+
+    :param value: The value asked for.
+    :return: The number to store.
+    :raises CoreDispatchError: If it is not a whole number from 0 to 100, or off.
+    """
+    from LiuXin_alpha.storage.backup_copies import parsed_copies
+
+    copies = parsed_copies(value)
+    if copies is None:
+        raise CoreDispatchError("`backup_copies` must be a number from 0 to 100.")
+    return copies
+
+
 LIBRARY_SETTINGS = {
     "cover_store": LibrarySetting(
         default="book",
@@ -90,6 +111,15 @@ LIBRARY_SETTINGS = {
             "off: nowhere",
         ),
         check=_cover_store,
+    ),
+    "backup_copies": LibrarySetting(
+        default="1",
+        summary="How many backup copies each file needs, unless it has its own policy.",
+        choices=(
+            "1 or more: report a file with fewer as a problem",
+            "0 or off: a file needs no backup",
+        ),
+        check=_backup_copies,
     ),
 }
 

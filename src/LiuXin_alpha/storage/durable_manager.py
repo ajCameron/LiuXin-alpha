@@ -36,6 +36,7 @@ from LiuXin_alpha.storage.api import errors as storage_errors
 from LiuXin_alpha.storage.api import models as storage_models
 from LiuXin_alpha.storage.api import placement_hints_api, store_api
 from LiuXin_alpha.storage.api import storage_manager_api as manager_api
+from LiuXin_alpha.storage.backup_copies import library_backup_copies
 from LiuXin_alpha.storage.storage_manager.database_binding import (
     DurableMetadataBinding,
 )
@@ -863,6 +864,20 @@ class StorageManager(_StorageManagerOrchestrator):
         if repository is None:
             return super()._ingest_journal_statuses(unfinished=unfinished)
         return repository.ingest_journal_statuses(unfinished=unfinished)
+
+    @override
+    def _backup_copies_wanted(self) -> int:
+        """
+        Read the catalogue's backup_copies setting, or give the usual number without one.
+
+        Example:
+            >>> StorageManager()._backup_copies_wanted()
+            1
+
+
+        :return: Copies wanted of a file without a policy of its own.
+        """
+        return library_backup_copies(getattr(self._metadata_repository, "macros", None))
 
     @override
     def _file_counter(self) -> Callable[[], FileTally]:
