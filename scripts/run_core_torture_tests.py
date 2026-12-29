@@ -95,6 +95,11 @@ def run_cell(name, arguments, environment, artifacts, timeout):
         f"{name}: {'PASS' if passed else 'FAIL'} ({result['seconds']:.1f}s); {log}",
         flush=True,
     )
+    if not passed:
+        # Whoever reads this in CI may not be able to fetch the log.
+        lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+        told = [line for line in lines if line.startswith(("E  ", "FAILED", "  | "))]
+        print("\n".join(line[:400] for line in told[-60:]), flush=True)
     return result
 
 

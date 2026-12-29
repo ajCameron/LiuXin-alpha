@@ -484,12 +484,11 @@ def _require_source(runtime: CoreRuntime, table: str, row_id: object) -> None:
     :return: None.
     :raises CatalogNotFoundError: If the row is not there.
     """
-    macros = getattr(runtime.database, "macros", None)
-    if type(row_id) is not int or macros is None:
+    database = getattr(runtime, "database", None)
+    macros = getattr(database, "macros", None)
+    if type(row_id) is not int or database is None or macros is None:
         return
-    if table in runtime.database.get_tables() and not macros.get_rows_by_ids(
-        table, (row_id,)
-    ):
+    if table in database.get_tables() and not macros.get_rows_by_ids(table, (row_id,)):
         raise CatalogNotFoundError(f"{table} row not found: {row_id}")
 
 

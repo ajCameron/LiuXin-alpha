@@ -463,6 +463,7 @@ def test_core_concurrency_gate_covers_every_scope_and_driver_and_keeps_evidence(
     assert "--scope ${{ matrix.scope }}" in run["run"]
     assert set(job["strategy"]["matrix"]["scope"]) == {
         "contention",
+        "metadata",
         "lifecycle",
         "crash",
         "sync",
