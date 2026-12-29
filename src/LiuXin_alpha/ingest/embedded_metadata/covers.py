@@ -55,6 +55,8 @@ _MEDIA_TYPES = {
     "tiff": "image/tiff",
     "webp": "image/webp",
 }
+# PostgreSQL catalogues have none of these yet.
+_IMAGE_TABLES = frozenset({"images", "image_work_links", "digital_asset_image_links"})
 
 
 class CoverNotStored(Exception):
@@ -348,8 +350,10 @@ class CoverWriter:
         :param title: The book's title, for the file's record.
         :param book_store: The Store with the book.
         :return: Where the cover is.
-        :raises CoverNotStored: If its bytes are gone or no Store can take it.
+        :raises CoverNotStored: If its bytes are gone, or no Store or catalogue can take it.
         """
+        if not _IMAGE_TABLES.issubset(self._database.get_tables()):
+            raise CoverNotStored("this kind of catalogue can't record covers yet")
         sha256 = str(cover.get("sha256") or "")
         known = self._known(sha256)
         if known is not None:
