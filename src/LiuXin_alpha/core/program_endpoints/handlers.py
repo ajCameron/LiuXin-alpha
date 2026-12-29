@@ -1454,9 +1454,26 @@ class StorageHandlers(Protocol):
         """
         ...
 
-    def storage_reconcile_plan(
+    def storage_problems_list(
         self, runtime: CoreRuntime, query: CoreQuery
     ) -> Mapping[str, object]:
+        """
+        List every file's storage problems, a page at a time.
+
+        See :func:`LiuXin_alpha.core.program_services.storage_status.storage_problems_list`
+        for the maintained implementation's validation and failure boundaries.
+
+        Example:
+            >>> result = handler.storage_problems_list(runtime, query)  # doctest: +SKIP
+
+
+        :param runtime: Runtime whose storage manager judges the files.
+        :param query: Query with optional code, after (an Asset ID, default 0) and limit (default 100, at most 1,000).
+        :return: The problems in Asset order, and next_after to pass as after, or None at the end.
+        """
+        ...
+
+    def storage_reconcile_plan(self, runtime: CoreRuntime, query: CoreQuery) -> object:
         """
         Partition current recovery suggestions into reload/verification actions and explicitly deferred operations.
 
@@ -1469,7 +1486,7 @@ class StorageHandlers(Protocol):
 
         :param runtime: Runtime whose storage manager supplies operational status and recovery actions.
         :param query: Query with optional refresh_stores=False.
-        :return: Status health/projection and automatic/deferred action lists, with the fixed apply-scope explanation.
+        :return: Status health/projection, action counts and automatic/deferred action lists, with the fixed apply-scope explanation.
         """
         ...
 
@@ -1628,11 +1645,9 @@ class StorageHandlers(Protocol):
         """
         ...
 
-    def storage_status(
-        self, runtime: CoreRuntime, query: CoreQuery
-    ) -> Mapping[str, object]:
+    def storage_status(self, runtime: CoreRuntime, query: CoreQuery) -> object:
         """
-        Assemble an unpaged storage overview from manager status, durable configuration, Assets, and live replica claims.
+        Assemble a storage overview from manager status, durable configuration, and counted live replica claims.
 
         See :func:`LiuXin_alpha.core.program_services.storage_status.storage_status`
         for the maintained implementation's validation and failure boundaries.
@@ -1643,7 +1658,7 @@ class StorageHandlers(Protocol):
 
         :param runtime: Runtime providing storage observations/registries and canonical Store rows.
         :param query: Query with optional boolean refresh_stores=False; no paging/filter fields are consumed.
-        :return: Overall health/time, accounting summary, sorted Store records, invalid-row diagnostics, overview issues, and manager status projection.
+        :return: Overall health/time, accounting summary, issue counts, sorted Store records, invalid-row diagnostics, overview issues, and manager status projection.
         """
         ...
 

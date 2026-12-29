@@ -101,6 +101,19 @@ def install_queries(api: StorageHandlers, runtime: ProgramEndpointRegistrar) -> 
     )
 
     query(
+        "storage.problems.list",
+        api.storage_problems_list,
+        summary="List every file's storage problems, a page at a time.",
+        payload_fields=(
+            field("code", field_type="string|null"),
+            field("after", field_type="integer"),
+            field("limit", field_type="integer"),
+        ),
+        tags=("storage", "health", "read"),
+        remote_capabilities=("admin",),
+    )
+
+    query(
         "storage.reconcile.plan",
         api.storage_reconcile_plan,
         summary="Plan non-destructive storage recovery from current health.",

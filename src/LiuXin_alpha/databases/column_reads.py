@@ -66,6 +66,30 @@ def read_columns(
     )
 
 
+def rows_holding(
+    macros: Any, table: str, column: str, values: Sequence[Any]
+) -> list[Mapping[str, Any]]:
+    """
+    Read whole rows which hold any of a few values, in ID order.
+
+    Example:
+        >>> rows_holding(database.macros, "jobs", "job_state", ("failed",))  # doctest: +SKIP
+        []
+
+
+    :param macros: The database's portable SQL macros.
+    :param table: Table to read.
+    :param column: Column to look in, which should be indexed.
+    :param values: Different values to look for.
+    :return: The rows.
+    """
+    order = macros._row_id_column(macros._physical_table(table), None)
+    rows = [
+        row for value in values for row in macros.get_rows(table, where={column: value})
+    ]
+    return sorted(rows, key=lambda row: int(row[order]))
+
+
 def ids_not_ending_with(
     macros: Any, table: str, id_column: str, text_column: str, ending: str
 ) -> list[int]:
@@ -133,4 +157,4 @@ def _fetch(macros: Any, sql: str, values: Sequence[Any]) -> list[tuple[Any, ...]
         cursor.close()
 
 
-__all__ = ["has_repeats", "ids_not_ending_with", "read_columns"]
+__all__ = ["has_repeats", "ids_not_ending_with", "read_columns", "rows_holding"]

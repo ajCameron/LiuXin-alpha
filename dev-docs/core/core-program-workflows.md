@@ -42,7 +42,7 @@ Implementation ownership is by responsibility:
 | `metadata`, `conversion`, `ingest` | Metadata read/write and serializable content-job submission |
 | `backup`, `maintenance` | Durable backup workflows and maintenance operations |
 | `store_resolution`, `stores` | Store identity/configuration lookup and administration |
-| `storage_status` | Durable/live inventory, per-Store projections, aggregate health |
+| `storage_status` | Durable/live inventory, per-Store projections, aggregate health, and the paged list of files' problems |
 | `storage_integrity`, `storage_repair`, `storage_recovery` | Verification, bounded repair, interrupted-ingest recovery |
 | `storage_evacuation` | Core envelope adapter for evacuation |
 | `evacuation_models`, `evacuation_planning`, `evacuation_execution`, `storage_placement` | Typed evacuation workflow and shared placement rules |

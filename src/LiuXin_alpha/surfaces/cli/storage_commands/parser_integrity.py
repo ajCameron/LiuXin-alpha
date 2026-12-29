@@ -21,6 +21,7 @@ from LiuXin_alpha.surfaces.cli.storage_commands.integrity import (
     cmd_storage_policy,
     cmd_storage_policy_set,
     cmd_storage_policy_violations,
+    cmd_storage_problems,
     cmd_storage_reconcile,
     cmd_storage_recovery_action,
     cmd_storage_recovery_list,
@@ -101,7 +102,7 @@ def _add_status_parser(
     commands: argparse._SubParsersAction[argparse.ArgumentParser],
 ) -> None:
     """
-    Register overall storage status with opt-in live Store refresh.
+    Register overall storage status with opt-in live Store refresh, and the list of problems.
 
     Example:
         >>> parser = argparse.ArgumentParser()
@@ -110,7 +111,7 @@ def _add_status_parser(
         False
 
 
-    :param commands: Storage subparser collection receiving the status leaf.
+    :param commands: Storage subparser collection receiving the status and problems leaves.
     :return: None; bind the health handler without inspecting cached or live state.
     """
     status = commands.add_parser(
@@ -127,6 +128,20 @@ def _add_status_parser(
         help="Probe Store backends instead of using their cached status.",
     )
     status.set_defaults(handler=cmd_storage_status)
+
+    problems = commands.add_parser(
+        "problems",
+        help="List every file which is lost, damaged or short of copies.",
+    )
+    _core_json(problems)
+    problems.add_argument(
+        "--code", help="List one kind only, such as backup_policy_violation."
+    )
+    problems.add_argument(
+        "--after", type=int, default=0, help="Go on after this Asset ID."
+    )
+    problems.add_argument("--limit", type=int, default=100)
+    problems.set_defaults(handler=cmd_storage_problems)
 
 
 def _add_audit_parser(

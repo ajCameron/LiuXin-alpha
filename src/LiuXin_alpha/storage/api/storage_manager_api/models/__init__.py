@@ -44,11 +44,15 @@ from LiuXin_alpha.storage.api.storage_manager_api.models.derivations import (
 )
 from LiuXin_alpha_plugins.api.storage.identifiers import DigitalAssetDerivationID, BackupPolicyID, CompositeDigitalAssetID, DigitalAssetID, ItemID, ReplicationPolicyID, ReplicaID
 from LiuXin_alpha.storage.api.storage_manager_api.models.operational import (
+    StorageActionCount,
+    StorageIssueCount,
     StorageOperationalIssue,
     StorageOperationalRecoverability,
     StorageOperationalSeverity,
     StorageOperationalStatus,
     StorageRecoveryAction,
+    StorageUsage,
+    StoreUsage,
 )
 from LiuXin_alpha.storage.api.storage_manager_api.models.policies import (
     CompositeDigitalAssetMemberStorageAssessment,
@@ -136,11 +140,15 @@ __all__ = [
     "StorageBootstrapReport",
     "StoreBackingReference",
     "StoragePolicyAssessment",
+    "StorageActionCount",
+    "StorageIssueCount",
     "StorageOperationalIssue",
     "StorageOperationalRecoverability",
     "StorageOperationalSeverity",
     "StorageOperationalStatus",
     "StorageRecoveryAction",
+    "StorageUsage",
+    "StoreUsage",
     "StoreConfiguration",
     "StoreStatusObservation",
     "TopologyRelation",

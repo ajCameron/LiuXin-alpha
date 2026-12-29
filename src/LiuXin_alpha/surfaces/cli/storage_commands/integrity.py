@@ -37,6 +37,36 @@ def cmd_storage_status(args: argparse.Namespace) -> int:
     return 0 if bool(result.get("healthy", False)) else 1
 
 
+def cmd_storage_problems(args: argparse.Namespace) -> int:
+    """
+    List files' storage problems until enough are found or every file was looked at.
+
+    Example:
+        >>> cmd_storage_problems(parsed_problems_args)  # doctest: +SKIP
+
+
+    :param args: code, after and limit, with Core connection and JSON publication settings.
+    :return: Zero after publishing the problems, however many there are.
+    """
+    problems: list[Any] = []
+    after: int | None = int(args.after)
+    limit = int(args.limit)
+    with open_cli_core(args, enable_storage_manager=True) as core:
+        while after is not None and len(problems) < limit:
+            page = core.query(
+                "storage.problems.list",
+                {
+                    "code": args.code,
+                    "after": after,
+                    "limit": min(limit - len(problems), 1000),
+                },
+            )
+            problems += page["problems"]
+            after = page["next_after"]
+    emit_json({"problems": problems, "next_after": after}, args)
+    return 0
+
+
 def cmd_storage_audit(args: argparse.Namespace) -> int:
     """
     Submit Core's durable paged audit, then wait in bounded calls for its receipt.

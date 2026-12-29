@@ -397,11 +397,8 @@ def cmd_status(args: argparse.Namespace) -> int:
     storage_status = sections.get("storage_status", {})
     jobs = sections.get("failed_jobs", {})
     store_values = stores.get("stores", []) if isinstance(stores, dict) else []
-    issue_values = (
-        storage_status.get("status", {}).get("issues", [])
-        if isinstance(storage_status, dict)
-        and isinstance(storage_status.get("status"), dict)
-        else []
+    summary = (
+        storage_status.get("summary") if isinstance(storage_status, dict) else None
     )
     problems = [
         str(check.get("message") or check.get("name") or "unknown issue")
@@ -426,7 +423,7 @@ def cmd_status(args: argparse.Namespace) -> int:
                 else None
             ),
             "stores": len(store_values) if isinstance(store_values, list) else None,
-            "issues": len(issue_values) if isinstance(issue_values, list) else None,
+            "issues": summary.get("issues", 0) if isinstance(summary, dict) else None,
         },
         "jobs": {
             "failed": jobs.get("total") if isinstance(jobs, dict) else None,

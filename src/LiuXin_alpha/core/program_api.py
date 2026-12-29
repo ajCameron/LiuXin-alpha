@@ -310,6 +310,7 @@ class CoreProgramAPI:
     storage_file_copy = staticmethod(stores.storage_file_copy)
     storage_source_register = staticmethod(stores.storage_source_register)
 
+    storage_problems_list = staticmethod(storage_status.storage_problems_list)
     storage_status = staticmethod(storage_status.storage_status)
 
     storage_reconcile_plan = staticmethod(storage_integrity.storage_reconcile_plan)

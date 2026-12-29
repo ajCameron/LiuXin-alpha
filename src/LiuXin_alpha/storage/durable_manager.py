@@ -45,6 +45,12 @@ from LiuXin_alpha.storage.storage_manager.database_repository import (
 from LiuXin_alpha.storage.storage_manager.database_unit_of_work import (
     DatabaseStorageUnitOfWorkFactory,
 )
+from LiuXin_alpha.storage.storage_manager.file_tally import (
+    File,
+    FileTally,
+    files_after,
+    tally_catalogue,
+)
 from LiuXin_alpha.storage.storage_manager.ingest_recovery import (
     IngestRecoveryHost,
     IngestRecoveryService,
@@ -836,7 +842,9 @@ class StorageManager(_StorageManagerOrchestrator):
             self._metadata_repository.journal_failed(operation_id, error)
 
     @override
-    def _ingest_journal_statuses(self) -> tuple[Mapping[str, object], ...]:
+    def _ingest_journal_statuses(
+        self, *, unfinished: bool = False
+    ) -> tuple[Mapping[str, object], ...]:
         """
         Return repository journal summaries when bound, otherwise the inherited empty transient
         snapshot. This does not recover operations, verify bytes, or redact the repository's
@@ -847,13 +855,51 @@ class StorageManager(_StorageManagerOrchestrator):
             ()
 
 
+        :param unfinished: Whether to leave out the entries which are committed.
         :return: The selected durable status collection or transient empty tuple; repository enumeration/decoding errors propagate.
         """
 
         repository = self._metadata_repository
         if repository is None:
-            return super()._ingest_journal_statuses()
-        return repository.ingest_journal_statuses()
+            return super()._ingest_journal_statuses(unfinished=unfinished)
+        return repository.ingest_journal_statuses(unfinished=unfinished)
+
+    @override
+    def _file_counter(self) -> Callable[[], FileTally]:
+        """
+        Offer to count the catalogue's files, or the transient records without a catalogue.
+
+        Example:
+            >>> StorageManager()._file_counter()().groups
+            {}
+
+
+        :return: The counting, which uses a database connection of its own.
+        """
+        repository = self._metadata_repository
+        if repository is None:
+            return super()._file_counter()
+        macros = repository.macros
+        return lambda: tally_catalogue(macros)
+
+    @override
+    def _files_after(self, after: int, limit: int) -> list[File]:
+        """
+        Read the next files from the catalogue, or from the transient records without one.
+
+        Example:
+            >>> StorageManager()._files_after(0, 100)
+            []
+
+
+        :param after: The last Asset ID already given.
+        :param limit: Most files to give.
+        :return: The files, with their copies' Stores named by UUID.
+        """
+        repository = self._metadata_repository
+        if repository is None:
+            return super()._files_after(after, limit)
+        return files_after(repository.macros, after, limit)
 
     def recover_pending_ingests(
         self,

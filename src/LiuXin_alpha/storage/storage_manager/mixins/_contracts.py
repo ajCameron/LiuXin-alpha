@@ -82,7 +82,9 @@ class _StorageManagerMechanics(Protocol):
         ...
 
     @abstractmethod
-    def _ingest_journal_statuses(self) -> tuple[Mapping[str, object], ...]:
+    def _ingest_journal_statuses(
+        self, *, unfinished: bool = False
+    ) -> tuple[Mapping[str, object], ...]:
         """
         Expose durable ingest progress for operational reporting when supported.
 
@@ -93,6 +95,7 @@ class _StorageManagerMechanics(Protocol):
             >>> statuses = manager._ingest_journal_statuses()  # doctest: +SKIP
 
 
+        :param unfinished: Whether to leave out the entries which are committed.
         :return: Tuple of journal-status mappings, or an empty tuple when no durable journal is exposed.
         """
         ...
