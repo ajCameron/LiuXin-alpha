@@ -495,6 +495,11 @@ class SQLiteDatabaseGenerator(SQLiteTableLinkingMixin, DatabaseGeneratorAPI):
 
         change_log.install(self.conn)
 
+        # 14) Never give a deleted row's number to a new row, in any table made above.
+        from LiuXin_alpha.databases.row_numbers import stop_reusing_numbers
+
+        stop_reusing_numbers(self.conn)
+
         from LiuXin_alpha.databases.schema_revision import CURRENT_SCHEMA_REVISION
 
         self.conn.execute(

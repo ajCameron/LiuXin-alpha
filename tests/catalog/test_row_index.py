@@ -345,9 +345,11 @@ def test_a_lookup_inside_a_transaction_sees_its_new_rows(services: Any) -> None:
     assert _title_ids(catalog, "Persuasion") == {first}
 
 
-def test_a_reused_row_number_is_found_inside_a_transaction(services: Any) -> None:
+def test_the_newest_rows_number_is_followed_inside_a_transaction(services: Any) -> None:
     """
-    SQLite gives the newest row's number away again once it is deleted or rolled back.
+    SQLite gives a number away again when the transaction which first used it is undone.
+
+    It did so for a deleted row too, until tables were made to remember their numbers.
 
     An import looks names up only inside its transactions, where the index reads just the
     rows above the highest it holds. It then made a name again, or lost the book.
@@ -367,9 +369,9 @@ def test_a_reused_row_number_is_found_inside_a_transaction(services: Any) -> Non
     catalog.works.delete(doomed)
     refresh_indexes([catalog.works], at_most_every=0)
     with macros.transaction():
-        again = catalog.works.create({"title": "Evelina"})
-        assert again == doomed
-        assert _title_ids(catalog, "Evelina") == {again}
+        newer = catalog.works.create({"title": "Evelina"})
+        assert newer > doomed
+        assert _title_ids(catalog, "Evelina") == {newer}
 
     with pytest.raises(RuntimeError, match="undo"), macros.transaction():
         undone = catalog.works.create({"title": "Camilla"})

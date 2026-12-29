@@ -1,5 +1,8 @@
 # Databases
 
+- [Row numbers are never given out twice](row-numbers.md): decided 2026-12-29; how new and
+  existing SQLite libraries keep a deleted row's number out of use.
+
 - [Explicit PostgreSQL Catalog repair](postgres-catalog-upgrade.md): preview and
   atomically upgrade existing Series positions and typed relationship constraints.
 

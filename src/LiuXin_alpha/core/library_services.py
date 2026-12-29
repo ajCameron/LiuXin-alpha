@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pathlib
 from collections.abc import Callable, Mapping
-from contextlib import AbstractContextManager, ExitStack
+from contextlib import AbstractContextManager, ExitStack, closing
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Self
@@ -104,6 +104,45 @@ def _close_owned_maintenance(
             and getattr(database, "maintenance", None) is maintenance
         ):
             initialise(enabled=False)
+
+
+def _stop_reusing_numbers(database: DatabaseAPI) -> None:
+    """
+    Bring a library made before 2026-12-29 up to date, so no row number is given out twice.
+
+    A library which can't be changed now, because it is read-only or in use, still opens. The
+    next opening tries again.
+
+    Example:
+        >>> _stop_reusing_numbers(database)  # doctest: +SKIP
+
+
+    :param database: The catalogue just opened. PostgreSQL's needs nothing.
+    :return: None.
+    """
+    from LiuXin_alpha.databases.row_numbers import (
+        stop_reusing_numbers,
+        tables_reusing_numbers,
+    )
+    from LiuXin_alpha.utils.logging import default_log
+
+    if hasattr(database.driver, "schema"):
+        return
+    try:
+        with closing(database.driver.get_connection()) as connection:
+            needed = tables_reusing_numbers(connection)
+        if needed:
+            with database.macros.transaction(serialized=True) as connection:
+                stop_reusing_numbers(connection)
+            default_log.info(
+                f"{len(needed)} tables no longer reuse a deleted row's number."
+            )
+    except Exception as error:
+        default_log.log_exception(
+            "This library can still give a deleted row's number to a new row.",
+            error,
+            "WARNING",
+        )
 
 
 class LibraryServices:
@@ -367,6 +406,9 @@ class LibraryServices:
                         application_preferences=preferences,
                     )
                     own("database", database.close)
+
+                    if storage_prepared is None:
+                        _stop_reusing_numbers(database)
 
                 storage = getattr(database, "storage", None)
                 if enable_storage_manager and storage is None:
