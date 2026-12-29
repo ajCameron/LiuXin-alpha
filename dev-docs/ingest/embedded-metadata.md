@@ -314,7 +314,8 @@ default can't, name one in the setting.
 - **Books with the same cover** share one file and one image.
 - **If the file moves** to another Store, Core finds it there by its SHA-256.
 
-Books added before covers were saved don't get theirs.
+Books added before covers were saved don't get theirs. Neither do books in a PostgreSQL
+catalogue, which has no tables for images yet: the report says so, and the book is added.
 
 ### Not stored yet
 
