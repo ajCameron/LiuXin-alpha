@@ -790,11 +790,18 @@ def test_an_import_under_edits_adds_each_book_whole(workshop):
                     text=choice.choice(NAMES),
                 )
                 if choice.random() < 0.2:
-                    title = core.query(
-                        "metadata.read_many", {"entity_ids": [identity]}
-                    )["entities"][0]
-                    if title and send("metadata.delete", entity_id=identity):
-                        dropped.append(title["work"]["work_title"])
+                    # SQLite may since have given a deleted Work's number to another book.
+                    seen = outcome(
+                        lambda identity=identity: core.query(
+                            "metadata.read_for_edit", {"entity_id": identity}
+                        )
+                    )[0]
+                    if seen and send(
+                        "metadata.delete",
+                        entity_id=identity,
+                        expected_revision=seen["revision"],
+                    ):
+                        dropped.append(seen["fields"]["title"])
             send(
                 "preferences.set",
                 key="cover_store",
@@ -806,7 +813,13 @@ def test_an_import_under_edits_adds_each_book_whole(workshop):
         [add, *(lambda i=i: edit(i) for i in range(max(2, CLIENTS // 2)))], limit=600
     )[0]
     assert summary["outcomes"] == {"created": count}, summary
-    assert refusals <= {None, "row_not_found", "identity_conflict", "in_use"}, refusals
+    assert refusals <= {
+        None,
+        "metadata_conflict",
+        "row_not_found",
+        "identity_conflict",
+        "in_use",
+    }, refusals
     titles = [row["work_title"] for row in core.database.macros.get_rows("works")]
     assert sorted([*titles, *dropped]) == sorted(
         f"Book{number}" for number in range(count)
