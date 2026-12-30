@@ -141,8 +141,8 @@ Separately, whatever happens to this proposal:
 - `storage.repair.plan` and `storage.store.evacuate.plan` should do their counting outside the lock,
   as `storage.status` does.
 - `database.summary` had not finished after two minutes in a library of 10,000 books, holding the lock. It
-  counts the view `duplicate_candidates`, which compares every book with every other. It should
-  count tables only.
+  counts the view `duplicate_candidates`, which compares every book with every other. The
+  terminal's `summary` command does too. They should count tables only.
 
 ## Done when
 
