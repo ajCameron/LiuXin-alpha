@@ -114,3 +114,28 @@ Observed, not changed:
 Fixed later the same day: a job which added no book and failed at least one now ends as
 failed, not succeeded, and a failed book leaves no receipt, so retrying the job tries it
 again instead of repeating the recorded failure.
+
+## Follow-up, 2026-12-30
+
+**Core can be used from many threads and processes at once without damage,** as long as
+everything goes through its commands and queries. The evidence since this review:
+
+- Clients [race every kind of metadata edit](metadata-races-2026-12-29.md), and a one-at-a-time
+  replay must explain every answer. This, and the crash tests, run in CI on SQLite,
+  SQLite/APSW and PostgreSQL.
+- What they found was around the lock, not in it: an import using names it had looked up too
+  early, two SQLite connections stopping each other, and
+  [row numbers used again](../databases/row-numbers.md). All are fixed.
+- A Store attached during a refresh of the Store list was unloaded. Core's own commands take
+  turns, so only code which used `core.library` directly could meet this. Fixed in #283.
+
+**Limits which remain:**
+
+- Safe is not the same as parallel. Reads wait for writes and for each other. A
+  [design](../core/reads-without-waiting.md) is ready for agreement.
+- `core.library` still lets code in the same process go around the lock. No surface does, and
+  nothing checks that.
+- Web ingest, metadata planning and the long storage and database operations still open the
+  catalogue in their workers, on connections which Core issues.
+- On Windows only the end-to-end run is required to pass; the unit tests just report. Nothing
+  tests a power cut.
