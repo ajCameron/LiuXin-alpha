@@ -3058,7 +3058,12 @@ class ReadOnlyWebApplication:
             cards: list[str] = []
             for table in grouped.get(category, []):
                 try:
-                    count_text = "{} rows".format(self.read_model.table_record_count(table))
+                    # Counting the rows of a view can take minutes.
+                    count_text = (
+                        "view"
+                        if self.model.is_view(table)
+                        else "{} rows".format(self.read_model.table_record_count(table))
+                    )
                 except Exception as exc:
                     # Optional counts may be unavailable in cache-only mode.
                     # Do not confuse a known capability limit with a failed read.

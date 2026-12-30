@@ -128,6 +128,8 @@ class ReadCache(CacheAPI):
         self._catch_up_required = False
         if hasattr(self.storage, "on_forget"):
             cast(Any, self.storage).on_forget = self._forget_results
+            cast(Any, self.storage).log_end = self._log_end
+            cast(Any, self.storage).covers = self._covers
         self._query_engine = CacheQueryEngine(
             self.storage,
             plan_cache_size=plan_cache_size,
@@ -286,6 +288,45 @@ class ReadCache(CacheAPI):
 
         with self._lock:
             self._advance_generation()
+
+    def _log_end(self) -> ChangeCursor | None:
+        """
+        Mark the end of the change log as the open read-only transaction sees it.
+
+        Example:
+            In a transaction which began before another client's edit, this is the end
+            as it was before that edit.
+
+
+        :return: The cursor, or None if it can't be compared: on PostgreSQL, where the
+            order of changes isn't the order of their numbers, or without a log.
+        """
+        if self._log_schema() is not None or self._change_cursor is None:
+            return None
+        try:
+            with self._log_connection() as connection:
+                return change_log.current_cursor(connection)
+        except ChangeLogUnavailable:
+            return None
+
+    def _covers(self, end: ChangeCursor) -> bool:
+        """
+        Tell whether rows read up to one end of the log are as new as this cache.
+
+        Example:
+            >>> cache._covers(cache._log_end())  # doctest: +SKIP
+            True
+
+
+        :param end: What ``_log_end`` gave in the transaction which read them.
+        :return: False if the cache has since caught up with more.
+        """
+        cursor = self._change_cursor
+        return (
+            cursor is not None
+            and (cursor.log_uuid, cursor.generation) == (end.log_uuid, end.generation)
+            and cursor.position <= end.position
+        )
 
     def _read_snapshot(self) -> AbstractContextManager[object]:
         """

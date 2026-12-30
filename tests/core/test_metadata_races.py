@@ -22,8 +22,11 @@ from tests.core.test_concurrency_torture import (
     BACKEND,
     CACHE,
     CLIENTS,
+    READERS,
     ROUNDS,
     SEED,
+    ask_for_reader,
+    owned,
     race,
 )
 from tests.core.test_concurrency_torture import clients as clients
@@ -75,6 +78,8 @@ def another(metadata_template, postgres_template, tmp_path):
         if postgres_template is None:
             path = tmp_path / "another.sqlite"
             copyfile(metadata_template, path)
+            if READERS:  # So that both catalogues end with the same rows.
+                ask_for_reader(path)
             yield {"database_path": str(path)}
         else:
             _, private = stack.enter_context(disposable_database(*postgres_template))
@@ -83,7 +88,12 @@ def another(metadata_template, postgres_template, tmp_path):
 
 @pytest.fixture
 def alone(another):
-    """Give a second Core, for one client at a time."""
+    """Give a second Core, for one client at a time and without a reader."""
+    if READERS:
+        with owned(another["database_path"], cache="none") as core:
+            core._catalogue_owner.reader = None
+            yield core
+        return
     with (
         Database(
             metadata=another,
@@ -566,6 +576,14 @@ class Editor:
                 ),
             )
         )
+        if READERS:  # It has nothing else to do, so give it more of that.
+            for page in (
+                ("browse.work", {"work_id": work}),
+                ("browse.works", {"limit": 50, "category": "newest"}),
+                ("browse.category.items", {"category": "authors"}),
+                ("browse.categories", {}),
+            ):
+                self.ask(page[0], **page[1])
         self.ask(name, **payload)
 
     ACTIONS = (
@@ -667,6 +685,13 @@ def test_any_mix_of_edits_is_as_if_made_one_at_a_time(clients, alone):
     refused = {sent.code for sent in recorder.sent.values()} - EXPECTED
     assert not refused, refused
     replay(recorder, alone, LocalCoreClient(alone))
+    if READERS:
+        # New custom fields change the tables, and so need a new reader. Core answers
+        # until that is ready.
+        browsed = sum(seen.name.startswith("browse.") for seen in recorder.seen)
+        reader = runtimes[0].query("health")["reader"]
+        assert browsed == reader["answered"] + reader["passed_on"], reader
+        assert reader["answered"] > browsed / 2, reader
 
 
 def test_code_sharing_the_library_races_with_clients(clients):

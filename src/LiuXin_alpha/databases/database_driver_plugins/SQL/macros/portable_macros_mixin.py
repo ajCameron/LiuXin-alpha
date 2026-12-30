@@ -1931,6 +1931,7 @@ class SQLPortableMacrosMixin(MacroHostState):
         link_type: Any = LINK_TYPE_UNSET,
         secondary_id: Any = None,
         highest_priority: bool = False,
+        order_by: str | None = None,
     ) -> tuple[LinkRow, ...]:
         """
         Query and materialize link rows for optional primary IDs and a type filter.
@@ -1957,6 +1958,8 @@ class SQLPortableMacrosMixin(MacroHostState):
             explicit bound type.
         :param secondary_id: Read only links to this destination; None reads all.
         :param highest_priority: Read only the first link among those with a priority.
+        :param order_by: A column of the link table to order by after the priority, instead
+            of the secondary ID.
         :return: A tuple of decoded LinkRow records, possibly empty.
         """
         columns = self._link_select_columns(link_spec)
@@ -1994,7 +1997,7 @@ class SQLPortableMacrosMixin(MacroHostState):
         order_columns = [_quoted(link_spec.primary_link_col)]
         if link_spec.priority_link_col is not None:
             order_columns.append(f"{_quoted(link_spec.priority_link_col)} DESC")
-        order_columns.append(_quoted(link_spec.secondary_link_col))
+        order_columns.append(_quoted(order_by or link_spec.secondary_link_col))
         sql += " ORDER BY " + ", ".join(order_columns)
         if highest_priority and link_spec.priority_link_col is not None:
             sql += " LIMIT 1"
@@ -2112,7 +2115,9 @@ class SQLPortableMacrosMixin(MacroHostState):
         Keep requested empty groups and each owner's link ordering, duplicates,
         extras and dangling destinations. Distinct destination IDs are fetched
         in bounded batches across all owners. Row mappings are independent per
-        relationship. All IDs are validated before reading; the caller owns
+        relationship. Links of equal priority come in the order they were added, as
+        in caches and ``Database.get_interlinked_rows``, so that a page looks the same
+        whichever answers. All IDs are validated before reading; the caller owns
         snapshot and transaction boundaries. Inputs/results are materialized.
         """
         link_spec = self._validate_link_spec(link_spec)
@@ -2131,7 +2136,12 @@ class SQLPortableMacrosMixin(MacroHostState):
             raise InputIntegrityError(
                 "Cannot filter an untyped link spec by link type."
             )
-        groups = self.get_link_rows_bulk(link_spec, requested, link_type=link_type)
+        groups = self._grouped_link_rows(
+            link_spec,
+            requested,
+            link_type=link_type,
+            order_by=self._row_id_column(link_spec.link_table, None),
+        )
         rows = self.get_rows_by_ids(
             link_spec.secondary_table,
             (
@@ -2186,10 +2196,35 @@ class SQLPortableMacrosMixin(MacroHostState):
         """
         link_spec = self._validate_link_spec(link_spec)
         requested = None if primary_ids is None else tuple(dict.fromkeys(primary_ids))
+        return self._grouped_link_rows(link_spec, requested, link_type=link_type)
+
+    def _grouped_link_rows(
+        self,
+        link_spec: StorageLinkSpec,
+        requested: tuple[Any, ...] | None,
+        *,
+        link_type: Any = LINK_TYPE_UNSET,
+        order_by: str | None = None,
+    ) -> dict[Any, tuple[LinkRow, ...]]:
+        """
+        Read links in batches for a checked specification, and group them by primary ID.
+
+        Example:
+            ``macros._grouped_link_rows(spec, (1, 2))`` has the keys 1 and 2.
+
+
+        :param link_spec: A validated specification.
+        :param requested: Distinct primary IDs, or None for all which have links.
+        :param link_type: As for ``get_link_rows_bulk``.
+        :param order_by: As for ``_read_link_rows``.
+        :return: A dictionary of primary IDs to their links.
+        """
         conn = self._macro_connection()
         rows: Iterable[LinkRow]
         if requested is None:
-            rows = self._read_link_rows(conn, link_spec, None, link_type=link_type)
+            rows = self._read_link_rows(
+                conn, link_spec, None, link_type=link_type, order_by=order_by
+            )
         else:
             chunk_size = 500 - int(
                 link_type is not LINK_TYPE_UNSET and link_type is not None
@@ -2202,6 +2237,7 @@ class SQLPortableMacrosMixin(MacroHostState):
                     link_spec,
                     requested[start : start + chunk_size],
                     link_type=link_type,
+                    order_by=order_by,
                 )
             )
         grouped: dict[Any, list[LinkRow]] = {}

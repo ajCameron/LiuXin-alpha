@@ -51,7 +51,8 @@ class SummaryCommand(TerminalCommandAPI):
 
         The first argument clamps to at least one; later arguments are ignored.
         Counts sort descending with ``None`` using a sort key of minus one, and
-        ties retain the host's table order. Unknown counts display ``?`` and are
+        ties retain the host's table order. Views are left out, since counting one
+        can take minutes. Unknown counts display ``?`` and are
         excluded from the known row total. Host errors propagate.
 
         Example:
@@ -75,7 +76,7 @@ class SummaryCommand(TerminalCommandAPI):
                 raise ValueError("Usage: {}".format(self.usage))
             top_n = max(1, maybe_top)
 
-        tables = browser.list_tables()
+        tables = [name for name in browser.list_tables() if not browser.is_view(name)]
         counts: list[tuple[str, int | None]] = []
         for table in tables:
             counts.append((table, browser.get_table_row_count(table)))

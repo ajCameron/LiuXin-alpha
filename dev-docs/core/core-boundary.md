@@ -6,8 +6,8 @@ proposal below is not an implementation-status checklist.
 
 Proposed **2026-11-30**, for agreement. Three decisions were made the same day
 (see [Decided](#decided)) and three questions remain (see
-[Questions to settle](#questions-to-settle)). Nothing here is implemented yet;
-[Where `main` stands](#where-main-stands) lists what has to change.
+[Questions to settle](#questions-to-settle)). Much of it has been built since;
+[Where `main` stands](#where-main-stands) says what, and what is left.
 
 ## The principle
 
@@ -132,27 +132,21 @@ bounded steps and why reads that don't wait (CB-06) are part of the plan.
 
 ## Where main stands
 
-As of 2026-11-30:
+As of **2026-12-30**, at `3e73b5dc`. The table of 2026-11-30 is in the history of this page.
 
-| Area | Today on `main` | What changes |
+| Area | Now | Still to do |
 | --- | --- | --- |
-| Local clients | `core_client(runtime=...)` returns the `CoreRuntime` itself, so whoever holds it can reach Core's internals. CORE-05 left this open. | A restricted local adapter. **Done 2026-12-01:** it returns a `LocalCoreClient` (see the [refactor plan](refactor-plan-2026-12-01.md)) |
-| Who owns a catalogue | Each terminal or CLI session that opens a database builds its own Core over it (`SurfaceCoreSession.enclose_legacy_database`). Two sessions mean two Cores and two caches, and nothing stops this. | One owning Core; a second can't start, and other processes connect to the first |
-| Job workers | Scans, imports, backups, squashfs publishing and Provider jobs ask Core to [read and write for them](worker-batches-and-lifecycle.md). Web ingest and the long storage operations open the catalogue in the worker process and write to it. The ingest metadata dry run opens it to read. The owning Core's cache sees those writes only when it next catches up from the [change log](../databases/change-log.md). | Workers get inputs from Core, return results, and Core writes them |
-| CLI | The CLI's storage audit and ingest-run commands open `LibraryServices` directly; the audit also writes Store and file registrations. | Both go through Core |
-| Generic writes | The web read-write surface writes through `admin.row.create/update/delete` in 7 places. There is no named operation to attach a file to an Item; #234's apply step updates the `files` row itself. | Named operations |
-| Long operations | Some still run inside one command that holds the lock; [CORE-02](next_tasks.md) lists the rest. #234's apply step is one. That's why the metadata stream's loop (#235) lives in the terminal. | Core write jobs |
-| Concurrency | One command lock | Snapshot reads and bounded writes |
-| Events | In-process `subscribe` exists. Remote delivery with gap recovery is in the #226 stack. | Progress events from long jobs |
-
-The open #226 and #237–#239 stack changes several of these parts of Core: the
-native metadata API, durable workflows, event delivery and scoped plugin
-clients. This doc describes `main` and should be checked again once that stack
-lands.
+| Local clients | `core_client(runtime=...)` returns a restricted `LocalCoreClient` | Plugins get it too |
+| Who owns a catalogue | One Core. A second is refused, and terminals and CLI commands [connect to the first](ownership-and-hosting.md) | |
+| Job workers | Scans, imports, backups, squashfs publishing and Provider jobs ask Core to [read and write for them](worker-batches-and-lifecycle.md) | Web ingest, metadata planning and the long storage and database operations still open the catalogue, on connections which Core issues |
+| Generic writes | The terminal's `on`, `off` and row commands, and the web surface, still use `admin.row.*` | Named operations |
+| Long operations | Imports and `sync store` commit in small steps. Provider and file reads, `storage.status`, `storage.policy.violations` and `storage.reconcile.plan` do their slow part outside the lock | `storage.repair.plan` and `storage.store.evacuate.plan` |
+| Concurrency | Safe, and tested by [racing and killing it](concurrency-torture.md). Still one lock: 147 of 152 queries wait for every command and for each other. Four needn't, with the setting `reader_processes` | [Reads that don't wait](reads-without-waiting.md) |
+| Going around Core | `core.library` can still be used directly, without the lock. No surface does | A check which keeps it so (CB-07) |
 
 ## Proposed work, in order
 
-- **CB-01, Core write jobs with progress.** Long writes run on a Core thread,
+- **CB-01, Core write jobs with progress.** *Done for imports and `sync store`.* Long writes run on a Core thread,
   commit book by book or batch by batch, release the lock in between, and publish
   progress events. The first users would be the ingest metadata apply step and
   stream; this also covers CORE-02's remaining long operations.
@@ -165,9 +159,9 @@ lands.
   metadata dry run changes too. Its worker would read the files and return their
   facts, and Core would do the name matching and planning. That fits Work
   matching moving out of ingest.
-- **CB-04, a restricted local client.** This closes CORE-05. Surfaces, the CLI and
+- **CB-04, a restricted local client.** *Done 2026-12-01, except for plugins.* This closes CORE-05. Surfaces, the CLI and
   plugins get the adapter instead of `CoreRuntime`.
-- **CB-05, one Core per catalogue.** Core holds a lock for as long as its process
+- **CB-05, one Core per catalogue.** *Done 2026-12-24.* Core holds a lock for as long as its process
   runs. For SQLite that's an operating-system file lock beside the catalogue; for
   PostgreSQL, a session-level advisory lock. Both are released if the process
   dies, so a crash leaves no stale lock. A second Core refuses to start and says
@@ -178,9 +172,10 @@ lands.
   - This depends on CB-03. Today's workers open the catalogue and would be
     refused, so the lock is enforced once they've moved, or with a temporary
     allowance for workers Core itself started.
-- **CB-06, reads that don't wait.** Serve read queries from a committed snapshot
-  while a write job runs. This needs a cache design that lets readers continue
-  during a catch-up. VLC's media library needed the same thing (see
+- **CB-06, reads that don't wait.** *Two of four steps built.* Serve read queries from a committed
+  snapshot while a write job runs. The [design](reads-without-waiting.md), agreed
+  on 2026-12-30, puts readers in processes of their own: measured, threads were not
+  enough. VLC's media library needed the same thing (see
   [What we take from VLC](#what-we-take-from-vlc)).
 - **CB-07, boundary checks.** An import rule that stops surfaces, workers and
   plugins importing LibraryServices, the database or the caches, added to the
@@ -206,6 +201,8 @@ legacy offline helpers take the same exclusion guard.
    go through a Core in a [maintenance mode](../databases/maintenance-modes.md)?
 3. **Thread-safe.** Is "one writer at a time in bounded steps, and reads never
    wait" the target? Or should writes run in parallel where PostgreSQL allows it?
+   Proposed answer: the first, for the reasons in the
+   [design](reads-without-waiting.md#what-was-considered-instead).
 
 ## What this changes in other docs
 

@@ -11,6 +11,7 @@ Example:
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -100,6 +101,70 @@ def _backup_copies(_runtime: CoreRuntime, value: Any) -> int:
     return copies
 
 
+def _reader_processes(_runtime: CoreRuntime, value: Any) -> int:
+    """
+    Check a value for the reader_processes setting.
+
+    Example:
+        >>> _reader_processes(None, " off "), _reader_processes(None, 1)
+        (0, 1)
+
+
+    :param _runtime: Not needed.
+    :param value: The value asked for.
+    :return: The value to store.
+    :raises CoreDispatchError: If it is neither 0, 1 nor off.
+    """
+    known = {"0": 0, "off": 0, "1": 1}
+    chosen = None if isinstance(value, bool) else str(value).strip().casefold()
+    if chosen not in known:
+        raise CoreDispatchError("`reader_processes` must be 0, 1 or off.")
+    return known[chosen]
+
+
+def reader_processes(macros: Any) -> int:
+    """
+    Read how many reader processes a library asks for.
+
+    Example:
+        >>> reader_processes(database.macros)  # doctest: +SKIP
+        0
+
+
+    :param macros: The library's portable SQL macros.
+    :return: 0 or 1.
+    """
+    rows = macros.get_rows("preferences", where={"preference_key": "reader_processes"})
+    for row in rows:
+        try:
+            return _reader_processes(None, json.loads(row["preference_value"]))  # type: ignore[arg-type]
+        except CoreDispatchError, TypeError, ValueError:
+            break
+    return 0
+
+
+def _write_ahead_log(_runtime: CoreRuntime, value: Any) -> str:
+    """
+    Check a value for the write_ahead_log setting.
+
+    Example:
+        >>> _write_ahead_log(None, " OFF ")
+        'off'
+
+
+    :param _runtime: Not needed.
+    :param value: The value asked for.
+    :return: The value to store.
+    :raises CoreDispatchError: If it is neither auto nor off.
+    """
+    from LiuXin_alpha.databases.write_ahead_log import wanted
+
+    chosen = wanted(value)
+    if chosen is None:
+        raise CoreDispatchError("`write_ahead_log` must be auto or off.")
+    return "auto" if chosen else "off"
+
+
 LIBRARY_SETTINGS = {
     "cover_store": LibrarySetting(
         default="book",
@@ -120,6 +185,27 @@ LIBRARY_SETTINGS = {
             "0 or off: a file needs no backup",
         ),
         check=_backup_copies,
+    ),
+    "reader_processes": LibrarySetting(
+        default="0",
+        summary=(
+            "Whether browsing gets a process of its own, so that it doesn't wait for "
+            "edits. Changes the next time the library is opened."
+        ),
+        choices=("0 or off: no", "1: yes"),
+        check=_reader_processes,
+    ),
+    "write_ahead_log": LibrarySetting(
+        default="auto",
+        summary=(
+            "Whether an open SQLite library has a write-ahead log. "
+            "Changes the next time it is opened."
+        ),
+        choices=(
+            "auto: yes, unless it is on a network drive",
+            "off: no, so an edit waits for anyone who is reading",
+        ),
+        check=_write_ahead_log,
     ),
 }
 

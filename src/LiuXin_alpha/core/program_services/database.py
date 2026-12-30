@@ -86,12 +86,13 @@ def database_summary(
     query: CoreQuery,
 ) -> dict[str, Any]:
     """
-    Count advertised tables and optionally group them by category, retaining failed row counts as None.
+    Count the rows of every table and optionally group the names by category, retaining failed row counts as None.
 
+    Views are named but not counted: some work out their rows by comparing every
+    book with every other, which takes minutes in a small library.
     Table enumeration must succeed. Counts and category calls fail independently;
     failed categories become unknown. row_total sums only known counts and is not
-    a completeness claim. Names are sorted but not deduplicated before table_count,
-    while the counts dictionary naturally has one entry per name.
+    a completeness claim. Categories include the views.
 
     Example:
         >>> summary = database_summary(runtime, query)  # doctest: +SKIP
@@ -99,11 +100,14 @@ def database_summary(
 
     :param runtime: Runtime supplying database table enumeration, row counts, and optional categorization.
     :param query: Ignored query envelope; no table filter or refresh option is consumed.
-    :return: Advertised table_count, partial known row_total, counts, and optional category groups.
+    :return: table_count, partial known row_total, counts, the names of the views, and optional category groups.
     """
     del query
     db = runtime.database
-    tables = sorted(str(item) for item in db.get_tables())
+    names = sorted(str(item) for item in db.get_tables())
+    is_view = db.driver_wrapper.is_view
+    views = [name for name in names if is_view(name)]
+    tables = [name for name in names if name not in views]
     counts: dict[str, int | None] = {}
     for table in tables:
         try:
@@ -113,7 +117,7 @@ def database_summary(
     categories: dict[str, list[str]] = {}
     categorize = getattr(db, "categorize_table", None)
     if callable(categorize):
-        for table in tables:
+        for table in names:
             try:
                 category = str(categorize(table))
             except Exception:
@@ -123,6 +127,7 @@ def database_summary(
         "table_count": len(tables),
         "row_total": sum(count for count in counts.values() if count is not None),
         "counts": counts,
+        "views": views,
         "categories": categories,
     }
 

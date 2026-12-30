@@ -382,7 +382,7 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     name: Core Concurrency Torture (${{ matrix.scope }})
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -427,6 +427,15 @@ jobs:
           --topology all --backend all --clients 8 --rounds 4 --seeds 0
           --timeout 1500
           --artifacts "${{ runner.temp }}/core-concurrency"
+      - name: Race the same edits with a reader process answering what it can
+        if: matrix.scope == 'metadata'
+        env:
+          PYTHONPATH: src
+        run: >-
+          python -m liuxin_testing run -- python scripts/run_core_torture_tests.py --scope metadata --readers
+          --backend SQLite --clients 8 --rounds 4 --seeds 0 1
+          --timeout 900
+          --artifacts "${{ runner.temp }}/core-concurrency/readers"
       - name: Verify test scratch and workers are gone
         if: always()
         run: python scripts/check_test_cleanup.py

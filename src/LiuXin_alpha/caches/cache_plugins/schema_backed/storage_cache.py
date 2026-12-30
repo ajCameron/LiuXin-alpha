@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api import DatabaseAPI
+    from LiuXin_alpha.databases.change_log import ChangeCursor
 
 from collections import defaultdict
 from typing import Any, Callable, Iterable, Optional, Sequence, Union
@@ -146,6 +147,10 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
         # Called when rows read in a transaction are forgotten, so that whatever was
         # worked out from them can be forgotten too.
         self.on_forget: Callable[[], None] | None = None
+        # Gives the end of the change log which the open transaction sees, or None, and
+        # tells whether the cache has caught up with no more than that.
+        self.log_end: Callable[[], ChangeCursor | None] | None = None
+        self.covers: Callable[[ChangeCursor], bool] | None = None
         self._read_in_transaction: list[Any] | None = None
 
     @property
@@ -509,6 +514,10 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
         """
         Remember to forget rows when the open transaction ends, if they may be wrong then.
 
+        A read-only transaction may show an older version than the cache has caught up
+        with. If it doesn't, its rows are as good as any: a later change will be in the
+        log after them, and make the cache forget them.
+
         Example:
             >>> cache.note_read(works)  # doctest: +SKIP
 
@@ -523,9 +532,16 @@ class SchemaBackedStorageCache(_DefaultStorageCacheAPI):
             if scope is ReadScope.COMMITTED:
                 return
             whole = scope is ReadScope.UNCOMMITTED
-            after_transaction(
-                db.macros, lambda: self._forget_read_in_transaction(whole=whole)
-            )
+            end = None if whole or self.log_end is None else self.log_end()
+
+            def ended() -> None:
+                """Keep what was read if the cache is no further on than it."""
+                if end is not None and self.covers is not None and self.covers(end):
+                    self._read_in_transaction = None
+                else:
+                    self._forget_read_in_transaction(whole=whole)
+
+            after_transaction(db.macros, ended)
             self._read_in_transaction = []
         if not any(noted is table for noted in self._read_in_transaction):
             self._read_in_transaction.append(table)

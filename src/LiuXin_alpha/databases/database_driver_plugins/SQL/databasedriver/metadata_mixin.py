@@ -7,7 +7,7 @@ from __future__ import annotations
 import pprint
 import uuid
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager, nullcontext
 from contextvars import ContextVar
 from copy import deepcopy
 from typing import Any, Optional, Literal
@@ -417,9 +417,9 @@ class MetadataMethodMixin(SQLDriverMixinState):
 
     def direct_get_record_count(self, target_table: str) -> int:
         """
-        Validate a table name and count its rows using a fresh connection.
+        Validate a table name and count its rows, in the open transaction if there is one.
 
-        Close the connection after reading the count; an invalid table raises
+        Otherwise a fresh connection counts them and is closed; an invalid table raises
         InputIntegrityError.
 
         Example:
@@ -439,14 +439,16 @@ class MetadataMethodMixin(SQLDriverMixinState):
             )
             raise InputIntegrityError(err_str)
 
-        conn = driver_operations(self).get_connection()
-        c = conn.cursor()
+        active = driver_operations(self).macros.current_transaction_connection()
+        boundary = (
+            nullcontext(active)
+            if active is not None
+            else closing(driver_operations(self).get_connection())
+        )
         stmt = "SELECT COUNT(*) FROM {}".format(target_table)
-        for row in c.execute(stmt):
-            conn.close()
-            return row[0]
-
-        raise NotImplementedError("This position should never be reached")
+        with boundary as conn, closing(conn.execute(stmt)) as cursor:
+            row: Any = cursor.fetchone()
+        return row[0]
 
     def direct_get_row_count(self, table: str) -> int:
         """

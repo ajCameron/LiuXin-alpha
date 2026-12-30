@@ -21,7 +21,10 @@ from LiuXin_alpha.databases.search_functions import register_search_functions, v
 from LiuXin_alpha.databases.schema_revision import validate_schema_revision, validate_empty_creation_target
 from LiuXin_alpha_plugins.api.database.driver_types import SQLParameters
 from LiuXin_alpha_plugins.api.maintenance.contracts import MaintenanceCallbackSinkAPI
-from LiuXin_alpha.databases.connection_hooks import SQLiteCompletionConnection
+from LiuXin_alpha.databases.connection_hooks import (
+    SQLiteCompletionConnection,
+    opens_read_only,
+)
 from LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver.sqlite_progress import (
     SQLiteProgressMixin,
 )
@@ -45,6 +48,7 @@ from typing import (
 )
 
 from LiuXin_alpha.databases.maintenance.dummy_maintenance_bot import DummyMaintenanceBot
+from LiuXin_alpha.databases.write_ahead_log import LOG_BYTES_KEPT
 from LiuXin_alpha.utils.logging import LiuXin_print, LiuXin_warning_print
 
 from LiuXin_alpha.databases.database_driver_plugins.SQL.macros import (
@@ -718,7 +722,11 @@ class DatabaseDriver(
         :return: A configured SQLite_Connection; callers own transaction completion and
             may close it before driver shutdown.
         """
-        return self._open_connection(seed_languages=True)
+        if not opens_read_only():
+            return self._open_connection(seed_languages=True)
+        conn = self._open_connection(seed_languages=False)
+        conn.execute("PRAGMA query_only=ON")
+        return conn
 
     def _open_connection(self, *, seed_languages: bool) -> sqlite3.Connection:
         """Configure an owned handle, optionally disabling legacy language repair.
@@ -756,6 +764,8 @@ class DatabaseDriver(
             # http://ubuntuforums.org/showthread.php?t=1895895
             # Tests the connection for foreign key support - issues a warning if it isn't present
             conn.execute("PRAGMA foreign_keys=ON")
+            # Keeps a write-ahead log from staying as large as it ever was.
+            conn.execute(f"PRAGMA journal_size_limit={LOG_BYTES_KEPT}")
             rows = conn.execute("PRAGMA foreign_keys")
             test = None
             for row in rows:

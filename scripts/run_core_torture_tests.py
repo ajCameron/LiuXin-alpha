@@ -130,6 +130,11 @@ def main():
         default=300,
         help="hard seconds per child, including fixture setup",
     )
+    parser.add_argument(
+        "--readers",
+        action="store_true",
+        help="let a reader process answer what it can; SQLite only, in contention and metadata",
+    )
     parser.add_argument("--artifacts", type=Path, required=True)
     args = parser.parse_args()
     clients = args.clients or (4 if args.profile == "smoke" else 12)
@@ -171,6 +176,7 @@ def main():
         "scope": args.scope,
         "clients": clients,
         "rounds": rounds,
+        "readers": args.readers,
         "cells": [],
     }
     environment = {
@@ -180,6 +186,7 @@ def main():
         "LIUXIN_CORE_TORTURE": "1",
         "LIUXIN_TORTURE_CLIENTS": str(clients),
         "LIUXIN_TORTURE_ROUNDS": str(rounds),
+        "LIUXIN_TORTURE_READERS": "1" if args.readers else "0",
     }
 
     def choices(selected, values):
