@@ -112,6 +112,100 @@ def situation_of(
     )
 
 
+class Standing(NamedTuple):
+    """
+    Say how many copies a policy wants of a file, and how many it has.
+
+    Example:
+        >>> standing = Standing(None, minimum=2, target=2, healthy=2, counted=1)
+        >>> standing.meets_minimum
+        False
+
+
+    :ivar policy_id: The file's own policy, or None for the default.
+    :ivar minimum: Copies without which the policy is broken.
+    :ivar target: Copies it asks for.
+    :ivar healthy: Verified copies of the policy's kind, in Stores which answer and which it allows.
+    :ivar counted: Those of them which are far enough apart for the policy, up to its target.
+    """
+
+    policy_id: int | None
+    minimum: int
+    target: int
+    healthy: int
+    counted: int
+
+    @property
+    def meets_minimum(self) -> bool:
+        """
+        Tell whether the policy is kept.
+
+        Example:
+            >>> Standing(None, 1, 2, 1, 1).meets_minimum
+            True
+
+
+        :return: True if enough copies count.
+        """
+        return self.counted >= self.minimum
+
+    @property
+    def meets_target(self) -> bool:
+        """
+        Tell whether the policy has all it asks for.
+
+        Example:
+            >>> Standing(None, 1, 2, 1, 1).meets_target
+            False
+
+
+        :return: True if as many copies count as it asks for.
+        """
+        return self.counted >= self.target
+
+
+class PolicyReport(NamedTuple):
+    """
+    Say where a file stands with both of its policies.
+
+    Example:
+        >>> PolicyReport(None, None, 1, 0, 0, "unknown policy").kept
+        False
+
+
+    :ivar replication: Where it stands with its replication policy, or None if nobody can tell.
+    :ivar backup: The same for its backup policy.
+    :ivar copies: Copies which aren't deleted.
+    :ivar readable: Those of them which can be read, in Stores which answer.
+    :ivar healthy: Those of them which are verified.
+    :ivar problem: Why nobody can tell, or None.
+    """
+
+    replication: Standing | None
+    backup: Standing | None
+    copies: int
+    readable: int
+    healthy: int
+    problem: str | None = None
+
+    @property
+    def kept(self) -> bool:
+        """
+        Tell whether both policies are known to be kept.
+
+        Example:
+            >>> PolicyReport(Standing(None, 1, 1, 1, 1), Standing(None, 0, 0, 0, 0), 1, 1, 1).kept
+            True
+
+
+        :return: False if either is broken or can't be judged.
+        """
+        return all(
+            standing is not None and standing.meets_minimum
+            for standing in (self.replication, self.backup)
+        )
+
+
 @dataclasses.dataclass(slots=True)
 class Group:
     """
@@ -227,7 +321,7 @@ class FileTally:
         {}
     """
 
-    def __init__(self) -> None:
+    def __init__(self, first: int = FIRST_FILES) -> None:
         """
         Start with no files.
 
@@ -236,8 +330,10 @@ class FileTally:
             {}
 
 
+        :param first: Files to remember in each situation.
         :return: None.
         """
+        self.first = first
         self.groups: dict[Situation, Group] = {}
         self.troubled: dict[str, list[int]] = {}
         self.spreads: dict[Any, Spread] = {}
@@ -293,7 +389,7 @@ class FileTally:
             group = self.groups[situation] = Group()
         group.files += 1
         group.size_bytes += size_bytes or 0
-        if len(group.first) < FIRST_FILES:
+        if len(group.first) < self.first:
             group.first.append(asset_id)
 
     def look_at(self, store_ref: UUID, store: StoreAPI) -> None:
@@ -422,6 +518,8 @@ def record_files(
 def tally_records(
     assets: Sequence[manager_api.DigitalAssetRecord],
     replicas: Sequence[manager_api.ReplicaRecord],
+    *,
+    first: int = FIRST_FILES,
 ) -> FileTally:
     """
     Count files from records, for a manager which keeps them in memory.
@@ -433,9 +531,10 @@ def tally_records(
 
     :param assets: Every Asset record, in ID order.
     :param replicas: Every Replica record.
+    :param first: Files to remember in each situation.
     :return: The files by situation.
     """
-    tally = FileTally()
+    tally = FileTally(first)
     for file in record_files(assets, replicas):
         tally.add(*file)
     sizes = {asset.digital_asset_id: int(asset.size_bytes) for asset in assets}
@@ -616,7 +715,9 @@ def files_after(macros: Any, asset_id: int, limit: int) -> list[File]:
         ]
 
 
-def tally_catalogue(macros: Any, *, page: int = PAGE) -> FileTally:
+def tally_catalogue(
+    macros: Any, *, page: int = PAGE, first: int = FIRST_FILES
+) -> FileTally:
     """
     Count files from a catalogue's columns.
 
@@ -629,9 +730,10 @@ def tally_catalogue(macros: Any, *, page: int = PAGE) -> FileTally:
 
     :param macros: The database's portable SQL macros.
     :param page: Files to read at a time.
+    :param first: Files to remember in each situation.
     :return: The files by situation, with Stores named by their UUIDs.
     """
-    counted = FileTally()
+    counted = FileTally(first)
     with catalogue_files(macros) as catalogue:
         last = 0
         while files := catalogue.after(last, page):
@@ -668,7 +770,7 @@ def known_copies(copies: Iterable[Copy], store_refs: Mapping[Any, UUID]) -> list
 
 def _named(counted: FileTally, store_refs: Mapping[int, UUID]) -> FileTally:
     """Name Stores by UUID in a finished count, joining situations which turn out the same."""
-    named = FileTally()
+    named = FileTally(counted.first)
     named.troubled = counted.troubled
     named.spreads = {
         store_refs[store]: spread
@@ -685,7 +787,7 @@ def _named(counted: FileTally, store_refs: Mapping[int, UUID]) -> FileTally:
         )
         same.files += group.files
         same.size_bytes += group.size_bytes
-        same.first = sorted(same.first + group.first)[:FIRST_FILES]
+        same.first = sorted(same.first + group.first)[: named.first]
     return named
 
 
@@ -696,8 +798,10 @@ __all__ = [
     "FileTally",
     "Group",
     "Look",
+    "PolicyReport",
     "Situation",
     "Spread",
+    "Standing",
     "catalogue_files",
     "files_after",
     "known_copies",

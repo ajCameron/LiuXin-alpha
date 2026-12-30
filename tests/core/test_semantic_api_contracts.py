@@ -26,6 +26,7 @@ from LiuXin_alpha.core.program_services import (
     storage_resources,
     trees,
 )
+from LiuXin_alpha.storage.storage_manager.file_tally import PolicyReport, Standing
 
 
 def _tree_runtime(rows: dict[int, dict[str, int | None]]) -> SimpleNamespace:
@@ -268,92 +269,42 @@ def test_tree_root_and_array_ids_require_integers(value) -> None:
     assert scalar.value.code == array.value.code == "invalid_payload"
 
 
-@pytest.mark.parametrize(
-    ("row", "expected"),
-    [
-        ({}, True),
-        ({"asset_replica_presence_status": "OFFLINE"}, False),
-        ({"asset_replica_presence_status": "offline "}, True),
-        ({"asset_replica_integrity_status": "CORRUPT"}, False),
-        ({"asset_replica_integrity_status": "unverified"}, True),
-    ],
-)
-def test_graph_health_is_a_permissive_label_filter(
-    row: dict[str, str], expected: bool
-) -> None:
+def test_graph_plan_suggests_nothing_for_a_met_target() -> None:
     """
-    Check casefolded bad-label rejection while retaining missing, unverified, and unstripped status values.
+    Suggest a Store only for a policy which is short of copies; a met one used to get one too.
 
     Example:
-        >>> test_graph_health_is_a_permissive_label_filter({}, True)
+        >>> test_graph_plan_suggests_nothing_for_a_met_target()
 
 
-    :param row: Parametrized Replica status fields, without any actual byte observation.
-    :param expected: Whether the row-label helper should regard the supplied fields as healthy.
-    :return: None if the permissive filter matches its documented treatment of the status fields.
-    """
-    assert storage_policies._healthy_replica(row) is expected
-
-
-def test_graph_plan_can_select_one_store_for_each_zero_shortfall() -> None:
-    """
-    Characterize post-append counting and independent family selection when both policy targets are already met.
-
-    Example:
-        >>> test_graph_plan_can_select_one_store_for_each_zero_shortfall()
-
-
-    :return: None if the same candidate is suggested for active and backup despite both shortfalls being zero.
+    :return: None if only the short family gets a suggestion.
     """
     macros = Mock()
     macros.get_row.return_value = {"digital_asset_id": 7}
-    replica = {"asset_replica_store_id": 1, "asset_replica_mode": "active"}
     macros.get_rows.side_effect = [
-        [replica],
-        [{"preference_value": "0"}],  # The library wants no backups.
-        [replica],
-        [{"store_id": 2, "store_name": "destination"}],
+        [{"asset_replica_store_id": 1, "asset_replica_mode": "active"}],
+        [{"store_id": 2, "store_name": "destination"}, {"store_id": 3}],
     ]
-    runtime = SimpleNamespace(database=SimpleNamespace(macros=macros))
+    report = PolicyReport(
+        Standing(None, 1, 1, healthy=1, counted=1),
+        Standing(None, 1, 1, healthy=0, counted=0),
+        copies=1,
+        readable=1,
+        healthy=1,
+    )
+    runtime = SimpleNamespace(
+        database=SimpleNamespace(macros=macros),
+        library=SimpleNamespace(storage=Mock(file_policies=Mock(return_value=report))),
+    )
     result = storage_policies.storage_policy_plan(
         runtime, CoreQuery("storage.policy.plan", {"asset_id": 7})
     )
     assert result["assessment"]["replication"]["meets_target"] is True
-    assert result["assessment"]["backup"]["meets_target"] is True
+    assert result["assessment"]["backup"]["meets_target"] is False
     assert [(value["store_id"], value["mode"]) for value in result["placements"]] == [
-        (2, "active"),
         (2, "backup"),
     ]
     assert result["replication_shortfall"] == result["backup_shortfall"] == 0
-
-
-def test_graph_violations_use_minimums_not_targets(monkeypatch) -> None:
-    """
-    Exclude an Asset meeting minimums even when a supplied assessment says both targets remain unmet.
-
-    Example:
-        >>> test_graph_violations_use_minimums_not_targets(monkeypatch)  # doctest: +SKIP
-
-
-    :param monkeypatch: Pytest fixture replacing the module's per-Asset assessment.
-    :return: None if the violations route uses minimum flags rather than target flags in its selection.
-    """
-    macros = Mock()
-    macros.get_rows.return_value = [{"digital_asset_id": 7}]
-    runtime = SimpleNamespace(database=SimpleNamespace(macros=macros))
-    assess = Mock(
-        return_value={
-            "asset_id": 7,
-            "replication": {"meets_minimum": True, "meets_target": False},
-            "backup": {"meets_minimum": True, "meets_target": False},
-        }
-    )
-    monkeypatch.setattr(storage_policies, "_assess", assess)
-    result = storage_policies.storage_policy_violations(
-        runtime, CoreQuery("storage.policy.violations")
-    )
-    assert result["records"] == [] and result["complete"] is True
-    assess.assert_called_once_with(runtime, 7)
 
 
 def test_graph_empty_headings_and_id_alias_bypass_membership_checks() -> None:

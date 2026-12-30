@@ -47,6 +47,7 @@ from LiuXin_alpha.storage.storage_manager.database_unit_of_work import (
     DatabaseStorageUnitOfWorkFactory,
 )
 from LiuXin_alpha.storage.storage_manager.file_tally import (
+    FIRST_FILES,
     File,
     FileTally,
     files_after,
@@ -880,7 +881,7 @@ class StorageManager(_StorageManagerOrchestrator):
         return library_backup_copies(getattr(self._metadata_repository, "macros", None))
 
     @override
-    def _file_counter(self) -> Callable[[], FileTally]:
+    def _file_counter(self, first: int = FIRST_FILES) -> Callable[[], FileTally]:
         """
         Offer to count the catalogue's files, or the transient records without a catalogue.
 
@@ -889,13 +890,13 @@ class StorageManager(_StorageManagerOrchestrator):
             {}
 
 
+        :param first: Files to remember in each situation.
         :return: The counting, which uses a database connection of its own.
         """
         repository = self._metadata_repository
         if repository is None:
-            return super()._file_counter()
-        macros = repository.macros
-        return lambda: tally_catalogue(macros)
+            return super()._file_counter(first)
+        return lambda: tally_catalogue(repository.macros, first=first)
 
     @override
     def _files_after(self, after: int, limit: int) -> list[File]:

@@ -95,7 +95,7 @@ def install_queries(
     query(
         "storage.policy.violations",
         api.storage_policy_violations,
-        summary="List assets below replication or backup policy targets.",
+        summary="List assets below replication or backup policy minimums.",
         payload_fields=(
             field("limit", field_type="integer"),
             field("offset", field_type="integer"),

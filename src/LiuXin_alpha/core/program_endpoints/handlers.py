@@ -2292,7 +2292,7 @@ class StorageGraphHandlers(Protocol):
         self, runtime: CoreRuntime, query: CoreQuery
     ) -> Mapping[str, object]:
         """
-        Read an Asset, all its Replica/item-link rows, and a separate row-based policy assessment.
+        Read an Asset, all its Replica/item-link rows, and a separate policy assessment.
 
         See :func:`LiuXin_alpha.core.program_services.storage_policies.storage_asset_get`
         for the maintained implementation's validation and failure boundaries.
@@ -2301,7 +2301,7 @@ class StorageGraphHandlers(Protocol):
             >>> result = handler.storage_asset_get(runtime, query)  # doctest: +SKIP
 
 
-        :param runtime: Runtime supplying portable managed-storage table access.
+        :param runtime: Runtime supplying managed-storage tables and the storage manager.
         :param query: Query with required integer asset_id, excluding None/bool.
         :return: asset, replicas, item_links, and policy components; absent Asset gives None/empty lists/None.
         """
@@ -2330,7 +2330,7 @@ class StorageGraphHandlers(Protocol):
         self, runtime: CoreRuntime, query: CoreQuery
     ) -> Mapping[str, object]:
         """
-        Validate the requested Asset ID and return the row-based count assessment.
+        Validate the requested Asset ID and say where it stands with its policies.
 
         See :func:`LiuXin_alpha.core.program_services.storage_policies.storage_policy_assess`
         for the maintained implementation's validation and failure boundaries.
@@ -2339,9 +2339,9 @@ class StorageGraphHandlers(Protocol):
             >>> result = handler.storage_policy_assess(runtime, query)  # doctest: +SKIP
 
 
-        :param runtime: Runtime providing portable Asset/Replica/policy table reads.
+        :param runtime: Runtime whose storage manager judges the Asset.
         :param query: Query with required integer asset_id, excluding None/bool.
-        :return: Assessment dictionary with explicit policy IDs, counts, and minimum/target comparisons.
+        :return: Assessment dictionary with explicit policy IDs, counts, minimum/target comparisons, and problem.
         """
         ...
 
@@ -2349,7 +2349,7 @@ class StorageGraphHandlers(Protocol):
         self, runtime: CoreRuntime, query: CoreQuery
     ) -> Mapping[str, object]:
         """
-        Suggest unoccupied, non-read-only Store rows for active and backup copies using row-based target counts.
+        Suggest unoccupied, non-read-only Store rows for active and backup copies still wanted by the policies.
 
         See :func:`LiuXin_alpha.core.program_services.storage_policies.storage_policy_plan`
         for the maintained implementation's validation and failure boundaries.
@@ -2358,17 +2358,18 @@ class StorageGraphHandlers(Protocol):
             >>> result = handler.storage_policy_plan(runtime, query)  # doctest: +SKIP
 
 
-        :param runtime: Runtime providing portable Asset, Replica, policy, and Store row reads.
+        :param runtime: Runtime providing Asset, Replica and Store row reads, and the storage manager.
         :param query: Query with required integer asset_id.
         :return: Assessment, active-then-backup placement suggestions, and nonnegative per-family shortfalls.
+        :raises CoreDispatchError: With storage_policy_unusable if a policy can't be read or applied.
         """
         ...
 
     def storage_policy_violations(
         self, runtime: CoreRuntime, query: CoreQuery
-    ) -> Mapping[str, object]:
+    ) -> object:
         """
-        Assess every Asset and page those below replication or backup minimums, not merely below targets.
+        Page the Assets below replication or backup minimums, not merely below targets.
 
         See :func:`LiuXin_alpha.core.program_services.storage_policies.storage_policy_violations`
         for the maintained implementation's validation and failure boundaries.
@@ -2377,9 +2378,9 @@ class StorageGraphHandlers(Protocol):
             >>> result = handler.storage_policy_violations(runtime, query)  # doctest: +SKIP
 
 
-        :param runtime: Runtime providing full Asset enumeration and row-based policy assessment.
+        :param runtime: Runtime whose storage manager judges the Assets.
         :param query: Query with optional integer limit/offset; explicit None is not accepted.
-        :return: records window in Asset-ID order, normalized pagination, and completeness relative to the violating subset.
+        :return: records window in Asset-ID order, their total, normalized pagination, and completeness relative to the violating subset.
         """
         ...
 

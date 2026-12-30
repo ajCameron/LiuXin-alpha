@@ -22,7 +22,9 @@ from LiuXin_alpha.storage.storage_manager.file_tally import (
     FIRST_FILES,
     File,
     FileTally,
+    PolicyReport,
     Situation,
+    Standing,
     record_files,
     situation_of,
     tally_records,
@@ -432,11 +434,7 @@ class StorageOperationalStatusMixin(_StorageManagerState):
         :param code: The one kind of problem to list, or None for all.
         :return: The problems in file order, and what to pass as after next, or None at the end.
         """
-        available = {
-            observation.store_ref
-            for observation in self.iter_store_statuses()
-            if observation.status.available
-        }
+        available = self._answering_stores()
         judged: dict[Situation, list[_Violation]] = {}
         problems: list[manager_api.StorageOperationalIssue] = []
         files = self._files_after(after, FILES_A_PAGE)
@@ -488,7 +486,7 @@ class StorageOperationalStatusMixin(_StorageManagerState):
             (file for file in files if file[0] > after), key=lambda file: file[0]
         )[:limit]
 
-    def _file_counter(self) -> Callable[[], FileTally]:
+    def _file_counter(self, first: int = FIRST_FILES) -> Callable[[], FileTally]:
         """
         Capture the records in memory, and offer to count them. A manager with a catalogue
         overrides this to count there.
@@ -498,11 +496,12 @@ class StorageOperationalStatusMixin(_StorageManagerState):
             {}
 
 
+        :param first: Files to remember in each situation.
         :return: The counting, which needs no manager state.
         """
         assets = tuple(self.iter_digital_asset_records())
         replicas = tuple(self.iter_replica_records())
-        return lambda: tally_records(assets, replicas)
+        return lambda: tally_records(assets, replicas, first=first)
 
     def get_operational_status_history(
         self,
@@ -818,6 +817,42 @@ class StorageOperationalStatusMixin(_StorageManagerState):
         :param available: Stores which answer now.
         :return: Issue code, severity, suggested action and its reason for each unmet policy.
         """
+        report = self._policy_report(situation, available)
+        severity = _SEVERITY.WARNING if report.readable else _SEVERITY.ERROR
+        return [
+            (code, severity, action, reason)
+            for standing, code, action, reason in (
+                (
+                    report.replication,
+                    "replication_policy_violation",
+                    "plan_replication",
+                    "Plan or execute additional live Replica placement.",
+                ),
+                (
+                    report.backup,
+                    "backup_policy_violation",
+                    "plan_backup",
+                    "Plan or execute an additional backup/archive Replica.",
+                ),
+            )
+            if standing is not None and not standing.meets_minimum
+        ]
+
+    def _policy_report(
+        self, situation: Situation, available: set[UUID]
+    ) -> PolicyReport:
+        """
+        Count the copies which each policy of one situation accepts. Every answer about whether
+        recorded files keep to their policies comes from here.
+
+        Example:
+            >>> manager._policy_report(situation, set())  # doctest: +SKIP
+
+
+        :param situation: Policies and copies which some files have in common.
+        :param available: Stores which answer now.
+        :return: Where the files stand. A policy which can't be read or applied raises its error.
+        """
         readable = [
             manager_api.ReplicaRecord(
                 manager_api.ReplicaID(number),
@@ -829,11 +864,7 @@ class StorageOperationalStatusMixin(_StorageManagerState):
             for number, (store_ref, mode, state) in enumerate(situation.claims, 1)
             if state in manager_api.READABLE_REPLICA_STATES and store_ref in available
         ]
-        severity = (
-            manager_api.StorageOperationalSeverity.WARNING
-            if readable
-            else manager_api.StorageOperationalSeverity.ERROR
-        )
+        verified = [copy for copy in readable if copy.state is _STATE.VERIFIED]
         replication: manager_api.ReplicationPolicy = self._default_replication_policy
         backup: manager_api.BackupPolicy = self.default_backup_policy
         if situation.replication_policy_id is not None:
@@ -844,31 +875,131 @@ class StorageOperationalStatusMixin(_StorageManagerState):
             backup = self.get_backup_policy_record(
                 manager_api.BackupPolicyID(situation.backup_policy_id)
             ).policy
-        violations: list[_Violation] = []
-        for policy, code, action, reason in (
-            (
-                replication,
-                "replication_policy_violation",
-                "plan_replication",
-                "Plan or execute additional live Replica placement.",
-            ),
-            (
-                backup,
-                "backup_policy_violation",
-                "plan_backup",
-                "Plan or execute an additional backup/archive Replica.",
-            ),
-        ):
+
+        def standing(
+            policy_id: int | None,
+            policy: manager_api.ReplicationPolicy | manager_api.BackupPolicy,
+        ) -> Standing:
+            """Count the copies which one policy accepts."""
             healthy = [
                 copy
-                for copy in readable
+                for copy in verified
                 if copy.mode is policy.mode
-                and copy.state is _STATE.VERIFIED
                 and self._store_satisfies_policy(copy.location.store_ref, policy)
             ]
-            if self._separated_copy_capacity(healthy, policy) < policy.min_copies:
-                violations.append((code, severity, action, reason))
-        return violations
+            return Standing(
+                policy_id,
+                policy.min_copies,
+                policy.effective_target_copies,
+                len(healthy),
+                self._separated_copy_capacity(healthy, policy),
+            )
+
+        return PolicyReport(
+            standing(situation.replication_policy_id, replication),
+            standing(situation.backup_policy_id, backup),
+            len(situation.claims),
+            len(readable),
+            len(verified),
+        )
+
+    def _reported(self, situation: Situation, available: set[UUID]) -> PolicyReport:
+        """
+        Give a situation's report, or one which says why there is none.
+
+        Example:
+            >>> manager._reported(situation, set())  # doctest: +SKIP
+
+
+        :param situation: Policies and copies which some files have in common.
+        :param available: Stores which answer now.
+        :return: Where the files stand.
+        """
+        try:
+            return self._policy_report(situation, available)
+        except Exception as error:
+            reason = str(error) or type(error).__name__
+            return PolicyReport(None, None, len(situation.claims), 0, 0, reason)
+
+    def file_policies(self, asset_id: int) -> PolicyReport:
+        """
+        Say where one file stands with its policies, by the rules of get_operational_status.
+
+        It goes by what was last recorded. assess_digital_asset also looks at the file's copies.
+
+        Example:
+            >>> manager.file_policies(7).kept  # doctest: +SKIP
+            True
+
+
+        :param asset_id: The file's Asset ID.
+        :return: Where it stands, which is nowhere good for a file nobody has recorded.
+        """
+        situation = Situation(None, None, ())
+        for found, size_bytes, replication, backup, copies in self._files_after(
+            asset_id - 1, 1
+        ):
+            if found == asset_id:
+                situation = situation_of(
+                    size_bytes, replication, backup, copies
+                ) or Situation(replication, backup, ())
+        return self._reported(situation, self._answering_stores())
+
+    def policy_violation_steps(
+        self, *, offset: int = 0, limit: int = FIRST_FILES
+    ) -> tuple[
+        Callable[[], FileTally],
+        Callable[[FileTally], tuple[list[tuple[int, PolicyReport]], int]],
+    ]:
+        """
+        Offer to list the files which break a policy, by the rules of get_operational_status.
+
+        As with operational_status_steps, counting needs nothing else of the manager's, so others
+        can be let in meanwhile. It goes through the whole library for every page.
+
+        Example:
+            >>> count, finish = manager.policy_violation_steps(limit=100)  # doctest: +SKIP
+            >>> violations, total = finish(count())  # doctest: +SKIP
+
+
+        :param offset: Files to skip.
+        :param limit: Most files to list.
+        :return: The counting, and the step which gives the files in ID order, and how many there are.
+        """
+        available = self._answering_stores()
+
+        def finish(files: FileTally) -> tuple[list[tuple[int, PolicyReport]], int]:
+            """Judge each situation once."""
+            found: list[tuple[int, PolicyReport]] = []
+            total = 0
+            for situation, group in files.groups.items():
+                if not situation.recorded:
+                    continue
+                report = self._reported(situation, available)
+                if not report.kept:
+                    total += group.files
+                    found.extend((asset_id, report) for asset_id in group.first)
+            found.sort(key=lambda file: file[0])
+            return found[offset : offset + limit], total
+
+        return self._file_counter(offset + limit), finish
+
+    def _answering_stores(self) -> set[UUID]:
+        """
+        Name the Stores which answer now.
+
+        Example:
+            >>> manager._answering_stores()  # doctest: +SKIP
+            set()
+
+
+        :return: Their UUIDs.
+        """
+        return {
+            observation.store_ref
+            for observation in self.iter_store_statuses()
+            if observation.status.available
+        }
 
     def _deferred_recovery_issues(self) -> list[manager_api.StorageOperationalIssue]:
         """
