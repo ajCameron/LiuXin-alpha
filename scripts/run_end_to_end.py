@@ -354,15 +354,16 @@ class Run:
                 storage_startup_on_add=True,
             )
 
-        self.core = core()
+        opened = core()
         if self.options.readers != "auto" and not self.asked_for_readers:
             self.asked_for_readers = True
-            self.core.command(
+            opened.command(
                 "preferences.set",
                 {"key": "reader_processes", "value": self.options.readers},
             )
-            self.core.shutdown()  # The setting counts from the next opening.
-            self.core = core()
+            opened.shutdown()  # The setting counts from the next opening.
+            opened = core()
+        self.core = opened  # From here on, the thread which browses uses it.
 
     def close(self) -> None:
         """Shut Core down; readers see it gone before it goes."""
