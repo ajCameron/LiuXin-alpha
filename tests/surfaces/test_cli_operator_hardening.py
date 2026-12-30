@@ -1034,7 +1034,9 @@ def test_persistent_connect_selects_later_commands_and_disconnects_safely(
     nested = tmp_path / "nested"
     nested.mkdir()
     with (
-        contextlib.closing(sqlite3.connect(nested / "nested-library.sqlite")) as connection,
+        contextlib.closing(
+            sqlite3.connect(nested / "nested-library.sqlite")
+        ) as connection,
         connection,
     ):
         connection.execute("CREATE TABLE sample (id INTEGER PRIMARY KEY)")
