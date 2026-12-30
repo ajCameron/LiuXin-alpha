@@ -713,6 +713,14 @@ class DbUnlockCommand(TerminalCommandAPI):
             if options.dry_run:
                 browser.emit("DRY RUN: would rename sidecar files if present.")
             else:
+                # The log can hold finished edits, which would go with it.
+                _run_recovery_pragmas(db_path, run_integrity_check=False)
+                log = lock_paths[1]
+                if log.exists() and log.stat().st_size:
+                    raise ValueError(
+                        "Refusing to rename sidecars: the write-ahead log holds edits "
+                        "which could not be put into the library."
+                    )
                 renamed = _rename_sidecars_if_present(lock_paths)
                 if renamed:
                     browser.emit("Renamed sidecars:")

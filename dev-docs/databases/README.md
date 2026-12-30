@@ -1,5 +1,7 @@
 # Databases
 
+- [The write-ahead log](write-ahead-log.md): decided 2026-12-30; why a SQLite library which is
+  being changed has two more files, and when it doesn't.
 - [Row numbers are never given out twice](row-numbers.md): decided 2026-12-29; how new and
   existing SQLite libraries keep a deleted row's number out of use.
 

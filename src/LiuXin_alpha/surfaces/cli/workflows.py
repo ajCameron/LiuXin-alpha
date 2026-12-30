@@ -603,7 +603,8 @@ def _ensure_offline_sqlite(path: Path) -> None:
         if companion.exists():
             raise ValueError(
                 f"Refusing offline restore while SQLite companion file exists: {companion!s}. "
-                "Stop every LiuXin process and checkpoint/close the database first."
+                "Stop every LiuXin process first. After a crash, also open and close "
+                "the library once: these files hold its latest changes."
             )
     try:
         connection = sqlite3.connect(str(path), timeout=0.0)

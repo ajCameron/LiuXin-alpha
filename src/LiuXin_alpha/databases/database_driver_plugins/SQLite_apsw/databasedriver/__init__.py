@@ -45,6 +45,7 @@ from typing import (
 )
 
 from LiuXin_alpha.databases.maintenance.dummy_maintenance_bot import DummyMaintenanceBot
+from LiuXin_alpha.databases.write_ahead_log import LOG_BYTES_KEPT
 from LiuXin_alpha.utils.logging import LiuXin_print, LiuXin_warning_print
 
 from LiuXin_alpha.databases.database_driver_plugins.SQL.macros import (
@@ -756,6 +757,8 @@ class DatabaseDriver(
             # http://ubuntuforums.org/showthread.php?t=1895895
             # Tests the connection for foreign key support - issues a warning if it isn't present
             conn.execute("PRAGMA foreign_keys=ON")
+            # Keeps a write-ahead log from staying as large as it ever was.
+            conn.execute(f"PRAGMA journal_size_limit={LOG_BYTES_KEPT}")
             rows = conn.execute("PRAGMA foreign_keys")
             test = None
             for row in rows:

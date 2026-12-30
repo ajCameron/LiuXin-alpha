@@ -41,8 +41,10 @@ together. `CacheQueryEngine` does so for pages and related rows.
   forgotten when it ends, with any query result worked out from it.
 - **A read-only transaction.** On PostgreSQL, and on SQLite with a write-ahead log, it can
   see an older version than the cache has caught up with. Whole tables are then read on
-  another connection, and answers are forgotten when it ends. With SQLite's usual journal
-  nobody can commit meanwhile, so everything is kept. `ReadScope` tells these apart.
+  another connection. When it ends, SQLite's change log tells whether the cache has moved on
+  meanwhile. If not, the answers are kept; if so, or on PostgreSQL, they are forgotten. With
+  SQLite's usual journal nobody can commit meanwhile, so everything is kept. `ReadScope` tells
+  these apart.
 - **Link types.** Whether a view is one-to-many can depend on the links themselves. A deferred
   view asks the database whether any row at either end has two.
 

@@ -50,7 +50,12 @@ from LiuXin_alpha.core.events import CoreEvent, make_core_event
 from LiuXin_alpha.core.execution_bounds import bounded_dispatch, validate_input
 from LiuXin_alpha.core.job_waits import wait_for_job
 from LiuXin_alpha.core.lifecycle import CONTROL_OPERATIONS, Lifecycle
-from LiuXin_alpha.core.ownership import owned_dispatch, owned_runtime, release_owner
+from LiuXin_alpha.core.ownership import (
+    owned_dispatch,
+    owned_runtime,
+    prepare_to_write,
+    release_owner,
+)
 from LiuXin_alpha.core.payloads import (
     boolean,
     integer_value,
@@ -1274,6 +1279,8 @@ class CoreRuntime(CoreAPI):
                 raise
             try:
                 self._check_catalogue_ownership(token)
+                if registration.serialized:
+                    prepare_to_write(self)
                 with (
                     use_preferences(
                         self._dispatch_preferences
