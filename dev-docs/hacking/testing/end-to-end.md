@@ -23,7 +23,14 @@ python scripts/run_end_to_end.py --only build,create,sync,metadata,browse
 - Install LiuXin normally, not with `pip install -e`: Providers refuse an editable
   installation. `mksquashfs` and `wget` are needed for the stages which use them.
 
-`report.json` in the work directory holds the results, and `output.txt` what LiuXin printed.
+Install the shared testing helper before running these developer scripts (see the
+[cleanup setup](../../architectural_reviews/test-artifact-cleanup-implementation-2026-12-29.md)).
+The entry point supervises the command and removes its default temporary library,
+including after failures or interruption. `report.json`, `output.txt` and optional
+profiles remain in managed evidence; the command prints the report location.
+Use `--reports /path/to/reports` to choose their destination without retaining the
+library. An explicit `--work /path/to/library` keeps that caller-owned directory
+and defaults reports to the same location.
 
 ## Profiling
 
@@ -91,6 +98,7 @@ Linux and on Windows for each pull request, and then, on Linux, adds books to a 
 2,000. Start it by hand to choose the size or to profile. It leaves out, on Windows only, the squashfs stages (there is no builder) and
 `provider` (the pinned SDK can't finish an index there).
 
-The same workflow runs the unit tests of Core and what it stands on, on Windows. The suite
-had never run there, so those jobs report their counts and do not fail. Make them fail
-once they pass.
+The same workflow runs the unit tests of Core and what it stands on, on Windows.
+Functional failures are currently report-only. Cleanup is a mandatory gate in
+both the end-to-end and Windows jobs, including after failure. CI retains reports;
+its generated libraries and temporary files belong to supervised scratch.

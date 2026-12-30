@@ -79,17 +79,21 @@ jobs:
           SKIPPED: ${{ runner.os == 'Windows' && 'provider' || '' }}
         run: >-
           python -m liuxin_testing run -- python scripts/run_end_to_end.py --books "$BOOKS"
-          --work "$RUNNER_TEMP/end-to-end" --may-be-unavailable "$EXCUSED"
+          --reports "$RUNNER_TEMP/end-to-end" --may-be-unavailable "$EXCUSED"
           --skip "$SKIPPED" $PROFILE
 
       # Costs which grow with the library do not show in a small one.
       - name: Add books to a larger library (Linux)
         if: runner.os == 'Linux'
-        env:
-          LARGE: ${{ runner.temp }}/large.sqlite
-        run: |
-          python scripts/build_large_library.py "$LARGE" --books 2000 --seed-books 60 | grep -v "^Folder import"
-          python -m liuxin_testing run -- python scripts/run_end_to_end.py --library "$LARGE" --books 50 --work "$RUNNER_TEMP/large"
+        run: >-
+          python -m liuxin_testing run -- bash -e -o pipefail -c
+          'python scripts/build_large_library.py "$LIUXIN_TEST_SCRATCH/large.sqlite" --books 2000 --seed-books 60 | grep -v "^Folder import"
+          && python scripts/run_end_to_end.py --library "$LIUXIN_TEST_SCRATCH/large.sqlite" --books 50 --reports "$RUNNER_TEMP/large"'
+
+      - name: Verify test scratch and workers are gone
+        if: always()
+        shell: bash
+        run: python scripts/check_test_cleanup.py
 
       - name: Show what LiuXin printed
         if: failure()
@@ -105,6 +109,9 @@ jobs:
             ${{ runner.temp }}/end-to-end/report.json
             ${{ runner.temp }}/end-to-end/output.txt
             ${{ runner.temp }}/end-to-end/profile-*.txt
+            ${{ runner.temp }}/large/report.json
+            ${{ runner.temp }}/large/output.txt
+            ${{ runner.temp }}/large/profile-*.txt
           retention-days: 14
           if-no-files-found: warn
 

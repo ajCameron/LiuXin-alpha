@@ -61,6 +61,28 @@ no cleanup errors before recovery. Linux passed 96 retention/owner/CLI cases,
 60 workflow/verifier checks and 61 direct-context cases; the stronger two-case
 boundary regression also passed. Final CI on the follow-up revision is required.
 
+## Standalone end-to-end entry point
+
+A final entrypoint check reproduced a successful 50-book standalone run leaving
+65 temporary files (1,077,866 bytes). CI supervised its process, but the documented
+direct command did not. The entry point now self-supervises. Default libraries
+belong to managed scratch; reports, output and profiles go to managed evidence or
+an explicit `--reports` destination. An explicit `--work` continues to preserve
+the caller's library. Fixture builders can still import the book helpers without
+requiring the testing package.
+
+Stage finalization now closes readers, Core and all started websites on exceptions
+and interruption. Servers are registered as each starts, and a failed website
+thread start closes its listening socket. CI's large seed catalogue and generated
+libraries now live under supervision; only reports are exported. Both end-to-end
+jobs and Windows report lanes require cleanup verification even after failure.
+
+Final runner/workflow regressions passed 69 tests. Six native Windows entrypoint
+cases verified success/failure, retained reports and explicit-work preservation;
+all six managed runs/workers finished with zero scratch and live processes. A real
+50-book build/create/sync/metadata/browse workflow passed and its verifier found
+zero residue. Final CI on the follow-up revision remains required.
+
 ## Metadata concurrency
 
 The PostgreSQL/HTTP shared-library race independently reproduced an RPC timeout.

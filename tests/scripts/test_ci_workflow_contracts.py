@@ -604,9 +604,10 @@ def test_artifact_and_lane_entrypoints_remain_supervised():
     assert covered == entrypoints
 
 
-def test_windows_report_lane_requires_cleanup_even_after_test_failure() -> None:
-    """Keep Windows artifact cleanup a failing gate beside report-only tests."""
-    job = _workflow("end-to-end.yml")["jobs"]["windows"]
+@pytest.mark.parametrize("job_name", ["windows", "end-to-end"])
+def test_end_to_end_workflow_requires_cleanup_even_after_failure(job_name) -> None:
+    """Keep cleanup mandatory for end-to-end and report-only Windows tests."""
+    job = _workflow("end-to-end.yml")["jobs"][job_name]
     verifier = next(
         step
         for step in job["steps"]
@@ -615,3 +616,17 @@ def test_windows_report_lane_requires_cleanup_even_after_test_failure() -> None:
     assert verifier["if"] == "always()"
     assert verifier.get("continue-on-error", "false") == "false"
     assert job.get("continue-on-error", "false") == "false"
+
+
+def test_end_to_end_ci_owns_libraries_and_only_exports_reports() -> None:
+    job = _workflow("end-to-end.yml")["jobs"]["end-to-end"]
+    commands = {step.get("name"): step["run"] for step in job["steps"] if "run" in step}
+    for name in ("Run every kind of job", "Add books to a larger library (Linux)"):
+        command = commands[name]
+        assert "python -m liuxin_testing run --" in command
+        assert "--reports" in command and "--work" not in command
+        assert subprocess.run(["bash", "-n"], input=command, text=True).returncode == 0
+    assert (
+        "$LIUXIN_TEST_SCRATCH/large.sqlite"
+        in commands["Add books to a larger library (Linux)"]
+    )
