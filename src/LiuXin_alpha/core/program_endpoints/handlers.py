@@ -1084,7 +1084,7 @@ class DatabaseSchemaHandlers(Protocol):
         self, runtime: CoreRuntime, query: CoreQuery
     ) -> Mapping[str, object]:
         """
-        Count advertised tables and optionally group them by category, retaining failed row counts as None.
+        Count the rows of every table and optionally group the names by category, retaining failed row counts as None.
 
         See :func:`LiuXin_alpha.core.program_services.database.database_summary`
         for the maintained implementation's validation and failure boundaries.
@@ -1095,7 +1095,7 @@ class DatabaseSchemaHandlers(Protocol):
 
         :param runtime: Runtime supplying database table enumeration, row counts, and optional categorization.
         :param query: Ignored query envelope; no table filter or refresh option is consumed.
-        :return: Advertised table_count, partial known row_total, counts, and optional category groups.
+        :return: table_count, partial known row_total, counts, the names of the views, and optional category groups.
         """
         ...
 

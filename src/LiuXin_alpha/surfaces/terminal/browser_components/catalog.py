@@ -111,6 +111,20 @@ class CatalogMixin[HostT](BrowserState[HostT]):
         """
         return self._all_tables()
 
+    def is_view(self, table: str) -> bool:
+        """
+        Tell whether a listed name is a view, whose rows may take minutes to count.
+
+        Example:
+            >>> browser.is_view("duplicate_candidates")  # doctest: +SKIP
+            True
+
+
+        :param table: Exact table or view name.
+        :return: True for a view.
+        """
+        return bool(self.db.driver_wrapper.is_view(table))
+
     def get_table_row_count(self, table: str) -> int | None:
         """
         Convert the internal negative row-count sentinel to a public unknown value.

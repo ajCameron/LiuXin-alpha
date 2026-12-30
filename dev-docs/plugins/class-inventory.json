@@ -36143,6 +36143,7 @@
         "get_table_display_columns",
         "get_table_id_column",
         "get_table_row_count",
+        "is_view",
         "list_tables",
         "resolve_language_id",
         "resolve_table",
