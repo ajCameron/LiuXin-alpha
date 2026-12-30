@@ -303,46 +303,46 @@ def test_core_runtime_library_store_save_and_lookup_round_trip(tmp_path) -> None
         backup=False,
         storage_startup_on_add=False,
     ) as db:
-        runtime = CoreRuntime(
+        with CoreRuntime(
             library=Library(database=db),
             core_version="test-phase1",
-        )
-        saved = runtime.invoke_command(
-            target="library",
-            method="save_store_row",
-            kwargs={
-                "store_payload": {
-                    "store_name": "runtime-store",
-                    "store_kind": "on_disk_existing_managed_drive",
-                    "store_access_protocol": "file",
-                    "store_root_uri": str(store_root.resolve()),
-                    "store_is_read_only": 0,
-                    "store_online_status": "online",
-                    "store_supports_folders": 1,
-                    "store_supports_hierarchical_list": 1,
-                    "store_supports_random_read": 1,
-                    "store_supports_random_write": 1,
-                    "store_supports_delete": 1,
-                    "store_supports_checksums": 1,
-                    "store_supports_immutable_objects": 0,
-                    "store_modified_timestamp_ep_k": 123,
-                    "store_created_timestamp_ep_k": 123,
-                }
-            },
-        )
+        ) as runtime:
+            saved = runtime.invoke_command(
+                target="library",
+                method="save_store_row",
+                kwargs={
+                    "store_payload": {
+                        "store_name": "runtime-store",
+                        "store_kind": "on_disk_existing_managed_drive",
+                        "store_access_protocol": "file",
+                        "store_root_uri": str(store_root.resolve()),
+                        "store_is_read_only": 0,
+                        "store_online_status": "online",
+                        "store_supports_folders": 1,
+                        "store_supports_hierarchical_list": 1,
+                        "store_supports_random_read": 1,
+                        "store_supports_random_write": 1,
+                        "store_supports_delete": 1,
+                        "store_supports_checksums": 1,
+                        "store_supports_immutable_objects": 0,
+                        "store_modified_timestamp_ep_k": 123,
+                        "store_created_timestamp_ep_k": 123,
+                    }
+                },
+            )
 
-        assert saved["store_name"] == "runtime-store"
-        found = runtime.invoke_query(
-            target="library",
-            method="find_existing_store",
-            kwargs={
-                "root_uri": str(store_root.resolve()),
-                "store_name": "runtime-store",
-            },
-        )
-        assert found is not None
-        assert int(found["store_id"]) == int(saved["store_id"])
-        assert found["store_kind"] == "on_disk_existing_managed_drive"
+            assert saved["store_name"] == "runtime-store"
+            found = runtime.invoke_query(
+                target="library",
+                method="find_existing_store",
+                kwargs={
+                    "root_uri": str(store_root.resolve()),
+                    "store_name": "runtime-store",
+                },
+            )
+            assert found is not None
+            assert int(found["store_id"]) == int(saved["store_id"])
+            assert found["store_kind"] == "on_disk_existing_managed_drive"
 
 
 def test_core_runtime_library_row_get_and_update_round_trip(tmp_path) -> None:
@@ -368,48 +368,48 @@ def test_core_runtime_library_row_get_and_update_round_trip(tmp_path) -> None:
         backup=False,
         storage_startup_on_add=False,
     ) as db:
-        runtime = CoreRuntime(
+        with CoreRuntime(
             library=Library(database=db),
             core_version="test-phase1",
-        )
-        saved = runtime.invoke_command(
-            target="library",
-            method="save_store_row",
-            kwargs={
-                "store_payload": {
-                    "store_name": "runtime-row-store",
-                    "store_kind": "on_disk_existing_managed_drive",
-                    "store_access_protocol": "file",
-                    "store_root_uri": str(store_root.resolve()),
-                    "store_is_read_only": 0,
-                    "store_online_status": "online",
-                }
-            },
-        )
-
-        row_id = int(saved["store_id"])
-        fetched = runtime.invoke_query(
-            target="library",
-            method="get_row",
-            kwargs={"table": "stores", "row_id": row_id},
-        )
-        assert fetched is not None
-        assert fetched["store_name"] == "runtime-row-store"
-
-        updated = runtime.invoke_command(
-            target="library",
-            method="update_row_fields",
-            kwargs={
-                "table": "stores",
-                "row_id": row_id,
-                "updates": {
-                    "store_name": "runtime-row-store-updated",
-                    "store_online_status": "offline",
+        ) as runtime:
+            saved = runtime.invoke_command(
+                target="library",
+                method="save_store_row",
+                kwargs={
+                    "store_payload": {
+                        "store_name": "runtime-row-store",
+                        "store_kind": "on_disk_existing_managed_drive",
+                        "store_access_protocol": "file",
+                        "store_root_uri": str(store_root.resolve()),
+                        "store_is_read_only": 0,
+                        "store_online_status": "online",
+                    }
                 },
-            },
-        )
-        assert updated["store_name"] == "runtime-row-store-updated"
-        assert updated["store_online_status"] == "offline"
+            )
+
+            row_id = int(saved["store_id"])
+            fetched = runtime.invoke_query(
+                target="library",
+                method="get_row",
+                kwargs={"table": "stores", "row_id": row_id},
+            )
+            assert fetched is not None
+            assert fetched["store_name"] == "runtime-row-store"
+
+            updated = runtime.invoke_command(
+                target="library",
+                method="update_row_fields",
+                kwargs={
+                    "table": "stores",
+                    "row_id": row_id,
+                    "updates": {
+                        "store_name": "runtime-row-store-updated",
+                        "store_online_status": "offline",
+                    },
+                },
+            )
+            assert updated["store_name"] == "runtime-row-store-updated"
+            assert updated["store_online_status"] == "offline"
 
 
 def test_core_runtime_library_delete_row_round_trip(tmp_path) -> None:
@@ -435,33 +435,33 @@ def test_core_runtime_library_delete_row_round_trip(tmp_path) -> None:
         backup=False,
         storage_startup_on_add=False,
     ) as db:
-        runtime = CoreRuntime(
+        with CoreRuntime(
             library=Library(database=db),
             core_version="test-phase1",
-        )
-        saved = runtime.invoke_command(
-            target="library",
-            method="save_store_row",
-            kwargs={
-                "store_payload": {
-                    "store_name": "runtime-delete-store",
-                    "store_kind": "on_disk_existing_managed_drive",
-                    "store_access_protocol": "file",
-                    "store_root_uri": str(store_root.resolve()),
-                    "store_is_read_only": 0,
-                    "store_online_status": "online",
-                }
-            },
-        )
+        ) as runtime:
+            saved = runtime.invoke_command(
+                target="library",
+                method="save_store_row",
+                kwargs={
+                    "store_payload": {
+                        "store_name": "runtime-delete-store",
+                        "store_kind": "on_disk_existing_managed_drive",
+                        "store_access_protocol": "file",
+                        "store_root_uri": str(store_root.resolve()),
+                        "store_is_read_only": 0,
+                        "store_online_status": "online",
+                    }
+                },
+            )
 
-        row_id = int(saved["store_id"])
-        deleted = runtime.invoke_command(
-            target="library",
-            method="delete_row",
-            kwargs={"table": "stores", "row_id": row_id},
-        )
-        assert deleted["store_name"] == "runtime-delete-store"
-        assert db.get_row_from_id("stores", row_id) is None
+            row_id = int(saved["store_id"])
+            deleted = runtime.invoke_command(
+                target="library",
+                method="delete_row",
+                kwargs={"table": "stores", "row_id": row_id},
+            )
+            assert deleted["store_name"] == "runtime-delete-store"
+            assert db.get_row_from_id("stores", row_id) is None
 
 
 def test_core_runtime_library_delete_impact_reports_direct_references(tmp_path) -> None:
@@ -487,57 +487,57 @@ def test_core_runtime_library_delete_impact_reports_direct_references(tmp_path) 
         backup=False,
         storage_startup_on_add=False,
     ) as db:
-        runtime = CoreRuntime(
+        with CoreRuntime(
             library=Library(database=db),
             core_version="test-phase1",
-        )
-        saved = runtime.invoke_command(
-            target="library",
-            method="save_store_row",
-            kwargs={
-                "store_payload": {
-                    "store_name": "runtime-impact-store",
-                    "store_kind": "on_disk_existing_managed_drive",
-                    "store_access_protocol": "file",
-                    "store_root_uri": str(store_root.resolve()),
-                    "store_is_read_only": 0,
-                    "store_online_status": "online",
-                }
-            },
-        )
-        row_id = int(saved["store_id"])
-        folder = db.get_blank_row("folders")
-        folder["folder_store_id"] = row_id
-        folder["folder_name"] = "root"
-        folder["folder_relpath"] = "root"
-        folder.sync()
+        ) as runtime:
+            saved = runtime.invoke_command(
+                target="library",
+                method="save_store_row",
+                kwargs={
+                    "store_payload": {
+                        "store_name": "runtime-impact-store",
+                        "store_kind": "on_disk_existing_managed_drive",
+                        "store_access_protocol": "file",
+                        "store_root_uri": str(store_root.resolve()),
+                        "store_is_read_only": 0,
+                        "store_online_status": "online",
+                    }
+                },
+            )
+            row_id = int(saved["store_id"])
+            folder = db.get_blank_row("folders")
+            folder["folder_store_id"] = row_id
+            folder["folder_name"] = "root"
+            folder["folder_relpath"] = "root"
+            folder.sync()
 
-        impact = runtime.invoke_query(
-            target="library",
-            method="describe_row_delete_impact",
-            kwargs={"table": "stores", "row_id": row_id},
-        )
+            impact = runtime.invoke_query(
+                target="library",
+                method="describe_row_delete_impact",
+                kwargs={"table": "stores", "row_id": row_id},
+            )
 
-        assert impact["table"] == "stores"
-        assert impact["row_id"] == row_id
-        assert impact["reference_total"] >= 1
-        assert any(
-            item["table"] == "folders"
-            and item["column"] == "folder_store_id"
-            and int(item["count"]) >= 1
-            for item in impact["reference_counts"]
-        )
-        assert any(
-            item["table"] == "folders"
-            and item["column"] == "folder_store_id"
-            and item["sample_rows"]
-            and item["sample_rows"][0]["folder_relpath"] == "root"
-            for item in impact["reference_counts"]
-        )
-        assert (
-            impact["warning"]
-            == "Delete may fail or cascade depending on schema constraints."
-        )
+            assert impact["table"] == "stores"
+            assert impact["row_id"] == row_id
+            assert impact["reference_total"] >= 1
+            assert any(
+                item["table"] == "folders"
+                and item["column"] == "folder_store_id"
+                and int(item["count"]) >= 1
+                for item in impact["reference_counts"]
+            )
+            assert any(
+                item["table"] == "folders"
+                and item["column"] == "folder_store_id"
+                and item["sample_rows"]
+                and item["sample_rows"][0]["folder_relpath"] == "root"
+                for item in impact["reference_counts"]
+            )
+            assert (
+                impact["warning"]
+                == "Delete may fail or cascade depending on schema constraints."
+            )
 
 
 def test_core_runtime_sync_store_requires_durable_owner(core_runtime_factory) -> None:

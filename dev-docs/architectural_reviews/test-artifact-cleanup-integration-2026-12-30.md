@@ -119,3 +119,53 @@ missing, and the private torrent repository prevents a complete public baseline.
 Keep those 131 release-readiness blockers visible. This cleanup does not publish
 packages or change repository visibility. Full host CI and review remain necessary
 before cleanup sign-off; no PR is merged by this change.
+
+
+## Remaining Windows lifetimes and cancelled jobs
+
+The next completed Windows Core run exposed five additional teardown errors:
+four tests constructed `CoreRuntime` around a borrowed database without shutting
+it down, and the write-ahead-log test left its terminal compatibility session
+open. The runtimes now use context managers; the terminal closes in `finally`,
+before the borrowed database's context exits. The mandatory verifier continues
+to reject case-level cleanup errors even when final session cleanup removes the
+physical files.
+
+The Windows database job reached its 150-minute limit with 352,228,417 bytes of
+scratch and four unfinished run/worker records. Its whole process tree was gone,
+including the supervisor that would normally dispose it. Windows test commands
+now have a 110-minute supervised deadline, leaving a cleanup window. Database
+coverage is split into drivers, calibre compatibility, and the remaining tests;
+a contract test checks every database file is assigned exactly once, including
+the existing caches lane. Verbose progress identifies tests interrupted before
+a final summary. Normal test assertion failures remain report-only; interrupted
+runs, supervisor failures and report-write failures fail the job.
+
+Windows and end-to-end jobs recover eligible interrupted runs before their
+mandatory verifier. Recovery is bounded to ten minutes, respects active leases,
+and retains recorded cleanup errors. Regressions exercise abrupt exit, CLI timeout,
+error preservation, active-owner protection, and native Windows cancellation of
+the supervisor and its entire worker tree.
+
+The storage lane's cleanup gate passed. Its net increase of four functional
+failures consists of five added failure node IDs and one removed. An independent
+native standard-library probe reproduced different `st_ctime_ns` values from
+`stat` and `fstat` on the same ZIP in eight of ten trials. The unchanged archive
+signature includes that field. This is separate evidence of a Windows archive
+consistency problem, not a claim that every storage failure has that cause.
+
+Initial-release package preparation, dependency/build locks and private torrent
+release readiness remain explicitly separate from cleanup sign-off. Their gate
+has not been weakened or bypassed. Broad CI must verify this follow-up before
+cleanup sign-off can be granted.
+
+
+Focused follow-up validation: native Windows reproduced all five held-lock errors
+before the changes (five passing test bodies, five teardown errors), then passed
+all 13 parallel-worker checks after the changes, including actual Windows Job
+cancellation. Its verifier found four runs/four workers and zero scratch, live
+processes or cleanup errors. Linux passed 112 Core/WAL/workflow/verifier cases;
+the final workflow/recovery checks passed 69 with the one Windows-only case skipped.
+Both Linux runs verified zero scratch/live workers/problems. Ruff and formatting
+checks passed for all four changed Python files. These focused results do not
+substitute for the new full CI runs.

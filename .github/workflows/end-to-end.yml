@@ -90,6 +90,12 @@ jobs:
           'python scripts/build_large_library.py "$LIUXIN_TEST_SCRATCH/large.sqlite" --books 2000 --seed-books 60 | grep -v "^Folder import"
           && python scripts/run_end_to_end.py --library "$LIUXIN_TEST_SCRATCH/large.sqlite" --books 50 --reports "$RUNNER_TEMP/large"'
 
+      - name: Recover interrupted test runs
+        if: always()
+        timeout-minutes: 10
+        shell: bash
+        run: python -m liuxin_testing recover
+
       - name: Verify test scratch and workers are gone
         if: always()
         shell: bash
@@ -131,7 +137,11 @@ jobs:
           - part: catalogue
             paths: tests/catalog
           - part: databases
-            paths: tests/databases --ignore=tests/databases/caches
+            paths: tests/databases --ignore=tests/databases/caches --ignore=tests/databases/database_driver_plugins --ignore=tests/databases/database_calibre_emultation
+          - part: database-drivers
+            paths: tests/databases/database_driver_plugins
+          - part: database-calibre
+            paths: tests/databases/database_calibre_emultation
           - part: caches
             paths: tests/databases/caches
           - part: ingest
@@ -167,8 +177,22 @@ jobs:
           PYTHONPATH: src
           TEST_PATHS: ${{ matrix.paths }}
         run: |
-          python -m liuxin_testing run -- python -m pytest -q -n auto -ra --timeout=300 $TEST_PATHS | tee "$RUNNER_TEMP/tests.txt" || true
+          # Leave time for recovery before GitHub kills the entire job tree.
+          set +e
+          python -m liuxin_testing run --timeout 6600 -- python -m pytest -v -n auto -ra --timeout=300 --durations=25 $TEST_PATHS | tee "$RUNNER_TEMP/tests.txt"
+          statuses=("${PIPESTATUS[@]}")
+          set -e
+          status=${statuses[0]}
+          if [ "${statuses[1]}" -ne 0 ]; then exit "${statuses[1]}"; fi
           echo "::notice title=${{ matrix.part }} on Windows::$(tail -n 1 "$RUNNER_TEMP/tests.txt")"
+          # Assertion failures remain report-only; interrupted/incomplete runs fail.
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
+
+      - name: Recover interrupted test runs
+        if: always()
+        timeout-minutes: 10
+        shell: bash
+        run: python -m liuxin_testing recover
 
       - name: Verify test scratch and workers are gone
         if: always()

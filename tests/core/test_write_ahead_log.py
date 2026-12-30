@@ -276,10 +276,13 @@ def test_a_core_around_your_own_database_leaves_its_journal_alone(
         backup=False,
     ) as database:
         shell = TextDatabaseBrowser(database)
-        assert shell.execute_line("tables")
-        assert database.driver.conn.execute("PRAGMA journal_mode").fetchone() == (
-            "delete",
-        )
+        try:
+            assert shell.execute_line("tables")
+            assert database.driver.conn.execute("PRAGMA journal_mode").fetchone() == (
+                "delete",
+            )
+        finally:
+            shell.shutdown(reason="test_complete")
 
 
 def test_the_cache_keeps_what_it_read(opened: Opener) -> None:
