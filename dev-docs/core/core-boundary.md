@@ -173,8 +173,8 @@ As of **2026-12-30**, at `3e73b5dc`. The table of 2026-11-30 is in the history o
     refused, so the lock is enforced once they've moved, or with a temporary
     allowance for workers Core itself started.
 - **CB-06, reads that don't wait.** *Next.* Serve read queries from a committed
-  snapshot while a write job runs. The [design](reads-without-waiting.md), for
-  agreement, puts readers in processes of their own: measured, threads were not
+  snapshot while a write job runs. The [design](reads-without-waiting.md), agreed
+  on 2026-12-30, puts readers in processes of their own: measured, threads were not
   enough. VLC's media library needed the same thing (see
   [What we take from VLC](#what-we-take-from-vlc)).
 - **CB-07, boundary checks.** An import rule that stops surfaces, workers and

@@ -76,7 +76,7 @@ local debugging only.
 
 Follow the boundary doc: write jobs that commit in bounded steps (CB-01), workers
 that stop opening the catalogue (CB-03), and reads served from a committed
-snapshot (CB-06). CB-06 now has a [design](reads-without-waiting.md), for agreement.
+snapshot (CB-06). CB-06 now has a [design](reads-without-waiting.md), agreed on 2026-12-30.
 
 ## Review TODOs by step
 

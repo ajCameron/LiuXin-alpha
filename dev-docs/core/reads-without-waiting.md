@@ -1,9 +1,9 @@
 # Reads that don't wait
 
-Proposed **2026-12-30**, for agreement. This is CB-06 of the [Core boundary](core-boundary.md).
-Nothing here is built. The numbers are from a prototype which was thrown away.
+**Agreed 2026-12-30.** This is CB-06 of the [Core boundary](core-boundary.md). [Steps](#steps)
+says what is built. The numbers are from a prototype which was thrown away.
 
-## The proposal
+## The design
 
 Core keeps its one owner and its one lock for writes. Beside it, Core runs one or two **reader
 processes**. Each has its own read-only connection and cache, and answers questions about the
@@ -13,12 +13,15 @@ search.
 If a reader isn't there, the owner answers as it does today. So readers can only make Core
 faster: without them it is slower, and never wrong.
 
-**Two things to decide:**
+**Decided on 2026-12-30:**
 
-1. **May an open SQLite library use a write-ahead log?** Recommended: yes. While it is open there
-   are two more files beside it. On a clean close it goes back to one file.
-2. **May Core run extra processes by default?** Recommended: yes for a library on a local disk,
-   once the last step below is done. Until then it is a setting, and off.
+1. **An open SQLite library uses a write-ahead log.** While it is open there are two more files
+   beside it. On a clean close it goes back to one file.
+2. **Core runs the extra processes by default** for a library on a local disk, once the last step
+   below is done. Until then it is a setting, and off.
+
+**Core may move to Rust or Go one day.** For now the aim is a correct Python version which can be
+tested. The torture tests talk to Core through its clients, so they can judge another version too.
 
 ## Why
 
@@ -128,7 +131,7 @@ one owner.
 
 ## Steps
 
-Each is a pull request which is useful alone and can be undone.
+Each is a pull request which is useful alone and can be undone. None is built yet.
 
 1. **Write-ahead log.** On at open, off at close, with the setting; the cache keeps its answers.
 2. **One reader, for `browse` only.** Behind a setting, off. This has all the difficult parts:
@@ -136,7 +139,7 @@ Each is a pull request which is useful alone and can be undone.
 3. **The other catalogue reads,** and the second reader.
 4. **On by default,** after the checks below.
 
-Separately, whatever happens to this proposal:
+Separately:
 
 - `storage.repair.plan` and `storage.store.evacuate.plan` should do their counting outside the lock,
   as `storage.status` does.

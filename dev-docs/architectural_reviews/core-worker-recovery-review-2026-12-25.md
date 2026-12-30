@@ -132,7 +132,7 @@ everything goes through its commands and queries. The evidence since this review
 **Limits which remain:**
 
 - Safe is not the same as parallel. Reads wait for writes and for each other. A
-  [design](../core/reads-without-waiting.md) is ready for agreement.
+  [design](../core/reads-without-waiting.md) for this was agreed on 2026-12-30.
 - `core.library` still lets code in the same process go around the lock. No surface does, and
   nothing checks that.
 - Web ingest, metadata planning and the long storage and database operations still open the
