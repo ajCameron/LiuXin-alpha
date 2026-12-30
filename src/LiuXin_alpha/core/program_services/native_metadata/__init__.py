@@ -107,4 +107,5 @@ def install(runtime: CoreRuntime) -> None:
                 payload_fields=selected.fields,
                 tags=("metadata", "read"),
                 remote_capabilities=("read",),
+                by_reader="searches" if selected.name == "metadata.search" else "pages",
             )

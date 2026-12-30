@@ -56,6 +56,8 @@ def install_queries(
             remote_capabilities=("admin",)
             if operation in {"audit", "plan"}
             else ("read",),
+            # These look through every value of a field, or of all of them.
+            by_reader="searches" if operation in {"audit", "find", "plan"} else "pages",
         )
 
 

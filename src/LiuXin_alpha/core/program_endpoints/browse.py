@@ -42,7 +42,7 @@ def install_queries(api: BrowseHandlers, runtime: ProgramEndpointRegistrar) -> N
         payload_fields=(field("category", field_type="string"),),
         tags=("browse", "catalog", "read"),
         remote_capabilities=("read",),
-        by_reader=True,
+        by_reader="pages",
     )
     query(
         "browse.category.items",
@@ -57,7 +57,7 @@ def install_queries(api: BrowseHandlers, runtime: ProgramEndpointRegistrar) -> N
         ),
         tags=("browse", "catalog", "read"),
         remote_capabilities=("read",),
-        by_reader=True,
+        by_reader="pages",
     )
     query(
         "browse.works",
@@ -74,7 +74,7 @@ def install_queries(api: BrowseHandlers, runtime: ProgramEndpointRegistrar) -> N
         ),
         tags=("browse", "catalog", "read"),
         remote_capabilities=("read",),
-        by_reader=True,
+        by_reader="pages",
     )
     query(
         "browse.work",
@@ -83,7 +83,7 @@ def install_queries(api: BrowseHandlers, runtime: ProgramEndpointRegistrar) -> N
         payload_fields=(field("work_id", required=True, field_type="integer"),),
         tags=("browse", "catalog", "acquisition", "read"),
         remote_capabilities=("read",),
-        by_reader=True,
+        by_reader="pages",
     )
     query(
         "acquisition.formats",

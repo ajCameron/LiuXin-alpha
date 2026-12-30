@@ -1,7 +1,7 @@
 """
-Check that a reader process answers as Core does, and that nobody notices when it can't.
+Check that reader processes answer as Core does, and that nobody notices when they can't.
 
-It may only make browsing faster. So each answer is compared with Core's own, and the reader is
+They may only make Core faster. So each answer is compared with Core's own, and a reader is
 killed, stopped, outdated and refused work while somebody asks.
 
 Example:
@@ -10,6 +10,7 @@ Example:
 
 from __future__ import annotations
 
+import base64
 import os
 import signal
 import subprocess
@@ -25,21 +26,10 @@ import pytest
 from LiuXin_alpha.core import catalogue_reader
 from LiuXin_alpha.core.errors import CoreError
 from LiuXin_alpha.core.factory import create_core
+from LiuXin_alpha.core.reader_process import reader_routes
+from tests.support.catalogue_questions import fill, questions
 
 TITLES = ["beta", "Alpha", "Straße", "alpha", "Émile", "Zeta", "gamma"]
-QUESTIONS: list[tuple[str, dict[str, Any]]] = [
-    ("browse.categories", {}),
-    ("browse.category.items", {"category": "tags", "sort": "popularity"}),
-    ("browse.category.items", {"category": "authors"}),
-    ("browse.category.items", {"category": "tags", "text": "ma"}),
-    ("browse.works", {}),
-    ("browse.works", {"limit": 2, "offset": 3}),
-    ("browse.works", {"text": "alpha"}),
-    ("browse.works", {"category": "newest"}),
-    ("browse.works", {"category": "tags", "category_id": 2}),
-    ("browse.work", {"work_id": 2}),
-]
-
 type Opener = Callable[..., Any]
 
 
@@ -94,37 +84,55 @@ def opened(request: Any, tmp_path: Path) -> Opener:
 
 @pytest.fixture
 def filled(opened: Opener) -> Opener:
-    """Fill the library, and ask for a reader."""
+    """Fill the library, and ask for both readers."""
     with opened() as first:
-        first.command("preferences.set", {"key": "reader_processes", "value": 1})
+        first.command("preferences.set", {"key": "reader_processes", "value": 2})
         _fill(first)
     return opened
 
 
 @pytest.fixture
 def core(filled: Opener) -> Iterator[Any]:
-    """Open the filled library, with its reader ready."""
+    """Open the filled library, with its readers ready."""
     with filled(cache_type="schema_backed") as runtime:
-        assert _reader(runtime).wait_until_ready()
+        assert runtime._catalogue_owner.readers.wait_until_ready()
         yield runtime
 
 
-def _reader(core: Any) -> Any:
-    return core._catalogue_owner.reader
+def _reader(core: Any, lane: str = "searches") -> Any:
+    """Find one reader; the one for searches is what ``_count`` asks."""
+    return core._catalogue_owner.readers.lanes[lane]
 
 
 def _answered(core: Any) -> int:
-    return int(core.query("health")["reader"]["answered"])
+    """Count the answers which readers gave."""
+    return sum(lane["answered"] for lane in core.query("health")["readers"].values())
 
 
 def _own_answer(core: Any, name: str, payload: dict[str, Any]) -> Any:
-    """Ask Core itself, as if it had no reader."""
+    """Ask Core itself, as if it had no readers."""
     owner = core._catalogue_owner
-    reader, owner.reader = owner.reader, None
+    readers, owner.readers = owner.readers, None
     try:
         return core.query(name, payload)
     finally:
-        owner.reader = reader
+        owner.readers = readers
+
+
+def _content(answer: Any) -> Any:
+    """Leave out what says who answered, and the ID which each OPF file gets at random."""
+    if isinstance(answer, list):
+        return [_content(value) for value in answer]
+    if not isinstance(answer, dict):
+        return answer
+    if set(answer) == {"base64"} or "base64" in answer:
+        text = base64.b64decode(answer["base64"]).decode()
+        return [line for line in text.splitlines() if "uuid_id" not in line]
+    return {
+        key: _content(value)
+        for key, value in answer.items()
+        if key not in {"source", "consistency", "generation"}
+    }
 
 
 def _add(core: Any, title: str) -> None:
@@ -136,13 +144,55 @@ def _count(core: Any, text: str) -> int:
 
 
 @pytest.mark.parametrize("cache", [None, "schema_backed"])
-def test_every_answer_is_the_one_core_gives(filled: Opener, cache: str | None) -> None:
-    """And the reader gives them all itself, without a refusal."""
-    with filled(cache_type=cache) as core:
-        assert _reader(core).wait_until_ready()
-        for number, (name, payload) in enumerate(QUESTIONS, 1):
-            assert core.query(name, payload) == _own_answer(core, name, payload), name
-            assert _answered(core) == number, core.query("health")["reader"]
+def test_every_answer_is_the_one_core_gives(opened: Opener, cache: str | None) -> None:
+    """And the readers give them all themselves, without a refusal."""
+    with opened() as first:
+        first.command("preferences.set", {"key": "reader_processes", "value": 2})
+        fill(first)
+    with opened(cache_type=cache) as core:
+        assert core._catalogue_owner.readers.wait_until_ready()
+        for number, (name, payload) in enumerate(questions(), 1):
+            # After a write, a reader can't lean on what an earlier question looked up.
+            core.command("preferences.set", {"key": "asked", "value": number})
+            found = core.query(name, payload)
+            assert _answered(core) == number, (name, core.query("health")["readers"])
+            assert _content(found) == _content(_own_answer(core, name, payload)), name
+
+
+def test_every_route_is_asked(opened: Opener) -> None:
+    """A route which is declared for readers has to be in the test above."""
+    asked = {name for name, _payload in questions()}
+    with opened() as core:
+        declared = {
+            name
+            for name, registration in core._query_handlers.items()
+            if registration.by_reader is not None
+        }
+    assert asked == declared == set(reader_routes())
+
+
+def test_nothing_is_remembered_from_before_a_write(core: Any) -> None:
+    """A Catalog remembers custom fields, and a new name for one changes no tables."""
+    field = {"label": "shelf", "name": "Shelf", "datatype": "text"}
+    core.command("custom-fields.native.create", {"attachment": "works", **field})
+    plan = {
+        "kind": "migration",
+        "field": ["works", "shelf"],
+        "changes": {"name": "Bookcase"},
+    }
+    assert core._catalogue_owner.readers.wait_until_ready()
+    assert "Shelf" in str(core.query("catalog.fields.list"))
+    previewed = core.query("custom-fields.native.plan", plan)
+    core.command(
+        "custom-fields.native.apply",
+        {**plan, "fingerprint": previewed["fingerprint"]},
+    )
+    assert core._catalogue_owner.readers.wait_until_ready()
+    before = _answered(core)
+    found = core.query("catalog.fields.list")
+    assert _answered(core) == before + 1
+    assert "Bookcase" in str(found)
+    assert found == _own_answer(core, "catalog.fields.list", {})
 
 
 def test_there_is_none_unless_asked_for(opened: Opener) -> None:
@@ -150,10 +200,41 @@ def test_there_is_none_unless_asked_for(opened: Opener) -> None:
     with opened() as core:
         _add(core, "Emma")
         assert _count(core, "Emma") == 1
-        assert _reader(core) is None
-        assert core.query("health")["reader"] is None
+        assert core._catalogue_owner.readers is None
+        assert core.query("health")["readers"] is None
         with pytest.raises(CoreError, match="reader_processes"):
             core.command("preferences.set", {"key": "reader_processes", "value": 7})
+
+
+def test_one_process_is_for_pages_only(opened: Opener) -> None:
+    """Core searches by itself then, so that a page still waits for nothing."""
+    with opened() as first:
+        first.command("preferences.set", {"key": "reader_processes", "value": 1})
+        _fill(first)
+    with opened() as core:
+        assert core._catalogue_owner.readers.wait_until_ready()
+        assert core.query("browse.works", {})["total_count"] == len(TITLES)
+        assert _count(core, "alpha") == 2
+        assert core.query("metadata.search", {"query": "alpha"})["total_count"] == 2
+        assert list(core.query("health")["readers"]) == ["pages"]
+        assert _answered(core) == 1
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows can't pause a process")
+def test_a_page_does_not_wait_for_a_search(core: Any) -> None:
+    """A reader does one thing at a time, which is why there are two."""
+    searching = _reader(core).status()["process"]
+    os.kill(searching, signal.SIGSTOP)
+    searcher = threading.Thread(target=_count, args=(core, "alpha"))
+    searcher.start()
+    try:
+        for _ in range(3):
+            assert core.query("browse.works", {})["total_count"] == len(TITLES)
+        assert searcher.is_alive()
+        assert _reader(core, "pages").status()["answered"] == 3
+    finally:
+        os.kill(searching, signal.SIGCONT)
+        searcher.join()
 
 
 def test_a_finished_write_is_always_seen(core: Any) -> None:
@@ -162,7 +243,10 @@ def test_a_finished_write_is_always_seen(core: Any) -> None:
     for number in range(25):
         _add(core, f"Persuasion {number}")
         assert _count(core, "persuasion") == number + 1
-    assert _answered(core) == before + 25
+        # This one comes from the reader's cache, which has to catch up first.
+        found = core.query("metadata.search", {"query": "persuasion"})
+        assert (found["total_count"], found["source"]) == (number + 1, "cache")
+    assert _answered(core) == before + 50
 
 
 def test_a_page_does_not_wait_for_a_command(core: Any) -> None:
@@ -239,11 +323,11 @@ def test_a_dead_reader_is_replaced(core: Any) -> None:
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows can't pause a process")
 def test_a_stuck_reader_is_given_up(core: Any, monkeypatch: Any) -> None:
     """It is asked, never answers, and nobody waits for it for ever."""
-    monkeypatch.setattr(catalogue_reader, "ANSWER_SECONDS", 0.5)
+    monkeypatch.setitem(catalogue_reader.ANSWER_SECONDS, "searches", 0.5)
     stuck = _reader(core).status()["process"]
     os.kill(stuck, signal.SIGSTOP)
     assert _count(core, "alpha") == 2
-    assert core.query("health")["reader"]["problem"] is not None
+    assert _reader(core).status()["problem"] is not None
     assert _reader(core).wait_until_ready()
     assert _reader(core).status()["process"] != stuck
 
@@ -257,7 +341,7 @@ def test_one_which_keeps_dying_is_done_without(core: Any) -> None:
         assert _count(core, "alpha") == 2
     assert not _reader(core).wait_until_ready()
     assert _count(core, "alpha") == 2
-    assert core.query("health")["reader"]["state"] == "failed"
+    assert _reader(core).status()["state"] == "failed"
 
 
 def test_new_tables_need_a_new_reader(core: Any) -> None:
@@ -299,7 +383,7 @@ def test_it_cannot_write(core: Any, opened: Opener, tmp_path: Path) -> None:
 def test_many_ask_at_once_and_it_closes_under_them(core: Any, tmp_path: Path) -> None:
     """Whoever is late is told that Core has closed, and nothing is left behind."""
     wrong: list[Any] = []
-    child = _reader(core)._process.child
+    children = [_reader(core, lane)._process.child for lane in ("pages", "searches")]
     started = threading.Barrier(7)
 
     def ask() -> None:
@@ -324,7 +408,7 @@ def test_many_ask_at_once_and_it_closes_under_them(core: Any, tmp_path: Path) ->
         asker.join(60)
         assert not asker.is_alive()
     assert wrong == []
-    assert child.poll() is not None
+    assert all(child.poll() is not None for child in children)
     assert _files(tmp_path) == {""}
 
 
@@ -347,7 +431,7 @@ def test_it_goes_when_core_is_killed(core: Any, opened: Opener, tmp_path: Path) 
         "core = create_core(database_path=sys.argv[1], db_type=sys.argv[2],\n"
         "                   durable_job_path=sys.argv[3], enable_maintenance=False)\n"
         "core.command('metadata.create', {'level': 'work', 'data': {'title': 'Last'}})\n"
-        "assert core._catalogue_owner.reader.wait_until_ready()\n"
+        "assert core._catalogue_owner.readers.wait_until_ready()\n"
         "assert core.query('browse.works', {'text': 'Last'})['total_count'] == 1\n"
         "os._exit(7)\n"
     )

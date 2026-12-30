@@ -47,6 +47,7 @@ def install_queries(
         ),
         tags=("catalog", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "catalog.entity.list",
@@ -59,6 +60,7 @@ def install_queries(
         ),
         tags=("catalog", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "catalog.bundle.get",
@@ -70,6 +72,7 @@ def install_queries(
         ),
         tags=("catalog", "metadata", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "catalog.graph.get",
@@ -83,6 +86,7 @@ def install_queries(
         ),
         tags=("catalog", "wemi", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "catalog.item.summary",
@@ -91,6 +95,7 @@ def install_queries(
         payload_fields=(field("item_id", required=True, field_type="integer"),),
         tags=("catalog", "metadata", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "catalog.match",
@@ -105,6 +110,7 @@ def install_queries(
         ),
         tags=("catalog", "matching", "read"),
         remote_capabilities=("read",),
+        by_reader="searches",
     )
     query(
         "catalog.agent.resolve",
@@ -116,6 +122,7 @@ def install_queries(
         ),
         tags=("catalog", "agents", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "catalog.annotations.list",
@@ -128,6 +135,7 @@ def install_queries(
         ),
         tags=("catalog", "annotations", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "metadata.get",
@@ -140,6 +148,7 @@ def install_queries(
         ),
         tags=("metadata", "read", "cache"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "metadata.opf.export",
@@ -151,6 +160,7 @@ def install_queries(
         ),
         tags=("metadata", "opf", "read", "cache"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
 
 

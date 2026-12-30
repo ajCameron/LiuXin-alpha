@@ -17,6 +17,7 @@ from LiuXin_alpha.core import CoreRuntime
 from LiuXin_alpha.core.authorization import CoreTransportPolicy
 from LiuXin_alpha.core.factory import create_core
 from LiuXin_alpha.core.proxies.local import LocalCoreClient
+from LiuXin_alpha.core.reader_process import reader_routes
 from LiuXin_alpha.databases.database import Database
 from tests.core.test_concurrency_torture import (
     BACKEND,
@@ -91,7 +92,7 @@ def alone(another):
     """Give a second Core, for one client at a time and without a reader."""
     if READERS:
         with owned(another["database_path"], cache="none") as core:
-            core._catalogue_owner.reader = None
+            core._catalogue_owner.readers = None
             yield core
         return
     with (
@@ -576,14 +577,17 @@ class Editor:
                 ),
             )
         )
-        if READERS:  # It has nothing else to do, so give it more of that.
-            for page in (
+        if READERS:  # They have nothing else to do, so give them more of this.
+            for route, asked in (
                 ("browse.work", {"work_id": work}),
                 ("browse.works", {"limit": 50, "category": "newest"}),
                 ("browse.category.items", {"category": "authors"}),
-                ("browse.categories", {}),
+                ("metadata.search", {"query": self.name()}),
+                ("metadata.search", {"limit": 1000}),
+                ("metadata.read_many", {"entity_ids": self.world.known["work"][:4]}),
+                ("catalog.bundle.get", {"level": "work", "entity_id": work}),
             ):
-                self.ask(page[0], **page[1])
+                self.ask(route, **asked)
         self.ask(name, **payload)
 
     ACTIONS = (
@@ -686,12 +690,14 @@ def test_any_mix_of_edits_is_as_if_made_one_at_a_time(clients, alone):
     assert not refused, refused
     replay(recorder, alone, LocalCoreClient(alone))
     if READERS:
-        # New custom fields change the tables, and so need a new reader. Core answers
-        # until that is ready.
-        browsed = sum(seen.name.startswith("browse.") for seen in recorder.seen)
-        reader = runtimes[0].query("health")["reader"]
-        assert browsed == reader["answered"] + reader["passed_on"], reader
-        assert reader["answered"] > browsed / 2, reader
+        # New custom fields change the tables, and so need new readers. Core answers
+        # until those are ready.
+        routes = reader_routes()
+        asked = sum(seen.name in routes for seen in recorder.seen)
+        lanes = runtimes[0].query("health")["readers"]
+        answered = sum(lane["answered"] for lane in lanes.values())
+        assert asked == answered + sum(lane["passed_on"] for lane in lanes.values())
+        assert answered > asked / 2, lanes
 
 
 def test_code_sharing_the_library_races_with_clients(clients):
