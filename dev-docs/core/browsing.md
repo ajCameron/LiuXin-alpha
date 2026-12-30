@@ -33,5 +33,5 @@ about the same however large the library is.
 - **Row 0 is not shown.** It stands for "none" in several tables.
 - **A read source of your own** is read whole, up to the 10,000 rows of
   [`execution_bounds.py`](../../src/LiuXin_alpha/core/execution_bounds.py), and so is a cache
-  which may not fall back to the database. `search.global`, and `rows.query` in a Core
-  without a cache, still have that limit.
+  which may not fall back to the database. `rows.query` in a Core without a cache still has
+  that limit, and so does `search.global` for a view.

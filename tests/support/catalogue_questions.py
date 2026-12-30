@@ -229,6 +229,7 @@ def questions() -> list[Question]:
         ("schema.link", {"table": "works", "related_table": "tags"}),
         ("schema.table", {"table": "works"}),
         ("schema.tables", {}),
+        ("search.global", {"text": "emma"}),
         ("search.global", {"text": "emma", "tables": ["works", "tags"]}),
     ]
     asked += [

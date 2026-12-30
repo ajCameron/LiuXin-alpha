@@ -1,5 +1,5 @@
 """
-Read pages of Works, authors, tags and series from a catalogue of any size.
+Read pages of Works, authors, tags and series, and find text, in a catalogue of any size.
 
 The database picks the page; its rows then come from the configured read source, as any
 other read does. A read source which is not backed by the catalogue has no pages, and
@@ -77,9 +77,8 @@ def flatten(value: object) -> str:
     return str(value).casefold()
 
 
-def _catalogue(runtime: CoreRuntime) -> Any | None:
-    """Return the database behind the read source, if pages may be read from it."""
-    source = runtime.services.read_source
+def _catalogue(source: object) -> Any | None:
+    """Return the database behind a read source, if pages may be read from it."""
     if isinstance(source, CacheMetadataReadSource):
         if not source.allow_database_fallback:
             return None
@@ -108,7 +107,7 @@ def read_page(runtime: CoreRuntime, table: str, browse: Browse) -> BrowsePage | 
     :param browse: Order, filters and page bounds.
     :return: The page, or None if this read source or table has no pages.
     """
-    database = _catalogue(runtime)
+    database = _catalogue(runtime.services.read_source)
     if database is None:
         return None
     wrapper = database.driver_wrapper
@@ -140,6 +139,46 @@ def read_page(runtime: CoreRuntime, table: str, browse: Browse) -> BrowsePage | 
             counted=counted,
             read=tuple(sorted(headings)) if browse.every_column else (label,),
             matches=_matcher(browse.text),
+        ),
+    )
+    return BrowsePage(_rows(runtime, database, table, page.ids), page.total)
+
+
+def find_text(
+    runtime: CoreRuntime, table: str, text: str, *, limit: int, offset: int
+) -> BrowsePage | None:
+    """
+    Find the rows of a table which have some text in any of their columns, by ID.
+
+    Rows are looked at one by one and never held, so a table may have any size.
+
+    Example:
+        >>> find_text(runtime, "tags", "gothic", limit=50, offset=0).total  # doctest: +SKIP
+        3
+
+
+    :param runtime: Runtime whose read source supplies the rows.
+    :param table: Table to look through.
+    :param text: What to look for, already case-folded.
+    :param limit: Rows wanted; 0 only counts them.
+    :param offset: Matching rows to leave out before those.
+    :return: The page, or None if this read source or relation has no pages.
+    """
+    database = _catalogue(runtime.read_source)
+    if database is None:
+        return None
+    if database.driver_wrapper.get_relation_type(table) != "table":
+        return None
+    page = read_ordered_page(
+        database.macros,
+        PageRequest(
+            table,
+            database.driver_wrapper.get_id_column(table),
+            order="id",
+            limit=limit,
+            offset=offset,
+            read=tuple(database.get_column_headings(table)),
+            matches=_matcher(text),
         ),
     )
     return BrowsePage(_rows(runtime, database, table, page.ids), page.total)
@@ -179,7 +218,7 @@ def work_counts(
     :param ids: Row IDs on the page.
     :return: Counts by row ID, or None if this read source has no pages.
     """
-    database = _catalogue(runtime)
+    database = _catalogue(runtime.services.read_source)
     if database is None:
         return None
     wrapper = database.driver_wrapper

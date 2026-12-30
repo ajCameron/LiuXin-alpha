@@ -532,7 +532,7 @@ class CatalogSearchHandlers(Protocol):
         self, runtime: CoreRuntime, query: CoreQuery
     ) -> Mapping[str, object]:
         """
-        Scan at most 10,000 rows across selected tables, then page substring matches.
+        Find rows which contain a text anywhere, and page through them table by table.
 
         See :func:`LiuXin_alpha.core.program_services.catalog.search_global`
         for the maintained implementation's validation and failure boundaries.

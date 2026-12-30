@@ -256,7 +256,15 @@ failed required read into an empty result. Count-only database queries
 (`rows.query` with `limit=0`) filter and count without ordering or projecting
 row identities. See [read-model-failures.md](../surfaces/read-model-failures.md).
 
-The legacy `search.global` scan also propagates required table-read errors. It
+`search.global` finds a text in any column. Without `tables` it looks where people
+write things: books and their editions and items, people, tags, trees, series,
+labels, identifiers, notes, comments, annotations and file names (`SEARCHED_TABLES`
+in [`catalog.py`](../../src/LiuXin_alpha/core/program_services/catalog.py)). Bookkeeping
+tables, link tables and custom fields are left out, but any table can be named. It
+reads every row, one by one: about 7 s for 100,000 books. A view, or a read source of
+your own, is read whole and has the 10,000-row limit.
+
+It also propagates required table-read errors. It
 does not skip failed tables and report a successful partial count. New WEMI
 consumers should use `metadata.search` for its typed request and snapshot contract.
 
