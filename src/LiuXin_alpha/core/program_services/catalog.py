@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any, cast
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.core.execution_bounds import SCAN_ROWS, bounded_table_rows
 from LiuXin_alpha.core.payloads import boolean
+from LiuXin_alpha.core.program_services.browse_pages import BrowsePage, find_text
 from LiuXin_alpha.core.program_services.payloads import (
     _agent_role,
     _callable,
@@ -347,16 +348,63 @@ def catalog_agents_list(
     }
 
 
+# Where people write things, in the order in which matches are listed. Tables which LiuXin
+# keeps for itself, its lists of types and languages, and links aren't here. They can still be
+# asked for by name.
+SEARCHED_TABLES = (
+    "works",
+    "agents",
+    "human_agents",
+    "org_agents",
+    "series",
+    "tags",
+    "genres",
+    "subjects",
+    "labels",
+    "expressions",
+    "manifestations",
+    "items",
+    "entity_identifiers",
+    "item_identifiers",
+    "notes",
+    "comments",
+    "synopses",
+    "annotations",
+    "digital_assets",
+    "files",
+)
+
+
+def _tables_to_search(source: Any) -> list[str]:
+    """
+    Choose the tables to search when nobody has said.
+
+    Example:
+        >>> from types import SimpleNamespace
+        >>> _tables_to_search(SimpleNamespace(get_tables=lambda _force: ["tags", "preferences"]))
+        ['tags']
+
+
+    :param source: The read source, which may lack some of them.
+    :return: Those of ``SEARCHED_TABLES`` which it has.
+    """
+    known = {str(name) for name in source.get_tables(False)}
+    return [name for name in SEARCHED_TABLES if name in known]
+
+
 def search_global(runtime: CoreRuntime, query: CoreQuery) -> dict[str, Any]:
     """
-    Scan at most 10,000 rows across selected tables, then page substring matches.
+    Find rows which contain a text anywhere, and page through them table by table.
 
-    A normalized nonempty tables list preserves requested order; otherwise all
-    advertised names are sorted. Table-read, iteration and projection errors
-    propagate without returning a partial success. Search uses flattened projected
-    values, not keys, and the entire text as one substring rather than split terms.
-    Zero limit still scans/counts. Limit defaults to 100 and is capped at 1000;
-    bounds are nonnegative, with explicit None reaching assertions.
+    A nonempty tables list is searched in the requested order; otherwise
+    ``SEARCHED_TABLES`` is. The whole text is one substring rather than split terms, and
+    case doesn't matter. Values are looked at, not column names.
+
+    A table of the catalogue may have any size. A view, or a read source of the client's
+    own, is read whole and at most 10,000 rows of all such relations together. Read errors
+    propagate without returning a partial success. Zero limit still counts. Limit defaults
+    to 100 and is capped at 1000; bounds are nonnegative, with explicit None reaching
+    assertions.
 
     Example:
         >>> results = search_global(runtime, query)  # doctest: +SKIP
@@ -369,35 +417,38 @@ def search_global(runtime: CoreRuntime, query: CoreQuery) -> dict[str, Any]:
     payload = _payload(query)
     text = _required_text(payload, "text")
     needle = text.casefold()
-    requested = _text_list(payload, "tables")
-    tables = requested or sorted(
-        str(item) for item in runtime.read_source.get_tables(False)
-    )
+    source = runtime.read_source
+    tables = _text_list(payload, "tables") or _tables_to_search(source)
     offset = _optional_int(payload, "offset", default=0, minimum=0)
     limit = _optional_int(payload, "limit", default=100, minimum=0)
     assert offset is not None and limit is not None
     limit = min(limit, 1000)
-    matches: list[dict[str, Any]] = []
-    searched: list[str] = []
+    items: list[dict[str, Any]] = []
+    total = 0
     remaining = SCAN_ROWS
     for table in tables:
-        rows = bounded_table_rows(runtime.read_source, table, maximum=remaining)
-        remaining -= len(rows)
-        searched.append(table)
-        for row in rows:
-            rendered = plain(row)
-            if needle in _flatten_text(rendered):
-                matches.append({"table": table, "row": rendered})
-    total = len(matches)
-    page = matches[offset : offset + limit]
+        # What is left of the page after the tables before this one.
+        skipped, wanted = max(offset - total, 0), limit - len(items)
+        page = find_text(runtime, table, needle, limit=wanted, offset=skipped)
+        if page is None:
+            rows = bounded_table_rows(source, table, maximum=remaining)
+            remaining -= len(rows)
+            matches = [
+                rendered
+                for rendered in map(plain, rows)
+                if needle in _flatten_text(rendered)
+            ]
+            page = BrowsePage(matches[skipped : skipped + wanted], len(matches))
+        items += ({"table": table, "row": plain(row)} for row in page.rows)
+        total += page.total
     return {
         "text": text,
-        "tables": searched,
-        "items": page,
+        "tables": tables,
+        "items": items,
         "total": total,
         "offset": offset,
         "limit": limit,
-        "has_more": offset + len(page) < total,
+        "has_more": offset + len(items) < total,
     }
 
 

@@ -235,7 +235,7 @@ diagnosis of each reader.
 
 | Observed limitation | Practical consequence |
 | --- | --- |
-| Unrestricted `catalog search Alice` fails on ambiguous type-vocabulary row identification in `search.global`. | Use `--table works` for the starter session. |
+| Unrestricted `catalog search Alice` failed on ambiguous type-vocabulary row identification in `search.global`. | Fixed on 2026-12-30: without `--table` it searches books, people, tags and whatever else people write. |
 | `serve` did not forward the system-root selector. | The collection wrapper supplies `--database` for this command. |
 | The all-schema web home did not respond within the smoke-check timeout. | Open `/tables/works` directly. The timeout was not a completed performance diagnosis. |
 | Storage reports 13 `backup_policy_violation` warnings, one per Asset. | Active copies exist, but backup Replicas are not configured. `doctor` returning `ok: true` does not mean storage has no warnings. |

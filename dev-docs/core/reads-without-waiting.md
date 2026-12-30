@@ -147,9 +147,6 @@ Separately:
 
 - `storage.repair.plan` and `storage.store.evacuate.plan` should do their counting outside the lock,
   as `storage.status` does.
-- `search.global` fails unless it is told which tables to search. It can't read those without IDs,
-  such as the lists of link types. It was found while comparing answers, and is no different
-  with readers.
 
 ## The readers
 
