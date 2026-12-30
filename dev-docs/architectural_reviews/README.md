@@ -43,6 +43,7 @@ promotion/recovery work. Subsystem contracts describe the available APIs.
 
 | Document | Latest interpretation |
 | --- | --- |
+| [Cleanup full-suite integration, 2026-12-30](test-artifact-cleanup-integration-2026-12-30.md) | Teardown and budget isolation, default/explicit retention, adopted-child reaping, PostgreSQL schema scopes, expanded CI cleanup verification and release-baseline limits. |
 | [Cross-repository test artifact cleanup, 2026-12-29](test-artifact-cleanup-audit-2026-12-29.md) | Nine LiuXin repositories audited after WSL recovery. Nine open findings cover process leaks, escaped scratch, crash recovery, retention, failed deletion, unsafe cleaning and storage budgets. Includes Linux and native Windows probes; see the implementation follow-up below for repairs and rollout limits. |
 | [Test-artifact cleanup implementation, 2026-12-29](test-artifact-cleanup-implementation-2026-12-29.md) | Shared ownership, supervision and recovery across the LiuXin repositories; targeted acceptance and rollout limits. |
 | [Test-artifact cleanup second review, 2026-12-29](test-artifact-cleanup-rescan-2026-12-29.md) | Six open findings after implementation: guard launch ownership, nested pytest configs, benchmark allocations, unsupervised runners, database cleanup deadlines and retained-run expiry. Includes bounded reproductions and a passing baseline suite. |
