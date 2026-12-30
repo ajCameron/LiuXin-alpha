@@ -1,5 +1,6 @@
 """Exercise normalized SQL lookups, index lifecycle and borrowed transactions."""
 
+import contextlib
 import sqlite3
 
 import pytest
@@ -17,7 +18,7 @@ def test_fresh_generator_installs_every_query_index():
         create_new_database,
     )
 
-    with sqlite3.connect(":memory:") as conn:
+    with contextlib.closing(sqlite3.connect(":memory:")) as conn, conn:
         create_new_database(conn)
         names = {
             row[0]
@@ -281,12 +282,12 @@ def test_recovery_and_replacement_verify_indexed_databases(db, tmp_path):
     )
 
     def build(candidate):
-        with sqlite3.connect(candidate) as conn:
+        with contextlib.closing(sqlite3.connect(candidate)) as conn, conn:
             conn.execute("CREATE TABLE replacement (id INTEGER PRIMARY KEY)")
 
     backup = tmp_path / "indexed.backup"
     replace_sqlite_file(path, backup_path=backup, build=build)
-    with sqlite3.connect(backup) as conn:
+    with contextlib.closing(sqlite3.connect(backup)) as conn, conn:
         register_search_functions(conn)
         assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         assert conn.execute(

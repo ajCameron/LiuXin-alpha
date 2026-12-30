@@ -4,6 +4,7 @@ Seeds reproduce input and delay choices, not OS thread scheduling. Assertions
 check durable invariants rather than assuming which client wins a race.
 """
 
+import contextlib
 import http.client
 import json
 import os
@@ -163,7 +164,7 @@ def clients(metadata_template, postgres_template, tmp_path, grant):
     if postgres_template is not None:
         return
     # Check canonical persistence again after all services and connections close.
-    with sqlite3.connect(path) as connection:
+    with contextlib.closing(sqlite3.connect(path)) as connection, connection:
         register_search_functions(connection)
         assert connection.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []

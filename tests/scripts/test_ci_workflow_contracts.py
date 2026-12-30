@@ -602,3 +602,15 @@ def test_artifact_and_lane_entrypoints_remain_supervised():
                         )
                         covered.add(name)
     assert covered == entrypoints
+
+
+def test_windows_report_lane_requires_cleanup_even_after_test_failure() -> None:
+    """Keep Windows artifact cleanup a failing gate beside report-only tests."""
+    job = _workflow("end-to-end.yml")["jobs"]["windows"]
+    verifier = next(
+        step for step in job["steps"]
+        if step.get("run") == "python scripts/check_test_cleanup.py"
+    )
+    assert verifier["if"] == "always()"
+    assert verifier.get("continue-on-error", "false") == "false"
+    assert job.get("continue-on-error", "false") == "false"

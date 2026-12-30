@@ -1,5 +1,6 @@
 """Verify bounded physical SQL operations and their production callers."""
 
+import contextlib
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
@@ -199,7 +200,7 @@ def test_new_schema_declares_the_query_indexes():
         Path(__file__).resolve().parents[2]
         / "src/LiuXin_alpha/databases/database_driver_plugins/SQL/database_generator_frbr/table_sql"
     )
-    with sqlite3.connect(":memory:") as conn:
+    with contextlib.closing(sqlite3.connect(":memory:")) as conn, conn:
         for path in (
             "metadata_additional/annotations.sql",
             "storage_tables/1b-backup-workflows.sql",

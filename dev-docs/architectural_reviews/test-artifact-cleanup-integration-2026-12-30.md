@@ -32,6 +32,35 @@ retention during failed admission, persistent errors, launch cancellation and
 preservation of the primary cleanup failure. All 12 fresh helper CI jobs now pass on Linux, Windows and macOS with
 Python 3.11 and 3.14.
 
+## Windows file and process ownership
+
+Report-only Windows jobs exposed 35 teardown errors across ingestion, caches and
+catalogue tests despite green job conclusions. SQLite's connection context manager
+commits or rolls back; it does not close the connection. Thirty-six contexts across
+22 test/support/utility files now explicitly close after the transaction exits,
+including exceptions. Retained-object probes prevent garbage collection from
+concealing an unclosed handle.
+
+The remaining CLI case kept a detached Core owner alive after its test. A native
+Windows reproduction passed the test assertion but failed teardown, leaving
+4,749,035 bytes of scratch. A host test fixture now owns those launches through
+the shared process helper and stops them before deleting their catalogues. It also
+redirects discovery records and logs to the test's temporary directory. Application
+idle-host behavior remains unchanged. Real child-process regressions cover both
+successful and failed tests with a SQLite file held open.
+
+Windows report lanes now run an always-executed cleanup gate. The verifier rejects
+recorded case cleanup errors even if final session cleanup later removes the files;
+report-only functional failures cannot hide a cleanup failure. Existing unrelated
+Windows functional failures remain visible and are not evidence of passing tests.
+
+Native Windows validation passed 44 cases with 18 optional APSW cases skipped.
+Seven parallel-worker checks and two additional case-boundary checks also passed.
+Each run's verifier reported zero scratch bytes, zero recorded live processes and
+no cleanup errors before recovery. Linux passed 96 retention/owner/CLI cases,
+60 workflow/verifier checks and 61 direct-context cases; the stronger two-case
+boundary regression also passed. Final CI on the follow-up revision is required.
+
 ## Metadata concurrency
 
 The PostgreSQL/HTTP shared-library race independently reproduced an RPC timeout.

@@ -8,6 +8,7 @@ files, and check both the plan and that the catalogue's change log did not move.
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import sqlite3
@@ -610,7 +611,7 @@ def _last_change(database: str) -> int:
     :param database: Catalogue path.
     :return: Highest ``catalog_change_id``.
     """
-    with sqlite3.connect(database) as connection:
+    with contextlib.closing(sqlite3.connect(database)) as connection, connection:
         return int(
             connection.execute(
                 "SELECT max(catalog_change_id) FROM catalog_changes"

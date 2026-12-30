@@ -8,6 +8,7 @@ rejection, and required schema columns. SQLiteStore delegates BLOB persistence t
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import sqlite3
 from pathlib import Path
@@ -342,7 +343,7 @@ def test_single_file_sqlite_schema_is_current_new_api_schema(tmp_path: Path) -> 
     :return: None after the stated regression assertions pass.
     """
     store = SQLiteStore(tmp_path / "store.sqlite")
-    with sqlite3.connect(store.db_path) as connection:
+    with contextlib.closing(sqlite3.connect(store.db_path)) as connection, connection:
         columns = {
             row[1]
             for row in connection.execute("PRAGMA table_info(storage_objects)")

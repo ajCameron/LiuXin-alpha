@@ -9,6 +9,7 @@ Core for.
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import sqlite3
@@ -166,7 +167,7 @@ def _count(database: str, sql: str) -> int:
     :param sql: Query returning one integer.
     :return: The count.
     """
-    with sqlite3.connect(database) as connection:
+    with contextlib.closing(sqlite3.connect(database)) as connection, connection:
         return int(connection.execute(sql).fetchone()[0])
 
 

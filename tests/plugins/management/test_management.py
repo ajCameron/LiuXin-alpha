@@ -1,5 +1,6 @@
 """Passive inventory, scope isolation and durable desired-state recovery."""
 
+import contextlib
 import json
 
 import pytest
@@ -135,7 +136,10 @@ def test_partial_policy_loss_fails_closed(manager, table):
     import sqlite3
 
     manager.change("disable", {"id": "provider:example"}, "disable")
-    with sqlite3.connect(manager.policy.path) as connection:
+    with (
+        contextlib.closing(sqlite3.connect(manager.policy.path)) as connection,
+        connection,
+    ):
         connection.execute("DROP TABLE " + table)
     with pytest.raises(PluginManagementError, match="incomplete"):
         manager.policy.require("example")

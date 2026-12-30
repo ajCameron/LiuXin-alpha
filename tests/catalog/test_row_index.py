@@ -10,6 +10,7 @@ an open transaction.
 
 from __future__ import annotations
 
+import contextlib
 import random
 import sqlite3
 from collections.abc import Iterator
@@ -310,7 +311,7 @@ def test_the_title_index_follows_inserts_changes_and_deletes(services: Any) -> N
     assert _title_ids(catalog, "Emma") == set()
 
     path = services.database.driver.database_path
-    with sqlite3.connect(path) as other:
+    with contextlib.closing(sqlite3.connect(path)) as other, other:
         # The catalogue's expression indexes need its key function to write.
         other.create_function(TEXT_KEY_FUNCTION, 1, text_key, deterministic=True)
         other.execute(

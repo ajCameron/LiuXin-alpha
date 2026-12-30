@@ -1,5 +1,6 @@
 """Keep read-only protection active through completion, including empty inspections."""
 
+import contextlib
 import sqlite3
 from types import SimpleNamespace
 
@@ -38,7 +39,7 @@ def test_read_transaction_rejects_completion_hook_writes(tmp_path, owned):
             # must stay read-only until the owning transaction has finished.
             with macros.read_transaction():
                 pass
-        with sqlite3.connect(path) as check:
+        with contextlib.closing(sqlite3.connect(path)) as check, check:
             assert check.execute("SELECT * FROM records").fetchall() == []
         if not owned:
             assert not connection.in_transaction

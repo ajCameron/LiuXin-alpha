@@ -11,25 +11,25 @@ Example:
 """
 from __future__ import annotations
 
-from LiuXin_alpha.utils.calibre_compat.custom_columns.adapter import CustomColumnAdapter
-
+import contextlib
 import re
 import sqlite3
+from pathlib import Path
 from types import SimpleNamespace
 
-from LiuXin_alpha.databases.custom_columns.native_repository import CustomFieldRepository, names
+from LiuXin_alpha.databases.custom_columns.native_repository import (
+    CustomFieldRepository,
+    names,
+)
 from LiuXin_alpha.databases.custom_columns.native_values import decode
-
-from pathlib import Path
-
+from LiuXin_alpha.databases.database import Database
 from LiuXin_alpha.utils.calibre_compat.custom_columns import (
     CustomColumns,
 )
-from LiuXin_alpha.databases.database import Database
+from LiuXin_alpha.utils.calibre_compat.custom_columns.adapter import CustomColumnAdapter
 from LiuXin_alpha.utils.calibre_compat.metadata.field_metadata import FieldMetadata
-from tests.support._surface_storage_tables import ensure_surface_asset_tables_sqlite
 from tests.support import test_resources_manager as trm
-
+from tests.support._surface_storage_tables import ensure_surface_asset_tables_sqlite
 
 _BUNDLE_ROOT_TOKEN = trm.TEST_DB_BUNDLE_ROOT_TOKEN
 PNG_1X1_BYTES = (
@@ -69,7 +69,7 @@ def build_base_profiled_db(*, bundle_dir: Path, db_name: str, books: int) -> Pat
         folders=0,
         files=0,
     )
-    with sqlite3.connect(str(db_path)) as conn:
+    with contextlib.closing(sqlite3.connect(str(db_path))) as conn, conn:
         ensure_surface_asset_tables_sqlite(
             conn,
             include_images=True,

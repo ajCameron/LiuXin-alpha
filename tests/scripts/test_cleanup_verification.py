@@ -49,6 +49,17 @@ def test_verification_checks_stopped_workers_and_missing_evidence(registry):
     assert probe().returncode != 0
 
 
+def test_verification_preserves_case_cleanup_failures_after_final_cleanup(registry):
+    with Run() as run:
+        (run.scratch / "payload").write_bytes(b"x")
+        run.record["gate_errors"] = ["Case cleanup failed: file was still open"]
+    result = probe()
+    report = json.loads(result.stdout)
+    assert report["scratch_bytes"] == 0
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert any("file was still open" in error for error in report["problems"])
+
+
 def test_verification_rejects_disposed_record_for_a_live_process(registry):
     from liuxin_testing.ownership import atomic_json, identity
 

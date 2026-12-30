@@ -1,5 +1,6 @@
 """Keep persisted custom-column definitions intact when refresh cannot parse them."""
 
+import contextlib
 import sqlite3
 from copy import deepcopy
 from json import JSONDecodeError
@@ -7,11 +8,10 @@ from json import JSONDecodeError
 import pytest
 
 from LiuXin_alpha.databases.custom_columns import CustomFieldError, CustomFieldService
-
+from LiuXin_alpha.errors import DatabaseIntegrityError
 from LiuXin_alpha.utils.calibre_compat.custom_columns import (
     CustomColumns,
 )
-from LiuXin_alpha.errors import DatabaseIntegrityError
 
 
 @pytest.mark.parametrize("bad_display", ["{", "[]", '"not an object"'])
@@ -42,7 +42,10 @@ def test_refresh_preserves_corrupt_definition_values_and_previous_snapshot(
     assert facade.triggers == previous_triggers
     with pytest.raises(error_type):
         CustomColumns(db, table="works")
-    with sqlite3.connect(db.metadata["database_path"]) as persisted:
+    with (
+        contextlib.closing(sqlite3.connect(db.metadata["database_path"])) as persisted,
+        persisted,
+    ):
         assert persisted.execute(
             "SELECT custom_column_display FROM custom_columns WHERE custom_column_id=?",
             (number,),

@@ -1,5 +1,6 @@
 """Independent writer and commit-boundary guarantees for general plugin settings."""
 
+import contextlib
 import multiprocessing
 from contextlib import contextmanager
 
@@ -96,7 +97,10 @@ def test_lost_profile_tables_do_not_silently_reset_settings(tmp_path):
         service, PreferenceScope("extension:example", "one")
     )
     bound.set("count", 9)
-    with sqlite3.connect(manager.policy.path) as connection:
+    with (
+        contextlib.closing(sqlite3.connect(manager.policy.path)) as connection,
+        connection,
+    ):
         connection.execute("DROP TABLE preference_profiles")
         connection.execute("DROP TABLE preference_selections")
     with pytest.raises(PreferenceError):

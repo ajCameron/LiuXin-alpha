@@ -17,6 +17,8 @@ def main() -> int:
     for run in runs:
         if run["state"] != "complete" or run["scratch_bytes"]:
             problems.append(f"Run {run['id']} is not clean: {run['state']}")
+        for error in run.get("gate_errors", []):
+            problems.append(f"Run {run['id']} reported a cleanup error: {error}")
         evidence = root / "evidence" / run["id"]
         paths = set(evidence.glob("worker-*.json"))
         paths.update(evidence / name for name in run.get("workers", []))

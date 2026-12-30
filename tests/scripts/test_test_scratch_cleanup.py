@@ -82,6 +82,56 @@ record(runtime=str(harness._TEST_PREFS_ROOT))
 """
 
 
+@pytest.mark.parametrize("fail", [False, True])
+def test_detached_core_hosts_release_files_before_case_cleanup(tmp_path, fail):
+    """Keep a SQLite file open in a real child through success and failed tests."""
+    import psutil
+
+    source = PRELUDE + '''
+import subprocess
+import sys
+import psutil
+from LiuXin_alpha.core import owner_host
+
+def test_host(tmp_path):
+    runtime = Path(os.environ["LIUXIN_CORE_RUNTIME_DIR"])
+    assert runtime.is_relative_to(tmp_path)
+    database = tmp_path / "held.sqlite"
+    script = "import sqlite3, sys; db = sqlite3.connect(sys.argv[1]); db.execute('create table held (id)'); print('ready', flush=True); sys.stdin.read()"
+    child = owner_host.subprocess.Popen(
+        [sys.executable, "-u", "-c", script, str(database)],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+    )
+    assert child.stdout.readline().strip() == "ready"
+    record(pid=child.pid, born=psutil.Process(child.pid).create_time(), database=str(database))
+    assert not FAIL
+
+def test_next_case_observes_completed_cleanup():
+    child = next(json.loads(line) for line in OBSERVATIONS.read_text().splitlines() if '"pid"' in line)
+    try:
+        process = psutil.Process(child["pid"])
+    except psutil.NoSuchProcess:
+        pass
+    else:
+        assert process.create_time() != child["born"], "Core host survived into the next test"
+    assert not Path(child["database"]).exists()
+'''
+    result, records = run_probe(
+        tmp_path / "probe", source.replace("assert not FAIL", f"assert not {fail}")
+    )
+    assert result.returncode == int(fail), result.stdout + result.stderr
+    assert ("1 failed, 1 passed" if fail else "2 passed") in result.stdout
+    child = next(row for row in records if "pid" in row)
+    try:
+        process = psutil.Process(child["pid"])
+    except psutil.NoSuchProcess:
+        pass
+    else:
+        assert process.create_time() != child["born"], "Core host survived its test"
+    assert not Path(child["database"]).exists()
+    assert "ERROR at teardown" not in result.stdout
+
+
 @pytest.mark.parametrize("policy", ["failed", "all", "none"])
 @pytest.mark.parametrize("workers", [0, 2])
 def test_legacy_retention_settings_do_not_keep_database_copies(

@@ -162,3 +162,8 @@ jobs:
         run: |
           python -m liuxin_testing run -- python -m pytest -q -n auto -ra --timeout=300 $TEST_PATHS | tee "$RUNNER_TEMP/tests.txt" || true
           echo "::notice title=${{ matrix.part }} on Windows::$(tail -n 1 "$RUNNER_TEMP/tests.txt")"
+
+      - name: Verify test scratch and workers are gone
+        if: always()
+        shell: bash
+        run: python scripts/check_test_cleanup.py
