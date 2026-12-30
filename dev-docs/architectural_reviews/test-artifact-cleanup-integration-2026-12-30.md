@@ -7,13 +7,30 @@ The shared helper now isolates real budget observation, removes case paths after
 fixture finalizers, and reaps adopted descendants while the command remains live.
 Observer startup failure and abrupt parent exit have regression coverage.
 
-The host pins helper `c2b1d5b3b25c6ba933f702d50c696f86a7f8d070` and tests the actual
+The host pins helper `af5c63bef06d480c896d8176db50679a0001ccf8` and tests the actual
 retention contract: default cleanup even after failure and with legacy pytest
 retention settings; explicit retention expires within 24 hours and is recoverable.
 Nested probe registries remain inside the owning test's scratch. Post-test cleanup
 verification now also runs after full-suite, heavy-format, database and concurrency
 lanes, including failures. It rejects unfinished runs, residual scratch and recorded
 live workers.
+
+## Disk-full lifecycle follow-up
+
+Injected ENOSPC failures exposed partial startup leases and shutdown paths that
+attempted bookkeeping before freeing payload. The helper now unwinds failed
+admission, releases leases after cleanup errors, and retries final bookkeeping.
+A failed progress write cannot prevent payload deletion. Verified worker disposal
+can precede a deferred evidence write; pending launch cancellation still must be
+durable before deletion. Active leases, foreign owners and legacy records remain
+protected. Failed final writes are recoverable while the creator process lives.
+
+Final helper verification passed 77 tests with two Windows-only skips; Ruff and
+wheel/sdist builds passed. The verifier reported zero scratch bytes and recorded
+live processes. Twenty-two focused regressions cover close/recovery retries,
+retention during failed admission, persistent errors, launch cancellation and
+preservation of the primary cleanup failure. All 12 fresh helper CI jobs now pass on Linux, Windows and macOS with
+Python 3.11 and 3.14.
 
 ## Metadata concurrency
 
@@ -32,9 +49,9 @@ and Row construction. Broad concurrency CI remains required.
 
 ## Validation and release boundary
 
-- Helper: 55 passed, two Windows-only skips locally; Ruff and wheel/sdist builds
-  passed. All 12 push/PR matrix jobs passed on Linux, Windows and macOS with
-  Python 3.11 and 3.14.
+- Helper: 77 passed, two Windows-only skips locally; Ruff and wheel/sdist builds
+  passed. All 12 fresh Linux/Windows/macOS and Python 3.11/3.14 jobs passed
+  on the disk-full follow-up.
 - Host cleanup/teardown/process reproductions: 133 passed; retention/xdist: 14 passed.
 - Host workflow, verifier and metadata API checks: 108 passed. Row/search and schema
   contracts: 157 passed. An initial run detected a concurrently created Ruff cache;
