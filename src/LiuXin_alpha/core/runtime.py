@@ -56,6 +56,7 @@ from LiuXin_alpha.core.ownership import (
     close_readers,
     owned_dispatch,
     owned_runtime,
+    notice_waiting,
     prepare_to_write,
     readers_status,
     release_owner,
@@ -1273,6 +1274,8 @@ class CoreRuntime(CoreAPI):
             },
         )
 
+        if registration.serialized:
+            notice_waiting(self)
         with self._command_lock if registration.serialized else nullcontext():
             try:
                 self._lifecycle.check_admission(token)
@@ -1559,6 +1562,7 @@ class CoreRuntime(CoreAPI):
                 )
         with ExitStack() as handler_scope:
             if registration.serialized:
+                notice_waiting(self)
                 handler_scope.enter_context(self._command_lock)
             self._lifecycle.check_admission(token)
             try:

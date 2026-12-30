@@ -152,7 +152,9 @@ def _cover(book: dict[str, Any]) -> bytes | None:
         (b"IEND", b""),
     )
     return b"\x89PNG\r\n\x1a\n" + b"".join(
-        struct.pack(">I", len(data)) + name + data
+        struct.pack(">I", len(data))
+        + name
+        + data
         + struct.pack(">I", zlib.crc32(name + data))
         for name, data in parts
     )
@@ -323,6 +325,8 @@ class Run:
     def __init__(self, options: argparse.Namespace, work: Path) -> None:
         self.options, self.work = options, work
         self.books = Books(options.books, options.kib, options.seed)
+        self.asked_for_readers = False
+        self.answered: dict[str, int] = {}  # By the reader processes, by kind.
         self.originals, self.managed = work / "originals", work / "managed"
         self.made: Counter[str] = Counter()
         self.core: Any = None
@@ -339,20 +343,34 @@ class Run:
         """Open Core with its worker, cache and Provider sources, as the desktop does."""
         from LiuXin_alpha.core.factory import create_core
 
-        self.core = create_core(
-            database_path=self.work / "library.sqlite",
-            create=create,
-            durable_job_path=self.work / "jobs.sqlite",
-            provider_sources_directory=str(self.work / "providers"),
-            cache_type="schema_backed",
-            enable_maintenance=False,
-            storage_startup_on_add=True,
-        )
+        def core() -> Any:
+            return create_core(
+                database_path=self.work / "library.sqlite",
+                create=create and not (self.work / "library.sqlite").exists(),
+                durable_job_path=self.work / "jobs.sqlite",
+                provider_sources_directory=str(self.work / "providers"),
+                cache_type="schema_backed",
+                enable_maintenance=False,
+                storage_startup_on_add=True,
+            )
+
+        self.core = core()
+        if self.options.readers != "auto" and not self.asked_for_readers:
+            self.asked_for_readers = True
+            self.core.command(
+                "preferences.set",
+                {"key": "reader_processes", "value": self.options.readers},
+            )
+            self.core.shutdown()  # The setting counts from the next opening.
+            self.core = core()
 
     def close(self) -> None:
         """Shut Core down; readers see it gone before it goes."""
         core, self.core = self.core, None
         if core is not None:
+            readers = core.query("health")["readers"] or {}
+            for lane, status in readers.items():
+                self.answered[lane] = self.answered.get(lane, 0) + status["answered"]
             core.shutdown()
 
     def job(
@@ -1253,6 +1271,12 @@ def main() -> int:
         help="comma-separated stages which may lack a program they need",
     )
     parser.add_argument("--profile", action="store_true")
+    parser.add_argument(
+        "--readers",
+        choices=("auto", "0", "1", "2"),
+        default="auto",
+        help="the library setting reader_processes; 2 starts both at once",
+    )
     parser.add_argument("--job-timeout", type=float, default=7200.0)
     options = parser.parse_args()
     if options.books < 50:
@@ -1307,6 +1331,10 @@ def run_stages(options: argparse.Namespace, work: Path) -> int:
     if whole and missed and all(entry["status"] == "passed" for entry in entries):
         say(f"No stage used: {', '.join(sorted(missed))}")
         passed = False
+    say(f"Reader processes ({options.readers}) answered: {run.answered or 'nothing'}")
+    if options.readers in {"1", "2"} and not run.answered.get("pages"):
+        say("The reader processes which were asked for did nothing.")
+        passed = False
     report = {
         "passed": passed,
         "platform": platform.platform(),
@@ -1315,6 +1343,7 @@ def run_stages(options: argparse.Namespace, work: Path) -> int:
         "kib": options.kib,
         "seed": options.seed,
         "unused_jobs": sorted(missed),
+        "answered_by_readers": run.answered,
         "stages": entries,
     }
     (work / "report.json").write_text(json.dumps(report, indent=2, default=str))

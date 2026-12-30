@@ -14,8 +14,7 @@ Catalog, metadata and storage owners.
 - [Concurrency torture suite](concurrency-torture.md): many clients racing on one Core,
   the required CI check, and what it does not cover.
 - [Reads that don't wait](reads-without-waiting.md): reader processes beside the one owner,
-  which are off by default. Agreed 2026-12-30, three of four steps built. How they work, what
-  they gain, and how to add a query.
+  which start once somebody has to wait. How they work, what they gain, and how to add a query.
 - [Core API](core-api.md): named operations, clients, read sources and failure contracts.
 - [Browsing a library of any size](browsing.md): how a page is read, and what it costs.
 - [External record Providers](../providers/README.md): configured source instances,

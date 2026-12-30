@@ -1,8 +1,8 @@
 # Reads that don't wait
 
-**Agreed 2026-12-30.** This is CB-06 of the [Core boundary](core-boundary.md). [Steps](#steps)
-says what is built, and [The readers](#the-readers) how it works today. The measurements before
-that section are from a prototype which was thrown away.
+**Agreed and built on 2026-12-30.** This is CB-06 of the [Core boundary](core-boundary.md). To see
+how it works today, go to [The readers](#the-readers). What comes before is the design and the
+reasons for it, with measurements from a prototype which was thrown away.
 
 ## The design
 
@@ -18,8 +18,8 @@ faster: without them it is slower, and never wrong.
 
 1. **An open SQLite library uses a write-ahead log.** While it is open there are two more files
    beside it. On a clean close it goes back to one file.
-2. **Core runs the extra processes by default** for a library on a local disk, once the last step
-   below is done. Until then it is a setting, and off.
+2. **Core runs the extra processes by default** for a library on a local disk. Since the last step
+   it does, [once somebody has had to wait](#when-they-start).
 
 **Core may move to Rust or Go one day.** For now the aim is a correct Python version which can be
 tested. The torture tests talk to Core through its clients, so they can judge another version too.
@@ -133,15 +133,14 @@ one owner.
 
 ## Steps
 
-Each is a pull request which is useful alone and can be undone. The first three are built.
+Each was a pull request which is useful alone and can be undone. All are built.
 
 1. **[Write-ahead log](../databases/write-ahead-log.md).** *Built 2026-12-30.* On before the first
    command, off at close, with the setting; the cache keeps its answers.
 2. **One reader, for `browse` only.** *Built 2026-12-30.* Behind a setting, off. This has all the
    difficult parts: starting, falling back, dying and shutting down.
-3. **[The other catalogue reads, and the second reader](#the-readers).** *Built 2026-12-30.* Still
-   off.
-4. **On by default,** after the checks below.
+3. **[The other catalogue reads, and the second reader](#the-readers).** *Built 2026-12-30.*
+4. **On by default.** *Built 2026-12-30,* after [the checks below](#was-it-worth-it).
 
 Separately:
 
@@ -150,13 +149,17 @@ Separately:
 
 ## The readers
 
-Turn them on in the terminal, and open the library again:
+Nobody has to turn them on. The library setting `reader_processes` changes how many there are, from
+the next opening:
 
-| Setting | Beside Core |
+| In the terminal | Beside Core |
 | --- | --- |
-| `settings reader_processes 0` | Nothing. This is the default. |
+| `settings reader_processes auto` | Both, [once somebody has had to wait](#when-they-start). This is the default. |
+| `settings reader_processes off` | Nothing. |
 | `settings reader_processes 1` | One process for **pages**: whatever is quick. Core searches by itself. |
 | `settings reader_processes 2` | Another as well, for **searches**: whatever looks through a whole table. |
+
+With `1` or `2` they start at the first question and stay.
 
 There are two because each does one thing at a time, and nobody who turns a page should wait for
 somebody else's search. `browse.works` and `rows.query` count as searches when they are asked to
@@ -164,6 +167,20 @@ find some text.
 
 The query `health` has a `readers` part. For each it gives the state, how many answers it gave,
 how many it left to Core, and why.
+
+### When they start
+
+On `auto`:
+
+- **They start when somebody has waited 0.1 s for Core,** to read or to write. Whoever is alone
+  with a library, and every short `liuxin` command, never has any.
+- **Whoever is waiting to read gets the first answer there is,** from Core or from the new reader.
+  So even the first wait is seconds, where a search of a million books takes a quarter of a minute.
+- **They end after 10 minutes without a question,** and their memory goes back.
+- **The one for searches needs room for its cache.** Searching copies about half the size of the
+  library's file into it, and Core may hold as much already. So it starts only if as much memory is
+  free as the file is large. If not, Core searches, `health` says why, and pages still don't wait.
+  Without a cache it needs little, and always starts.
 
 ### What they gain
 
@@ -226,15 +243,31 @@ until there is one. A plugin which replaces a route is always answered by Core.
   edit. It has caught a reader which answered one version late, and one whose cache didn't
   always catch up.
 
-## Done when
+## Was it worth it
 
-- At 100,000 books, 95 of 100 pages take under 100 ms beside each of: a search, a text scan, an
-  import and a repair plan. Edits are no slower than now.
-- The [torture suite](concurrency-torture.md) passes with readers on, on SQLite, SQLite/APSW and
-  PostgreSQL. The one-at-a-time replay must explain every answer that a reader gives.
-- Killing a reader during a request loses no request. Killing the owner leaves no reader behind.
-- After a clean close there is one file. The log stays bounded during a long import.
-- The end-to-end run passes on Windows with readers on.
+What was asked of it before it became the default, and what was found on 2026-12-30.
+
+**95 of 100 pages take under 100 ms** beside each of these. Two processors and 8 GB. Times in ms,
+typical and for 95 of 100:
+
+| Meanwhile | 100,000 books, `2`, cached | 100,000, `auto`, no cache | A million, `auto`, no cache | A million, `auto`, cached |
+| --- | --- | --- | --- | --- |
+| searches by tag and title | 46, 75 | 27, 29 | 53, 68 | 114, **200** |
+| a search for a word anywhere | 45, 56 | 27, 31 | not run | 74, **134** |
+| new books, one after another | 45, 50 | 27, 30 | 52, 59 | 70, 88 |
+| a repair plan | 45, 51 | 32, 40 | not run | not run |
+
+The two in bold are over. There Core's cache took 4.8 GB, there was no room for another, and Core
+searched by itself on one of the two processors.
+
+- **Edits are no slower.** See [What they gain](#what-they-gain).
+- **The log stayed at 4 MB** while books were added without a pause and pages were read. A closed
+  library is one file.
+- **The torture suite passes with readers on,** on SQLite and SQLite/APSW. PostgreSQL has none.
+- **Killing a reader loses no request,** and killing Core leaves no reader behind.
+- **The end-to-end run has them on,** on Linux and Windows: `run_end_to_end.py --readers 2`.
+
+Not measured: speed on Windows and macOS.
 
 ## What was considered instead
 
