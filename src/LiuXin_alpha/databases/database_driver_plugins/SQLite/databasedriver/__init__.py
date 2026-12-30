@@ -136,6 +136,7 @@ from LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver.table_cre
 
 from LiuXin_alpha.metadata.title_names import title_to_title_sort
 from LiuXin_alpha.databases.maintenance.dummy_maintenance_bot import DummyMaintenanceBot
+from LiuXin_alpha.databases.write_ahead_log import LOG_BYTES_KEPT
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api import DatabaseAPI
@@ -534,6 +535,8 @@ class DatabaseDriver(
             # http://ubuntuforums.org/showthread.php?t=1895895
             # Tests the connection for foreign key support - issues a warning if it isn't present
             conn.execute("PRAGMA foreign_keys=ON")
+            # Keeps a write-ahead log from staying as large as it ever was.
+            conn.execute(f"PRAGMA journal_size_limit={LOG_BYTES_KEPT}")
             rows = conn.execute("PRAGMA foreign_keys")
             test = None
             for row in rows:

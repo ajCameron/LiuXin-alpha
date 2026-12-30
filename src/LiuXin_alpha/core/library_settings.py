@@ -100,6 +100,28 @@ def _backup_copies(_runtime: CoreRuntime, value: Any) -> int:
     return copies
 
 
+def _write_ahead_log(_runtime: CoreRuntime, value: Any) -> str:
+    """
+    Check a value for the write_ahead_log setting.
+
+    Example:
+        >>> _write_ahead_log(None, " OFF ")
+        'off'
+
+
+    :param _runtime: Not needed.
+    :param value: The value asked for.
+    :return: The value to store.
+    :raises CoreDispatchError: If it is neither auto nor off.
+    """
+    from LiuXin_alpha.databases.write_ahead_log import wanted
+
+    chosen = wanted(value)
+    if chosen is None:
+        raise CoreDispatchError("`write_ahead_log` must be auto or off.")
+    return "auto" if chosen else "off"
+
+
 LIBRARY_SETTINGS = {
     "cover_store": LibrarySetting(
         default="book",
@@ -120,6 +142,18 @@ LIBRARY_SETTINGS = {
             "0 or off: a file needs no backup",
         ),
         check=_backup_copies,
+    ),
+    "write_ahead_log": LibrarySetting(
+        default="auto",
+        summary=(
+            "Whether an open SQLite library has a write-ahead log. "
+            "Changes the next time it is opened."
+        ),
+        choices=(
+            "auto: yes, unless it is on a network drive",
+            "off: no, so an edit waits for anyone who is reading",
+        ),
+        check=_write_ahead_log,
     ),
 }
 
