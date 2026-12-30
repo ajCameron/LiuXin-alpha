@@ -201,6 +201,20 @@ def test_summary_requires_all_merge_jobs_even_after_failure() -> None:
         assert all("continue-on-error" not in item for item in job["steps"])
 
 
+@pytest.mark.parametrize(
+    "job", ["file-formats-heavy", "full", "database-regressions", "core-concurrency"]
+)
+def test_extended_lanes_verify_cleanup_even_after_failure(job) -> None:
+    steps = _workflow()["jobs"][job]["steps"]
+    verifier = next(
+        step
+        for step in steps
+        if step.get("run") == "python scripts/check_test_cleanup.py"
+    )
+    assert verifier["if"] == "always()"
+    assert not verifier.get("continue-on-error", False)
+
+
 def test_full_suite_preserves_telemetry_and_releases_scratch() -> None:
     """Failing CI runs retain diagnostics while each completed test frees scratch."""
     steps = _workflow()["jobs"]["full"]["steps"]

@@ -26,7 +26,7 @@ jobs:
       - name: Install pinned test ownership helper
         uses: ./.github/actions/testing-helper
         with:
-          revision: 9b57712581d7380a94ab42cbdd8f4569fec5ea04
+          revision: c2b1d5b3b25c6ba933f702d50c696f86a7f8d070
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -56,7 +56,7 @@ jobs:
       - name: Install pinned test ownership helper
         uses: ./.github/actions/testing-helper
         with:
-          revision: 9b57712581d7380a94ab42cbdd8f4569fec5ea04
+          revision: c2b1d5b3b25c6ba933f702d50c696f86a7f8d070
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -166,7 +166,7 @@ jobs:
       - name: Install pinned test ownership helper
         uses: ./.github/actions/testing-helper
         with:
-          revision: 9b57712581d7380a94ab42cbdd8f4569fec5ea04
+          revision: c2b1d5b3b25c6ba933f702d50c696f86a7f8d070
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -203,7 +203,7 @@ jobs:
       - name: Install pinned test ownership helper
         uses: ./.github/actions/testing-helper
         with:
-          revision: 9b57712581d7380a94ab42cbdd8f4569fec5ea04
+          revision: c2b1d5b3b25c6ba933f702d50c696f86a7f8d070
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -245,7 +245,7 @@ jobs:
       - name: Install pinned test ownership helper
         uses: ./.github/actions/testing-helper
         with:
-          revision: 9b57712581d7380a94ab42cbdd8f4569fec5ea04
+          revision: c2b1d5b3b25c6ba933f702d50c696f86a7f8d070
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -258,6 +258,10 @@ jobs:
         env:
           PYTHONPATH: src
         run: python -m liuxin_testing run -- python scripts/run_file_formats_lane.py --lane heavy
+
+      - name: Verify test scratch and workers are gone
+        if: always()
+        run: python scripts/check_test_cleanup.py
 
   full:
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
@@ -277,7 +281,7 @@ jobs:
       - name: Install pinned test ownership helper
         uses: ./.github/actions/testing-helper
         with:
-          revision: 9b57712581d7380a94ab42cbdd8f4569fec5ea04
+          revision: c2b1d5b3b25c6ba933f702d50c696f86a7f8d070
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -302,6 +306,10 @@ jobs:
             --telemetry-dir=${{ runner.temp }}/liuxin-test-telemetry
             -o tmp_path_retention_policy=none
             -o tmp_path_retention_count=0
+
+      - name: Verify test scratch and workers are gone
+        if: always()
+        run: python scripts/check_test_cleanup.py
 
       - name: Preserve full-suite telemetry
         if: always()
@@ -341,7 +349,7 @@ jobs:
       - name: Install pinned test ownership helper
         uses: ./.github/actions/testing-helper
         with:
-          revision: 9b57712581d7380a94ab42cbdd8f4569fec5ea04
+          revision: c2b1d5b3b25c6ba933f702d50c696f86a7f8d070
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -358,6 +366,9 @@ jobs:
             args+=(--baseline-ref "$BASELINE_REF" --fallback-branch "origin/${{ github.event.repository.default_branch }}")
           fi
           python -m liuxin_testing run -- python scripts/run_database_regression_ratchet.py "${args[@]}" --artifacts "${{ runner.temp }}/database-regressions"
+      - name: Verify test scratch and workers are gone
+        if: always()
+        run: python scripts/check_test_cleanup.py
       - name: Preserve database regression results
         if: always()
         uses: actions/upload-artifact@v4
@@ -398,7 +409,7 @@ jobs:
       - name: Install pinned test ownership helper
         uses: ./.github/actions/testing-helper
         with:
-          revision: 9b57712581d7380a94ab42cbdd8f4569fec5ea04
+          revision: c2b1d5b3b25c6ba933f702d50c696f86a7f8d070
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -416,6 +427,9 @@ jobs:
           --topology all --backend all --clients 8 --rounds 4 --seeds 0
           --timeout 1500
           --artifacts "${{ runner.temp }}/core-concurrency"
+      - name: Verify test scratch and workers are gone
+        if: always()
+        run: python scripts/check_test_cleanup.py
       - name: Preserve Core concurrency evidence
         if: always()
         uses: actions/upload-artifact@v4

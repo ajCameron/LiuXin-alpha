@@ -26,7 +26,12 @@ def run_probe(
         (root / directory).mkdir(exist_ok=True)
     env = {
         **os.environ,
-        "PYTHONPATH": os.pathsep.join([str(REPO_ROOT), *([str(REPO_ROOT / "src")] if (REPO_ROOT / ".git").exists() else [])]),
+        "PYTHONPATH": os.pathsep.join([
+            str(REPO_ROOT),
+            *([str(REPO_ROOT / "src")] if (REPO_ROOT / ".git").exists() else []),
+            os.environ.get("PYTHONPATH", ""),
+        ]),
+        "LIUXIN_TEST_ROOT": str(root / "registry"),
         "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
         "PYTEST_ADDOPTS": "",
         "PYTEST_DEBUG_TEMPROOT": str(root / "pytest-temp"),
@@ -35,6 +40,7 @@ def run_probe(
         "TMP": str(root / "system-temp"),
     }
     env.pop("PYTEST_PLUGINS", None)
+    env.pop("LIUXIN_TEST_RUN_ID", None)
     result = subprocess.run(
         [
             sys.executable,
@@ -76,16 +82,16 @@ record(runtime=str(harness._TEST_PREFS_ROOT))
 """
 
 
-@pytest.mark.parametrize("policy", ["failed", "none"])
+@pytest.mark.parametrize("policy", ["failed", "all", "none"])
 @pytest.mark.parametrize("workers", [0, 2])
-def test_database_copies_are_released_between_tests_with_requested_retention(
+def test_legacy_retention_settings_do_not_keep_database_copies(
     tmp_path: Path,
     policy: str,
     workers: int,
 ) -> None:
     source = (
         PRELUDE
-        + f"\nRETAIN_FAILURE = {policy == 'failed'}\n"
+        + "\nRETAIN_FAILURE = False\n"
         + """
 import sqlite3
 previous = None
@@ -120,7 +126,7 @@ def test_database(case, provision_test_database, tmp_path):
     cases = [item for item in records if "case" in item]
     assert len(cases) == 8
     for item in cases:
-        retained = item["case"] == 2 and policy == "failed"
+        retained = False  # Only --liuxin-retain-scratch opts into bounded retention.
         assert Path(item["path"]).exists() is retained
         assert Path(item["database"]).exists() is retained
     assert all(
@@ -134,7 +140,7 @@ def test_database(case, provision_test_database, tmp_path):
         assert any(event["event"] == "session_finish" for event in events)
 
 
-def test_keep_all_override_preserves_passing_test_artifacts(tmp_path: Path) -> None:
+def test_explicit_retention_preserves_passing_artifacts_until_expiry(tmp_path: Path) -> None:
     result, records = run_probe(
         tmp_path / "probe",
         PRELUDE
@@ -146,15 +152,30 @@ def test_keep(case, tmp_path):
 """,
         "-o",
         "tmp_path_retention_policy=all",
+        "--liuxin-retain-scratch",
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert all(
         (Path(item["path"]) / "payload").exists() for item in records if "path" in item
     )
     assert not Path(records[0]["runtime"]).exists()
+    from liuxin_testing import inventory, recover
+    from liuxin_testing.ownership import atomic_json
+    import time
+
+    registry = tmp_path / "probe" / "registry"
+    retained = [row for row in inventory(registry) if row["state"] == "retained"]
+    assert len(retained) == 1
+    row = retained[0]
+    assert 0 < row["retain_until"] - time.time() <= 86400
+    row["retain_until"] = time.time() - 1
+    atomic_json(registry / "runs" / (row["id"] + ".json"), row)
+    recover(registry)
+    assert all(r["state"] == "complete" and r["scratch_bytes"] == 0 for r in inventory(registry))
+    assert all(not Path(item["path"]).exists() for item in records if "path" in item)
 
 
-def test_only_two_failed_sessions_are_retained(tmp_path: Path) -> None:
+def test_failed_sessions_are_not_retained_by_default(tmp_path: Path) -> None:
     root = tmp_path / "probe"
     paths = []
     for _ in range(3):
@@ -170,7 +191,7 @@ def test_fail(tmp_path):
         assert result.returncode == 1, result.stdout + result.stderr
         paths.append(Path(next(item["path"] for item in records if "path" in item)))
     assert not paths[0].exists()
-    assert all(path.exists() for path in paths[1:])
+    assert not any(path.exists() for path in paths)
     assert (root / "test_probe.py").exists()
 
 
@@ -207,7 +228,7 @@ def test_cwd(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("policy", ["failed", "all", "none"])
-def test_default_tempfiles_and_child_processes_follow_test_retention(
+def test_default_tempfiles_and_children_remain_owned_with_legacy_retention_settings(
     tmp_path: Path,
     policy: str,
 ) -> None:
@@ -232,7 +253,7 @@ def test_temporary_files(tmp_path):
     )
     paths = [Path(filename), folder, legacy, Path(child.stdout.strip())]
     for path in paths:
-        assert path.is_relative_to(tmp_path)
+        assert path.is_relative_to(Path(os.environ["LIUXIN_TEST_SCRATCH"]))
         assert path.exists()
         record(scratch=str(path))
     # An explicit caller-owned destination must survive cleanup, as must a link's target.
@@ -248,7 +269,7 @@ def test_temporary_files(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
     scratch = [Path(item["scratch"]) for item in records if "scratch" in item]
     assert len(scratch) == 4
-    assert all(path.exists() is (policy == "all") for path in scratch)
+    assert not any(path.exists() for path in scratch)
     assert (root / "explicit-destination" / "payload").read_text() == "keep me"
     assert not list((root / "system-temp").iterdir())
 
@@ -315,7 +336,7 @@ from LiuXin_alpha.utils import ptempfiles
 
 def session_path(phase):
     path = Path(ptempfiles.base_dir())
-    assert path.is_relative_to(harness._TEST_PREFS_ROOT), (phase, path)
+    assert path.is_relative_to(Path(os.environ['LIUXIN_TEST_SCRATCH'])), (phase, path)
     record(phase=phase, scratch=str(path))
 
 session_path('collection')

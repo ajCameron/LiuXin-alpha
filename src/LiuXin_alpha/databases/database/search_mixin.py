@@ -11,6 +11,7 @@ from __future__ import annotations
 from LiuXin_alpha.databases.database._state import DatabaseMixinState
 
 from copy import deepcopy
+from contextlib import nullcontext
 
 from typing import TYPE_CHECKING, Optional, Any, Union, Iterator, Literal, overload
 
@@ -219,10 +220,16 @@ class DatabaseSearchMixin(DatabaseMixinState):
             else:
                 return self.__get_all_rows_iterator_return(table)
         else:
-            row_dicts = self._database.driver_wrapper.get_all_rows(
-                table, sort_column, reverse
-            )
-            return [Row(row_dict=r, database=self._database) for r in row_dicts]
+            # Row construction composes many schema lookups. Validate one
+            # fingerprint for this finite batch instead of querying PostgreSQL's
+            # catalog for every field of every row. Do not retain a scope across
+            # yields from the separate lazy iterator path.
+            scope = getattr(self._database.driver, "schema_read_scope", None)
+            with scope() if callable(scope) else nullcontext():
+                row_dicts = self._database.driver_wrapper.get_all_rows(
+                    table, sort_column, reverse
+                )
+                return [Row(row_dict=r, database=self._database) for r in row_dicts]
 
     # Todo: Merge with the above - if we can
     def __get_all_rows_iterator_return(self, table: str) -> Iterator["RowAPI"]:

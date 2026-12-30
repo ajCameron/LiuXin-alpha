@@ -1,0 +1,53 @@
+# Test cleanup full-suite integration — 2026-12-30
+
+The full suite exposed cleanup running before monkeypatch finalizers, a budget
+watcher seeing fake application disk readings, retained scratch expectations that
+predated explicit opt-in, and an adopted zombie left until the supervisor exited.
+The shared helper now isolates real budget observation, removes case paths after
+fixture finalizers, and reaps adopted descendants while the command remains live.
+Observer startup failure and abrupt parent exit have regression coverage.
+
+The host pins helper `c2b1d5b3b25c6ba933f702d50c696f86a7f8d070` and tests the actual
+retention contract: default cleanup even after failure and with legacy pytest
+retention settings; explicit retention expires within 24 hours and is recoverable.
+Nested probe registries remain inside the owning test's scratch. Post-test cleanup
+verification now also runs after full-suite, heavy-format, database and concurrency
+lanes, including failures. It rejects unfinished runs, residual scratch and recorded
+live workers.
+
+## Metadata concurrency
+
+The PostgreSQL/HTTP shared-library race independently reproduced an RPC timeout.
+Native hydrated search planning and materialized Row construction each repeated
+schema fingerprint queries outside a shared schema scope. Reuse and validate one
+fingerprint for each bounded operation. Lazy iterators retain their existing scope
+behavior; RPC and workload timeouts are unchanged.
+
+Before repair the exact eight-client/four-round/seed-zero workload failed in
+518.92 seconds. Search planning alone still failed; with both bounded scopes the
+same workload passed in 192.54 seconds and all three owned runs completed with
+zero scratch. These durations are diagnostic observations, not a controlled
+performance benchmark. Focused regressions reject schema changes during planning
+and Row construction. Broad concurrency CI remains required.
+
+## Validation and release boundary
+
+- Helper: 55 passed, two Windows-only skips locally; Ruff and wheel/sdist builds
+  passed. All 12 push/PR matrix jobs passed on Linux, Windows and macOS with
+  Python 3.11 and 3.14.
+- Host cleanup/teardown/process reproductions: 133 passed; retention/xdist: 14 passed.
+- Host workflow, verifier and metadata API checks: 108 passed. Row/search and schema
+  contracts: 157 passed. An initial run detected a concurrently created Ruff cache;
+  the clean rerun passed, and lint now runs without a repository-local cache.
+- Torrent default-driver compatibility: 216 passed, 74 opt-in native-engine skips;
+  fresh remote checks passed.
+- Ecosystem harness: 70 passed; lint and format passed. Identified installer requests
+  fix HTTP 403 while preserving tool versions and archive/executable checksums.
+  Fresh CI verifies all external engines, including LanguageTool.
+
+The published ecosystem gate now reaches its documented incomplete initial baseline:
+124 package artifact entries, three dependency locks and three build-tool locks are
+missing, and the private torrent repository prevents a complete public baseline.
+Keep those 131 release-readiness blockers visible. This cleanup does not publish
+packages or change repository visibility. Full host CI and review remain necessary
+before cleanup sign-off; no PR is merged by this change.
