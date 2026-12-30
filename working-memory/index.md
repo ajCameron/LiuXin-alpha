@@ -1,3 +1,8 @@
+## 2026-12-30 — Cleanup guard process-exit race
+
+- [Cause, deterministic regression and repair](../dev-docs/architectural_reviews/test-artifact-cleanup-procfs-race-2026-12-30.md)
+- The integration guard failures withheld sign-off; corrected helper pins and explicit post-lane cleanup verification are in the draft PRs.
+
 ## 2026-12-30 — Cleanup publication
 
 - [Publication scope, pins and fresh verification](test-artifact-cleanup-publication-2026-12-30.md)

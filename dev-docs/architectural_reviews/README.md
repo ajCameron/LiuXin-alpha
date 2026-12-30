@@ -88,3 +88,5 @@ Ignored evidence directories are local-only; retain enough results and commands
 in tracked prose to make the conclusion useful in a clean checkout.
 
 Return to the [developer index](../README.md).
+
+- [Linux procfs cleanup guard race: repair and verification](test-artifact-cleanup-procfs-race-2026-12-30.md)
