@@ -2,9 +2,9 @@
 
 import os
 from contextlib import closing
-from uuid import uuid4
 
 import pytest
+from liuxin_testing.resources import new_postgres_schema
 
 from LiuXin_alpha.core.factory import create_core
 from LiuXin_alpha.core.owner_host import connect_or_start
@@ -26,7 +26,7 @@ def target():
         pytest.skip(
             "LIUXIN_TEST_POSTGRES_URL is required for live ownership acceptance"
         )
-    metadata = {"postgres_url": url, "schema": "core_owner_" + uuid4().hex}
+    metadata = {"postgres_url": url, "schema": new_postgres_schema()}
     yield {"db_type": "PostgreSQL", "database_metadata": metadata}
     with closing(connect_postgres(metadata, prompt_for_password=False)) as raw:
         with raw, raw.cursor() as cursor:

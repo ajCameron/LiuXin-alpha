@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from liuxin_testing import Run, supervised_main
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = Path("tests/databases/regression_ratchet.json")
@@ -205,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
     artifacts.mkdir(parents=True, exist_ok=True)
     gate = RegressionGate(required)
     # Tests already isolate preferences; scratch stays on the Linux filesystem.
-    with tempfile.TemporaryDirectory(prefix="liuxin-db-ratchet-") as scratch:
+    with Run(), tempfile.TemporaryDirectory(prefix="liuxin-db-ratchet-") as scratch:
         os.chdir(ROOT)
         status = pytest.main(
             [
@@ -244,4 +245,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(supervised_main(main, __file__))

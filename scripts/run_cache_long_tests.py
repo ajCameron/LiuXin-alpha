@@ -21,6 +21,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 import pytest
+from liuxin_testing import Run, supervised_main
 
 # Support direct execution from any working directory without an editable install.
 ROOT = Path(__file__).resolve().parents[1]
@@ -135,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
         }
     )
     gate = RegressionGate(required)
-    with tempfile.TemporaryDirectory(prefix="liuxin-cache-long-") as scratch:
+    with Run(), tempfile.TemporaryDirectory(prefix="liuxin-cache-long-") as scratch:
         os.chdir(ROOT)
         status = pytest.main(
             [
@@ -178,4 +179,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(supervised_main(main, __file__))

@@ -1,0 +1,666 @@
+{
+  "date": "2026-12-29",
+  "scope": "Nine audited repositories plus LiuXin-testing; local implementation and targeted acceptance",
+  "repositories": {
+    "LiuXin-alpha": {
+      "head": "ab1fbbecf9e8aa052c08c227e47a7dce0cc7d978",
+      "status_entries": 111,
+      "uncommitted_changes_preserved": true
+    },
+    "LiuXin-alpha-calibre-plugin-ports": {
+      "head": "453346d9516e55dc7b6455e664f457cb752a4974",
+      "status_entries": 111,
+      "uncommitted_changes_preserved": true
+    },
+    "LiuXin-alpha-ecosystem-tests": {
+      "head": "6b30eb1ccdf147ebfd4ce9183749ecdd28f468c2",
+      "status_entries": 6,
+      "uncommitted_changes_preserved": true
+    },
+    "LiuXin-alpha-plugins": {
+      "head": "70fccddfb5a516c3339114e0acfe0908db28df0f",
+      "status_entries": 7,
+      "uncommitted_changes_preserved": true
+    },
+    "LiuXin-alpha-plugins-compression": {
+      "head": "6b273f529fb61b2cb3a66c7dad2db32a4483c94a",
+      "status_entries": 5,
+      "uncommitted_changes_preserved": true
+    },
+    "LiuXin-alpha-providers": {
+      "head": "bf29bd1a18d586f8a5844b4d74b9201112bb8b66",
+      "status_entries": 4,
+      "uncommitted_changes_preserved": true
+    },
+    "LiuXin-alpha-rust": {
+      "head": "bf92ffc9fdbb9c9deddc74e0bbbb39ae1aeb22c5",
+      "status_entries": 201,
+      "uncommitted_changes_preserved": true
+    },
+    "LiuXin-alpha-torrent": {
+      "head": "2a2af442e8321dd371fc17611318ff636935e5bd",
+      "status_entries": 5,
+      "uncommitted_changes_preserved": true
+    },
+    "LiuXin-metadata": {
+      "head": "0e5ff13fc54f9f8a60011db91f569625832692e2",
+      "status_entries": 11,
+      "uncommitted_changes_preserved": true
+    },
+    "LiuXin-testing": {
+      "head": null,
+      "status_entries": 10,
+      "uncommitted_changes_preserved": true
+    }
+  },
+  "findings": {
+    "TA-01": "implemented; targeted acceptance documented",
+    "TA-02": "implemented; targeted acceptance documented",
+    "TA-03": "implemented; targeted acceptance documented",
+    "TA-04": "implemented; targeted acceptance documented",
+    "TA-05": "implemented; targeted acceptance documented",
+    "TA-06": "implemented; targeted acceptance documented",
+    "TA-07": "implemented; targeted acceptance documented",
+    "TA-08": "implemented; targeted acceptance documented",
+    "TA-09": "implemented; targeted acceptance documented"
+  },
+  "final_logs": {
+    "linux": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/linux.log",
+      "sha256": "1c698adc65634635ba0b2700616b52730a45e47002f21e3cec00494986ed3b2f",
+      "summary": [
+        "30 passed, 2 skipped in 72.96s (0:01:12)"
+      ]
+    },
+    "windows": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/windows.log",
+      "sha256": "47fb7432771585cccfa669d55766d15e6af20867cb6f8df8e6baa4000281915a",
+      "summary": [
+        "24 passed, 8 skipped in 81.89s (0:01:21)"
+      ]
+    },
+    "restart": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/restart.log",
+      "sha256": "945153118c66464c804c4208ad90ed578b56fc9b6587bf9f5baeac7f7160ec58",
+      "summary": [
+        "4 passed, 29 deselected in 0.23s"
+      ]
+    },
+    "python312": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/python312.log",
+      "sha256": "02e9decb3539ae0ac19bd09eef6b4804ac14e7687a46bbd40b27ee6a376bbe44",
+      "summary": [
+        "6 passed, 26 deselected in 2.97s"
+      ]
+    },
+    "host": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/host.log",
+      "sha256": "e1d2377bdb95a4cba44e11d881b53c3fe5714c96263cd8188630ae3593c927be",
+      "summary": [
+        "87 passed, 1 warning in 23.73s"
+      ]
+    },
+    "metadata": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/metadata.log",
+      "sha256": "4f9ccd1fef274e95f0b8a89ca32826c169d12a89dfe9b59ef8f82ba248df817a",
+      "summary": [
+        "39 passed, 143 subtests passed in 2.33s"
+      ]
+    },
+    "ecosystem": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/ecosystem.log",
+      "sha256": "9232cf2a29d76a7c14874c985f878417d1c18ee896f21994389435fe0102216c",
+      "summary": [
+        "67 passed, 2 deselected in 49.97s"
+      ]
+    },
+    "ecosystem-build": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/ecosystem-build.log",
+      "sha256": "f5777bd423b04cfd1b846e396ffffc26ebb87a562e7ca855eb2724acbac87c58",
+      "summary": [
+        "2 passed, 36 deselected in 19.40s"
+      ]
+    },
+    "sdk": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/sdk.log",
+      "sha256": "bf131c050e7a32d4f0805314b031fe3195ca2e4e1faedd5a758dd31662bb4e87",
+      "summary": [
+        "98 passed in 9.55s"
+      ]
+    },
+    "rust-subprocess": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/rust-subprocess.log",
+      "sha256": "58b16ae03fe7727b93eafab6aca7e0df346a3004d20d494cbd8dab2acf989447",
+      "summary": [
+        "4 passed in 17.90s"
+      ]
+    },
+    "compression": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/compression.log",
+      "sha256": "86a20da3ddc98f6708a64f18c0356dff4a0fa9733910478de11bcc400a7b3c75",
+      "summary": [
+        "4 passed in 9.27s"
+      ]
+    },
+    "providers": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/providers.log",
+      "sha256": "b6fc5e0b2a2e217683a2277fb19aff365537a246eb8e02a102728aa3ac702954",
+      "summary": [
+        "11 passed in 1.80s"
+      ]
+    },
+    "ports": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/ports.log",
+      "sha256": "a105960922fd1a39e3d7a832b7f45fa5330e2215955da6526c76b3ab4685b7bd",
+      "summary": [
+        "35 passed in 16.39s"
+      ]
+    },
+    "torrent": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/torrent.log",
+      "sha256": "0bed4abb7e6f564ccd90b6745d5326cf3c1ba867db559ea15168388149c66996",
+      "summary": [
+        "46 passed in 1.37s"
+      ]
+    },
+    "postgres": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/postgres.log",
+      "sha256": "84b96a16bb143cae9f874c3100a52fc24b1d2678fd565d0460a1d348d9e59c09",
+      "summary": [
+        "17 passed, 1 warning in 137.37s (0:02:17)",
+        "[\"wrong-database-refused\", \"abrupt-worker-schema-recovered\", {\"host_postgres_returncode\": 0}]"
+      ]
+    },
+    "postgres-resources": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/postgres-resources.log",
+      "sha256": "2f509560aa67dc161a6b44e069c68406cfaca7082d090c4b85ce0f6d85cd3f20",
+      "summary": [
+        "[\"wrong-database-refused\", \"abrupt-worker-schema-recovered\"]"
+      ]
+    },
+    "wheel": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/wheel.log",
+      "sha256": "b58a87fb3c2a358609fce5ef0eb183063785753709d7ca3ed34cd4f7c83b3e40",
+      "summary": [
+        "1 passed in 0.02s",
+        "{\"version\": \"0.1.0\", \"wheel_import\": true, \"host_absent\": true}"
+      ]
+    },
+    "build": {
+      "path": "working-memory/test-results/test-cleanup-implementation-20261229/build.log",
+      "sha256": "9647760fa9a9f966ced5bb2e12de53b70ba08973b90f3e27adeeb74c3fb3f5c1",
+      "summary": [
+        "Successfully built liuxin_testing-0.1.0.tar.gz and liuxin_testing-0.1.0-py3-none-any.whl"
+      ]
+    }
+  },
+  "source_sha256": {
+    "LiuXin-alpha/.github/actions/testing-helper/action.yml": "590eee65b7f4ef891dd2f60ece7d4d3a79ddfd81432aa659045848acd71f56fb",
+    "LiuXin-alpha/.github/workflows/live-storage-readonly.yml": "aded272f1d4ec176324c330766f430b8e212e8b668115b955ce3b3b02331db19",
+    "LiuXin-alpha/.github/workflows/tests-on-push.yml": "a5d4ae4b20347b49c617d4cf5024dc1446d20d161baa982862ab1403f7538a85",
+    "LiuXin-alpha/pytest.ini": "99591c926576ea63a38a907b23c75748281b811e8be4de375569cea97dedb1d4",
+    "LiuXin-alpha/requirements-testing.txt": "dbf735811bfd285448e4ce896851b075f2bbcd97e6ccc8bd44026f13d85adae1",
+    "LiuXin-alpha/scripts/clean_cached_test_assets.py": "855a309186944010af80b60903bf1710f17ad4f08111c4e0733b1b971dabfc08",
+    "LiuXin-alpha/scripts/run_cache_long_tests.py": "9851c5e4de3452fc8921ba616b84418775ba9d811207b4168d0603e288c09efd",
+    "LiuXin-alpha/scripts/run_core_torture_tests.py": "d446a9c1d8035b3995221d8290850b08f093618a24e764386d27a4772f211a0d",
+    "LiuXin-alpha/scripts/run_database_regression_ratchet.py": "300abb8723356a57ac6024ea72d0145d966d527bcfc8c5dcdfaa715a9204a4f6",
+    "LiuXin-alpha/tests/catalog/test_write_boundary_parity.py": "3390ffc76fdf4b0478e05071509624e472c65db2f833007ec53a845603dcfc78",
+    "LiuXin-alpha/tests/conftest.py": "956d4dfd3329f963065c273cb1169ed1423e69f7b66494c87c9e8dfa901d181d",
+    "LiuXin-alpha/tests/core/test_configuration_workers.py": "9aa4d706135943c34729224f8a3bb1d8c093a1586f97e33f8969058f94a07628",
+    "LiuXin-alpha/tests/core/test_core_ownership_postgres_live.py": "6ca57f86d2321e1c8e2ff52748b1c223680147bf9282a56b915e4baefda0038f",
+    "LiuXin-alpha/tests/core/test_durable_maintenance.py": "d389595aea7ceb6af0d5c591351a5b92bf0ce6325fe9869aabb7343ba96ca228",
+    "LiuXin-alpha/tests/core/test_native_metadata_postgres_live.py": "ac7a6e879ba890b251a2242345a962939077dd5fa3815047f0c9e13f9746f9b2",
+    "LiuXin-alpha/tests/databases/api/test_portable_macros_postgres_live.py": "65bf74982bd48143e372d482d673b1e043758f8c730b4edf3ebc1df8e4d25168",
+    "LiuXin-alpha/tests/databases/test_change_log_postgres_live.py": "21b10b0b978ec9dce952c4f6822b5e25e0c9f84f5fc72319dfb516444989b429",
+    "LiuXin-alpha/tests/databases/test_database_creation_postgres_live.py": "4e5700fce6b4c57ec9dcbed303faba81e0667348472c96c6aa1ccc6d5d31e5ed",
+    "LiuXin-alpha/tests/databases/test_driver_plugin_postgres_safety.py": "b59f9241f76b5c9d82cb9a889d6d0984c8a4fc344e94356ae781dfcb20152149",
+    "LiuXin-alpha/tests/databases/test_driver_value_parity.py": "deab7aa90b7a02e22893b5bcf3278f90214fced4954004b55c73853857bb2154",
+    "LiuXin-alpha/tests/databases/test_maintenance_runtime.py": "efacc3fa3f87f97251e1a9a5bcb36bfbf071820361a76fb28fd60570ad686121",
+    "LiuXin-alpha/tests/databases/test_maintenance_writers.py": "4b9ba9eee5624f40cdc2a5d5c5b571adc9f92c5a8b6475e3a74527f17026ae92",
+    "LiuXin-alpha/tests/databases/test_normalized_identity_connections.py": "8f9fb7fb8e1ccb3f8e4e74e19b4fb7ac4459bf2a414ac420eba75407310c7416",
+    "LiuXin-alpha/tests/databases/test_row_write_safety_postgres_live.py": "d0e72f3df514dbf90ff0eab327b226255e8780ca87e9805da8226a8b7b6fd193",
+    "LiuXin-alpha/tests/databases/test_transaction_ownership_postgres_live.py": "4c9d68bacbbb8097470c5483f7087583dc89c8fdd09ea4f5443e4ae89cdc468a",
+    "LiuXin-alpha/tests/metadata/file_sources/test_shared_format_contracts.py": "39a4031c5db5242fb067ea73be645acc1838a58f04c94f67e94c2f12bc7dc19a",
+    "LiuXin-alpha/tests/scripts/test_ci_workflow_contracts.py": "0d7975cc4981a13846c30f53447592f42e0b5a1398568ece570d1e3732dbd190",
+    "LiuXin-alpha/tests/scripts/test_test_artifact_lifetimes.py": "75253748e57f8a765598c1890bcee513f6176ee1004fc78f4ee8737267925f82",
+    "LiuXin-alpha/tests/storage/test_deletion_policy_durable.py": "b6b0907b2c36ab080c48267cdbbe1b2fa011403afbd50ad86d5be3db2414faa4",
+    "LiuXin-alpha/tests/storage/test_storage_manager_postgres_live.py": "d00bf4285d4016bd0416fc7cc270265ad7bc397276e5edd416dcc186f9e21741",
+    "LiuXin-alpha/tests/support/pytest_scratch.py": "26babf569c11a49f50329fbd71f7352face4182873e70dce88278b359b082a8e",
+    "LiuXin-alpha-calibre-plugin-ports/ports/access-aide/pyproject.toml": "e9a6d151310ad51adb748ce33503658a059149f4b230a2d4587be03a2aaa189f",
+    "LiuXin-alpha-calibre-plugin-ports/ports/adlibris/pyproject.toml": "c03d211ae8b1f0ee9bb0146357b2c3bc90155cb249b79a97ba0efde55abebfc7",
+    "LiuXin-alpha-calibre-plugin-ports/ports/annotations/pyproject.toml": "aa2e1ebd5a50155c8a444b65764a8a00b3deb6287b7632b0f8bf5a87ae81a880",
+    "LiuXin-alpha-calibre-plugin-ports/ports/anobii-fetcher/pyproject.toml": "9de7e1f2c735e6415e1cb885d18295c7d7f4a25caec0e36e7b4bd1b0ddaeb1b4",
+    "LiuXin-alpha-calibre-plugin-ports/ports/antikvarium/pyproject.toml": "8cb2688a2d41154198463ffd91b7a6437d46b7602d07d5af6ea666bcbb430233",
+    "LiuXin-alpha-calibre-plugin-ports/ports/apnx-generator/pyproject.toml": "3fc36c19a8bbe7bb96ce4b182586efbeacf8c2683ca1d2377e18156a9d67dbd0",
+    "LiuXin-alpha-calibre-plugin-ports/ports/apple-books-covers/pyproject.toml": "dc1705943c42688985a15ce1a8cc43fa2d617c6c19887bcac60d00f54e3d18d7",
+    "LiuXin-alpha-calibre-plugin-ports/ports/audio-m3u/pyproject.toml": "b8f156d91a401b9e0a1fb75d949ec1e464c69db1a71f0156063d88f297e9097e",
+    "LiuXin-alpha-calibre-plugin-ports/ports/audiobook-duration/pyproject.toml": "f1316ba2b4646b72205027718940410f15c3f99e8caee75a60658e59c32a8157",
+    "LiuXin-alpha-calibre-plugin-ports/ports/author-book-count/pyproject.toml": "b751e7272d4836e63e0d97fbb641b718da3577ae6974431cadea7f3ccba8b2c8",
+    "LiuXin-alpha-calibre-plugin-ports/ports/author-book-count-hierarchy/pyproject.toml": "148a8aafc0a815399deaf28dae5dfcf4d16e4d5963d135c2937961fe7313c8ef",
+    "LiuXin-alpha-calibre-plugin-ports/ports/babelio-db/pyproject.toml": "d7ff5a71cb219347118ad6b1acd0ec825e9ab0876557693fb984e5c5c2cc39c7",
+    "LiuXin-alpha-calibre-plugin-ports/ports/baen/pyproject.toml": "e0ec8b22661267c28bf1f4b5f7c76b57d2156734a9dac9b2de64c8150758e762",
+    "LiuXin-alpha-calibre-plugin-ports/ports/barnes-noble/pyproject.toml": "87f5c48908c6f5cfc6845017abaa15b7271040fc07af30c1996cf50e5c30c54b",
+    "LiuXin-alpha-calibre-plugin-ports/ports/beam-ebooks/pyproject.toml": "a7724048f92074ec896614e380768d6037f11a51ba3fcbd7a4c8f30d36cecfb5",
+    "LiuXin-alpha-calibre-plugin-ports/ports/bertrand/pyproject.toml": "279633f4275cb02ddd9e46d6e53ca6982a4c96e7f9f871897d18419247f5bfd3",
+    "LiuXin-alpha-calibre-plugin-ports/ports/biblionet-gr/pyproject.toml": "ddaae8122326775108aceee4157cf5bf8b91954f5df70d3111c925df91554e17",
+    "LiuXin-alpha-calibre-plugin-ports/ports/biblionetka/pyproject.toml": "a07b5788e72968f06265b4784e2fba42ea7fb1871fbf1371a8e8b62e9f62f6ab",
+    "LiuXin-alpha-calibre-plugin-ports/ports/bokon/pyproject.toml": "a1c7caf4366001386a193fcfa3580feb28d5acf7a0e2476bd8abf08f6137eed2",
+    "LiuXin-alpha-calibre-plugin-ports/ports/bokus/pyproject.toml": "0ac264493d12f926a2152b8a9512d5723b7c7408847be732844cb028e4a5bc8e",
+    "LiuXin-alpha-calibre-plugin-ports/ports/bol-nl/pyproject.toml": "8c5ec98791b2e4212970346bfaa102db8cdec1d5778311fadaa0d3ffa48bc245",
+    "LiuXin-alpha-calibre-plugin-ports/ports/buecher-de/pyproject.toml": "e932355f0839af313e4fa3aaa0cbb0b68941881e5c03aa796ff69490cab4c486",
+    "LiuXin-alpha-calibre-plugin-ports/ports/bulk-img-resizer/pyproject.toml": "6bd277849fe7f9624e8d8bea6739fd2b296531f8c5d7dad95deea11b2c01debf",
+    "LiuXin-alpha-calibre-plugin-ports/ports/catawiki/pyproject.toml": "1cbab1870200595ec783c3c012ef95a1fed16de5e03b7470e1e2f13abdbdd802",
+    "LiuXin-alpha-calibre-plugin-ports/ports/chinese-conversion/pyproject.toml": "da6215c8d7611cdce257ee3dfe47b5e56ad7c0add11f419f5503c0bd466a03d8",
+    "LiuXin-alpha-calibre-plugin-ports/ports/chinese-text-conversion/pyproject.toml": "57d4377267d54e7615e753cb00c6257c7e569b14400cae06a82c3a946797d165",
+    "LiuXin-alpha-calibre-plugin-ports/ports/clean-comments/pyproject.toml": "feb86e8ab10ce5b10426fe467b6d19cf71f7621d125241e0a4e05b0541d27992",
+    "LiuXin-alpha-calibre-plugin-ports/ports/clean-metadata/pyproject.toml": "d7fbf842ef693c47270929e7bb77a5e31b0520dc0e6e27c827642800cf36fa93",
+    "LiuXin-alpha-calibre-plugin-ports/ports/comments-cleaner/pyproject.toml": "ee6f18dd2248af2a732f1b660c4502cf088270f5d6d80ca7324c03990dc28f0b",
+    "LiuXin-alpha-calibre-plugin-ports/ports/count-pages/pyproject.toml": "a12b4ec8cb5017cbb5d9a2b720073cf41284a53de37aeb1f6d6fd9330eacde90",
+    "LiuXin-alpha-calibre-plugin-ports/ports/csv-update-metadata/pyproject.toml": "28cf317618a5919f0102c9561b9d89a001138d62c5c0cd433d4daba11d3e4b56",
+    "LiuXin-alpha-calibre-plugin-ports/ports/databazeknih/pyproject.toml": "575bdf49edbcd64ec5eeb103872eeafdc7eac94ca3f6c18fa8db118d307bd28a",
+    "LiuXin-alpha-calibre-plugin-ports/ports/delfi/pyproject.toml": "3d14d0846306c14af15851ae2d76be726dc7f4a6e1104ff7ebd64b674f2e6063",
+    "LiuXin-alpha-calibre-plugin-ports/ports/diaps-toolbag/pyproject.toml": "9cfaa96e25a6e486799285b8c50fe39aa652964056b342d7c8f03b4129fbdc84",
+    "LiuXin-alpha-calibre-plugin-ports/ports/dnb-de/pyproject.toml": "f950765b1d1c1af6d2fcc04113d4b7ddcf366acfd01933c735128fae295ebbcf",
+    "LiuXin-alpha-calibre-plugin-ports/ports/douban-books/pyproject.toml": "a796fa25c797a521d1929d34b9b0feb503ab3d7ef1d2e86a53978c99e8ba8b2a",
+    "LiuXin-alpha-calibre-plugin-ports/ports/embed-comic-metadata/pyproject.toml": "761eee5ff271a2dd920e1e6eccc5e29e9fed01f4634efbceeefa544a48f084ac",
+    "LiuXin-alpha-calibre-plugin-ports/ports/english-noun-frequency/pyproject.toml": "7ebbba1bd9e72b579564b2644cdc2c0fa870be08e7552ea327dfff0488fa4abd",
+    "LiuXin-alpha-calibre-plugin-ports/ports/epub-extended-metadata/pyproject.toml": "71d48842c00f5aa173ac6a1458fb35757f4df55b2cc8cb5aafc510d7af61b6b0",
+    "LiuXin-alpha-calibre-plugin-ports/ports/epub-merge/pyproject.toml": "6199b55e5c9efa98f4c4dbb9b201603873408f00a734da697ca340709ecff691",
+    "LiuXin-alpha-calibre-plugin-ports/ports/epub-split/pyproject.toml": "a773426b3083782cc06fa1e1aa89c36b12ea13b0ffd5b85f3e73561e9a430d02",
+    "LiuXin-alpha-calibre-plugin-ports/ports/epub-support/pyproject.toml": "8de2d4bb6017e3d7556892c5fb780b438a51a5adb1d01083b04ecb9d4fcbd90e",
+    "LiuXin-alpha-calibre-plugin-ports/ports/epubcheck/pyproject.toml": "772ae860d1a54f29dfa08bf36a1248da4500beabcacb2c98947ea9de596819e3",
+    "LiuXin-alpha-calibre-plugin-ports/ports/epubsana/pyproject.toml": "7aaa5e7ebcb93e3f03ae44a933d9f6e81410ee9ab7bbef462ebf12bdc93900a5",
+    "LiuXin-alpha-calibre-plugin-ports/ports/epubveri/pyproject.toml": "7b85681b8cd9f3faec8c17a00aeee304befeb6ee9a43dc340b27ae83c81462d6",
+    "LiuXin-alpha-calibre-plugin-ports/ports/epubveri-library/pyproject.toml": "7d136b04b4fb83500064130944d74836fd8a296a85ba71376e61762be9234f33",
+    "LiuXin-alpha-calibre-plugin-ports/ports/evrit/pyproject.toml": "5cc4564fb2154c3c20c3a1f87ede09f0ce30cd2884d5c3eba7f554d543d92517",
+    "LiuXin-alpha-calibre-plugin-ports/ports/ex-libris/pyproject.toml": "daf3e053bd584654026cfd651bb2900aba6a30169a9207cdf8752174bd8db2c6",
+    "LiuXin-alpha-calibre-plugin-ports/ports/extract-isbn/pyproject.toml": "b79ea1c03f575d2c54c8005137239cc35f2d6ea39dc5e4a30bc538afa2b0a553",
+    "LiuXin-alpha-calibre-plugin-ports/ports/extract-ris-citations/pyproject.toml": "bb8775c9c0e12e5864cba30d70db4694a01e970d769a92810b9d8bab00b033af",
+    "LiuXin-alpha-calibre-plugin-ports/ports/fantastic-fiction/pyproject.toml": "5f7a9a49fef51c3d634438a76bd9e013eb10ca08ba27c0886d3f365e32fed9e2",
+    "LiuXin-alpha-calibre-plugin-ports/ports/fantastic-fiction-adults/pyproject.toml": "4fb31ab44573ca7908f1c76c07d5e30b51fda5afcc6ae62c6caa75cda90003b2",
+    "LiuXin-alpha-calibre-plugin-ports/ports/fictiondb/pyproject.toml": "538177071e1bb91a5b13598374eb013b3680ebef0818eb2c65028bb827867f9c",
+    "LiuXin-alpha-calibre-plugin-ports/ports/find-duplicates/pyproject.toml": "4c9e29a9ed7bc05a98489a0b718815b6c249bf46ec6a81cc0848e0567c892042",
+    "LiuXin-alpha-calibre-plugin-ports/ports/generate-cover/pyproject.toml": "ca4b845a43558d53aba662dbb834869c9226604a5042a4dec49349edd9411191",
+    "LiuXin-alpha-calibre-plugin-ports/ports/goldendict-bridge/pyproject.toml": "554843dfad5cd8c4ffe7e1163d16c2b8346d0c4d4a4afee4e1b1b52c7ed3e2cc",
+    "LiuXin-alpha-calibre-plugin-ports/ports/goodreads/pyproject.toml": "fd723ed13b2163f846b1d3c63269c761923b4c91bc257d174ad2766cea46c289",
+    "LiuXin-alpha-calibre-plugin-ports/ports/highlights-to-obsidian/pyproject.toml": "ae0e75f22f91b4f79b6b346b8f3395b5855d93accf0a9360228727e744dc4b62",
+    "LiuXin-alpha-calibre-plugin-ports/ports/hyphenate-this/pyproject.toml": "fa98557091bf487b0490a584b53d1bd95518269cbd5986eb6087c8b6f6c7ab29",
+    "LiuXin-alpha-calibre-plugin-ports/ports/inmondadori/pyproject.toml": "dda2c293e7c43e62635e12fd2a9a7f081de067e69bc1c1a2eae77fd5dffca2a0",
+    "LiuXin-alpha-calibre-plugin-ports/ports/isfdb3/pyproject.toml": "8f53ef2d8f79a18148624faa1a21d6589669bfce4d6b7ac21d28ac0b9f5f0705",
+    "LiuXin-alpha-calibre-plugin-ports/ports/kepub-input/pyproject.toml": "8642d700ceb92927754177d434383989e20db9c86588290d6441ef7c43a5472f",
+    "LiuXin-alpha-calibre-plugin-ports/ports/kepub-output/pyproject.toml": "77ae1db8faa8f1c03b564d1d066fd78735761369d92dc4ae12ab05c6a30fe102",
+    "LiuXin-alpha-calibre-plugin-ports/ports/kepub-reader/pyproject.toml": "407421b5b4aa961bf6433e6b21e919f26b136f2187a089cc493f3be6570739d4",
+    "LiuXin-alpha-calibre-plugin-ports/ports/kepub-writer/pyproject.toml": "83cf19ee52118f22a2339779d0bcf6dc772e1df2cee98ad9e5266c2fcb67a379",
+    "LiuXin-alpha-calibre-plugin-ports/ports/kepubverto/pyproject.toml": "e0d5fb689a02737dd9967e56dcb81bd524dd4506ee82981ba92a3ecc6d87c6b5",
+    "LiuXin-alpha-calibre-plugin-ports/ports/kindle-popup-footnotes/pyproject.toml": "1d61cdc5204f9be2697556ebd9af58be8e7e0f48a375c884911ff2c32999e007",
+    "LiuXin-alpha-calibre-plugin-ports/ports/kindle-reading-dashboard/pyproject.toml": "1886fea7357cd0a2c9a513c71dddb1b2ed7a8b60a5f586b48cf72117b9cf2442",
+    "LiuXin-alpha-calibre-plugin-ports/ports/koreader-sync/pyproject.toml": "3785a0f61df6d9ee0dd8a998eb27ace926b4aa8e1289265fe41b48fbbba4f4ad",
+    "LiuXin-alpha-calibre-plugin-ports/ports/language-cleaner/pyproject.toml": "3d2d100883d4cbb175f4894a500243f089e26d9d600b4edb92eb45536b7c7b4d",
+    "LiuXin-alpha-calibre-plugin-ports/ports/language-tool/pyproject.toml": "d33b8572d384045d2074318b9e274e70cbf73b405438f7c5fbe5ea3bd1a17933",
+    "LiuXin-alpha-calibre-plugin-ports/ports/legie/pyproject.toml": "a38c5d8f4c88ba12579515855e1600c449258891bc229cd8412574402963a4f1",
+    "LiuXin-alpha-calibre-plugin-ports/ports/library-codes-sru/pyproject.toml": "b463521f85bf9f3028715425fcf2251084c757259e1dff5950199db98ea1f41b",
+    "LiuXin-alpha-calibre-plugin-ports/ports/library-gems/pyproject.toml": "186da72d944b5dd24c0235d6dca6805651dcd9e3e3e32f15a86dfb4e7fc75fd6",
+    "LiuXin-alpha-calibre-plugin-ports/ports/library-support/pyproject.toml": "b33f8ed79c50c9948c21031925a78570de117062202152f19c8e2529f7747753",
+    "LiuXin-alpha-calibre-plugin-ports/ports/librarything-match/pyproject.toml": "6b6ce34c1a0dbbffcf0a919a165e721e17bafeefcb27425266da6f019f424ef7",
+    "LiuXin-alpha-calibre-plugin-ports/ports/lubimyczytac/pyproject.toml": "4336aa9225b66eaac4492c063edf9c9ef0b13294b8ef0345987060f9c0622fa1",
+    "LiuXin-alpha-calibre-plugin-ports/ports/markdown/pyproject.toml": "89008f1ace7bb470ed10d77a56bf1a31168f3d1d3f19bea212e065a30269ac21",
+    "LiuXin-alpha-calibre-plugin-ports/ports/markdown-output/pyproject.toml": "53e84923bdf735a2f9598527f40cce7067aac3a68cf3a90a15943639e1f66dff",
+    "LiuXin-alpha-calibre-plugin-ports/ports/martinus/pyproject.toml": "718ada40e98dc50b38c9fa7eb5f56f99419741e0c8587ca4263703fc03a86894",
+    "LiuXin-alpha-calibre-plugin-ports/ports/mass-search-replace/pyproject.toml": "a079d440dd1f65a8cdfff9ff41b94f2c36faf420e6a98c59122b6c7d56c067a0",
+    "LiuXin-alpha-calibre-plugin-ports/ports/metadata-support/pyproject.toml": "eb057593bb251b0a6aa7b3bef16be9d29fed1a5f3324a956ac13e1e860a0c79b",
+    "LiuXin-alpha-calibre-plugin-ports/ports/modify-epub/pyproject.toml": "7655286b8fa045cdd83221d52916361e879641aad791fadc1322a30061dec807",
+    "LiuXin-alpha-calibre-plugin-ports/ports/moly-hu/pyproject.toml": "31aace1c2f6f08844e36329bdfb38a0046ba62d804d79b5610b902fbdd37d747",
+    "LiuXin-alpha-calibre-plugin-ports/ports/moon-reader-annotations/pyproject.toml": "666eac46c0ba39d25df80f39f0545ecac710dfd8cbb500224374f0a7b4b9e345",
+    "LiuXin-alpha-calibre-plugin-ports/ports/mp3-audiobook-metadata/pyproject.toml": "2bde0e23b88305fd566a8e7475a6f549d2de152124d20a459f73a8a3c441ab7b",
+    "LiuXin-alpha-calibre-plugin-ports/ports/nasa-sti/pyproject.toml": "bae946e930892885c6f62a2201f243718b4afc78041bde1d5c2903856a8b6207",
+    "LiuXin-alpha-calibre-plugin-ports/ports/noosfere-db/pyproject.toml": "35d6be71b49704a0b89b7a3cf28d721033263eab2ea03e011bb1390153f6ddb8",
+    "LiuXin-alpha-calibre-plugin-ports/ports/ocrthispdf/pyproject.toml": "dfc4c5d4b621b9a8e73423b07521e523a78bd70ca0d1106c8b92737870d2d351",
+    "LiuXin-alpha-calibre-plugin-ports/ports/opf-helper/pyproject.toml": "004d671cd00012db3962a4aa9832db7b04ea143334315692a3c8e180af8ada45",
+    "LiuXin-alpha-calibre-plugin-ports/ports/opml-importer/pyproject.toml": "39e00ac4d278da2636aca49ffa9d63ad3cc5c4af5626b0e886267f3ba3b5c039",
+    "LiuXin-alpha-calibre-plugin-ports/ports/otters-toolbag/pyproject.toml": "7c51489246baad12cffa6f4a0f68b6d520d3af59bc15f06bda93dd1d010bbb49",
+    "LiuXin-alpha-calibre-plugin-ports/ports/perrypedia/pyproject.toml": "20656b8c2413e326d24356a3b5484cbdd9d8ad863eef6e19d40b7a7690ca3d63",
+    "LiuXin-alpha-calibre-plugin-ports/ports/pitaval/pyproject.toml": "bf4218b7e465cb7a90094a3c2e7e86781efb28891e6bd68674d690896aed8661",
+    "LiuXin-alpha-calibre-plugin-ports/ports/prettify-cover/pyproject.toml": "2c317a3d3ceda0a4698109f800fffc554c719ee999ebd1dd87f0859d0c36484b",
+    "LiuXin-alpha-calibre-plugin-ports/ports/public-gr/pyproject.toml": "e930a796934bedb3a4c4b0b4da4cd3e65a7362558e0863a1ea88a610f1738e91",
+    "LiuXin-alpha-calibre-plugin-ports/ports/qr-tracker-filidel/pyproject.toml": "9434e480c9da241a09d4c5a72a591acffba2c01afbd8c5311e7390c2e248c938",
+    "LiuXin-alpha-calibre-plugin-ports/ports/quality-check/pyproject.toml": "15cdb20b97b607d1f9e03fc56b6a26ab8f89bed7b77ef39373ffb77924b09db1",
+    "LiuXin-alpha-calibre-plugin-ports/ports/reformat-epub/pyproject.toml": "804169739bae74f515be6e5b26e3f22d3fee5c06e7c698212320e05a537f6fd0",
+    "LiuXin-alpha-calibre-plugin-ports/ports/resize-cover/pyproject.toml": "bc964f74a1dd0dd589ea166be937dc254d72796afa1c4fb5cbca033870520d13",
+    "LiuXin-alpha-calibre-plugin-ports/ports/scramble-ebook/pyproject.toml": "10ec2a43ded1640fbf9a983e46c9b8da1e71f9b858722cf1c07de3e363cfc4b8",
+    "LiuXin-alpha-calibre-plugin-ports/ports/sergius-kobo-annotations/pyproject.toml": "bf6e409a1eafa38a0a8d32a0a928700a1ecfacd85c21cf70674ba0947c50bc42",
+    "LiuXin-alpha-calibre-plugin-ports/ports/sf-leihbuch/pyproject.toml": "a0546d1e49bb6dee117aa14fdb50f9bf5e2f8de6bed0e83005173c86ee76c0c9",
+    "LiuXin-alpha-calibre-plugin-ports/ports/skoob-books/pyproject.toml": "5ac7447a63675f4c46ff788690ee04c480b044260e91c3df9e9b9df5eba63148",
+    "LiuXin-alpha-calibre-plugin-ports/ports/smashwords/pyproject.toml": "3aaca0f1f10f9cdfa38a2f5c44ffeb4595cfb5e8ba6d907cd72959bee154eb76",
+    "LiuXin-alpha-calibre-plugin-ports/ports/standard-ebooks/pyproject.toml": "de0cf97c47c02178216956f6e9045f36db8898a16fd32b5709d2b2fb87973020",
+    "LiuXin-alpha-calibre-plugin-ports/ports/text-diff/pyproject.toml": "9430c0dbc08cf8f8e78dbb4e8da29b5e28789b7dadb4c600bc4ac6f3380c522a",
+    "LiuXin-alpha-calibre-plugin-ports/ports/wikidata/pyproject.toml": "12e71aaca8166ada403cfa922ad38e522f9999e0452043888ac1aa8496587e73",
+    "LiuXin-alpha-calibre-plugin-ports/ports/wolnelektury/pyproject.toml": "9e3f1218a586029a49b9f4c166ee6509a5b7388a1b48a5da328889e3879bc128",
+    "LiuXin-alpha-calibre-plugin-ports/pytest.ini": "6025dd12fcce5460bb3817378a6dd2776a3d7be2fe9e6505650cabd59b03054c",
+    "LiuXin-alpha-calibre-plugin-ports/requirements-testing.txt": "dbf735811bfd285448e4ce896851b075f2bbcd97e6ccc8bd44026f13d85adae1",
+    "LiuXin-alpha-ecosystem-tests/.github/actions/testing-helper/action.yml": "590eee65b7f4ef891dd2f60ece7d4d3a79ddfd81432aa659045848acd71f56fb",
+    "LiuXin-alpha-ecosystem-tests/.github/workflows/ecosystem.yml": "0e7b5313df5ff33badb90ede89a7fb074ce598639b8d2e66f73004f057fde2e9",
+    "LiuXin-alpha-ecosystem-tests/pyproject.toml": "fc23cdafcb99813d27e89ba6665c0dd6566a4d099d8c3bfcba2058e6e0788c65",
+    "LiuXin-alpha-ecosystem-tests/requirements-testing.txt": "dbf735811bfd285448e4ce896851b075f2bbcd97e6ccc8bd44026f13d85adae1",
+    "LiuXin-alpha-ecosystem-tests/scripts/ecosystem/pytest_guard.py": "1972727a253d6881d624aba43bdd2e9a6f21924ba7ef5997cf56e14499f93f64",
+    "LiuXin-alpha-ecosystem-tests/scripts/ecosystem/runner.py": "e617b4c5ef518280bbee428853543d9189507f708dd93d2616dbb8811aa33a13",
+    "LiuXin-alpha-plugins/.github/actions/testing-helper/action.yml": "590eee65b7f4ef891dd2f60ece7d4d3a79ddfd81432aa659045848acd71f56fb",
+    "LiuXin-alpha-plugins/.github/workflows/release.yml": "aef7eef02d39d9c1a4865e76955a5861482568d1bb83f893c759501a9cd033af",
+    "LiuXin-alpha-plugins/.github/workflows/tests.yml": "a7d0bda71c448b06a4ce6cf3a5d1a3be76ea3d69d116f95cd9544536c961fa7f",
+    "LiuXin-alpha-plugins/pyproject.toml": "ead7fa70c30d8c531362619cd96a37e80a6f48a653c1da1d98fcea00a8fc3bbc",
+    "LiuXin-alpha-plugins/requirements-testing.txt": "dbf735811bfd285448e4ce896851b075f2bbcd97e6ccc8bd44026f13d85adae1",
+    "LiuXin-alpha-plugins/scripts/test_artifacts.py": "d5fd68f92773c25bcb53a46ef182bcdb2c8eb242537d176ffa64705ddf946d8d",
+    "LiuXin-alpha-plugins-compression/.ci/check.py": "55728317e80c5224ec3ceef9716567f3a232f230348cf66cb637850c629ec17e",
+    "LiuXin-alpha-plugins-compression/.github/actions/testing-helper/action.yml": "590eee65b7f4ef891dd2f60ece7d4d3a79ddfd81432aa659045848acd71f56fb",
+    "LiuXin-alpha-plugins-compression/.github/workflows/security.yml": "0c43a0be65321d8e3cf1d0b4cdd1b3c843e2ddaf782eecc8af3a3fb8d41c5420",
+    "LiuXin-alpha-plugins-compression/pyproject.toml": "f40891971631538189957ee7071ab1859e3a98ca325d88a746a4acf9b1b3da0f",
+    "LiuXin-alpha-plugins-compression/requirements-testing.txt": "dbf735811bfd285448e4ce896851b075f2bbcd97e6ccc8bd44026f13d85adae1",
+    "LiuXin-alpha-providers/.github/actions/testing-helper/action.yml": "590eee65b7f4ef891dd2f60ece7d4d3a79ddfd81432aa659045848acd71f56fb",
+    "LiuXin-alpha-providers/.github/workflows/tests-on-push.yml": "f6df08ee32822db3cae6198effda43824b6f0dfb395d8e4936e9e3eba5906ed1",
+    "LiuXin-alpha-providers/pytest.ini": "e4997e13d128c3ca597890df81974da3ddd692fdc9673a26ab07af9deec11118",
+    "LiuXin-alpha-providers/requirements-testing.txt": "dbf735811bfd285448e4ce896851b075f2bbcd97e6ccc8bd44026f13d85adae1",
+    "LiuXin-alpha-rust/.github/actions/testing-helper/action.yml": "590eee65b7f4ef891dd2f60ece7d4d3a79ddfd81432aa659045848acd71f56fb",
+    "LiuXin-alpha-rust/.github/workflows/check.yml": "ae32a070f784fe8e194f14e8e11ad8e0aa27e3e135477ed33a55fb69da8ebf5f",
+    "LiuXin-alpha-rust/pyproject.toml": "8d61ac6edeb43afd4c93d3ebdb3c65afd7a209eeeaa9679a729f262d7c15793a",
+    "LiuXin-alpha-rust/requirements-testing.txt": "dbf735811bfd285448e4ce896851b075f2bbcd97e6ccc8bd44026f13d85adae1",
+    "LiuXin-alpha-rust/scripts/provider_subprocess.py": "eabbabe3fb23f4a6411d436009fdd05e15099d07654d99dec24907deb069d4a5",
+    "LiuXin-alpha-torrent/.github/actions/testing-helper/action.yml": "590eee65b7f4ef891dd2f60ece7d4d3a79ddfd81432aa659045848acd71f56fb",
+    "LiuXin-alpha-torrent/.github/workflows/tests.yml": "d23fedd2fa5b59409cf85ab882f91f0496e6115f0374309439f1260e22e34f36",
+    "LiuXin-alpha-torrent/pyproject.toml": "f70da496a7b2c8ccbc1580dade5f3d74b6619e7991e077f9197fb019445f26ed",
+    "LiuXin-alpha-torrent/requirements-testing.txt": "dbf735811bfd285448e4ce896851b075f2bbcd97e6ccc8bd44026f13d85adae1",
+    "LiuXin-alpha-torrent/tests/test_engines.py": "4a20fd6d4d5c119f454726635bc44e7c14da764604485e8d6121f69870d88f90",
+    "LiuXin-alpha-torrent/tests/test_fixture_cleanup.py": "6295a27c92315cdf1b67e6e03f14df3fbd1c55188b303e592ffd02922a5c9c0b",
+    "LiuXin-metadata/.github/actions/testing-helper/action.yml": "590eee65b7f4ef891dd2f60ece7d4d3a79ddfd81432aa659045848acd71f56fb",
+    "LiuXin-metadata/.github/workflows/tests.yml": "5ae106143a72546879ca87d16f1db6dfcb1ead13ea13d4fdc6a39e5625657100",
+    "LiuXin-metadata/pyproject.toml": "62cbb617adc7dd91e117a0dfdabf4c19b4af6442d43eae1058abbff3dd5a5c62",
+    "LiuXin-metadata/requirements-testing.txt": "dbf735811bfd285448e4ce896851b075f2bbcd97e6ccc8bd44026f13d85adae1",
+    "LiuXin-metadata/tests/test_shared_format_contracts.py": "e0fb7cecf61bd70e82f05cdb28c5e6edcb0727e7ecb382e6e6367cf76d834638",
+    "LiuXin-testing/.github/workflows/tests.yml": "0d414939dd5177b9df6591d64cf3ded0b52825ab7a8c7155cc7115d849deff5d",
+    "LiuXin-testing/pyproject.toml": "342858cd2c13ac8e0d8ebb8a68d4220d670ebbdc436b07f1a0690daa73332ac7",
+    "LiuXin-testing/requirements-testing.txt": "dbf735811bfd285448e4ce896851b075f2bbcd97e6ccc8bd44026f13d85adae1",
+    "LiuXin-testing/src/liuxin_testing/__init__.py": "417a16c9209298114437d7b6e7befe738ffbd323d40b5653192db8b1c8e241d4",
+    "LiuXin-testing/src/liuxin_testing/__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+    "LiuXin-testing/src/liuxin_testing/_guard.py": "4fb72777cb4fd3c36cc890863a6f9a3a4200f5434436841516016152cce9b3bd",
+    "LiuXin-testing/src/liuxin_testing/_winjob.py": "479779b0b77db52259b5722e17c161ba2cac53890bb2fa68bb870db3947066a0",
+    "LiuXin-testing/src/liuxin_testing/cli.py": "7469c9939e38a330473d337a162a932e67f357fc0efe73204e374c98bf5a1174",
+    "LiuXin-testing/src/liuxin_testing/contracts/__init__.py": "b465757df9b0021339eb2439fa4e29ca488f69cba18177c38696a597da3b37b7",
+    "LiuXin-testing/src/liuxin_testing/contracts/__main__.py": "f654dbb9529ae4e6a38e98e0a124a803b0f1aaf6e47f68735e3bb8a8e5ce1ec8",
+    "LiuXin-testing/src/liuxin_testing/contracts/adapters.py": "a1a5f26850e5cc7a20758922f6835d75d3c123e1533dba5d249c5742822fb9dc",
+    "LiuXin-testing/src/liuxin_testing/contracts/metadata.py": "e64c0428dd742cb9b00f8f8a27c0f6447c6803ca1a924da05d2b6710099193a0",
+    "LiuXin-testing/src/liuxin_testing/ownership.py": "2fa97fc12ec40354bf5416be5aca041b7e2cdf37798f21802b4008d6c3575c32",
+    "LiuXin-testing/src/liuxin_testing/process.py": "b1cd429b13b4784079aa7691f27fb64000ed3913be790fc0b77e72862ce24383",
+    "LiuXin-testing/src/liuxin_testing/pytest_plugin.py": "f3204bd5b7c1fa6bc7205ef4cd99ad540e066c23fb729c54a9617d7f6dcc5d14",
+    "LiuXin-testing/src/liuxin_testing/resources.py": "fb06987cbb3a0c5797af48a0ba5321fad97d2e92cf89da8f2c29ad56d5d01da4",
+    "LiuXin-testing/tests/test_lifetimes.py": "0b0f51371dd515117991ceeee3df1b6076831fb7117e9035f740373ea41b2f23"
+  },
+  "artifacts": {
+    "liuxin_testing-0.1.0-py3-none-any.whl": {
+      "bytes": 35163,
+      "sha256": "5abc9522d06c7ad05518800637eaa2f41205d0671f6614d4d77fc9d90d982155"
+    },
+    "liuxin_testing-0.1.0.tar.gz": {
+      "bytes": 45653,
+      "sha256": "5380fba14a500ddd63e95bae9cef0667fff601e2487134c8ec17096d18372fa3"
+    }
+  },
+  "probe_scratch": [
+    {
+      "path": "/tmp/liuxin-cleanup-dev-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 2
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-integration-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 2
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-metadata-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-helper-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-eco2-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-rust-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 7
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-md2-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-eco3-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 9
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-host-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 5
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-contract-host-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-helper2-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-host2-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-rust2-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 7
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-final-linux",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-sdk-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-compression-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-ports-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-providers-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-host3-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 3
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-torrent-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-sdk2-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-ports2-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-ports3-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-eco-build-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-final-v2",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-python312",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-wheel-registry",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 6
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-host-final",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 7
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-final-v3",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-python312-final",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-final-v4",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    },
+    {
+      "path": "/tmp/lx-clean-pg",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 16
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-wheel-registry",
+      "phase": "final artifact/restart verification",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 12
+      }
+    },
+    {
+      "path": "/tmp/liuxin-cleanup-reboot-final",
+      "phase": "final artifact/restart verification",
+      "scratch_bytes": 0,
+      "states": {
+        "complete": 1
+      }
+    }
+  ],
+  "legacy_cleanup": {
+    "removed_bytes": 0,
+    "retained_bytes": 23552030,
+    "manifest": "working-memory/test-results/test-cleanup-implementation-20261229/legacy-cleanup.json",
+    "reason": "Protected WSL session services prevented complete open-file inspection; conservative retention"
+  },
+  "limits": [
+    "macOS and native Windows Ctrl-C/power-cut matrix not run",
+    "No actual VM power loss or disk fill induced",
+    "Full application/native-engine/long-soak suites not run",
+    "CI needs an actual committed/pushed helper SHA and revised reusable ecosystem workflow pins",
+    "Explicit report/release paths and historical mixed dist/target evidence are preserved"
+  ],
+  "publication": {
+    "commits": false,
+    "pushes": false,
+    "package_index": false,
+    "system_wide_install": false
+  }
+}

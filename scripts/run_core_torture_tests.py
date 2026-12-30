@@ -8,12 +8,13 @@ import itertools
 import json
 import os
 import platform
-import signal
 import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+from liuxin_testing import run_process
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKENDS = ("SQLite", "SQLite_apsw", "PostgreSQL")
@@ -39,29 +40,23 @@ def run_cell(name, arguments, environment, artifacts, timeout):
         "-o",
         f"faulthandler_timeout={min(60, max(1, timeout // 2))}",
         f"--junitxml={junit}",
-        f"--basetemp={artifacts / (name + '-work')}",
         *arguments,
     ]
     started = time.monotonic()
     timed_out = False
     with log.open("w") as output:
-        process = subprocess.Popen(
-            command,
-            cwd=ROOT,
-            env=environment,
-            stdout=output,
-            stderr=subprocess.STDOUT,
-            start_new_session=os.name == "posix",
-        )
         try:
-            process.wait(timeout=timeout)
+            process = run_process(
+                command,
+                cwd=ROOT,
+                env=environment,
+                stdout=output,
+                stderr=subprocess.STDOUT,
+                timeout=timeout,
+            )
         except subprocess.TimeoutExpired:
             timed_out = True
-            if os.name == "posix":
-                os.killpg(process.pid, signal.SIGKILL)
-            else:
-                process.kill()
-            process.wait()
+            process = subprocess.CompletedProcess(command, 124)
     counts = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
     if junit.exists():
         try:

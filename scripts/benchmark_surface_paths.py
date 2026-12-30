@@ -66,7 +66,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--database", default="", help="Existing database path to benchmark instead of provisioning.")
     parser.add_argument("--cache-dir", default=str(DEFAULT_CACHE_DIR), help="Cache directory for named DB provisioning.")
     parser.add_argument("--regenerate", action="store_true", help="Force regeneration of named DB templates.")
-    parser.add_argument("--keep-provisioned", action="store_true", help="Do not delete the temporary provisioned DB copy.")
+    parser.add_argument("--keep-provisioned", action="store_true", help="Retain the provisioned DB copy for at most 24 hours.")
     parser.add_argument("--iterations", type=int, default=7, help="Measured iterations per route.")
     parser.add_argument("--warmups", type=int, default=2, help="Warmup iterations per route.")
     parser.add_argument("--query", default="", help="Explicit search query. Defaults to a token from the first work title.")

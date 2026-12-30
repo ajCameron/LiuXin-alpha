@@ -11,11 +11,11 @@ from __future__ import annotations
 
 import os
 import uuid
-
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+from liuxin_testing.resources import new_postgres_schema
 
 from LiuXin_alpha.databases.database import Database
 from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.connection import (
@@ -23,7 +23,6 @@ from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.connection import
     connect_postgres,
 )
 from LiuXin_alpha.storage.api import DigitalAssetID
-
 
 pytestmark = pytest.mark.integration
 
@@ -94,9 +93,10 @@ def test_storage_ingest_concurrency_restart_and_recovery_on_live_postgres(
     :return: None after live concurrency/recovery assertions and schema cleanup; missing URL skips and operational/assertion/cleanup errors propagate.
     """
 
-    schema = f"liuxin_storage_live_{uuid.uuid4().hex}"
+    url = _postgres_url()
+    schema = new_postgres_schema()
     metadata: dict[str, object] = {
-        "postgres_url": _postgres_url(),
+        "postgres_url": url,
         "schema": schema,
     }
     store_ref = uuid.uuid4()
@@ -167,9 +167,7 @@ def test_storage_ingest_concurrency_restart_and_recovery_on_live_postgres(
                     pool.submit(ingest, second.storage, b"manager two"),
                 )
                 results = tuple(future.result(timeout=30) for future in futures)
-            asset_ids = {
-                result.asset_record.digital_asset_id for result in results
-            }
+            asset_ids = {result.asset_record.digital_asset_id for result in results}
             assert len(asset_ids) == 2
             assert all(isinstance(value, int) and value > 0 for value in asset_ids)
 

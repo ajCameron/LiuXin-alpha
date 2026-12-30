@@ -1,3 +1,35 @@
+## 2026-12-30 — Cleanup publication
+
+- [Publication scope, pins and fresh verification](test-artifact-cleanup-publication-2026-12-30.md)
+- This handoff supersedes the earlier uncommitted/CI-pin status notes below.
+
+## 2026-12-29 — Normal confidence cleanup baseline
+
+- [Supervised confidence run and cleanup evidence](confidence-cleanup-baseline-2026-12-29.md)
+- 324 passed / 3 skipped; installed missing declared cssutils dependency and the OEB follow-up passed all 5 checks.
+- Zero residual scratch, pending runs or live recorded workers; no recovery needed. Peak sampled scratch 10.87 MiB.
+
+## 2026-12-29 — Second cleanup review fixed
+
+- [Repair handoff](test-artifact-cleanup-rescan-fixes-2026-12-29.md)
+- [All six findings: repairs and verification](../dev-docs/architectural_reviews/test-artifact-cleanup-rescan-fixes-2026-12-29.md)
+- Linux and native Windows acceptance passed; existing Core workload conflict and CI rollout limits are explicit.
+- Prior dirty work and legacy artifacts remain intact; no commit/push/publication.
+
+## 2026-12-29 — Test cleanup second review
+
+- [Rescan handoff](test-artifact-cleanup-rescan-2026-12-29.md)
+- [Six open findings and reproductions](../dev-docs/architectural_reviews/test-artifact-cleanup-rescan-2026-12-29.md)
+- Four P1 and two P2 gaps remain; the existing helper suite still passes (31 passed, two skipped).
+- Review only: implementation sources and pre-existing artifacts were not changed.
+
+## 2026-12-29 — Shared test cleanup implementation
+
+- [Implementation handoff](test-artifact-cleanup-implementation-2026-12-29.md)
+- [Report and acceptance limits](../dev-docs/architectural_reviews/test-artifact-cleanup-implementation-2026-12-29.md)
+- Shared methods/contracts now live in `../LiuXin-testing`; CI needs its real commit pin.
+- Prior dirty work and parked terminal UI remain untouched; no commit/push/publication.
+
 # Working Memory Index
 
 CLI help and text-browser entry, **2026-12-22**: see

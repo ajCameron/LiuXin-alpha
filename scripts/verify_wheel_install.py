@@ -17,11 +17,12 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import sys
 import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
+
+from liuxin_testing import Run, run_process, supervised_main
 
 try:
     from scripts.verify_wheel import REQUIRED_MEMBERS, RETIRED_CACHE_PATHS
@@ -310,13 +311,13 @@ def _run_installed_runtime(wheel: Path) -> dict[str, object]:
         described above.
     """
 
-    with tempfile.TemporaryDirectory(prefix="liuxin-wheel-check-") as temporary:
+    with Run(), tempfile.TemporaryDirectory(prefix="liuxin-wheel-check-") as temporary:
         temporary_root = Path(temporary)
         install_root = temporary_root / "installed"
         system_root = temporary_root / "system"
         state_root = temporary_root / "state"
         requirement = f"liuxin-alpha[conversion] @ {wheel.resolve().as_uri()}"
-        install = subprocess.run(
+        install = run_process(
             [
                 sys.executable,
                 "-m",
@@ -351,7 +352,7 @@ def _run_installed_runtime(wheel: Path) -> dict[str, object]:
                 "PYTHONPATH": str(install_root),
             }
         )
-        origin_check = subprocess.run(
+        origin_check = run_process(
             [
                 sys.executable,
                 "-c",
@@ -370,7 +371,7 @@ def _run_installed_runtime(wheel: Path) -> dict[str, object]:
 
         results: list[dict[str, object]] = []
         for _ in range(2):
-            completed = subprocess.run(
+            completed = run_process(
                 [
                     sys.executable,
                     "-m",
@@ -408,7 +409,7 @@ def _run_installed_runtime(wheel: Path) -> dict[str, object]:
         database = system_root / "catalogue.sqlite"
         if not database.is_file():
             raise WheelVerificationError(f"Installed init did not create {database}")
-        conversion = subprocess.run(
+        conversion = run_process(
             [
                 sys.executable,
                 str(INSTALLED_CONVERSION_SMOKE),
@@ -511,4 +512,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(supervised_main(main, __file__))

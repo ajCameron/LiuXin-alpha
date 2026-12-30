@@ -57,6 +57,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
+      - name: Install pinned test ownership helper
+        uses: ./.github/actions/testing-helper
+        with:
+          revision: 16af19d3514fa6bf4826200d1c326a512edb267a
       - run: python -m pip install 'build>=1.2,<2' 'twine>=6,<7' 'packaging>=24,<27'
       - name: Build the sdist, and the wheel from it
         run: python -m build --outdir release/dist
@@ -68,7 +72,7 @@ jobs:
         env:
           RELEASE_TARGET: ${{ inputs.target }}
       - name: Install and exercise the wheel against the published SDK
-        run: python scripts/verify_wheel_install.py release/dist/liuxin_alpha-*.whl
+        run: python -m liuxin_testing run -- python scripts/verify_wheel_install.py release/dist/liuxin_alpha-*.whl
         env:
           PIP_FIND_LINKS: ${{ github.workspace }}/sdk-wheels
       - uses: actions/upload-artifact@v4
@@ -120,6 +124,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
+      - name: Install pinned test ownership helper
+        uses: ./.github/actions/testing-helper
+        with:
+          revision: 16af19d3514fa6bf4826200d1c326a512edb267a
       - uses: actions/download-artifact@v4
         with:
           name: host-distributions
@@ -128,7 +136,7 @@ jobs:
       - run: python scripts/release_checks.py index --index testpypi --record release/release.json --output downloaded
       - run: python scripts/release_checks.py dependencies --index testpypi --output sdk-wheels
       - name: Install and exercise the downloaded wheel
-        run: python scripts/verify_wheel_install.py downloaded/liuxin_alpha-*.whl
+        run: python -m liuxin_testing run -- python scripts/verify_wheel_install.py downloaded/liuxin_alpha-*.whl
         env:
           PIP_FIND_LINKS: ${{ github.workspace }}/sdk-wheels
 
@@ -173,6 +181,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
+      - name: Install pinned test ownership helper
+        uses: ./.github/actions/testing-helper
+        with:
+          revision: 16af19d3514fa6bf4826200d1c326a512edb267a
       - uses: actions/download-artifact@v4
         with:
           name: host-distributions
@@ -181,7 +193,7 @@ jobs:
       - run: python scripts/release_checks.py index --index pypi --record release/release.json --output downloaded
       - run: python scripts/release_checks.py dependencies --index pypi --output sdk-wheels
       - name: Install and exercise the downloaded wheel
-        run: python scripts/verify_wheel_install.py downloaded/liuxin_alpha-*.whl
+        run: python -m liuxin_testing run -- python scripts/verify_wheel_install.py downloaded/liuxin_alpha-*.whl
         env:
           PIP_FIND_LINKS: ${{ github.workspace }}/sdk-wheels
 

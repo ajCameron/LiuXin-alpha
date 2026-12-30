@@ -5,9 +5,9 @@ from __future__ import annotations
 import os
 from contextlib import closing
 from types import SimpleNamespace
-from uuid import uuid4
 
 import pytest
+from liuxin_testing.resources import new_postgres_schema
 
 from LiuXin_alpha.databases.database import Database
 from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.connection import (
@@ -25,7 +25,7 @@ def pg_database():
     url = os.environ.get("LIUXIN_TEST_POSTGRES_URL", "").strip()
     if not url:
         pytest.skip("LIUXIN_TEST_POSTGRES_URL is not configured.")
-    metadata = {"postgres_url": url, "schema": f"liuxin_transactions_{uuid4().hex}"}
+    metadata = {"postgres_url": url, "schema": new_postgres_schema()}
     with closing(connect_postgres(metadata, prompt_for_password=False)) as cleanup:
         db = None
         try:

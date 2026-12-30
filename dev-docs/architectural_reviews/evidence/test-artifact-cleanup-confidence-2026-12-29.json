@@ -1,0 +1,142 @@
+{
+  "date": "2026-12-29",
+  "confidence": {
+    "scope": "One supervised confidence stream: database contracts plus smoke tests",
+    "selected_modules": 37,
+    "python": "3.14.11 (main, Dec 15 2026, 20:42:21) [Clang 23.1.3 ]",
+    "command": [
+      "/mnt/c/dev/LiuXin-alpha/.venv-cleanup/bin/python",
+      "-B",
+      "/mnt/c/dev/LiuXin-alpha/scripts/run_test_stream.py",
+      "--stream",
+      "confidence",
+      "--",
+      "--maxfail=1",
+      "--junitxml=/mnt/c/dev/LiuXin-alpha/working-memory/test-results/test-cleanup-confidence-20261229/confidence.xml"
+    ],
+    "pytest": {
+      "tests": 327,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 3,
+      "passed": 324
+    },
+    "failures": [],
+    "returncode": 0,
+    "elapsed_seconds": 360.9358639050006,
+    "automatic_cleanup_passed": true,
+    "scratch_bytes_before": 0,
+    "scratch_bytes_after": 0,
+    "scratch_entries_after": 0,
+    "pending_runs_after": [],
+    "worker_records": 2,
+    "live_recorded_workers_after": 0,
+    "recovery_actions": [],
+    "registry_removed": true,
+    "sample_interval_seconds": 5,
+    "sample_count": 72,
+    "peak_sampled_scratch_bytes": 11392930,
+    "minimum_sampled_free_bytes": {
+      "/tmp": 1010266071040,
+      "/mnt/c": 49919791104
+    },
+    "limits": {
+      "run_bytes": 10737418240,
+      "total_bytes": 21474836480,
+      "free_bytes": 10737418240
+    },
+    "log_sha256": {
+      "confidence.log": "649368df9adae079db9102f7de0712c30095b691a74aa8e8bce969110cca464c",
+      "confidence.xml": "e2141506809cdf252994d534e597c6046f5bf00e9af352e585dd595e3191b21a",
+      "before.json": "10130469a33a2c96c6f63c4a43c31e1c3b279d06bde2ae5e60fca1eadb88eb48",
+      "after.json": "7ab6daeb30bc767ac167074845750a6ed8014c4e0d8f6de0bb767c7ef9c8f61c",
+      "samples.jsonl": "9dabc76a475e122e8b202078dd95ffb65073fc74e7e8ed9cb876630f4a8e9849",
+      "registry-archive.json": "539d5399c0b30dd1024d314c7fb8652cbb3193a943bdb901795076e4d6fbc59b"
+    }
+  },
+  "initial_skips": [
+    {
+      "test": "tests.databases.database_driver_plugins.database_driver_contract.test_contract_schema_introspection::test_view_introspection_if_views_exist[sqlite]",
+      "reason": "Views exist, but none with usable 'id' rows were found"
+    },
+    {
+      "test": "tests.databases.database_driver_plugins.database_driver_contract.test_contract_schema_introspection::test_view_introspection_if_views_exist[apsw]",
+      "reason": "Views exist, but none with usable 'id' rows were found"
+    },
+    {
+      "test": "tests.file_formats.oeb.test_oeb_polish_smoke::test_oeb_polish_internal_unittest_suite_smoke",
+      "reason": "cssutils not installed; embedded oeb polish unittest suite requires it"
+    }
+  ],
+  "dependency_followup": {
+    "installed_requirement": "cssutils>=2.11,<3",
+    "installed_version": "2.15.0",
+    "result": {
+      "scope": "OEB polish smoke module after installing the declared cssutils conversion dependency",
+      "selected_modules": 1,
+      "python": "3.14.11 (main, Dec 15 2026, 20:42:21) [Clang 23.1.3 ]",
+      "command": [
+        "/mnt/c/dev/LiuXin-alpha/.venv-cleanup/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "--tb=short",
+        "tests/file_formats/oeb/test_oeb_polish_smoke.py",
+        "--junitxml=/mnt/c/dev/LiuXin-alpha/working-memory/test-results/test-cleanup-confidence-20261229/polish-with-cssutils/confidence.xml"
+      ],
+      "pytest": {
+        "tests": 5,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 5
+      },
+      "failures": [],
+      "returncode": 0,
+      "elapsed_seconds": 32.02449734200127,
+      "automatic_cleanup_passed": true,
+      "scratch_bytes_before": 0,
+      "scratch_bytes_after": 0,
+      "scratch_entries_after": 0,
+      "pending_runs_after": [],
+      "worker_records": 1,
+      "live_recorded_workers_after": 0,
+      "recovery_actions": [],
+      "registry_removed": true,
+      "sample_interval_seconds": 5,
+      "sample_count": 7,
+      "peak_sampled_scratch_bytes": 4619265,
+      "minimum_sampled_free_bytes": {
+        "/tmp": 1010281811968,
+        "/mnt/c": 49915666432
+      },
+      "limits": {
+        "run_bytes": 10737418240,
+        "total_bytes": 21474836480,
+        "free_bytes": 10737418240
+      },
+      "log_sha256": {
+        "confidence.log": "72424422ad076bcda7ba9650be04fba82885e3d0d61d163267d37031a8c13475",
+        "confidence.xml": "fb8ba6dad1a6fb427ce1ecde7ef52f6a50c9680d16e12a91628f0dbc3b71fa75",
+        "before.json": "ab5dc3cd6b461fc22b4452a7dc64c302b6e355cd7966d5e7bd11f4ccef7b8d2e",
+        "after.json": "199287baacec9b6fcd882cd5f7227ae313a0fa2d27833208e086294749984215",
+        "samples.jsonl": "f80234cd5a7ef17336ce04c83a1ea22a458c4d555a697feb206653ae55a481bf",
+        "registry-archive.json": "8701dd6f6ce6c7a861f9a5315bf92c8c266cbabf76408d2f8c6991ccb65a4c61"
+      }
+    }
+  },
+  "limits": [
+    "One local confidence run plus the previously skipped module; not a soak or a full application suite.",
+    "Confidence includes representative database contracts; no new dedicated live PostgreSQL cluster was run in this follow-up.",
+    "Sampled peaks use five-second intervals and are not exact high-water marks.",
+    "CI rollout, publication and the existing maintenance benchmark Core-owner conflict were not changed."
+  ],
+  "probe_sha256": {
+    "install_conversion_dependency.py": "d9ced5a50524be8418ce5a4dfd90adc5f0fbd6fece699020f1f4a40fc077d707",
+    "run_confidence.py": "31c4dfd376bbf71f3ccf651c07ebd57914d94a9d8340d0d2c7003c4193d8c85b",
+    "summarize.py": "d1934690baf7502bfa71b4e940cb9fa36cd97fa5a94b9b4aaf9afd07581aca1e",
+    "polish-with-cssutils/run_polish.py": "e1218fbc64cfc3cf3d8310232446c63afa2eb8ffbff7311f56118c26b34c587e",
+    "polish-with-cssutils/summarize.py": "7b8366f4872acdbcfaf3c3d3dc713c2ace3ad0f93333559b22b2d1b9536ff8f6"
+  }
+}

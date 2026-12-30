@@ -113,7 +113,17 @@ def test_full_suite_has_one_workflow_owner() -> None:
                     if "pytest" in command and "tests" in command:
                         owners.append((path.name, job_id, command))
     assert [(path, job) for path, job, _ in owners] == [(PRIMARY, "full")]
-    assert owners[0][2][:3] == ["pytest", "-q", "tests"]
+    assert owners[0][2][:8] == [
+        "python",
+        "-m",
+        "liuxin_testing",
+        "run",
+        "--",
+        "python",
+        "-m",
+        "pytest",
+    ]
+    assert owners[0][2][8:10] == ["-q", "tests"]
     assert not (WORKFLOW_ROOT / "review.yml").exists()
 
 
@@ -196,7 +206,17 @@ def test_full_suite_preserves_telemetry_and_releases_scratch() -> None:
     steps = _workflow()["jobs"]["full"]["steps"]
     run = next(step for step in steps if step.get("name") == "Run full test suite")
     options = shlex.split(run["run"])
-    assert options[:5] == ["pytest", "-q", "tests", "-n", "0"]
+    assert options[:8] == [
+        "python",
+        "-m",
+        "liuxin_testing",
+        "run",
+        "--",
+        "python",
+        "-m",
+        "pytest",
+    ]
+    assert options[8:12] == ["-q", "tests", "-n", "0"]
     # Child pytest probes disable plugins. Flags for this run must not leak into
     # their environment, even though xdist and telemetry are available here.
     for owner in (_workflow(), _workflow()["jobs"]["full"], run):
@@ -546,3 +566,25 @@ def test_release_publishes_only_from_publish_jobs_after_sdk_check() -> None:
                     check=False,
                 )
                 assert result.returncode == 0, (job_id, result.stderr)
+
+
+def test_artifact_and_lane_entrypoints_remain_supervised():
+    covered = set()
+    entrypoints = {
+        "verify_plugin_sdk.py",
+        "verify_wheel_install.py",
+        "run_test_stream.py",
+        "run_file_formats_lane.py",
+        "run_database_regression_ratchet.py",
+    }
+    for job in _workflow()["jobs"].values():
+        for step in job.get("steps", []):
+            for line in step.get("run", "").splitlines():
+                for name in entrypoints:
+                    if f"python scripts/{name}" in line:
+                        assert (
+                            f"python -m liuxin_testing run -- python scripts/{name}"
+                            in line
+                        )
+                        covered.add(name)
+    assert covered == entrypoints

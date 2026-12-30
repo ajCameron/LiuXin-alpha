@@ -2,11 +2,12 @@
 """Verify independent SDK plugins, then their explicit installed-host integration."""
 
 import argparse
-import subprocess
 import sys
 import tempfile
 import venv
 from pathlib import Path
+
+from liuxin_testing import Run, run_process, supervised_main
 
 PROBE = r'''
 """Exercise the real SDK and independent plugin wheels without the application."""
@@ -115,7 +116,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wheel-dir", required=True, type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="liuxin-sdk-boundary-") as temporary:
+    with Run(), tempfile.TemporaryDirectory(prefix="liuxin-sdk-boundary-") as temporary:
         root = Path(temporary)
         venv.create(root / "venv", with_pip=True)
         python = (
@@ -123,7 +124,7 @@ def main() -> None:
             / "venv"
             / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
         )
-        subprocess.run(
+        run_process(
             [
                 str(python),
                 "-m",
@@ -143,9 +144,9 @@ def main() -> None:
             check=True,
             cwd=root,
         )
-        subprocess.run([str(python), "-I", "-B", "-c", PROBE], check=True, cwd=root)
+        run_process([str(python), "-I", "-B", "-c", PROBE], check=True, cwd=root)
         # Only after proving independence do we introduce the application wheel.
-        subprocess.run(
+        run_process(
             [
                 str(python),
                 "-m",
@@ -160,10 +161,8 @@ def main() -> None:
             check=True,
             cwd=root,
         )
-        subprocess.run(
-            [str(python), "-I", "-B", "-c", HOST_PROBE], check=True, cwd=root
-        )
+        run_process([str(python), "-I", "-B", "-c", HOST_PROBE], check=True, cwd=root)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(supervised_main(main, __file__))

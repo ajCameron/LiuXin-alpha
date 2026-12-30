@@ -14,10 +14,10 @@ Example:
 from __future__ import annotations
 
 import argparse
-import subprocess
 import sys
 from pathlib import Path
 
+from liuxin_testing import run_process, supervised_main
 
 HEAVY_HINTS = (
     "unicode_torture",
@@ -85,7 +85,9 @@ def main() -> int:
     :return: The normalized value, metadata record, path, stream result or collection
         described above.
     """
-    parser = argparse.ArgumentParser(description="Run a specific file_formats test lane")
+    parser = argparse.ArgumentParser(
+        description="Run a specific file_formats test lane"
+    )
     parser.add_argument(
         "--lane",
         choices=("fast", "heavy", "all"),
@@ -123,8 +125,8 @@ def main() -> int:
     cmd.extend(str(p.relative_to(repo_root)) for p in selected)
 
     print("Running:", " ".join(cmd), flush=True)
-    return subprocess.call(cmd, cwd=repo_root)
+    return run_process(cmd, cwd=repo_root).returncode
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(supervised_main(main, __file__))

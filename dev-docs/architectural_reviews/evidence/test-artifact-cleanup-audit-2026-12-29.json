@@ -1,0 +1,882 @@
+{
+  "audit_date": "2026-12-29",
+  "scope": "Nine current /mnt/c/dev/LiuXin-* worktrees; cleanup audit, not application-suite certification",
+  "repositories": [
+    {
+      "repo": "LiuXin-alpha",
+      "head": "ab1fbbecf9e8aa052c08c227e47a7dce0cc7d978",
+      "files_scanned": 1304,
+      "matching_lines": 10714
+    },
+    {
+      "repo": "LiuXin-alpha-calibre-plugin-ports",
+      "head": "453346d9516e55dc7b6455e664f457cb752a4974",
+      "files_scanned": 398,
+      "matching_lines": 2637
+    },
+    {
+      "repo": "LiuXin-alpha-ecosystem-tests",
+      "head": "6b30eb1ccdf147ebfd4ce9183749ecdd28f468c2",
+      "files_scanned": 21,
+      "matching_lines": 226
+    },
+    {
+      "repo": "LiuXin-alpha-plugins",
+      "head": "70fccddfb5a516c3339114e0acfe0908db28df0f",
+      "files_scanned": 32,
+      "matching_lines": 180
+    },
+    {
+      "repo": "LiuXin-alpha-plugins-compression",
+      "head": "6b273f529fb61b2cb3a66c7dad2db32a4483c94a",
+      "files_scanned": 17,
+      "matching_lines": 282
+    },
+    {
+      "repo": "LiuXin-alpha-providers",
+      "head": "bf29bd1a18d586f8a5844b4d74b9201112bb8b66",
+      "files_scanned": 29,
+      "matching_lines": 53
+    },
+    {
+      "repo": "LiuXin-alpha-rust",
+      "head": "bf92ffc9fdbb9c9deddc74e0bbbb39ae1aeb22c5",
+      "files_scanned": 139,
+      "matching_lines": 400
+    },
+    {
+      "repo": "LiuXin-alpha-torrent",
+      "head": "2a2af442e8321dd371fc17611318ff636935e5bd",
+      "files_scanned": 28,
+      "matching_lines": 334
+    },
+    {
+      "repo": "LiuXin-metadata",
+      "head": "0e5ff13fc54f9f8a60011db91f569625832692e2",
+      "files_scanned": 4,
+      "matching_lines": 1
+    }
+  ],
+  "reviewed_sources_sha256": {
+    "LiuXin-alpha-calibre-plugin-ports/ports/library-support/src/LiuXin_alpha_calibre_ports/library_support/integration.py": "9da98461e28e2eaeef1ea1625fa6887b151f5dc8b997dc599cb40ad4299db8fa",
+    "LiuXin-alpha-ecosystem-tests/pyproject.toml": "d857786638bd68c725f5dca166d8d42f1684dffc96e88d8e1cdbb71a80a12419",
+    "LiuXin-alpha-ecosystem-tests/scripts/ecosystem/pytest_guard.py": "9f853d8ad247d778a62d3e665246dbeb2c246cee956f34183b573973cdbaef4b",
+    "LiuXin-alpha-ecosystem-tests/scripts/ecosystem/runner.py": "6dfd46d0094bc9ec5e405251c72c192c495f25f4cdf87f060104e16be251610c",
+    "LiuXin-alpha-plugins-compression/pyproject.toml": "c023e223f8ee4d8f43da3d27eafb4476a46947678bf33e16112c488c4c326b83",
+    "LiuXin-alpha-plugins-compression/security/fuzz.py": "30120c42ded56a112793a8c9eed0346a17af915f3f1509327262b96bd02c8474",
+    "LiuXin-alpha-plugins-compression/security/runner.py": "20a9632e4feaf8a051bd708a59db2faa986c5eb9618072745f5a3e94dca4b20f",
+    "LiuXin-alpha-plugins-compression/src/liuxin_alpha_plugins_compression/_process.py": "d6f3bbe27f1d66bd548ff8aa4d74653c52c0f871a690c0366c67df230b778773",
+    "LiuXin-alpha-plugins/pyproject.toml": "ab7d5042d82c288f2fed86537cee0003a5a221b954c2a43dd114392d160b567a",
+    "LiuXin-alpha-plugins/scripts/test_artifacts.py": "9849aab8e8c8056032186567eabe71259553f21224c6f0ab340b04c99f0c62bc",
+    "LiuXin-alpha-providers/gutenberg/src/liuxin_provider_gutenberg/catalogue.py": "f00197d36621951e7b64449533d37fd689695ada7db47340a26b2222197a2984",
+    "LiuXin-alpha-providers/gutenberg/tests/conftest.py": "bd520d419572b81df9249c324a2d9497b35475b75010074e67bf1e5739f06940",
+    "LiuXin-alpha-providers/pytest.ini": "9b446ca645cd7f584a2b6631fd2daa2153b1e7fb1d7165813f11460e7f9fa0c3",
+    "LiuXin-alpha-rust/benchmarks/database_reads.py": "0a7304c24c1eb9201942953b975acd7fc93f7316926555bd986cd360dab0d051",
+    "LiuXin-alpha-rust/crates/database-core/src/lib.rs": "5db1e6b3684dba9f64104a63fbad891a74e5193b8344e0457b16c82f1b5fe2cb",
+    "LiuXin-alpha-rust/dist/provider-continuation-final-20261229/validate.py": "b6a839baa91638fd81d25a98047d2524e1ad28c8d7365a5eec25a31c837167e9",
+    "LiuXin-alpha-rust/dist/provider-continuation-final-20261229/windows-suite.py": "b9bd2a38805fce26bc82d98c76cd649ecd42db1da77eaffb3393af772c90fdca",
+    "LiuXin-alpha-rust/pyproject.toml": "ac76ef49170cdabb83df31ba7d7b8fd1d2cb37849419c8b19cf435f67d62870f",
+    "LiuXin-alpha-rust/scripts/provider_subprocess.py": "89c8b97643f57522aee8baa821ec90cf1c7e2ebfb53d2a7d2cc2156e70a5e87d",
+    "LiuXin-alpha-rust/scripts/run_contracts.py": "7d0e270837583601563918edcdd3db138ef913d4486337dfbb878ad071a29f57",
+    "LiuXin-alpha-rust/tests/conftest.py": "d5b12d6ec5d3054e9a05e915dfc2bcff38b49846e5e63be9f08a9e97d1bb08ab",
+    "LiuXin-alpha-rust/tests/provider_macro_interrupt_worker.py": "e877071a495468033393482970b943c659273693f559aeb2c5829155cb2a7bdd",
+    "LiuXin-alpha-rust/tests/test_provider_macro_interrupt.py": "50a3a5cdb72773099e9e15b32efdf3676d4cd05a3bf8670159450fe1ee51f2bc",
+    "LiuXin-alpha-torrent/pyproject.toml": "35af7ad10b20985d93fe9eb0aa59086a44784ef8551563a5baa0fa33b3e5e3b8",
+    "LiuXin-alpha-torrent/tests/test_engines.py": "ccc1b9a98ce0325242ee5c2e1dff0c5a57780173056363d623116aab394cc742",
+    "LiuXin-alpha-torrent/tests/test_operations_budget.py": "92519c355cd3f37afa00b6c3e97789495478275e9bd4d838feeec2b9a804fde2",
+    "LiuXin-alpha/pyproject.toml": "c9239e4ab13a12cb1dadcda4485670a7052feb5cf7c1a7dd1a125bcab09fc256",
+    "LiuXin-alpha/pytest.ini": "64561b0beea515aada36d26f82291c334388d06238f8b981c7e63891a2194ee9",
+    "LiuXin-alpha/scripts/clean_cached_test_assets.py": "5c3fd52908be66bdc823614bd5b36ad09a12de9bafec8050f49fbc682b1ca9f9",
+    "LiuXin-alpha/scripts/run_cache_long_tests.py": "b0a7e9bb870faeec5b44eddd9b0a645e0ee442ddc204ce3f7cf2c3632dbf9427",
+    "LiuXin-alpha/scripts/run_core_torture_tests.py": "252fd63b80af3a8e613bd30defae72dbb199b2fec200e5c0d49b0ad27480426a",
+    "LiuXin-alpha/scripts/run_database_regression_ratchet.py": "3f0a0e693a0ff9a7baf463b3bb9437ba7b818bebfde5bea629129fa8fb8532c5",
+    "LiuXin-alpha/scripts/run_full_test_suite.sh": "d42b7134bd198b318026362a01db740ab8b28f5223468795fb959efec8225e5c",
+    "LiuXin-alpha/scripts/test_resource_sampler.py": "0c3ea68b6034159ec9a52160a021d2c3c9bbc4b81f6a52f294394a163a8f5b5c",
+    "LiuXin-alpha/tests/conftest.py": "abd10ef05dc8b1dc6fccc0868e78918d8f05846a7bc168c2c339c13a06d81ee6",
+    "LiuXin-alpha/tests/core/test_core_ownership_postgres_live.py": "68e60c59293508acf631e6213e9bf5f6c8c076f6f9cfa90bc39a23a9d5a89d05",
+    "LiuXin-alpha/tests/support/pytest_scratch.py": "e096a13e1a4dc7bd759a819bf894cb0c269b14ff4c1f07ae97b586eb02d876a1",
+    "LiuXin-alpha/tests/support/pytest_telemetry.py": "cd9c760c1b0b5e6ea50d169855575057d58348a0f3daeacac532ca3ea7eed0b0",
+    "LiuXin-metadata/pyproject.toml": "02cdc13abdc8ff532a98adbc1a500aeb8d8174509bc592ea3d424f3f16ef0edd"
+  },
+  "linux_environment": {
+    "python": "3.14.11",
+    "pytest": "9.0.2",
+    "pytest_source": "existing .venv/lib/python3.12/site-packages; plugin autoload disabled"
+  },
+  "linux_observations": [
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "default",
+      "explicit_base": false,
+      "outcome": "pass",
+      "returncode": 0,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "default",
+      "explicit_base": false,
+      "outcome": "fail",
+      "returncode": 1,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "default",
+      "explicit_base": false,
+      "outcome": "setup-fail",
+      "returncode": 1,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "default",
+      "explicit_base": false,
+      "outcome": "teardown-fail",
+      "returncode": 1,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "default",
+      "explicit_base": false,
+      "outcome": "interrupt",
+      "returncode": 2,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "default",
+      "explicit_base": false,
+      "outcome": "sigterm",
+      "returncode": -15,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "default",
+      "explicit_base": false,
+      "outcome": "sigkill",
+      "returncode": -9,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "default",
+      "explicit_base": false,
+      "outcome": "exit",
+      "returncode": 17,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "default",
+      "explicit_base": true,
+      "outcome": "pass",
+      "returncode": 0,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "default",
+      "explicit_base": true,
+      "outcome": "fail",
+      "returncode": 1,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "default",
+      "explicit_base": true,
+      "outcome": "setup-fail",
+      "returncode": 1,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "default",
+      "explicit_base": true,
+      "outcome": "teardown-fail",
+      "returncode": 1,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "default",
+      "explicit_base": true,
+      "outcome": "interrupt",
+      "returncode": 2,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "default",
+      "explicit_base": true,
+      "outcome": "sigterm",
+      "returncode": -15,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "default",
+      "explicit_base": true,
+      "outcome": "sigkill",
+      "returncode": -9,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "default",
+      "explicit_base": true,
+      "outcome": "exit",
+      "returncode": 17,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "failed",
+      "explicit_base": false,
+      "outcome": "pass",
+      "returncode": 0,
+      "retained": {
+        "case": false,
+        "session": false,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "failed",
+      "explicit_base": false,
+      "outcome": "fail",
+      "returncode": 1,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "failed",
+      "explicit_base": false,
+      "outcome": "setup-fail",
+      "returncode": 1,
+      "retained": {
+        "case": false,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "failed",
+      "explicit_base": false,
+      "outcome": "teardown-fail",
+      "returncode": 1,
+      "retained": {
+        "case": false,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "failed",
+      "explicit_base": false,
+      "outcome": "interrupt",
+      "returncode": 2,
+      "retained": {
+        "case": false,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "failed",
+      "explicit_base": false,
+      "outcome": "sigterm",
+      "returncode": -15,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "failed",
+      "explicit_base": false,
+      "outcome": "sigkill",
+      "returncode": -9,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "failed",
+      "explicit_base": false,
+      "outcome": "exit",
+      "returncode": 17,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "failed",
+      "explicit_base": true,
+      "outcome": "pass",
+      "returncode": 0,
+      "retained": {
+        "case": false,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "failed",
+      "explicit_base": true,
+      "outcome": "fail",
+      "returncode": 1,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "failed",
+      "explicit_base": true,
+      "outcome": "setup-fail",
+      "returncode": 1,
+      "retained": {
+        "case": false,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "failed",
+      "explicit_base": true,
+      "outcome": "teardown-fail",
+      "returncode": 1,
+      "retained": {
+        "case": false,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "failed",
+      "explicit_base": true,
+      "outcome": "interrupt",
+      "returncode": 2,
+      "retained": {
+        "case": false,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "failed",
+      "explicit_base": true,
+      "outcome": "sigterm",
+      "returncode": -15,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "failed",
+      "explicit_base": true,
+      "outcome": "sigkill",
+      "returncode": -9,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "failed",
+      "explicit_base": true,
+      "outcome": "exit",
+      "returncode": 17,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "none",
+      "explicit_base": false,
+      "outcome": "pass",
+      "returncode": 0,
+      "retained": {
+        "case": false,
+        "session": false,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "none",
+      "explicit_base": false,
+      "outcome": "fail",
+      "returncode": 1,
+      "retained": {
+        "case": false,
+        "session": false,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "none",
+      "explicit_base": false,
+      "outcome": "setup-fail",
+      "returncode": 1,
+      "retained": {
+        "case": false,
+        "session": false,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "none",
+      "explicit_base": false,
+      "outcome": "teardown-fail",
+      "returncode": 1,
+      "retained": {
+        "case": false,
+        "session": false,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "none",
+      "explicit_base": false,
+      "outcome": "interrupt",
+      "returncode": 2,
+      "retained": {
+        "case": false,
+        "session": false,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "none",
+      "explicit_base": false,
+      "outcome": "sigterm",
+      "returncode": -15,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "none",
+      "explicit_base": false,
+      "outcome": "sigkill",
+      "returncode": -9,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "none",
+      "explicit_base": false,
+      "outcome": "exit",
+      "returncode": 17,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "none",
+      "explicit_base": true,
+      "outcome": "pass",
+      "returncode": 0,
+      "retained": {
+        "case": false,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "none",
+      "explicit_base": true,
+      "outcome": "fail",
+      "returncode": 1,
+      "retained": {
+        "case": false,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "none",
+      "explicit_base": true,
+      "outcome": "setup-fail",
+      "returncode": 1,
+      "retained": {
+        "case": false,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "none",
+      "explicit_base": true,
+      "outcome": "teardown-fail",
+      "returncode": 1,
+      "retained": {
+        "case": false,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "none",
+      "explicit_base": true,
+      "outcome": "interrupt",
+      "returncode": 2,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "none",
+      "explicit_base": true,
+      "outcome": "sigterm",
+      "returncode": -15,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "none",
+      "explicit_base": true,
+      "outcome": "sigkill",
+      "returncode": -9,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "none",
+      "explicit_base": true,
+      "outcome": "exit",
+      "returncode": 17,
+      "retained": {
+        "case": true,
+        "session": true,
+        "managed": true
+      }
+    },
+    {
+      "probe": "actual-torture-runner-pass",
+      "passed": true,
+      "retained": {
+        "case": false,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "actual-rust-helper-timeout",
+      "worker_scratch_retained": true,
+      "payload_bytes": 4096
+    },
+    {
+      "probe": "ecosystem-environment",
+      "temporary_directory_vars": {
+        "TMPDIR": null,
+        "TMP": null,
+        "TEMP": null
+      },
+      "work": "/tmp/liuxin-cleanup-audit-x6lqu32j/ecosystem/work"
+    },
+    {
+      "probe": "actual-ecosystem-command-timeout",
+      "leader_alive": false,
+      "descendant_alive": true
+    },
+    {
+      "probe": "actual-cache-cleaner-live-owner",
+      "active_owner_pid": 3,
+      "live_cache_deleted": true
+    },
+    {
+      "probe": "audit-own-cleanup",
+      "scratch_removed": true
+    }
+  ],
+  "additional_observations": [
+    {
+      "probe": "actual-torture-runner-interrupt",
+      "signal": 2,
+      "runner_returncode": -2,
+      "pytest_child_still_alive": true
+    },
+    {
+      "probe": "actual-torture-runner-interrupt",
+      "signal": 15,
+      "runner_returncode": -15,
+      "pytest_child_still_alive": true
+    },
+    {
+      "probe": "actual-torrent-seed-finalizer-body",
+      "wait_timeout_shortened_for_probe": true,
+      "uncooperative_seed_still_alive": true,
+      "pipes_still_open": true
+    },
+    {
+      "probe": "actual-compression-run-case",
+      "outcome": "pass",
+      "worker_result": "accepted",
+      "scratch_removed": true,
+      "descendant_alive": false
+    },
+    {
+      "probe": "actual-compression-run-case",
+      "outcome": "timeout",
+      "worker_result": "timeout",
+      "scratch_removed": true,
+      "descendant_alive": false
+    },
+    {
+      "probe": "additional-own-cleanup",
+      "scratch_removed": true
+    }
+  ],
+  "recovery_observations": [
+    {
+      "probe": "pytest-recent-dead-owner-lock",
+      "cleanup_allowed": false,
+      "lock_timeout_seconds": 259200
+    },
+    {
+      "probe": "actual-ecosystem-environment-pytest",
+      "work_removed": true,
+      "payload_inside_work": false,
+      "payload_retained_after_work_cleanup": true
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "failed",
+      "explicit_base": true,
+      "outcome": "enospc",
+      "returncode": 1,
+      "retained": {
+        "case": false,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "pytest-lifecycle",
+      "policy": "none",
+      "explicit_base": true,
+      "outcome": "enospc",
+      "returncode": 1,
+      "retained": {
+        "case": false,
+        "session": true,
+        "managed": false
+      }
+    },
+    {
+      "probe": "recovery-own-cleanup",
+      "scratch_removed": true
+    }
+  ],
+  "native_windows": {
+    "python": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+    "rows": [
+      {
+        "policy": "all",
+        "held_open": false,
+        "returncode": 0,
+        "payload_retained": true
+      },
+      {
+        "policy": "all",
+        "held_open": true,
+        "returncode": 0,
+        "payload_retained": true
+      },
+      {
+        "policy": "failed",
+        "held_open": false,
+        "returncode": 0,
+        "payload_retained": false
+      },
+      {
+        "policy": "failed",
+        "held_open": true,
+        "returncode": 0,
+        "payload_retained": true
+      },
+      {
+        "policy": "none",
+        "held_open": false,
+        "returncode": 0,
+        "payload_retained": false
+      },
+      {
+        "policy": "none",
+        "held_open": true,
+        "returncode": 0,
+        "payload_retained": true
+      }
+    ]
+  },
+  "disk_usage": [
+    "573M\t/mnt/c/dev/LiuXin-alpha/.tmp",
+    "580M\t/mnt/c/dev/LiuXin-alpha/.venv",
+    "1.9G\t/mnt/c/dev/LiuXin-alpha/dist",
+    "107M\t/mnt/c/dev/LiuXin-alpha/build",
+    "420K\t/mnt/c/dev/LiuXin-alpha/.pytest_cache",
+    "1.7G\t/mnt/c/dev/LiuXin-alpha/working-memory/test-results",
+    "16M\t/mnt/c/dev/LiuXin-alpha-calibre-plugin-ports/dist",
+    "8.0K\t/mnt/c/dev/LiuXin-alpha-ecosystem-tests/.pytest_cache",
+    "2.6M\t/mnt/c/dev/LiuXin-alpha-plugins/build",
+    "232K\t/mnt/c/dev/LiuXin-alpha-plugins-compression/dist",
+    "152K\t/mnt/c/dev/LiuXin-alpha-plugins-compression/build",
+    "44K\t/mnt/c/dev/LiuXin-alpha-plugins-compression/.pytest_cache",
+    "1.4G\t/mnt/c/dev/LiuXin-alpha-rust/target",
+    "6.0G\t/mnt/c/dev/LiuXin-alpha-rust/dist",
+    "72K\t/mnt/c/dev/LiuXin-alpha-rust/.pytest_cache",
+    "568K\t/mnt/c/dev/LiuXin-alpha-torrent/build",
+    "28K\t/mnt/c/dev/LiuXin-alpha-torrent/.pytest_cache",
+    "56K\t/mnt/c/dev/LiuXin-metadata/dist",
+    "60K\t/mnt/c/dev/LiuXin-metadata/build"
+  ],
+  "reproduction": {
+    "linux": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/mnt/c/dev/LiuXin-alpha/.venv/lib/python3.12/site-packages /opt/liuxin/runtime/bin/python3 -B working-memory/test-results/test-cleanup-audit-20261229/probe_cleanup.py",
+    "additional": "Use the same interpreter/environment for probe_additional.py and probe_recovery.py.",
+    "windows": "Existing target/core-owner-win-venv/Scripts/python.exe -B C:\\dev\\LiuXin-alpha\\working-memory\\test-results\\test-cleanup-audit-20261229\\probe_windows.py",
+    "scripts_sha256": {
+      "probe_additional.py": "495a0bf7f924cd47c0a37aede872c83e39c63d7483193c4d96775639a457e17c",
+      "probe_cleanup.py": "5079363dccc069851f1261d507d2cfb326fe6150f043753ac9eac9c6c961bbb1",
+      "probe_recovery.py": "820acc01527bb8f8741c0e424f224432e5990c1af1deee8f057e70efcbdf30af",
+      "probe_windows.py": "cbe0b27d021eb7b02e50790df9f72a05fff4dfccbbad0e8eb7b7f76d769a5baf"
+    },
+    "logs": "working-memory/test-results/test-cleanup-audit-20261229 (ignored, Windows-backed checkout)",
+    "initial_probe_error": "Additional harness missed subprocess.PIPE; corrected and remaining probes rerun; initial error log preserved. No application defect inferred from that error."
+  },
+  "limits": [
+    "No full application suites or real PostgreSQL run",
+    "No VM power cut or actual filesystem fill",
+    "No macOS, native Cargo or native Windows signal matrix",
+    "Mechanical inventory plus targeted source review is not an exhaustive execution of all tests"
+  ],
+  "status": "Audit complete; fixes outstanding; no pre-existing artifacts removed"
+}

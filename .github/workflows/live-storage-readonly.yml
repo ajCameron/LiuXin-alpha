@@ -51,6 +51,10 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
+      - name: Install pinned test ownership helper
+        uses: ./.github/actions/testing-helper
+        with:
+          revision: 16af19d3514fa6bf4826200d1c326a512edb267a
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -100,4 +104,4 @@ jobs:
               export LIUXIN_LIVE_S3_KEY="$LIVE_KEY"
               ;;
           esac
-          pytest -q "tests/storage/test_live_backend_contracts.py::${{ matrix.test }}"
+          python -m liuxin_testing run -- python -m pytest -q "tests/storage/test_live_backend_contracts.py::${{ matrix.test }}"
