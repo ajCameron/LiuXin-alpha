@@ -56,6 +56,7 @@ def _app(application_type=ApiReadOnlyApplication):
     model.related.return_value = ((), ())
     model.related_tables.return_value = ()
     model.record_count.return_value = 0
+    model.is_view.return_value = False
     categories = [
         {
             "category": kind,
