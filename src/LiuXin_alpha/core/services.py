@@ -156,7 +156,9 @@ class CoreServices:
 
         self.library = library
         self.database: DatabaseAPI = database
-        self._database_connection = capture_database_connection(database, database_provider=database_provider)
+        self._database_connection = capture_database_connection(
+            database, database_provider=database_provider
+        )
         self._catalog = catalog
         self._metadata: MetadataAPIInterface | None = None
         self._cache = cache
@@ -331,6 +333,34 @@ class CoreServices:
                         allow_database_fallback=self.cache_allow_database_fallback,
                     )
             return self._read_source
+
+    def reads_only_the_library(self) -> bool:
+        """
+        Tell whether reads show the library, rather than a source of the client's own.
+
+        This takes no lock, since who asks may be about to do without Core's.
+
+        Example:
+            >>> from types import SimpleNamespace
+            >>> library = SimpleNamespace(db=object())
+            >>> CoreServices(library=library).reads_only_the_library()
+            True
+            >>> CoreServices(library=library, read_source=object()).reads_only_the_library()
+            False
+
+
+        :return: False if another process, reading the same library, could answer differently.
+        """
+        from LiuXin_alpha.catalog.retrieval.hydration import (
+            CacheMetadataReadSource,
+            DatabaseMetadataReadSource,
+        )
+
+        source = self._read_source
+        return source is None or type(source) in (
+            CacheMetadataReadSource,
+            DatabaseMetadataReadSource,
+        )
 
     @property
     def metadata(self) -> MetadataAPIInterface:

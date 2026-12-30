@@ -385,6 +385,7 @@ def _construction_owner(kwargs):
         owner = CatalogueOwnership(**connection)
     owner.runtime = None
     owner.has_log, owner.next_log_attempt = False, None
+    owner.reader = None
     owner._original_connections = []
     owner._issued_connections = []
     with _registry_lock:
@@ -463,7 +464,9 @@ def owned_factory(function):
         owner, acquired = _construction_owner(kwargs)
         try:
             if acquired and owner is not None:
-                _settle_log(owner, borrowed=kwargs.get("library") or kwargs.get("database"))
+                _settle_log(
+                    owner, borrowed=kwargs.get("library") or kwargs.get("database")
+                )
             with owner_scope(owner):
                 token = _constructing.set(True)
                 try:
@@ -473,6 +476,8 @@ def owned_factory(function):
             runtime._catalogue_owner = owner
             if owner is not None:
                 owner.runtime = weakref.ref(runtime)
+                if acquired:
+                    _provide_reader(owner, runtime)
             return runtime
         except BaseException:
             if acquired and not getattr(owner, "_cleanup_failed", False):
@@ -528,9 +533,7 @@ def _settle_log(owner, *, borrowed):
     from LiuXin_alpha.databases import write_ahead_log
 
     path = owner.connection["database_path"]
-    owner.has_log = Path(path).is_file() and write_ahead_log.settle(
-        path, owner.connection["db_type"]
-    )
+    owner.has_log = Path(path).is_file() and write_ahead_log.settle(path)
     owner.next_log_attempt = None if owner.has_log else 0.0
 
 
@@ -559,21 +562,84 @@ def prepare_to_write(runtime):
     except Exception as error:
         owner.next_log_attempt = time.monotonic() + LOG_RETRY_SECONDS
         default_log.log_exception(
-            "The library keeps its usual journal for now.", error, "INFO", ("path", path)
+            "The library keeps its usual journal for now.",
+            error,
+            "INFO",
+            ("path", path),
         )
+
+
+def _provide_reader(owner, runtime):
+    """Keep a reader process ready for this library if its settings ask for one.
+
+    Without a write-ahead log a reader would hold up every edit, so a library which may
+    not have one gets no reader. Nothing is started before the first question.
+    """
+    if not _may_have_log(owner):
+        return
+    from LiuXin_alpha.core.catalogue_reader import CatalogueReader
+    from LiuXin_alpha.core.library_settings import reader_processes
+
+    if reader_processes(runtime.database.macros):
+        owner.reader = CatalogueReader(
+            owner.connection["database_path"], owner.connection["db_type"]
+        )
+
+
+def _may_have_log(owner):
+    """Tell whether the library has a write-ahead log, or will get one when it is changed."""
+    return owner.has_log or owner.next_log_attempt is not None
+
+
+def ask_reader(runtime, name, query):
+    """Let the reader process answer, unless only Core can.
+
+    The caller holds no lock, and nothing here may wait for Core's or the database's. A
+    query from inside another operation has to see what that operation has done so far,
+    and so does one from a thread with an open transaction. A read source of the client's
+    own may hold something else than the library.
+    """
+    from LiuXin_alpha.core.catalogue_reader import UNANSWERED
+
+    owner = getattr(runtime, "_catalogue_owner", None)
+    reader = getattr(owner, "reader", None)
+    if (
+        reader is None
+        or not _may_have_log(owner)
+        or runtime._lifecycle.depth > 1
+        or runtime._command_lock._is_owned()
+        or not runtime.services.reads_only_the_library()
+        or runtime.database.macros.current_transaction_connection() is not None
+    ):
+        return UNANSWERED
+    runtime._lifecycle.check_admission(name)
+    runtime._check_catalogue_ownership(name)
+    return reader.ask(name, query.payload)
+
+
+def reader_status(runtime):
+    """Describe the reader process, or None for a library without one."""
+    reader = getattr(getattr(runtime, "_catalogue_owner", None), "reader", None)
+    return None if reader is None else reader.status()
+
+
+def close_reader(owner):
+    """End the reader process, so that nothing but Core has the library open."""
+    reader = getattr(owner, "reader", None)
+    if reader is not None:
+        reader.close()
 
 
 def release_owner(owner):
     if owner is None:
         return
+    close_reader(owner)
     if getattr(owner, "has_log", False):
         from LiuXin_alpha.databases import write_ahead_log
 
         owner.has_log = False
         # Everything of ours is closed by now, and nobody else may own the file yet.
-        write_ahead_log.end(
-            owner.connection["database_path"], owner.connection["db_type"]
-        )
+        write_ahead_log.end(owner.connection["database_path"])
     for driver_ref, original_ref in getattr(owner, "_original_connections", ()):
         driver, original = driver_ref(), original_ref()
         if driver is not None and original is not None:

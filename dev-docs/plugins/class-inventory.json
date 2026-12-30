@@ -5455,6 +5455,36 @@
     },
     {
       "repository": "host",
+      "source": "src/LiuXin_alpha/core/catalogue_reader.py",
+      "name": "CatalogueReader",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__init__",
+        "_available",
+        "_lost",
+        "_pass_on",
+        "_start",
+        "ask",
+        "close",
+        "status",
+        "wait_until_ready"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.core.catalogue_reader.CatalogueReader",
+      "family": "Core application services",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Application assembly, persistence or client/service boundary; not a plugin superclass.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/core/catalogue_reader.py"
+      ]
+    },
+    {
+      "repository": "host",
       "source": "src/LiuXin_alpha/core/claimed_work.py",
       "name": "Work",
       "variants": 1,
@@ -6773,6 +6803,31 @@
       "sdk_targets": [],
       "evidence": [
         "host:src/LiuXin_alpha/core/proxies/remote.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/core/reader_process.py",
+      "name": "SnapshotReader",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__init__",
+        "_guarded",
+        "_used_primary",
+        "answer"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.core.reader_process.SnapshotReader",
+      "family": "Core application services",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Application assembly, persistence or client/service boundary; not a plugin superclass.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/core/reader_process.py"
       ]
     },
     {

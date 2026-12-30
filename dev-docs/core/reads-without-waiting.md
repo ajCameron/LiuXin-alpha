@@ -131,12 +131,12 @@ one owner.
 
 ## Steps
 
-Each is a pull request which is useful alone and can be undone. The first is built.
+Each is a pull request which is useful alone and can be undone. The first two are built.
 
 1. **[Write-ahead log](../databases/write-ahead-log.md).** *Built 2026-12-30.* On before the first
    command, off at close, with the setting; the cache keeps its answers.
-2. **One reader, for `browse` only.** Behind a setting, off. This has all the difficult parts:
-   starting, falling back, dying and shutting down.
+2. **[One reader, for `browse` only](#the-first-reader).** *Built 2026-12-30.* Behind a setting,
+   off. This has all the difficult parts: starting, falling back, dying and shutting down.
 3. **The other catalogue reads,** and the second reader.
 4. **On by default,** after the checks below.
 
@@ -147,6 +147,40 @@ Separately:
 - `database.summary` had not finished after two minutes in a library of 10,000 books, holding the lock. It
   counts the view `duplicate_candidates`, which compares every book with every other. The
   terminal's `summary` command does too. They should count tables only.
+
+## The first reader
+
+Turn it on with `settings reader_processes 1` in the terminal, and open the library again.
+
+The query `health` then has a `reader` part: its state, how many answers it gave, how many it left to Core and
+why. It answers `browse.categories`, `browse.category.items`, `browse.works` and `browse.work`.
+
+A page of 50 from 100,000 books, no cache, two processors. Typical time and the slowest but one of 20, in ms:
+
+| Meanwhile | Without | With |
+| --- | --- | --- |
+| nothing | 49, 53 | 29, 32 |
+| a search for a word anywhere | **9,403**, 10,085 | 28, 30 |
+| a search by tag and title | 1,048, 1,334 | 29, 35 |
+| one new book after another | 68, 97 | 28, 39 |
+
+Adding a book took 15 ms without and 14 ms with. The reader took 0.5 s to start, and 78 MB.
+
+- `core/reader_process.py` is the process. It uses the same `browse` functions as Core. For each
+  request the driver's main connection is replaced by the snapshot's, so that everything comes
+  from one version. If anything still reads elsewhere, the request is refused and Core answers.
+- `core/catalogue_reader.py` is Core's side: starting, asking and giving up.
+- A route says that a reader may answer with `by_reader=True`. A plugin which replaces the route
+  doesn't, so its own version is used.
+- **Core answers by itself** while the reader starts, for every mistake in a request, inside a
+  command or an open transaction, and for a program with a read source of its own.
+- **Nothing before the reader may wait for a lock.** Even `services.read_source` takes the
+  database's, and with that in the way a page waited 9 s for a search after all.
+- It has no cache yet. `browse` doesn't need one.
+- There is none for PostgreSQL, a network drive, or a library which may not have a write-ahead log.
+
+`tests/core/test_catalogue_reader.py` kills, stops and outdates it.
+`scripts/run_core_torture_tests.py --readers` has the replay judge its answers.
 
 ## Done when
 
