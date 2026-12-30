@@ -330,9 +330,11 @@ class TkGuiBackend:
             described above.
         """
         summaries: list[TableSummary] = []
+        is_view = getattr(getattr(self.db, "driver_wrapper", None), "is_view", None)
         for table in self.table_names():
             count: int | None = None
-            if include_counts:
+            # Counting the rows of a view can take minutes.
+            if include_counts and not (callable(is_view) and is_view(table)):
                 try:
                     count = int(self.db.get_record_count(table))
                 except Exception:

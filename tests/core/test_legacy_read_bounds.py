@@ -61,6 +61,28 @@ def test_legacy_rows_query_caps_all_page_spellings():
     assert api._cache_query({"table": "works", "limit": 0}).limit == 0
 
 
+@pytest.mark.parametrize("filtered", [False, True])
+def test_only_a_filtered_count_reads_rows(filtered, monkeypatch):
+    """Counting used to be refused beyond 10,000 rows, so the largest tables had no size."""
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("a plain count must not read rows")
+
+    source = SimpleNamespace(get_record_count=lambda table: 10_001, get_all_rows=refuse)
+    runtime = SimpleNamespace(services=SimpleNamespace(read_source=source))
+    monkeypatch.setattr(
+        row_queries, "table_schema", lambda *args, **kwargs: {"id_column": "work_id"}
+    )
+    payload = {"table": "works", "limit": 0, "text": "dune" if filtered else " "}
+    query = SimpleNamespace(payload=payload)
+    if filtered:
+        with pytest.raises(CoreDispatchError) as error:
+            row_queries.rows_query(runtime, query)
+        assert error.value.code == "scan_limit_exceeded"
+    else:
+        assert row_queries.rows_query(runtime, query)["total_count"] == 10_001
+
+
 def test_small_content_checks_size_before_opening_and_detects_growth():
     def forbidden(*args, **kwargs):
         raise AssertionError("large content must not be opened")

@@ -10,7 +10,7 @@ paging rules. Request shapes are declared by the ``rows`` endpoint provider.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from LiuXin_alpha.core.errors import CoreDispatchError
@@ -457,7 +457,9 @@ def _database_query(
     term must occur in some selected field. Stable sort priorities follow request
     order; absent sorting uses numeric row IDs, with missing IDs last.
 
-    A zero limit skips sorting and record projection, not scanning or filtering.
+    A zero limit skips sorting and record projection. Without a filter it asks the
+    source for its count and reads no rows, so it works on a table of any size;
+    with one, rows are still scanned.
     All matching rows are counted before paging. complete=True describes query
     coverage rather than the last page; generation=0 and source="database" are
     fixed adapter labels. This path caps legacy scans at 10,000 rows and adds
@@ -482,9 +484,23 @@ def _database_query(
         # Identifier-less lookup views cannot be materialized as Database
         # Row objects because their values are intentionally non-unique.
         # Keep that driver quirk inside Core and return wire records.
-        rows = bounded_table_rows(runtime.services.database.driver_wrapper, spec.table)
+        reader = runtime.services.database.driver_wrapper
     else:
-        rows = bounded_table_rows(source, spec.table)
+        reader = source
+
+    count: Callable[[str], int] | None = getattr(reader, "get_record_count", None)
+    filtered = spec.relation is not None or spec.predicates or spec.text.strip()
+    if spec.limit == 0 and not filtered and callable(count):
+        return {
+            "records": [],
+            "total_count": int(count(spec.table)),
+            "offset": spec.offset,
+            "limit": 0,
+            "complete": True,
+            "generation": 0,
+            "source": "database",
+        }
+    rows = bounded_table_rows(reader, spec.table)
 
     if spec.relation is not None:
         related_ids = _related_ids(runtime, source, spec, spec.relation)

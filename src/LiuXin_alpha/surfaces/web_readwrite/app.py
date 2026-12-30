@@ -743,16 +743,18 @@ class ReadWriteWebApplication(ReadOnlyWebApplication):
         for category in ("main", "helper", "interlink", "intralink"):
             cards: list[str] = []
             for table in grouped.get(category, []):
-                try:
-                    count = int(self.db.get_record_count(table))
-                except Exception:
-                    count = -1
+                count_text = "view"  # Counting the rows of a view can take minutes.
+                if not self.model.is_view(table):
+                    try:
+                        count_text = "{} rows".format(int(self.db.get_record_count(table)))
+                    except Exception:
+                        count_text = "? rows"
                 href = "/tables/{}".format(quote(table, safe=""))
                 cards.append(
-                    "<a class='stat' href='{href}'><strong>{table}</strong><span class='meta'>{count} rows</span></a>".format(
+                    "<a class='stat' href='{href}'><strong>{table}</strong><span class='meta'>{count}</span></a>".format(
                         href=_escape(href),
                         table=_escape(table),
-                        count="?" if count < 0 else count,
+                        count=count_text,
                     )
                 )
             sections.append(
