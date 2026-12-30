@@ -11,9 +11,9 @@ from __future__ import annotations
 from LiuXin_alpha.databases.database._state import DatabaseMixinState
 
 from copy import deepcopy
-from contextlib import nullcontext
+from contextlib import AbstractContextManager, nullcontext
 
-from typing import TYPE_CHECKING, Optional, Any, Union, Iterator, Literal, overload
+from typing import TYPE_CHECKING, Optional, Any, Union, Iterator, Literal, cast, overload
 
 from LiuXin_alpha.databases.row import Row
 from LiuXin_alpha.errors import InputIntegrityError
@@ -225,7 +225,12 @@ class DatabaseSearchMixin(DatabaseMixinState):
             # catalog for every field of every row. Do not retain a scope across
             # yields from the separate lazy iterator path.
             scope = getattr(self._database.driver, "schema_read_scope", None)
-            with scope() if callable(scope) else nullcontext():
+            schema_scope = (
+                cast(AbstractContextManager[object], scope())
+                if callable(scope)
+                else nullcontext()
+            )
+            with schema_scope:
                 row_dicts = self._database.driver_wrapper.get_all_rows(
                     table, sort_column, reverse
                 )
