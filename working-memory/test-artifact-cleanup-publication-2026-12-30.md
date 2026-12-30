@@ -42,4 +42,26 @@ Standalone metadata shared EPUB contract consumption is excluded: it requires th
 separate uncommitted EPUB extraction. The helper's optional adapters remain available.
 The separate Core ownership workload issue recorded in the rescan report remains.
 
-PR links and final remote status are recorded in the delivery handoff after creation.
+All ten draft PRs are open. Remote helper CI passed on Linux, Windows and macOS,
+each on Python 3.11 and 3.14. SDK and metadata CI passed. Consumer CI continues.
+The ecosystem package lane stops while provisioning an external tool (HTTP 403).
+Torrent CI now installs immutable host/SDK sources and reaches the suite: 214 passed,
+74 skipped, 2 driver/SDK abstract-method compatibility failures. These are left
+visible for follow-up; cleanup regression coverage passes. Provider formatting
+was corrected to avoid applying provider rules to the separately checked-out helper.
+Host documentation links were changed from sibling filesystem paths to immutable
+GitHub links; unpublished audit-workspace paths remain plain text references.
+
+| Repository | Draft PR |
+| --- | --- |
+
+| LiuXin-alpha | [Review](https://github.com/ajCameron/LiuXin-alpha/pull/284) |
+| LiuXin-alpha-calibre-plugin-ports | [Review](https://github.com/ajCameron/LiuXin-alpha-calibre-plugin-ports/pull/1) |
+| LiuXin-alpha-ecosystem-tests | [Review](https://github.com/ajCameron/LiuXin-alpha-ecosystem-tests/pull/2) |
+| LiuXin-alpha-plugins | [Review](https://github.com/ajCameron/LiuXin-alpha-plugins/pull/13) |
+| LiuXin-alpha-plugins-compression | [Review](https://github.com/ajCameron/LiuXin-alpha-plugins-compression/pull/1) |
+| LiuXin-alpha-providers | [Review](https://github.com/ajCameron/LiuXin-alpha-providers/pull/3) |
+| LiuXin-alpha-rust | [Review](https://github.com/ajCameron/LiuXin-alpha-rust/pull/3) |
+| LiuXin-alpha-torrent | [Review](https://github.com/ajCameron/LiuXin-alpha-torrent/pull/1) |
+| LiuXin-metadata | [Review](https://github.com/ajCameron/LiuXin-metadata/pull/1) |
+| LiuXin-testing | [Review](https://github.com/ajCameron/LiuXin-testing/pull/1) |

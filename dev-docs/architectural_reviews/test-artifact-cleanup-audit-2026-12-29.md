@@ -84,7 +84,7 @@ cannot handle SIGKILL.
 
 ### TA-02 — High: ecosystem timeout checks only the immediate child
 
-[`ecosystem/runner.py`](../../../LiuXin-alpha-ecosystem-tests/scripts/ecosystem/runner.py),
+[`ecosystem/runner.py`](https://github.com/ajCameron/LiuXin-alpha-ecosystem-tests/blob/48fc22dee0cfe7b9ed477a0498c3890c3fdfae8d/scripts/ecosystem/runner.py),
 lines 252–275, sends SIGTERM to the group but sends SIGKILL only if waiting for
 the immediate child times out. In the probe that child exited promptly while
 its descendant ignored SIGTERM. `command()` raised its timeout with the
@@ -98,20 +98,20 @@ has exited. Keep log handles and scratch until owned writers have stopped.
 
 The ecosystem runner's `clean_environment()` relocates HOME/XDG/application
 state but does not relocate `TMPDIR`, `TMP`, `TEMP` or pytest's temporary root.
-[`pytest_guard.py`](../../../LiuXin-alpha-ecosystem-tests/scripts/ecosystem/pytest_guard.py)
+[`pytest_guard.py`](https://github.com/ajCameron/LiuXin-alpha-ecosystem-tests/blob/48fc22dee0cfe7b9ed477a0498c3890c3fdfae8d/scripts/ecosystem/pytest_guard.py)
 also supplies no owned `--basetemp`. An actual environment/command probe ran a
 passing synthetic pytest case, removed the ecosystem work directory, and found
 the test payload still present outside it.
 
-The SDK's [`test_artifacts.py`](../../../LiuXin-alpha-plugins/scripts/test_artifacts.py),
+The SDK's [`test_artifacts.py`](https://github.com/ajCameron/LiuXin-alpha-plugins/blob/442fdf6916befceda8258bc3e64ed8f0689a1fd6/scripts/test_artifacts.py),
 lines 21–100, has the same missing containment around nested pytest; this sibling
 path was inspected, not run through its installation/network steps.
 
-Rust's [`provider_subprocess.py`](../../../LiuXin-alpha-rust/scripts/provider_subprocess.py)
+Rust's [`provider_subprocess.py`](https://github.com/ajCameron/LiuXin-alpha-rust/blob/ffff3e46d0336a5f216f6861bc701ad56ca86bf8/scripts/provider_subprocess.py)
 does stop a timed-out worker tree, but a worker-owned `TemporaryDirectory` in
 system temp cannot run its finalizer after that kill. The helper probe retained
 its 4 KiB payload. This matches the allocation pattern in
-[`provider_macro_interrupt_worker.py`](../../../LiuXin-alpha-rust/tests/provider_macro_interrupt_worker.py),
+`provider_macro_interrupt_worker.py` (`LiuXin-alpha-rust/tests/provider_macro_interrupt_worker.py`, local audit workspace),
 line 17, whose caller does not provide a parent-owned temporary root. Other
 reference workers use similar private directories. The current ignored
 `dist/provider-continuation-final-20261229/validate.py` does redirect worker temp
@@ -207,7 +207,7 @@ script should not be the automatic recovery mechanism in its current form.
 
 ### TA-08 — Medium: torrent fixture shutdown can leave its worker alive
 
-[`tests/test_engines.py`](../../../LiuXin-alpha-torrent/tests/test_engines.py),
+[`tests/test_engines.py`](https://github.com/ajCameron/LiuXin-alpha-torrent/blob/1b2b0556cb592f41843f32801409d457c5a599d8/tests/test_engines.py),
 lines 31–62, writes a newline and waits 15 seconds for the seed. A failed write or
 wait has no kill/reap fallback and skips the subsequent pipe closes. The actual
 fixture body with an inert worker reproduced a timeout, a live child and open

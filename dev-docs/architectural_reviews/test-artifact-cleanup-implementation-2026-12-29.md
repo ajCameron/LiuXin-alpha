@@ -1,9 +1,9 @@
 # Test-artifact cleanup implementation — 2026-12-29
 
-The common implementation is in [LiuXin-testing](../../../LiuXin-testing/README.md).
-Its [developer documentation](../../../LiuXin-testing/dev-docs/README.md) describes
+The common implementation is in [LiuXin-testing](https://github.com/ajCameron/LiuXin-testing/blob/16af19d3514fa6bf4826200d1c326a512edb267a/README.md).
+Its [developer documentation](https://github.com/ajCameron/LiuXin-testing/blob/16af19d3514fa6bf4826200d1c326a512edb267a/dev-docs/README.md) describes
 ownership, supervision, recovery, budgets, target adapters, installation and
-troubleshooting. [Audit resolution and limits](../../../LiuXin-testing/dev-docs/audit-resolution.md)
+troubleshooting. [Audit resolution and limits](https://github.com/ajCameron/LiuXin-testing/blob/16af19d3514fa6bf4826200d1c326a512edb267a/dev-docs/audit-resolution.md)
 map every TA-01–TA-09 finding to its repair and acceptance evidence.
 
 Changes span all nine audited repositories plus the new helper: explicit pytest

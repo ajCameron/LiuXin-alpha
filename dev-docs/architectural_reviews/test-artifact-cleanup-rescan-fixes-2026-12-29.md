@@ -49,8 +49,8 @@ The database cases now live in
 [`test_test_cleanup_postgres_live.py`](../../tests/databases/test_test_cleanup_postgres_live.py),
 so the existing PostgreSQL database lane executes them. New host regressions are in
 [`test_cleanup_rescan_regressions.py`](../../tests/scripts/test_cleanup_rescan_regressions.py).
-The shared helper's [repair documentation](../../../LiuXin-testing/dev-docs/rescan-resolution.md)
-and [integration guide](../../../LiuXin-testing/dev-docs/integration.md) describe the
+The shared helper's [repair documentation](https://github.com/ajCameron/LiuXin-testing/blob/16af19d3514fa6bf4826200d1c326a512edb267a/dev-docs/rescan-resolution.md)
+and [integration guide](https://github.com/ajCameron/LiuXin-testing/blob/16af19d3514fa6bf4826200d1c326a512edb267a/dev-docs/integration.md) describe the
 updated APIs and entry points.
 
 ## Scope and remaining limits

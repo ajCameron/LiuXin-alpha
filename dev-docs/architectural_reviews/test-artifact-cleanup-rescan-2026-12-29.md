@@ -35,10 +35,10 @@ and detailed output are under the ignored directory
 
 ## RS-01 — P1: guard death during launch leaves an untracked live writer
 
-[`_guard.py`](../../../LiuXin-testing/src/liuxin_testing/_guard.py), lines 61–63,
+[`_guard.py`](https://github.com/ajCameron/LiuXin-testing/blob/16af19d3514fa6bf4826200d1c326a512edb267a/src/liuxin_testing/_guard.py), lines 61–63,
 starts the command before writing its first worker record. On POSIX the command
 can run immediately. If the guard dies in that interval,
-[`run_process`](../../../LiuXin-testing/src/liuxin_testing/process.py), lines
+[`run_process`](https://github.com/ajCameron/LiuXin-testing/blob/16af19d3514fa6bf4826200d1c326a512edb267a/src/liuxin_testing/process.py), lines
 271–275 and 302–315, accepts a missing record, returns the guard's exit status,
 and lets `Run.close()` mark the run complete and delete scratch without locating
 the worker.
@@ -59,7 +59,7 @@ registration; require both writer disposal and correct durable state.
 
 ## RS-02 — P1: two nested Gutenberg suites bypass the plugin
 
-Both the [provider package configuration](../../../LiuXin-alpha-providers/gutenberg/pyproject.toml)
+Both the [provider package configuration](https://github.com/ajCameron/LiuXin-alpha-providers/blob/829b11e6ae8e4d60d6df7a36110d1a20916e9fcb/gutenberg/pyproject.toml)
 and [host's embedded Gutenberg configuration](../../external_plugins/gutenberg/pyproject.toml)
 declare their own `[tool.pytest.ini_options]` (line 30), without the shared plugin
 or retention settings. Running from these package roots selects their config,
@@ -122,10 +122,10 @@ regression for each distinct launcher implementation.
 
 ## RS-05 — P2: PostgreSQL cleanup can block without a deadline
 
-[`resources.py`](../../../LiuXin-testing/src/liuxin_testing/resources.py), lines
+[`resources.py`](https://github.com/ajCameron/LiuXin-testing/blob/16af19d3514fa6bf4826200d1c326a512edb267a/src/liuxin_testing/resources.py), lines
 14–24 and 68–69, sets neither a connection deadline nor cleanup lock/statement
 timeouts. Recovery invokes this work while holding the shared registry lock in
-[`ownership.py`](../../../LiuXin-testing/src/liuxin_testing/ownership.py).
+[`ownership.py`](https://github.com/ajCameron/LiuXin-testing/blob/16af19d3514fa6bf4826200d1c326a512edb267a/src/liuxin_testing/ownership.py).
 A blocked database therefore delays scratch removal and can block admission or
 recovery for other repositories sharing that registry.
 
@@ -144,7 +144,7 @@ repository trying to start.
 
 ## RS-06 — P2: closed retained runs are mistaken for active runs
 
-[`ownership.py`](../../../LiuXin-testing/src/liuxin_testing/ownership.py), lines
+[`ownership.py`](https://github.com/ajCameron/LiuXin-testing/blob/16af19d3514fa6bf4826200d1c326a512edb267a/src/liuxin_testing/ownership.py), lines
 298–301, skips every live creator before considering retention expiry. Its serial
 admission check at lines 416–421 treats every non-complete record with a live
 creator as an active run, even after the run's lease has been released.
