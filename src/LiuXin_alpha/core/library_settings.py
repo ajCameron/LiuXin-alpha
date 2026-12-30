@@ -106,19 +106,19 @@ def _reader_processes(_runtime: CoreRuntime, value: Any) -> int:
     Check a value for the reader_processes setting.
 
     Example:
-        >>> _reader_processes(None, " off "), _reader_processes(None, 1)
-        (0, 1)
+        >>> _reader_processes(None, " off "), _reader_processes(None, 2)
+        (0, 2)
 
 
     :param _runtime: Not needed.
     :param value: The value asked for.
     :return: The value to store.
-    :raises CoreDispatchError: If it is neither 0, 1 nor off.
+    :raises CoreDispatchError: If it is none of 0, 1, 2 and off.
     """
-    known = {"0": 0, "off": 0, "1": 1}
+    known = {"0": 0, "off": 0, "1": 1, "2": 2}
     chosen = None if isinstance(value, bool) else str(value).strip().casefold()
     if chosen not in known:
-        raise CoreDispatchError("`reader_processes` must be 0, 1 or off.")
+        raise CoreDispatchError("`reader_processes` must be 0, 1, 2 or off.")
     return known[chosen]
 
 
@@ -132,7 +132,7 @@ def reader_processes(macros: Any) -> int:
 
 
     :param macros: The library's portable SQL macros.
-    :return: 0 or 1.
+    :return: 0, 1 or 2.
     """
     rows = macros.get_rows("preferences", where={"preference_key": "reader_processes"})
     for row in rows:
@@ -189,10 +189,14 @@ LIBRARY_SETTINGS = {
     "reader_processes": LibrarySetting(
         default="0",
         summary=(
-            "Whether browsing gets a process of its own, so that it doesn't wait for "
-            "edits. Changes the next time the library is opened."
+            "How many processes read the library beside the one which edits it, so that "
+            "browsing and searching don't wait. Changes the next time it is opened."
         ),
-        choices=("0 or off: no", "1: yes"),
+        choices=(
+            "0 or off: none",
+            "1: one, for pages",
+            "2: another as well, for searches",
+        ),
         check=_reader_processes,
     ),
     "write_ahead_log": LibrarySetting(

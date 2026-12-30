@@ -1,7 +1,8 @@
 # Reads that don't wait
 
 **Agreed 2026-12-30.** This is CB-06 of the [Core boundary](core-boundary.md). [Steps](#steps)
-says what is built. The numbers are from a prototype which was thrown away.
+says what is built, and [The readers](#the-readers) how it works today. The measurements before
+that section are from a prototype which was thrown away.
 
 ## The design
 
@@ -86,9 +87,10 @@ and some edits failed with "database is locked". PostgreSQL has no such problem.
 write which was acknowledged before it was asked, whoever made it, and never half of one. That is
 what the torture tests require today.
 
-**Which queries move.** About 70: `browse`, `catalog`, `schema`, `tree`, `rows`, `relations`,
-`custom-fields`, `search.global` and most of `metadata`. A route must be declared to be a
-catalogue read; anything else stays. These stay with the owner:
+**Which queries move.** 72 of 152: `browse`, `catalog`, `schema`, `tree`, `rows`, `relations`,
+`custom-fields`, `search.global`, most of `metadata`, `database.summary` and
+`maintenance.duplicates.find`. A route must be declared to be a catalogue read; anything else
+stays. These stay with the owner:
 
 - what asks a Store, a Provider, a job or a plugin;
 - `invoke`, which can call anything;
@@ -131,56 +133,101 @@ one owner.
 
 ## Steps
 
-Each is a pull request which is useful alone and can be undone. The first two are built.
+Each is a pull request which is useful alone and can be undone. The first three are built.
 
 1. **[Write-ahead log](../databases/write-ahead-log.md).** *Built 2026-12-30.* On before the first
    command, off at close, with the setting; the cache keeps its answers.
-2. **[One reader, for `browse` only](#the-first-reader).** *Built 2026-12-30.* Behind a setting,
-   off. This has all the difficult parts: starting, falling back, dying and shutting down.
-3. **The other catalogue reads,** and the second reader.
+2. **One reader, for `browse` only.** *Built 2026-12-30.* Behind a setting, off. This has all the
+   difficult parts: starting, falling back, dying and shutting down.
+3. **[The other catalogue reads, and the second reader](#the-readers).** *Built 2026-12-30.* Still
+   off.
 4. **On by default,** after the checks below.
 
 Separately:
 
 - `storage.repair.plan` and `storage.store.evacuate.plan` should do their counting outside the lock,
   as `storage.status` does.
-- `database.summary` had not finished after two minutes in a library of 10,000 books, holding the lock. It
-  counts the view `duplicate_candidates`, which compares every book with every other. The
-  terminal's `summary` command does too. They should count tables only.
+- `search.global` fails unless it is told which tables to search. It can't read those without IDs,
+  such as the lists of link types. It was found while comparing answers, and is no different
+  with readers.
 
-## The first reader
+## The readers
 
-Turn it on with `settings reader_processes 1` in the terminal, and open the library again.
+Turn them on in the terminal, and open the library again:
 
-The query `health` then has a `reader` part: its state, how many answers it gave, how many it left to Core and
-why. It answers `browse.categories`, `browse.category.items`, `browse.works` and `browse.work`.
+| Setting | Beside Core |
+| --- | --- |
+| `settings reader_processes 0` | Nothing. This is the default. |
+| `settings reader_processes 1` | One process for **pages**: whatever is quick. Core searches by itself. |
+| `settings reader_processes 2` | Another as well, for **searches**: whatever looks through a whole table. |
 
-A page of 50 from 100,000 books, no cache, two processors. Typical time and the slowest but one of 20, in ms:
+There are two because each does one thing at a time, and nobody who turns a page should wait for
+somebody else's search. `browse.works` and `rows.query` count as searches when they are asked to
+find some text.
 
-| Meanwhile | Without | With |
-| --- | --- | --- |
-| nothing | 49, 53 | 29, 32 |
-| a search for a word anywhere | **9,403**, 10,085 | 28, 30 |
-| a search by tag and title | 1,048, 1,334 | 29, 35 |
-| one new book after another | 68, 97 | 28, 39 |
+The query `health` has a `readers` part. For each it gives the state, how many answers it gave,
+how many it left to Core, and why.
 
-Adding a book took 15 ms without and 14 ms with. The reader took 0.5 s to start, and 78 MB.
+### What they gain
 
-- `core/reader_process.py` is the process. It uses the same `browse` functions as Core. For each
-  request the driver's main connection is replaced by the snapshot's, so that everything comes
-  from one version. If anything still reads elsewhere, the request is refused and Core answers.
-- `core/catalogue_reader.py` is Core's side: starting, asking and giving up.
-- A route says that a reader may answer with `by_reader=True`. A plugin which replaces the route
-  doesn't, so its own version is used.
-- **Core answers by itself** while the reader starts, for every mistake in a request, inside a
+100,000 books, the `schema_backed` cache, two processors. Typical time in ms:
+
+| What is asked | Meanwhile | Without | With both |
+| --- | --- | --- | --- |
+| A page of 50 | nothing | 47 | 44 |
+| | a search by tag and title | 79 | 46 |
+| | a search for a word anywhere | **455** | 57 |
+| Ten Works in full | nothing | 145 | 155 |
+| | a search by tag and title | 379 | 151 |
+| | a search for a word anywhere | **610** | 184 |
+| A new book | nothing | 49 | 37 |
+| | a search by tag and title | 110 | 41 |
+| | a search for a word anywhere | **445** | 36 |
+
+Without any cache a search for a word takes 9 to 19 s, and a page beside it took as long. With the
+readers it takes about 40 ms.
+
+**Memory** moves from Core to the search reader: Core 130 MB, pages 104 MB and searches 567 MB,
+where one Core had 641 MB. Both were ready after 3 s.
+
+### How they work
+
+- [`core/reader_process.py`](../../src/LiuXin_alpha/core/reader_process.py) is the process. It
+  collects the routes which are declared for it, and calls the same functions as Core does.
+- **Everything comes from the request's own snapshot.** While a request runs, the snapshot's
+  connection stands in for the driver's main one. Whatever opens another gets the same one lent,
+  and whatever wants a snapshot joins this one. If the real main connection is used all the
+  same, the answer is thrown away and Core answers.
+- **Nothing is remembered from an older version.** The cache
+  [catches up](../caches/change-log-catch-up-2026-11-26.md#who-calls-it) inside the snapshot. A
+  Catalog and the other services are made anew after every commit, since they remember things
+  such as custom fields. New or changed tables need a new process.
+- [`core/catalogue_reader.py`](../../src/LiuXin_alpha/core/catalogue_reader.py) is Core's side:
+  starting, asking and giving up. A page may take 60 s and a search 10 minutes.
+- **Core answers by itself** while a reader starts, for every mistake in a request, inside a
   command or an open transaction, and for a program with a read source of its own.
 - **Nothing before the reader may wait for a lock.** Even `services.read_source` takes the
   database's, and with that in the way a page waited 9 s for a search after all.
-- It has no cache yet. `browse` doesn't need one.
-- There is none for PostgreSQL, a network drive, or a library which may not have a write-ahead log.
+- Readers have a cache if their Core has one, always `schema_backed`. An answer's `source`,
+  `consistency` and `generation` describe the reader's.
+- There are none for PostgreSQL, a network drive, or a library which may not have a write-ahead
+  log.
 
-`tests/core/test_catalogue_reader.py` kills, stops and outdates it.
-`scripts/run_core_torture_tests.py --readers` has the replay judge its answers.
+### Adding a query
+
+Register it with `by_reader="pages"`, or `"searches"` if it may take more than a moment. Do that
+only if it reads the catalogue and nothing else: no Stores, jobs, Providers, plugins or settings
+of the running program. Then add a question for it to
+[`tests/support/catalogue_questions.py`](../../tests/support/catalogue_questions.py); a test fails
+until there is one. A plugin which replaces a route is always answered by Core.
+
+### How they are tested
+
+- `tests/core/test_catalogue_reader.py` compares every route's answer with Core's, each time just
+  after a write. It also kills, stops and outdates the readers.
+- `scripts/run_core_torture_tests.py --readers` has the replay judge what they answer while others
+  edit. It has caught a reader which answered one version late, and one whose cache didn't
+  always catch up.
 
 ## Done when
 

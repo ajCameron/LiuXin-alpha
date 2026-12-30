@@ -12,7 +12,10 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 from LiuXin_alpha.databases.custom_columns.native_service import CustomFieldService
-from LiuXin_alpha.databases.transaction_participants import after_commit
+from LiuXin_alpha.databases.transaction_participants import (
+    after_commit,
+    writing_transaction_active,
+)
 
 if TYPE_CHECKING:
     from LiuXin_alpha.caches.field_metadata import FieldMetadata
@@ -67,17 +70,21 @@ class CustomFieldCache:
 
     def refresh(self) -> None:
         """
-        Refresh from a snapshot, deferring publication when already in a transaction.
+        Refresh from a snapshot, deferring publication while the caller may undo its writes.
 
         Example:
             After a direct native write, refresh() updates this derived registry explicitly.
 
 
-        :return: None; publishes immediately after its owned read or defers to the
-            caller's commit.
+        :return: None; publishes at once, also in the caller's read-only transaction, or
+            defers to the commit of one which writes.
         """
         with self.service.read():
-            after_commit(self.service.db.macros, self.prepare())
+            macros, publish = self.service.db.macros, self.prepare()
+            if writing_transaction_active(macros):
+                after_commit(macros, publish)
+            else:
+                publish()
 
     def prepare(self) -> Callable[[], None]:
         """

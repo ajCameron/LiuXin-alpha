@@ -2197,6 +2197,7 @@
         "clear",
         "close",
         "columns_of",
+        "follow_snapshot",
         "from_storage",
         "generation",
         "get",
@@ -6813,7 +6814,10 @@
       "bases": [],
       "methods": [
         "__init__",
-        "_guarded",
+        "_latest_version",
+        "_open",
+        "_read",
+        "_runtime_for",
         "_used_primary",
         "answer"
       ],

@@ -9,7 +9,7 @@ validate request values, invoke handlers, or enforce read-only query behavior.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 
 from LiuXin_alpha.core.commands import CoreCommand
 from LiuXin_alpha.core.description import CorePayloadFieldDescription
@@ -18,6 +18,9 @@ from LiuXin_alpha.core.queries import CoreQuery
 if TYPE_CHECKING:
     from LiuXin_alpha.core.runtime import CoreRuntime
 
+# Which reader process may answer a query: the one for quick reads, or the one for searches
+# and anything else which may take seconds. See dev-docs/core/reads-without-waiting.md.
+type ReaderLane = Literal["pages", "searches"]
 type ProgramCommandHandler = Callable[[CoreRuntime, CoreCommand], object]
 type ProgramQueryHandler = Callable[[CoreRuntime, CoreQuery], object]
 
@@ -52,7 +55,7 @@ class ProgramEndpointRegistrar(Protocol):
         requirements: tuple[str, ...] = (),
         capability_check: Callable[[CoreRuntime], str | None] | None = None,
         serialized: bool = True,
-        by_reader: bool = False,
+        by_reader: ReaderLane | None = None,
     ) -> None:
         """
         Register a runtime-and-query callable with the metadata advertised to API clients.
@@ -75,7 +78,8 @@ class ProgramEndpointRegistrar(Protocol):
         :param capability_check: Passive callback returning an unavailable reason or None; must not open resources.
         :param transport_stable: Whether to advertise a stable transport-facing result contract.
         :param serialized: Hold the shared handler lock; opt out only for independently thread-safe work.
-        :param by_reader: A reader process may answer instead; see core/reader_process.py.
+        :param by_reader: Which reader process may answer instead, for a query which reads the
+            catalogue and nothing else; None if only Core can.
         :return: None after the implementation has registered the query or raised an error.
         """
         ...

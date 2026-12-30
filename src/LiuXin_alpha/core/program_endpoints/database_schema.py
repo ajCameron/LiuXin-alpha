@@ -55,6 +55,7 @@ def install_queries(
         summary="Return table categories and row counts.",
         tags=("database", "schema", "read"),
         remote_capabilities=("read",),
+        by_reader="searches",
     )
 
     query(
@@ -91,6 +92,7 @@ def install_queries(
         ),
         tags=("schema", "policy", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
 
     query(
@@ -103,6 +105,7 @@ def install_queries(
         ),
         tags=("schema", "relations", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
 
     query(
@@ -142,6 +145,7 @@ def install_queries(
         summary="List custom-column definitions.",
         tags=("schema", "custom-fields", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
 
 

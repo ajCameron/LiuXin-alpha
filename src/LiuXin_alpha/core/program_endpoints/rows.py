@@ -41,6 +41,7 @@ def install_queries(api: RowHandlers, runtime: ProgramEndpointRegistrar) -> None
         summary="List readable tables and their transport-safe schema.",
         tags=("schema", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "schema.table",
@@ -49,6 +50,7 @@ def install_queries(api: RowHandlers, runtime: ProgramEndpointRegistrar) -> None
         payload_fields=(field("table", required=True, field_type="string"),),
         tags=("schema", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "rows.get",
@@ -60,6 +62,7 @@ def install_queries(api: RowHandlers, runtime: ProgramEndpointRegistrar) -> None
         ),
         tags=("rows", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "rows.query",
@@ -78,6 +81,7 @@ def install_queries(api: RowHandlers, runtime: ProgramEndpointRegistrar) -> None
         ),
         tags=("rows", "read", "cache"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "relations.list",
@@ -92,6 +96,7 @@ def install_queries(api: RowHandlers, runtime: ProgramEndpointRegistrar) -> None
         ),
         tags=("relations", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "admin.row.delete-impact",

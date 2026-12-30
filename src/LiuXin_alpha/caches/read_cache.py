@@ -44,6 +44,7 @@ from LiuXin_alpha.databases.change_log import (
     ChangeEntry,
     ChangeLogUnavailable,
 )
+from LiuXin_alpha.databases.transaction_participants import writing_transaction_active
 
 if TYPE_CHECKING:
     from LiuXin_alpha.databases.api.database_api.database_api import DatabaseAPI
@@ -737,6 +738,29 @@ class ReadCache(CacheAPI):
                 raise CacheDirtyError(
                     "Cache catch-up is deferred until its transaction finishes"
                 )
+            self._catch_up_locked()
+
+    def follow_snapshot(self) -> None:
+        """
+        Bring the cache to the version which this thread's read-only transaction sees.
+
+        ``catch_up`` refuses an open transaction, because that may hold rows which are
+        undone later. A read-only one can't. Nobody else may use the cache meanwhile, since
+        it would show them that version too: this is for a process with one reader.
+
+        Example:
+            >>> with db.macros.read_transaction():  # doctest: +SKIP
+            ...     cache.follow_snapshot()
+
+
+        :return: None; every later read in the transaction agrees with the cache.
+        :raises CacheClosedError: The facade is closed.
+        :raises CacheDirtyError: The transaction can write, or a refresh failed.
+        """
+        with self._operation_lock():
+            self._assert_ready()
+            if writing_transaction_active(self.database.macros):
+                raise CacheDirtyError("A cache can't follow a transaction which writes")
             self._catch_up_locked()
 
     def _recovered_or_caught_up(self) -> bool:

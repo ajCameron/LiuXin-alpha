@@ -53,11 +53,11 @@ from LiuXin_alpha.core.lifecycle import CONTROL_OPERATIONS, Lifecycle
 from LiuXin_alpha.core.catalogue_reader import Unanswered
 from LiuXin_alpha.core.ownership import (
     ask_reader,
-    close_reader,
+    close_readers,
     owned_dispatch,
     owned_runtime,
     prepare_to_write,
-    reader_status,
+    readers_status,
     release_owner,
 )
 from LiuXin_alpha.core.payloads import (
@@ -77,6 +77,7 @@ from LiuXin_alpha.utils.jobs import default_job_manager
 from LiuXin_alpha.utils.jobs.manager import JobManagerAPI, JobState
 
 if TYPE_CHECKING:
+    from LiuXin_alpha.core.program_endpoints.common import ReaderLane
     from types import TracebackType
 
     from LiuXin_alpha_plugins.preferences.schema import PreferenceDeclaration
@@ -118,7 +119,7 @@ class _QueryRegistration:
     description: CoreEndpointDescription
     capability_check: CapabilityCheck | None
     serialized: bool
-    by_reader: bool = False
+    by_reader: ReaderLane | None = None
 
 
 class CoreRuntime(CoreAPI):
@@ -907,7 +908,7 @@ class CoreRuntime(CoreAPI):
 
         drain_workers(self._catalogue_owner)
         self._lifecycle.drain()
-        close_reader(self._catalogue_owner)
+        close_readers(self._catalogue_owner)
         self._lifecycle.set_phase("resources")
         with self._command_lock:
             for attachment in self._plugin_attachments:
@@ -1120,7 +1121,7 @@ class CoreRuntime(CoreAPI):
         requirements: tuple[str, ...] = (),
         capability_check: CapabilityCheck | None = None,
         serialized: bool = True,
-        by_reader: bool = False,
+        by_reader: ReaderLane | None = None,
     ) -> None:
         """
         Register or replace a normalized query route and its description without proving read-only behavior.
@@ -1150,7 +1151,8 @@ class CoreRuntime(CoreAPI):
         :param capability_check: Passive callback returning an unavailable reason or None; must not open resources.
         :param transport_stable: Whether query results should be normalized by the Core wire encoder.
         :param serialized: Hold the shared handler lock; False is only for independently safe handlers.
-        :param by_reader: A reader process may answer instead; see core/reader_process.py.
+        :param by_reader: Which reader process may answer instead, for a query which reads the
+            catalogue and nothing else; None if only Core can.
         :return: None after replacing the route and metadata under the state lock.
         :raises ValueError: If name normalization yields blank text.
         :raises TypeError: If serialized is not a bool.
@@ -1182,7 +1184,7 @@ class CoreRuntime(CoreAPI):
         validate_field_declarations(metadata.payload_fields)
         with self._state_lock:
             self._query_handlers[token] = _QueryRegistration(
-                handler, metadata, capability_check, serialized, bool(by_reader)
+                handler, metadata, capability_check, serialized, by_reader
             )
 
     def subscribe(self, callback: EventSubscriber) -> Callable[[], None]:
@@ -1546,8 +1548,8 @@ class CoreRuntime(CoreAPI):
         if registration.description.transport_stable:
             validate_input(query.payload)
         validate_payload(query.payload, registration.description.payload_fields)
-        if registration.by_reader:
-            answer = ask_reader(self, token, query)
+        if registration.by_reader is not None:
+            answer = ask_reader(self, token, query, registration.by_reader)
             if not isinstance(answer, Unanswered):
                 return CoreQueryResult(
                     ok=True,
@@ -2408,7 +2410,7 @@ class CoreRuntime(CoreAPI):
             "services": self.services.describe(),
             "registered_command_handlers": sorted(self._command_handlers.keys()),
             "registered_query_handlers": sorted(self._query_handlers.keys()),
-            "reader": reader_status(self),
+            "readers": readers_status(self),
         }
 
     def _handle_api_describe_query(

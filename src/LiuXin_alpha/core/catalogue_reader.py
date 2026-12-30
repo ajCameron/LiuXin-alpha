@@ -1,9 +1,12 @@
 """
-Keep a reader process beside a Core, and do without it when need be.
+Keep reader processes beside a Core, and do without them when need be.
 
 A reader only makes Core faster. Whenever it isn't there, is slow to start, refuses or breaks,
 ``ask`` says so and Core answers by itself, as it does without one. The other side is
-``core/reader_process.py``.
+``core/reader_process.py``, and ``dev-docs/core/reads-without-waiting.md`` explains both.
+
+Each reader does one thing at a time. So there is one for quick reads and one for searches, and
+nobody who turns a page waits for somebody else's search.
 
 Example:
     >>> reader = CatalogueReader("library.sqlite", "SQLite")
@@ -19,18 +22,25 @@ import sys
 import threading
 import time
 from collections import deque
-from typing import Any, Final
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any, Final
 
 from LiuXin_alpha.utils.logging import default_log
 
+if TYPE_CHECKING:
+    from LiuXin_alpha.core.program_endpoints.common import ReaderLane
+
 # Seconds for one answer. A reader which takes longer is taken to be stuck. The limit also
-# keeps its snapshot from holding up the write-ahead log for ever.
-ANSWER_SECONDS = 60.0
+# keeps its snapshot from holding up the write-ahead log for ever. The first search of a
+# million books takes about a minute, and giving up on it would only make Core start again.
+ANSWER_SECONDS: dict[ReaderLane, float] = {"pages": 60.0, "searches": 600.0}
 # Seconds for a new reader to open the library.
 START_SECONDS = 120.0
 # After this many failures in this many seconds, do without a reader for as long again.
 FAILURES_ALLOWED = 3
 FAILURE_SECONDS = 300.0
+# Quick queries, unless they are asked to find some text.
+_LOOK_FOR_TEXT = frozenset({"browse.works", "rows.query"})
 
 
 class Unanswered:
@@ -152,7 +162,7 @@ class _Process:
 
 class CatalogueReader:
     """
-    Answer queries about one SQLite library through a reader process.
+    Answer one kind of query about one SQLite library through a reader process.
 
     It is started when it is first asked, and answers from then on. It does one thing at a
     time, and other callers wait their turn.
@@ -164,7 +174,14 @@ class CatalogueReader:
         True
     """
 
-    def __init__(self, path: str, db_type: str) -> None:
+    def __init__(
+        self,
+        path: str,
+        db_type: str,
+        *,
+        lane: ReaderLane = "pages",
+        cache_type: str | None = None,
+    ) -> None:
         """
         Remember what to open. Nothing is started yet.
 
@@ -175,9 +192,12 @@ class CatalogueReader:
 
         :param path: The library's file.
         :param db_type: Its driver's name.
+        :param lane: The kind of query, which decides how long an answer may take.
+        :param cache_type: The metadata cache which the process keeps, if any.
         :return: None.
         """
-        self._options = {"path": path, "db_type": db_type}
+        self._options = {"path": path, "db_type": db_type, "cache_type": cache_type}
+        self._lane = lane
         self._turn = threading.Lock()
         self._state = threading.Condition()
         self._process: _Process | None = None
@@ -211,7 +231,7 @@ class CatalogueReader:
                 return self._pass_on("there was none ready")
             # The reader opens its snapshot after it gets this, so it sees every write
             # which was acknowledged before the caller asked.
-            answer = process.ask((name, payload), ANSWER_SECONDS)
+            answer = process.ask((name, payload), ANSWER_SECONDS[self._lane])
             if answer is not None and "result" in answer:
                 self._answered += 1
                 return answer["result"]
@@ -397,4 +417,104 @@ class CatalogueReader:
             self._state.wait_for(lambda: not self._starting)
 
 
-__all__ = ["UNANSWERED", "CatalogueReader", "Unanswered"]
+class CatalogueReaders:
+    """
+    Hold the readers of one library, one for each kind of query it has any for.
+
+    Example:
+        >>> readers = CatalogueReaders("library.sqlite", "SQLite", processes=1)
+        >>> list(readers.status()), readers.close()
+        (['pages'], None)
+        >>> readers.ask("searches", "metadata.search", {}) is UNANSWERED
+        True
+    """
+
+    def __init__(
+        self, path: str, db_type: str, *, processes: int, cached: bool = False
+    ) -> None:
+        """
+        Remember what to open. Nothing is started yet.
+
+        Example:
+            >>> list(CatalogueReaders("library.sqlite", "SQLite", processes=2).lanes)
+            ['pages', 'searches']
+
+
+        :param path: The library's file.
+        :param db_type: Its driver's name.
+        :param processes: 1 for quick reads only, 2 for searches as well.
+        :param cached: Whether the readers keep a metadata cache, as their Core does. Each has
+            its own. It copies a table only when somebody searches it, so the one for quick
+            reads stays small.
+        :return: None.
+        """
+        # Whatever kind Core has, this is the one which leaves rows on disk until needed.
+        cache_type = "schema_backed" if cached else None
+        lanes: tuple[ReaderLane, ...] = ("pages", "searches")
+        self.lanes: dict[ReaderLane, CatalogueReader] = {
+            lane: CatalogueReader(path, db_type, lane=lane, cache_type=cache_type)
+            for lane in lanes[:processes]
+        }
+
+    def ask(self, lane: ReaderLane, name: str, payload: Mapping[str, Any]) -> Any:
+        """
+        Answer a query through the reader for its kind.
+
+        Example:
+            >>> readers.ask("pages", "browse.works", {"limit": 50})  # doctest: +SKIP
+
+
+        :param lane: The kind which the route was registered with.
+        :param name: The route.
+        :param payload: Its checked payload.
+        :return: The result in wire form, or ``UNANSWERED`` for Core to answer by itself.
+        """
+        # Finding some text means looking at every row, which is a search by another name.
+        if name in _LOOK_FOR_TEXT and payload.get("text"):
+            lane = "searches"
+        reader = self.lanes.get(lane)
+        return UNANSWERED if reader is None else reader.ask(name, payload)
+
+    def wait_until_ready(self, seconds: float = START_SECONDS) -> bool:
+        """
+        Start every reader, and wait for them. For tests and measurements.
+
+        Example:
+            >>> readers.wait_until_ready()  # doctest: +SKIP
+            True
+
+
+        :param seconds: How long to wait for each.
+        :return: True if all of them can be asked now.
+        """
+        return all([reader.wait_until_ready(seconds) for reader in self.lanes.values()])
+
+    def status(self) -> dict[str, dict[str, Any]]:
+        """
+        Say how each reader is doing.
+
+        Example:
+            >>> readers = CatalogueReaders("library.sqlite", "SQLite", processes=2)
+            >>> readers.status()["searches"]["state"]
+            'not started'
+
+
+        :return: What ``CatalogueReader.status`` says, by kind of query.
+        """
+        return {lane: reader.status() for lane, reader in self.lanes.items()}
+
+    def close(self) -> None:
+        """
+        End every reader, and don't start others.
+
+        Example:
+            >>> CatalogueReaders("library.sqlite", "SQLite", processes=2).close()
+
+
+        :return: None once no process has the library open.
+        """
+        for reader in self.lanes.values():
+            reader.close()
+
+
+__all__ = ["UNANSWERED", "CatalogueReader", "CatalogueReaders", "Unanswered"]

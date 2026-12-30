@@ -43,6 +43,7 @@ def install_queries(
         summary="List normalized row-identity declarations.",
         tags=("schema", "identity", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "schema.identity.get",
@@ -54,6 +55,7 @@ def install_queries(
         ),
         tags=("schema", "identity", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "schema.identity.derive",
@@ -66,6 +68,7 @@ def install_queries(
         ),
         tags=("schema", "identity", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "schema.identity.resolve",
@@ -80,6 +83,7 @@ def install_queries(
         ),
         tags=("schema", "identity", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "schema.identities.audit",
@@ -87,6 +91,7 @@ def install_queries(
         summary="Audit normalized identities without changing the database.",
         tags=("schema", "identity", "maintenance", "read"),
         remote_capabilities=("read",),
+        by_reader="searches",
     )
     query(
         "tree.root",
@@ -98,6 +103,7 @@ def install_queries(
         ),
         tags=("database", "tree", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "tree.children",
@@ -109,6 +115,7 @@ def install_queries(
         ),
         tags=("database", "tree", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "tree.lineage",
@@ -120,6 +127,7 @@ def install_queries(
         ),
         tags=("database", "tree", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "tree.walk",
@@ -131,6 +139,7 @@ def install_queries(
         ),
         tags=("database", "tree", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
     query(
         "tree.search",
@@ -143,6 +152,7 @@ def install_queries(
         ),
         tags=("database", "tree", "read"),
         remote_capabilities=("read",),
+        by_reader="searches",
     )
 
 

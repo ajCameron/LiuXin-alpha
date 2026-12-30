@@ -114,7 +114,7 @@ def ask_for_reader(path):
     with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute(
             "INSERT INTO preferences (preference_key, preference_value) "
-            "VALUES ('reader_processes', '1')"
+            "VALUES ('reader_processes', '2')"
         )
 
 
@@ -122,7 +122,7 @@ def with_reader(path):
     """Open a library which has a reader process, and wait until that is ready."""
     ask_for_reader(path)
     core = owned(path)
-    assert core._catalogue_owner.reader.wait_until_ready()
+    assert core._catalogue_owner.readers.wait_until_ready()
     return core
 
 
@@ -192,10 +192,11 @@ def clients(metadata_template, postgres_template, tmp_path, grant):
             else LocalCoreClient(runtimes[i % len(runtimes)])
             for i in range(CLIENTS)
         ]
-        reader = runtimes[0]._catalogue_owner.reader
+        readers = getattr(runtimes[0]._catalogue_owner, "readers", None)
         yield actors, runtimes
-        assert (reader is not None) == READERS
-        assert reader is None or reader.status()["problem"] is None, reader.status()
+        assert (readers is not None) == READERS
+        for lane, reader in readers.status().items() if READERS else ():
+            assert reader["problem"] is None, (lane, reader)
     if postgres_template is not None:
         return
     # Check canonical persistence again after all services and connections close.

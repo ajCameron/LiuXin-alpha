@@ -47,6 +47,7 @@ def install_queries(
         payload_fields=(field("receipt_id", required=True, field_type="string"),),
         tags=("catalog", "repair", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
 
     query(
@@ -60,6 +61,7 @@ def install_queries(
         ),
         tags=("catalog", "wemi", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
 
     query(
@@ -72,6 +74,7 @@ def install_queries(
         ),
         tags=("catalog", "fields", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
 
     query(
@@ -81,6 +84,7 @@ def install_queries(
         payload_fields=(field("key", required=True, field_type="string"),),
         tags=("catalog", "fields", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
 
     query(
@@ -94,6 +98,7 @@ def install_queries(
         ),
         tags=("catalog", "wemi", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
 
     query(
@@ -106,6 +111,7 @@ def install_queries(
         ),
         tags=("catalog", "identifiers", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
 
     query(
@@ -118,6 +124,7 @@ def install_queries(
         ),
         tags=("catalog", "identifiers", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
 
     query(
@@ -131,6 +138,7 @@ def install_queries(
         ),
         tags=("catalog", "agents", "read"),
         remote_capabilities=("read",),
+        by_reader="pages",
     )
 
     query(
@@ -145,6 +153,7 @@ def install_queries(
         ),
         tags=("search", "rows", "read"),
         remote_capabilities=("read",),
+        by_reader="searches",
     )
 
 

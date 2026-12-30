@@ -36,6 +36,10 @@ The refreshes reuse the backends' existing hooks, so every derived field they ma
   - A change inside a caller's transaction marks the cache to catch up on its next read once the transaction completes. If the transaction rolls back, the log holds nothing, so nothing is applied. Previously any pending change forced a full reload.
 - **Batches** no longer force a full reload. A child that changes the schema, such as creating a custom field, still requires one, and the outer batch honours it.
 - **Core command reconciliation** (`CoreServices.reconcile`) prefers `catch_up()` to `reload_data()`.
+- **[Reader processes](../core/reads-without-waiting.md#the-readers)** (2026-12-30) call
+  `follow_snapshot()`, which catches up inside the caller's own read-only transaction.
+  `catch_up()` refuses an open one, since that may hold rows which are undone later. Before each
+  answer the cache then agrees with everything else which the answer reads.
 - **Callers** may call `cache.catch_up()` directly to pick up writes from other connections or processes; it re-reads only what they changed.
 
 Writes from another process become visible at this cache's next write or explicit `catch_up()`. Polling before every read is not done yet: it would change the snapshot contract, and its cost per read needs measuring first.

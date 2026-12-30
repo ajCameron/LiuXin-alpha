@@ -99,6 +99,7 @@ def install_queries(
         ),
         tags=("maintenance", "duplicates", "read"),
         remote_capabilities=("admin",),
+        by_reader="searches",
     )
 
 

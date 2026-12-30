@@ -78,10 +78,6 @@ the new catalogue storms complement them.
 
 ## Racing metadata edits
 
-`--readers` gives the library a [reader process](reads-without-waiting.md#the-first-reader) in
-`contention` and `metadata`, on SQLite. Clients then browse more, and the replay judges the
-reader's answers like any others. It caught a reader which was made to answer one version late.
-
 `--scope metadata` runs `test_metadata_races.py`, on every backend, over local and HTTP
 clients, with one seed in CI. `--cache all` adds a Core without a cache and the numpy one.
 
@@ -96,6 +92,10 @@ runs the same commands alone, on a fresh copy, in the order the catalogue record
 - an edit token which was accepted must stand for what the record still said;
 - both catalogues must end with the same rows, apart from times and random names;
 - a refusal must be one that another client's edit explains, not an internal error.
+
+`--readers` gives the library both [reader processes](reads-without-waiting.md#the-readers), in
+`contention` and `metadata`, on SQLite. Clients then browse and search more, and the replay
+judges the readers' answers like any others.
 
 So a stale cache, a torn read, a lost update or half a batch fails, without a rule written
 for each. To see it work, replace `CoreRuntime._command_lock` with a `nullcontext()`.

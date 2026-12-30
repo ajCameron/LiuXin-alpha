@@ -132,7 +132,7 @@ bounded steps and why reads that don't wait (CB-06) are part of the plan.
 
 ## Where main stands
 
-As of **2026-12-30**, at `3e73b5dc`. The table of 2026-11-30 is in the history of this page.
+As of **2026-12-30**, after `2f2031d1`. The table of 2026-11-30 is in the history of this page.
 
 | Area | Now | Still to do |
 | --- | --- | --- |
@@ -141,7 +141,7 @@ As of **2026-12-30**, at `3e73b5dc`. The table of 2026-11-30 is in the history o
 | Job workers | Scans, imports, backups, squashfs publishing and Provider jobs ask Core to [read and write for them](worker-batches-and-lifecycle.md) | Web ingest, metadata planning and the long storage and database operations still open the catalogue, on connections which Core issues |
 | Generic writes | The terminal's `on`, `off` and row commands, and the web surface, still use `admin.row.*` | Named operations |
 | Long operations | Imports and `sync store` commit in small steps. Provider and file reads, `storage.status`, `storage.policy.violations` and `storage.reconcile.plan` do their slow part outside the lock | `storage.repair.plan` and `storage.store.evacuate.plan` |
-| Concurrency | Safe, and tested by [racing and killing it](concurrency-torture.md). Still one lock: 147 of 152 queries wait for every command and for each other. Four needn't, with the setting `reader_processes` | [Reads that don't wait](reads-without-waiting.md) |
+| Concurrency | Safe, and tested by [racing and killing it](concurrency-torture.md). One lock: 147 of 152 queries wait for every command and for each other. With the setting `reader_processes`, 72 of them needn't | [Reads that don't wait](reads-without-waiting.md) |
 | Going around Core | `core.library` can still be used directly, without the lock. No surface does | A check which keeps it so (CB-07) |
 
 ## Proposed work, in order
@@ -172,7 +172,7 @@ As of **2026-12-30**, at `3e73b5dc`. The table of 2026-11-30 is in the history o
   - This depends on CB-03. Today's workers open the catalogue and would be
     refused, so the lock is enforced once they've moved, or with a temporary
     allowance for workers Core itself started.
-- **CB-06, reads that don't wait.** *Two of four steps built.* Serve read queries from a committed
+- **CB-06, reads that don't wait.** *Three of four steps built.* Serve read queries from a committed
   snapshot while a write job runs. The [design](reads-without-waiting.md), agreed
   on 2026-12-30, puts readers in processes of their own: measured, threads were not
   enough. VLC's media library needed the same thing (see
