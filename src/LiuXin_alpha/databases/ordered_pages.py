@@ -9,8 +9,9 @@ and is never on a page.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from LiuXin_alpha.databases.schema_readers import quote_identifier
 from LiuXin_alpha.databases.search_functions import TEXT_KEY_FUNCTION
@@ -58,6 +59,25 @@ class PageRequest:
     matches: Callable[[Sequence[Any]], bool] | None = None
 
 
+def _snapshot(
+    macros: SQLPortableMacrosMixin,
+) -> AbstractContextManager[SQLConnection]:
+    """
+    Read in the caller's transaction, or else in a snapshot of our own.
+
+    Example:
+        ``with _snapshot(db.macros) as connection: ...``
+
+
+    :param macros: Macros of the open database.
+    :return: A context giving the connection to read on.
+    """
+    active = macros.current_transaction_connection()
+    if active is None:
+        return macros.read_transaction()
+    return nullcontext(cast("SQLConnection", active))
+
+
 def read_ordered_page(
     macros: SQLPortableMacrosMixin, request: PageRequest
 ) -> OrderedPage:
@@ -75,7 +95,7 @@ def read_ordered_page(
     :return: IDs on the page and the total before paging.
     """
     source = _Source(macros, request)
-    with macros.read_transaction() as connection:
+    with _snapshot(macros) as connection:
         if request.matches is not None:
             return source.matching(connection)
         total = source.count(connection)
@@ -109,7 +129,7 @@ def count_linked(
         return counts
     owner = quote_identifier(link.primary_link_col)
     marks = ", ".join("?" for _ in counts)
-    with macros.read_transaction() as connection:
+    with _snapshot(macros) as connection:
         for row in _fetch(
             connection,
             f"SELECT {owner}, COUNT(DISTINCT {quote_identifier(link.secondary_link_col)}) "

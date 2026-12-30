@@ -73,6 +73,21 @@ def issue_connection[ConnectionT](connection: ConnectionT) -> ConnectionT:
     return connection
 
 
+# Set once, in a process which only reads.
+_read_only = False
+
+
+def read_only_connections() -> None:
+    """Make every SQLite connection which this process opens from now on refuse to write."""
+    global _read_only
+    _read_only = True
+
+
+def opens_read_only() -> bool:
+    """Tell a driver whether to refuse writes, and to leave repairs to somebody else."""
+    return _read_only
+
+
 type SQLiteParameters = _IndexedParameters | Mapping[str, Any]
 
 

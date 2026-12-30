@@ -21,7 +21,10 @@ from LiuXin_alpha.databases.search_functions import register_search_functions, v
 from LiuXin_alpha.databases.schema_revision import validate_schema_revision, validate_empty_creation_target
 from LiuXin_alpha_plugins.api.database.driver_types import SQLParameters
 from LiuXin_alpha_plugins.api.maintenance.contracts import MaintenanceCallbackSinkAPI
-from LiuXin_alpha.databases.connection_hooks import SQLiteCompletionConnection
+from LiuXin_alpha.databases.connection_hooks import (
+    SQLiteCompletionConnection,
+    opens_read_only,
+)
 from LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver.sqlite_progress import (
     SQLiteProgressMixin,
 )
@@ -719,7 +722,11 @@ class DatabaseDriver(
         :return: A configured SQLite_Connection; callers own transaction completion and
             may close it before driver shutdown.
         """
-        return self._open_connection(seed_languages=True)
+        if not opens_read_only():
+            return self._open_connection(seed_languages=True)
+        conn = self._open_connection(seed_languages=False)
+        conn.execute("PRAGMA query_only=ON")
+        return conn
 
     def _open_connection(self, *, seed_languages: bool) -> sqlite3.Connection:
         """Configure an owned handle, optionally disabling legacy language repair.

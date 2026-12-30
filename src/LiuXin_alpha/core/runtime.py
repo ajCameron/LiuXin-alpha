@@ -50,10 +50,14 @@ from LiuXin_alpha.core.events import CoreEvent, make_core_event
 from LiuXin_alpha.core.execution_bounds import bounded_dispatch, validate_input
 from LiuXin_alpha.core.job_waits import wait_for_job
 from LiuXin_alpha.core.lifecycle import CONTROL_OPERATIONS, Lifecycle
+from LiuXin_alpha.core.catalogue_reader import Unanswered
 from LiuXin_alpha.core.ownership import (
+    ask_reader,
+    close_reader,
     owned_dispatch,
     owned_runtime,
     prepare_to_write,
+    reader_status,
     release_owner,
 )
 from LiuXin_alpha.core.payloads import (
@@ -114,6 +118,7 @@ class _QueryRegistration:
     description: CoreEndpointDescription
     capability_check: CapabilityCheck | None
     serialized: bool
+    by_reader: bool = False
 
 
 class CoreRuntime(CoreAPI):
@@ -902,6 +907,7 @@ class CoreRuntime(CoreAPI):
 
         drain_workers(self._catalogue_owner)
         self._lifecycle.drain()
+        close_reader(self._catalogue_owner)
         self._lifecycle.set_phase("resources")
         with self._command_lock:
             for attachment in self._plugin_attachments:
@@ -1114,6 +1120,7 @@ class CoreRuntime(CoreAPI):
         requirements: tuple[str, ...] = (),
         capability_check: CapabilityCheck | None = None,
         serialized: bool = True,
+        by_reader: bool = False,
     ) -> None:
         """
         Register or replace a normalized query route and its description without proving read-only behavior.
@@ -1143,6 +1150,7 @@ class CoreRuntime(CoreAPI):
         :param capability_check: Passive callback returning an unavailable reason or None; must not open resources.
         :param transport_stable: Whether query results should be normalized by the Core wire encoder.
         :param serialized: Hold the shared handler lock; False is only for independently safe handlers.
+        :param by_reader: A reader process may answer instead; see core/reader_process.py.
         :return: None after replacing the route and metadata under the state lock.
         :raises ValueError: If name normalization yields blank text.
         :raises TypeError: If serialized is not a bool.
@@ -1174,7 +1182,7 @@ class CoreRuntime(CoreAPI):
         validate_field_declarations(metadata.payload_fields)
         with self._state_lock:
             self._query_handlers[token] = _QueryRegistration(
-                handler, metadata, capability_check, serialized
+                handler, metadata, capability_check, serialized, bool(by_reader)
             )
 
     def subscribe(self, callback: EventSubscriber) -> Callable[[], None]:
@@ -1538,6 +1546,15 @@ class CoreRuntime(CoreAPI):
         if registration.description.transport_stable:
             validate_input(query.payload)
         validate_payload(query.payload, registration.description.payload_fields)
+        if registration.by_reader:
+            answer = ask_reader(self, token, query)
+            if not isinstance(answer, Unanswered):
+                return CoreQueryResult(
+                    ok=True,
+                    query_id=query.query_id,
+                    result=answer,
+                    correlation_id=query.correlation_id,
+                )
         with ExitStack() as handler_scope:
             if registration.serialized:
                 handler_scope.enter_context(self._command_lock)
@@ -2391,6 +2408,7 @@ class CoreRuntime(CoreAPI):
             "services": self.services.describe(),
             "registered_command_handlers": sorted(self._command_handlers.keys()),
             "registered_query_handlers": sorted(self._query_handlers.keys()),
+            "reader": reader_status(self),
         }
 
     def _handle_api_describe_query(

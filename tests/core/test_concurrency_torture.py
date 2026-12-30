@@ -11,7 +11,7 @@ import random
 import sqlite3
 import threading
 import time
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, closing, contextmanager
 from dataclasses import replace
 from shutil import copyfile
 from types import SimpleNamespace
@@ -22,6 +22,7 @@ import pytest
 from LiuXin_alpha.core import CoreHttpDaemon, CoreRuntime
 from LiuXin_alpha.core.authorization import CoreTransportPolicy
 from LiuXin_alpha.core.commands import CoreCommand
+from LiuXin_alpha.core.factory import create_core
 from LiuXin_alpha.core.proxies.local import LocalCoreClient
 from LiuXin_alpha.core.proxies.remote import RemoteCoreClient, RemoteProxyError
 from LiuXin_alpha.databases.database import Database
@@ -43,6 +44,7 @@ BACKEND = os.environ.get("LIUXIN_TORTURE_BACKEND", "SQLite")
 CACHE = os.environ.get("LIUXIN_TORTURE_CACHE", "schema_backed")
 TRANSPORT = os.environ.get("LIUXIN_TORTURE_TRANSPORT", "local")
 TOPOLOGY = os.environ.get("LIUXIN_TORTURE_TOPOLOGY", "shared")
+READERS = os.environ.get("LIUXIN_TORTURE_READERS") == "1" and BACKEND != "PostgreSQL"
 
 
 def race(actions, *, salt=0, limit=60):
@@ -107,6 +109,35 @@ def grant():
     return CoreTransportPolicy.read_write("torture-writer")
 
 
+def ask_for_reader(path):
+    """Change the setting in a library which nobody has open."""
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute(
+            "INSERT INTO preferences (preference_key, preference_value) "
+            "VALUES ('reader_processes', '1')"
+        )
+
+
+def with_reader(path):
+    """Open a library which has a reader process, and wait until that is ready."""
+    ask_for_reader(path)
+    core = owned(path)
+    assert core._catalogue_owner.reader.wait_until_ready()
+    return core
+
+
+def owned(path, cache=CACHE):
+    """Open a library which Core closes itself, as programs do."""
+    return create_core(
+        database_path=str(path),
+        db_type=BACKEND,
+        cache_type=None if cache == "none" else cache,
+        enable_maintenance=False,
+        durable_job_path=str(path) + ".jobs",
+        repair_bootstrap_rows=False,
+    )
+
+
 @pytest.fixture
 def clients(metadata_template, postgres_template, tmp_path, grant):
     path = tmp_path / "contended.sqlite"
@@ -118,7 +149,9 @@ def clients(metadata_template, postgres_template, tmp_path, grant):
             _, private = stack.enter_context(disposable_database(*postgres_template))
             location = {"postgres_url": private, "schema": "library"}
         runtimes = []
-        for _ in range(1):
+        if READERS:
+            runtimes.append(stack.enter_context(with_reader(path)))
+        else:
             database = stack.enter_context(
                 Database(
                     metadata=location,
@@ -159,7 +192,10 @@ def clients(metadata_template, postgres_template, tmp_path, grant):
             else LocalCoreClient(runtimes[i % len(runtimes)])
             for i in range(CLIENTS)
         ]
+        reader = runtimes[0]._catalogue_owner.reader
         yield actors, runtimes
+        assert (reader is not None) == READERS
+        assert reader is None or reader.status()["problem"] is None, reader.status()
     if postgres_template is not None:
         return
     # Check canonical persistence again after all services and connections close.
@@ -243,6 +279,7 @@ def test_hot_record_batches_have_one_winner_and_no_partial_effects(clients):
 
 def test_simultaneous_retries_and_conflicting_command_ids_execute_once(clients):
     actors, runtimes = clients
+    path = runtimes[0].database.metadata.get("database_path")
     for round_number in range(ROUNDS):
         command = CoreCommand(
             "metadata.create", {"data": {"title": f"Once{round_number}"}}
@@ -278,8 +315,12 @@ def test_simultaneous_retries_and_conflicting_command_ids_execute_once(clients):
             assert saved["result"]["result"] == outcomes[0]["result"]
     # Release the owner before reopening; two live owners are prohibited.
     runtimes[0].shutdown()
-    with CoreRuntime(
-        library=SimpleNamespace(database=runtimes[0].database), cache_type=None
+    with (
+        owned(path)
+        if READERS
+        else CoreRuntime(
+            library=SimpleNamespace(database=runtimes[0].database), cache_type=None
+        )
     ) as reopened:
         assert (
             reopened.execute_command(command).result["result"] == outcomes[0]["result"]

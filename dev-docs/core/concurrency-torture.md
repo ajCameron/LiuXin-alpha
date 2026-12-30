@@ -78,6 +78,10 @@ the new catalogue storms complement them.
 
 ## Racing metadata edits
 
+`--readers` gives the library a [reader process](reads-without-waiting.md#the-first-reader) in
+`contention` and `metadata`, on SQLite. Clients then browse more, and the replay judges the
+reader's answers like any others. It caught a reader which was made to answer one version late.
+
 `--scope metadata` runs `test_metadata_races.py`, on every backend, over local and HTTP
 clients, with one seed in CI. `--cache all` adds a Core without a cache and the numpy one.
 

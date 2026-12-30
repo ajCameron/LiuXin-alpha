@@ -52,6 +52,7 @@ class ProgramEndpointRegistrar(Protocol):
         requirements: tuple[str, ...] = (),
         capability_check: Callable[[CoreRuntime], str | None] | None = None,
         serialized: bool = True,
+        by_reader: bool = False,
     ) -> None:
         """
         Register a runtime-and-query callable with the metadata advertised to API clients.
@@ -74,6 +75,7 @@ class ProgramEndpointRegistrar(Protocol):
         :param capability_check: Passive callback returning an unavailable reason or None; must not open resources.
         :param transport_stable: Whether to advertise a stable transport-facing result contract.
         :param serialized: Hold the shared handler lock; opt out only for independently thread-safe work.
+        :param by_reader: A reader process may answer instead; see core/reader_process.py.
         :return: None after the implementation has registered the query or raised an error.
         """
         ...

@@ -43,6 +43,8 @@ In all of these the usual journal works as it always has.
 - **Never open the library with another SQLite in the same process.** Python's `sqlite3` and
   `apsw` each bring their own. Each one's file locks are invisible to the other, and closing a
   file in one drops the other's.
+  Every built-in driver uses `sqlite3`. So does the one called `SQLite_apsw`, which uses `apsw`
+  only for its shell.
 - **The log is cut back to 64 MB** once its changes are in the library. A long read holds that up.
 - **The cache keeps what it read in a snapshot** if it hasn't caught up with anything later.
   It used to forget all of it when there was a write-ahead log.

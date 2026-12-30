@@ -8,8 +8,8 @@ closed library is one file, and one which was only browsed hasn't changed at all
 crash those files belong to the library, and SQLite uses them when it is next opened.
 
 Python's ``sqlite3`` and ``apsw`` each have a SQLite of their own, and two of those in one
-process undo each other's file locks. So ``settle`` and ``end`` are for when nothing else in
-this process has the library open, and ``begin`` takes a connection from its driver.
+process undo each other's file locks. Every built-in driver opens libraries with ``sqlite3``,
+the one called SQLite_apsw too: it uses ``apsw`` only for its shell. So this does the same.
 
 Example:
     >>> wanted("off"), wanted("auto"), wanted("sometimes")
@@ -136,31 +136,23 @@ def _windows_drive_is_local(path: Path) -> bool:
 
 
 @contextmanager
-def _opened(path: str, db_type: str) -> Iterator[Any]:
+def _opened(path: str) -> Iterator[sqlite3.Connection]:
     """
     Open an existing library with the SQLite which its driver uses.
 
     Example:
-        >>> with _opened("library.sqlite", "SQLite") as connection: ...  # doctest: +SKIP
+        >>> with _opened("library.sqlite") as connection: ...  # doctest: +SKIP
 
 
     :param path: The library's file, which is not created.
-    :param db_type: Its driver's name.
     :return: A context giving a connection outside any transaction.
     """
-    connection: Any
-    if "apsw" in db_type.casefold():
-        import apsw
-
-        connection = apsw.Connection(path, flags=apsw.SQLITE_OPEN_READWRITE)
-        connection.setbusytimeout(int(_PATIENCE * 1000))
-    else:
-        connection = sqlite3.connect(
-            f"{Path(path).resolve().as_uri()}?mode=rw",
-            uri=True,
-            timeout=_PATIENCE,
-            isolation_level=None,
-        )
+    connection = sqlite3.connect(
+        f"{Path(path).resolve().as_uri()}?mode=rw",
+        uri=True,
+        timeout=_PATIENCE,
+        isolation_level=None,
+    )
     try:
         yield connection
     finally:
@@ -208,19 +200,18 @@ def _setting(connection: Any) -> bool:
     return bool(wanted(DEFAULT_WRITE_AHEAD_LOG)) if value is None else value
 
 
-def settle(path: str, db_type: str) -> bool:
+def settle(path: str) -> bool:
     """
     See to a log which a crash left, before a Core opens the library.
 
     If the library may not have one here, its changes are put into it and it goes.
 
     Example:
-        >>> settle("library.sqlite", "SQLite")  # doctest: +SKIP
+        >>> settle("library.sqlite")  # doctest: +SKIP
         False
 
 
     :param path: The library's file.
-    :param db_type: Its driver's name.
     :return: Whether it has a log.
     """
     try:
@@ -228,7 +219,7 @@ def settle(path: str, db_type: str) -> bool:
             # Bytes 18 and 19 of a SQLite file are 2 if it has a write-ahead log.
             if file.read(20)[18:] != b"\x02\x02":
                 return False
-        with _opened(path, db_type) as connection:
+        with _opened(path) as connection:
             if not drive_allows_log(path):
                 # Then it needs no memory shared with other processes.
                 _first(connection, "PRAGMA locking_mode = EXCLUSIVE")
@@ -274,7 +265,23 @@ def begin(path: str, connection: Any) -> bool:
     return True
 
 
-def end(path: str, db_type: str) -> bool:
+def schema_version(path: str) -> int:
+    """
+    Read the number which SQLite changes with every change to a library's tables.
+
+    Example:
+        >>> schema_version("library.sqlite")  # doctest: +SKIP
+        412
+
+
+    :param path: The library's file.
+    :return: The number.
+    """
+    with _opened(path) as connection:
+        return int(_first(connection, "PRAGMA schema_version"))
+
+
+def end(path: str) -> bool:
     """
     Put everything in the library's one file again, before a Core gives it up.
 
@@ -282,18 +289,17 @@ def end(path: str, db_type: str) -> bool:
     the extra files when the last of them closes it.
 
     Example:
-        >>> end("library.sqlite", "SQLite")  # doctest: +SKIP
+        >>> end("library.sqlite")  # doctest: +SKIP
         True
 
 
     :param path: The library's file.
-    :param db_type: Its driver's name.
     :return: Whether the library has no log now.
     """
     try:
         if not Path(path).is_file():
             return True
-        with _opened(path, db_type) as connection:
+        with _opened(path) as connection:
             mode = _first(connection, "PRAGMA journal_mode = DELETE")
         return str(mode).lower() != "wal"
     except Exception as error:
@@ -310,6 +316,7 @@ __all__ = [
     "begin",
     "drive_allows_log",
     "end",
+    "schema_version",
     "settle",
     "wanted",
 ]
