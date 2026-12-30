@@ -32,6 +32,7 @@ in-process callers face no check. Nothing outside Core's proxies and tests uses 
 
 **Concurrency is safe but blunt.** One lock serializes nearly every command and
 query, and workers open the catalogue themselves. The boundary doc covers both.
+(Most workers have stopped since; see [Progress](#progress).)
 
 ## The plan, in order
 
@@ -75,7 +76,7 @@ local debugging only.
 
 Follow the boundary doc: write jobs that commit in bounded steps (CB-01), workers
 that stop opening the catalogue (CB-03), and reads served from a committed
-snapshot (CB-06).
+snapshot (CB-06). CB-06 now has a [design](reads-without-waiting.md), agreed on 2026-12-30.
 
 ## Review TODOs by step
 
@@ -132,6 +133,14 @@ snapshot (CB-06).
   declared as mutable attributes of other types), and `MetadataAPI` and
   `CatalogCache` take the concrete class. Making `CatalogAPI` describe `Catalog`
   is a catalog-package task.
+
+- **2026-12-30, step 4:** imports and `sync store` write in bounded steps (CB-01),
+  one Core owns a catalogue (CB-05), and most workers no longer open it (CB-03). Slow
+  counting, Provider calls and file reads happen outside the lock. Clients race every
+  kind of metadata edit in CI, and imports are killed at each step. Left: web ingest,
+  metadata planning and the long operations of `workflow_operations.py` (CB-03), and
+  CB-06. The [boundary page](core-boundary.md#where-main-stands) has the current state.
+  Step 3, the generic `invoke` path, has not been started.
 
 ### Mismatches the checker found
 
