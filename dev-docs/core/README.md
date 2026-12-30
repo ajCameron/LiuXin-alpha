@@ -13,7 +13,7 @@ Catalog, metadata and storage owners.
   strengths, functional coverage, evidenced weaknesses and ordered sign-off work.
 - [Concurrency torture suite](concurrency-torture.md): many clients racing on one Core,
   the required CI check, and what it does not cover.
-- [Reads that don't wait](reads-without-waiting.md): agreed 2026-12-30, not built yet. Reader processes
+- [Reads that don't wait](reads-without-waiting.md): agreed 2026-12-30, first step built. Reader processes
   beside the one owner, with the measurements behind them.
 - [Core API](core-api.md): named operations, clients, read sources and failure contracts.
 - [Browsing a library of any size](browsing.md): how a page is read, and what it costs.

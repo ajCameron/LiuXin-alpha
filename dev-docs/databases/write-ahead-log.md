@@ -1,8 +1,8 @@
 # The write-ahead log
 
 **Decided on 2026-12-30:** a SQLite library has a write-ahead log while a Core is changing it.
-Readers and the writer then don't wait for each other. This is the first step of letting
-clients read without waiting. PostgreSQL has always worked this way.
+Readers and the writer then don't wait for each other. This is the first step of
+[reads that don't wait](../core/reads-without-waiting.md). PostgreSQL has always worked this way.
 
 | 100,000 books | Usual journal | Write-ahead log |
 | --- | --- | --- |

@@ -115,8 +115,8 @@ one owner.
 
 ## The write-ahead log
 
-- **On when a Core opens the library, and off when it closes.** A closed library is one file, as
-  now. After a crash the extra files (`-wal` and `-shm`) belong to the library, and must be kept
+- **On before Core's first command, and off when it closes.** A closed library is one file, as
+  now, and one which was only browsed hasn't changed at all. After a crash the extra files (`-wal` and `-shm`) belong to the library, and must be kept
   with it until it is next opened. The same is true of today's journal.
 - **As safe as today.** SQLite's `synchronous` setting stays at `FULL`, so a finished write
   survives a power cut as before.
@@ -131,9 +131,10 @@ one owner.
 
 ## Steps
 
-Each is a pull request which is useful alone and can be undone. None is built yet.
+Each is a pull request which is useful alone and can be undone. The first is built.
 
-1. **Write-ahead log.** On at open, off at close, with the setting; the cache keeps its answers.
+1. **[Write-ahead log](../databases/write-ahead-log.md).** *Built 2026-12-30.* On before the first
+   command, off at close, with the setting; the cache keeps its answers.
 2. **One reader, for `browse` only.** Behind a setting, off. This has all the difficult parts:
    starting, falling back, dying and shutting down.
 3. **The other catalogue reads,** and the second reader.
