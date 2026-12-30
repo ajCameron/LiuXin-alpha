@@ -23,6 +23,10 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
+      - name: Install pinned test ownership helper
+        uses: ./.github/actions/testing-helper
+        with:
+          revision: af5c63bef06d480c896d8176db50679a0001ccf8
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -30,9 +34,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python scripts/build_plugin_wheels.py --sdk-source .plugin-sdk --wheel-dir dist
-          python scripts/verify_plugin_sdk.py --wheel-dir dist
+          python -m liuxin_testing run -- python scripts/verify_plugin_sdk.py --wheel-dir dist
           python -m pip install dist/liuxin_alpha-*.whl
-          python scripts/verify_wheel_install.py dist/liuxin_alpha-*.whl
+          python -m liuxin_testing run -- python scripts/verify_wheel_install.py dist/liuxin_alpha-*.whl
 
   quality-modern:
     if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
@@ -49,6 +53,10 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
+      - name: Install pinned test ownership helper
+        uses: ./.github/actions/testing-helper
+        with:
+          revision: af5c63bef06d480c896d8176db50679a0001ccf8
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -56,12 +64,13 @@ jobs:
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install "$LIUXIN_TESTING_WHEEL"
           .venv/bin/python -m pip install ".[test,typing]"
 
       - name: Check reviewed plugin classes against both repositories
         run: |
           .venv/bin/python scripts/check_plugin_class_inventory.py --sdk .plugin-sdk
-          .venv/bin/python -m pytest -q tests/scripts/test_plugin_class_inventory.py
+          .venv/bin/python -m liuxin_testing run -- .venv/bin/python -m pytest -q tests/scripts/test_plugin_class_inventory.py
 
       - name: Run ratcheted formatting, lint, type, and import checks
         run: bash scripts/run_type_checks.sh
@@ -81,9 +90,9 @@ jobs:
         # not silently turn this safety check into a skip.
         run: >-
           sudo env PYTHONPATH=src LIUXIN_REQUIRE_MOUNT_TESTS=1 LIUXIN_REQUIRE_IMAGE_MOUNT_TESTS=1
-          .venv/bin/python -m pytest -q -p no:cacheprovider
+          .venv/bin/python -m liuxin_testing run -- .venv/bin/python -m pytest -q -p no:cacheprovider
           tests/ingest/test_source_mount_live.py tests/ingest/test_source_filesystem_mount_live.py
-          -n 0 --basetemp=/tmp/liuxin-readonly-mount-tests
+          -n 0
           --telemetry-dir=/tmp/liuxin-readonly-mount-telemetry
           -o tmp_path_retention_policy=none
 
@@ -92,10 +101,10 @@ jobs:
           PYTHONPATH: src
           LIUXIN_REQUIRE_WGET_TESTS: "1"
         run: >-
-          .venv/bin/python -m pytest -q -p no:cacheprovider
+          .venv/bin/python -m liuxin_testing run -- .venv/bin/python -m pytest -q -p no:cacheprovider
           tests/ingest/test_web_repository.py tests/ingest/test_web_acquisition.py
           tests/surfaces/test_cli_web_ingest.py
-          -n 0 --basetemp=/tmp/liuxin-web-ingest-tests
+          -n 0
           --telemetry-dir=/tmp/liuxin-web-ingest-telemetry
           -o tmp_path_retention_policy=none
 
@@ -103,7 +112,7 @@ jobs:
         env:
           PYTHONPATH: src
         run: |
-          .venv/bin/python -m pytest -q \
+          .venv/bin/python -m liuxin_testing run -- .venv/bin/python -m pytest -q \
             tests/surfaces/test_core_boundary_enforcement.py \
             tests/scripts/test_public_documentation_boundaries.py \
             tests/scripts/test_docstring_migration.py \
@@ -133,6 +142,12 @@ jobs:
             tests/core/test_program_workflow_facade.py \
             tests/storage/api/test_storage_manager_composition.py
 
+      - name: Verify completed test cleanup
+        if: always()
+        run: |
+          .venv/bin/python scripts/check_test_cleanup.py
+          sudo .venv/bin/python scripts/check_test_cleanup.py
+
   smoke:
     if: github.event_name == 'push'
     name: Confidence Tests (push)
@@ -148,6 +163,10 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
+      - name: Install pinned test ownership helper
+        uses: ./.github/actions/testing-helper
+        with:
+          revision: af5c63bef06d480c896d8176db50679a0001ccf8
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -159,7 +178,12 @@ jobs:
       - name: Run confidence test stream
         env:
           PYTHONPATH: src
-        run: python scripts/run_test_stream.py --stream confidence -- --maxfail=1
+        run: python -m liuxin_testing run -- python scripts/run_test_stream.py --stream confidence -- --maxfail=1
+
+      - name: Verify completed test cleanup
+        if: always()
+        run: |
+          python scripts/check_test_cleanup.py
 
   file-formats-fast:
     if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
@@ -176,6 +200,10 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
+      - name: Install pinned test ownership helper
+        uses: ./.github/actions/testing-helper
+        with:
+          revision: af5c63bef06d480c896d8176db50679a0001ccf8
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -192,7 +220,12 @@ jobs:
       - name: Run fast file_formats lane
         env:
           PYTHONPATH: src
-        run: python scripts/run_file_formats_lane.py --lane fast
+        run: python -m liuxin_testing run -- python scripts/run_file_formats_lane.py --lane fast
+
+      - name: Verify completed test cleanup
+        if: always()
+        run: |
+          python scripts/check_test_cleanup.py
 
   file-formats-heavy:
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
@@ -209,6 +242,10 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
+      - name: Install pinned test ownership helper
+        uses: ./.github/actions/testing-helper
+        with:
+          revision: af5c63bef06d480c896d8176db50679a0001ccf8
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -220,7 +257,11 @@ jobs:
       - name: Run heavy file_formats lane
         env:
           PYTHONPATH: src
-        run: python scripts/run_file_formats_lane.py --lane heavy
+        run: python -m liuxin_testing run -- python scripts/run_file_formats_lane.py --lane heavy
+
+      - name: Verify test scratch and workers are gone
+        if: always()
+        run: python scripts/check_test_cleanup.py
 
   full:
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
@@ -237,6 +278,10 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
+      - name: Install pinned test ownership helper
+        uses: ./.github/actions/testing-helper
+        with:
+          revision: af5c63bef06d480c896d8176db50679a0001ccf8
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -256,11 +301,15 @@ jobs:
         # CLI options belong to this pytest process. Nested pytest probes may
         # deliberately disable plugins and cannot inherit xdist/telemetry flags.
         run: >-
-            pytest -q tests
+            python -m liuxin_testing run -- python -m pytest -q tests
             -n 0
             --telemetry-dir=${{ runner.temp }}/liuxin-test-telemetry
             -o tmp_path_retention_policy=none
             -o tmp_path_retention_count=0
+
+      - name: Verify test scratch and workers are gone
+        if: always()
+        run: python scripts/check_test_cleanup.py
 
       - name: Preserve full-suite telemetry
         if: always()
@@ -297,6 +346,10 @@ jobs:
           python-version: "3.14"
           cache: pip
           cache-dependency-path: pyproject.toml
+      - name: Install pinned test ownership helper
+        uses: ./.github/actions/testing-helper
+        with:
+          revision: af5c63bef06d480c896d8176db50679a0001ccf8
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -312,7 +365,10 @@ jobs:
           if [[ -n "$BASELINE_REF" && "$BASELINE_REF" != 0000000000000000000000000000000000000000 ]]; then
             args+=(--baseline-ref "$BASELINE_REF" --fallback-branch "origin/${{ github.event.repository.default_branch }}")
           fi
-          python scripts/run_database_regression_ratchet.py "${args[@]}" --artifacts "${{ runner.temp }}/database-regressions"
+          python -m liuxin_testing run -- python scripts/run_database_regression_ratchet.py "${args[@]}" --artifacts "${{ runner.temp }}/database-regressions"
+      - name: Verify test scratch and workers are gone
+        if: always()
+        run: python scripts/check_test_cleanup.py
       - name: Preserve database regression results
         if: always()
         uses: actions/upload-artifact@v4
@@ -350,6 +406,10 @@ jobs:
           python-version: "3.14"
           cache: pip
           cache-dependency-path: pyproject.toml
+      - name: Install pinned test ownership helper
+        uses: ./.github/actions/testing-helper
+        with:
+          revision: af5c63bef06d480c896d8176db50679a0001ccf8
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -363,7 +423,7 @@ jobs:
           PYTHONPATH: src
           LIUXIN_TEST_POSTGRES_URL: postgresql://liuxin_test:liuxin_test@localhost:5432/liuxin_test
         run: >-
-          python scripts/run_core_torture_tests.py --scope ${{ matrix.scope }}
+          python -m liuxin_testing run -- python scripts/run_core_torture_tests.py --scope ${{ matrix.scope }}
           --topology all --backend all --clients 8 --rounds 4 --seeds 0
           --timeout 1500
           --artifacts "${{ runner.temp }}/core-concurrency"
@@ -372,10 +432,13 @@ jobs:
         env:
           PYTHONPATH: src
         run: >-
-          python scripts/run_core_torture_tests.py --scope metadata --readers
+          python -m liuxin_testing run -- python scripts/run_core_torture_tests.py --scope metadata --readers
           --backend SQLite --clients 8 --rounds 4 --seeds 0 1
           --timeout 900
           --artifacts "${{ runner.temp }}/core-concurrency/readers"
+      - name: Verify test scratch and workers are gone
+        if: always()
+        run: python scripts/check_test_cleanup.py
       - name: Preserve Core concurrency evidence
         if: always()
         uses: actions/upload-artifact@v4

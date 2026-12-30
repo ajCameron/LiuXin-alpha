@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import os
 from contextlib import closing
-from uuid import uuid4
 
 import pytest
+from liuxin_testing.resources import new_postgres_schema
 
 from LiuXin_alpha.caches.metadata import MetadataAPI
 from LiuXin_alpha.catalog.catalog import Catalog
@@ -38,7 +38,7 @@ def pg_catalogue():
     url = os.environ.get("LIUXIN_TEST_POSTGRES_URL", "").strip()
     if not url:
         pytest.skip("LIUXIN_TEST_POSTGRES_URL is not configured.")
-    metadata = {"postgres_url": url, "schema": f"liuxin_change_log_{uuid4().hex}"}
+    metadata = {"postgres_url": url, "schema": new_postgres_schema()}
     with closing(connect_postgres(metadata, prompt_for_password=False)) as cleanup:
         db = None
         try:
@@ -151,7 +151,9 @@ def test_postgres_cascades_keep_both_ends_of_removed_links(pg_catalogue):
         raw.rollback()
         with raw:
             with raw.cursor() as cursor:
-                cursor.execute(f'DELETE FROM "{schema}".works WHERE work_id = %s', (work,))
+                cursor.execute(
+                    f'DELETE FROM "{schema}".works WHERE work_id = %s', (work,)
+                )
         entries, _ = change_log.read_changes(connection, start, schema=schema)
         raw.rollback()
     operations = {(e.table, e.operation) for e in entries}

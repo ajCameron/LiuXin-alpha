@@ -15,22 +15,19 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import socket
 import sys
-import tempfile
 import time
-
-from contextlib import contextmanager
-from contextlib import redirect_stderr, redirect_stdout
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from io import StringIO
 from pathlib import Path
 from statistics import mean, median
-from typing import Callable, Iterator, Optional
 from wsgiref.util import setup_testing_defaults
 
+from liuxin_testing import Run
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = REPO_ROOT / "src"
@@ -39,8 +36,8 @@ for candidate in (str(REPO_ROOT), str(SRC_ROOT)):
     if candidate not in sys.path:
         sys.path.insert(0, candidate)
 
-from tests.support.test_resources_manager import TestResourcesManager  # noqa: E402
 from LiuXin_alpha.constants.paths import LiuXin_data_folder  # noqa: E402
+from tests.support.test_resources_manager import TestResourcesManager  # noqa: E402
 
 
 def _resolve_liuxin_data_dir() -> Path:
@@ -83,7 +80,7 @@ class BenchmarkDatabaseHandle:
 
     source: str
     db_path: Path
-    provision_root: Optional[Path] = None
+    provision_root: Path | None = None
 
 
 def utc_now_iso() -> str:
@@ -99,7 +96,7 @@ def utc_now_iso() -> str:
     :return: The normalized value, metadata record, path, stream result or collection
         described above.
     """
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    return datetime.now(UTC).replace(microsecond=0).isoformat()
 
 
 def stderr_progress(message: str) -> None:
@@ -116,7 +113,7 @@ def stderr_progress(message: str) -> None:
     :return: None; the operation mutates state, writes output or performs cleanup in
         place.
     """
-    sys.__stderr__.write("[benchmark] {}\n".format(str(message)))
+    sys.__stderr__.write(f"[benchmark] {str(message)}\n")
     sys.__stderr__.flush()
 
 
@@ -180,20 +177,17 @@ def resolved_benchmark_database(
         raise ValueError("Either --db-name or --database must be provided.")
 
     cache_root = Path(cache_dir).expanduser()
-    mgr = TestResourcesManager(cache_dir=cache_root, regenerate=regenerate)
-    provision_parent = cache_root.parent / "provisioned"
-    provision_parent.mkdir(parents=True, exist_ok=True)
-    root = Path(tempfile.mkdtemp(prefix="liuxin-benchmark-", dir=str(provision_parent)))
-    try:
+    # Cache files are reusable inputs; provisioned database copies are run scratch.
+    with Run(retain=keep_provisioned) as owned:
+        mgr = TestResourcesManager(cache_dir=cache_root, regenerate=regenerate)
+        root = owned.scratch / "provisioned"
+        root.mkdir()
         provisioned = mgr.provision_named_test_database(name=fixture_name, dst_dir=root)
         yield BenchmarkDatabaseHandle(
             source=f"named:{fixture_name}",
             db_path=provisioned.db_path,
             provision_root=provisioned.root,
         )
-    finally:
-        if not keep_provisioned:
-            shutil.rmtree(root, ignore_errors=True)
 
 
 def summarize_durations_ms(durations_ms: list[float]) -> dict[str, object]:
@@ -235,7 +229,7 @@ def run_benchmark(
     func: Callable[[], dict[str, object]],
     iterations: int,
     warmups: int,
-    progress: Optional[ProgressCallback] = None,
+    progress: ProgressCallback | None = None,
 ) -> dict[str, object]:
     """
     Perform the run benchmark operation under explicit file-format and conversion rules.
@@ -255,7 +249,9 @@ def run_benchmark(
         described above.
     """
     if progress is not None:
-        progress("starting {} warmups={} iterations={}".format(name, max(0, warmups), max(1, iterations)))
+        progress(
+            f"starting {name} warmups={max(0, warmups)} iterations={max(1, iterations)}"
+        )
     sample: dict[str, object] = {}
     for _ in range(max(0, warmups)):
         with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
@@ -286,7 +282,7 @@ def run_benchmark(
     return payload
 
 
-def write_json_report(payload: dict[str, object], output_path: Optional[str]) -> None:
+def write_json_report(payload: dict[str, object], output_path: str | None) -> None:
     """
     Write json report under the format's safety and compatibility rules.
 
@@ -462,4 +458,4 @@ def _format_duration_ms(value: object) -> str:
     """
     if value is None:
         return "-"
-    return "{:.3f}ms".format(float(value))
+    return f"{float(value):.3f}ms"

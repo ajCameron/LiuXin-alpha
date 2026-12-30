@@ -113,7 +113,17 @@ def test_full_suite_has_one_workflow_owner() -> None:
                     if "pytest" in command and "tests" in command:
                         owners.append((path.name, job_id, command))
     assert [(path, job) for path, job, _ in owners] == [(PRIMARY, "full")]
-    assert owners[0][2][:3] == ["pytest", "-q", "tests"]
+    assert owners[0][2][:8] == [
+        "python",
+        "-m",
+        "liuxin_testing",
+        "run",
+        "--",
+        "python",
+        "-m",
+        "pytest",
+    ]
+    assert owners[0][2][8:10] == ["-q", "tests"]
     assert not (WORKFLOW_ROOT / "review.yml").exists()
 
 
@@ -191,12 +201,36 @@ def test_summary_requires_all_merge_jobs_even_after_failure() -> None:
         assert all("continue-on-error" not in item for item in job["steps"])
 
 
+@pytest.mark.parametrize(
+    "job", ["file-formats-heavy", "full", "database-regressions", "core-concurrency"]
+)
+def test_extended_lanes_verify_cleanup_even_after_failure(job) -> None:
+    steps = _workflow()["jobs"][job]["steps"]
+    verifier = next(
+        step
+        for step in steps
+        if step.get("run") == "python scripts/check_test_cleanup.py"
+    )
+    assert verifier["if"] == "always()"
+    assert not verifier.get("continue-on-error", False)
+
+
 def test_full_suite_preserves_telemetry_and_releases_scratch() -> None:
     """Failing CI runs retain diagnostics while each completed test frees scratch."""
     steps = _workflow()["jobs"]["full"]["steps"]
     run = next(step for step in steps if step.get("name") == "Run full test suite")
     options = shlex.split(run["run"])
-    assert options[:5] == ["pytest", "-q", "tests", "-n", "0"]
+    assert options[:8] == [
+        "python",
+        "-m",
+        "liuxin_testing",
+        "run",
+        "--",
+        "python",
+        "-m",
+        "pytest",
+    ]
+    assert options[8:12] == ["-q", "tests", "-n", "0"]
     # Child pytest probes disable plugins. Flags for this run must not leak into
     # their environment, even though xdist and telemetry are available here.
     for owner in (_workflow(), _workflow()["jobs"]["full"], run):
@@ -546,3 +580,127 @@ def test_release_publishes_only_from_publish_jobs_after_sdk_check() -> None:
                     check=False,
                 )
                 assert result.returncode == 0, (job_id, result.stderr)
+
+
+def test_artifact_and_lane_entrypoints_remain_supervised():
+    covered = set()
+    entrypoints = {
+        "verify_plugin_sdk.py",
+        "verify_wheel_install.py",
+        "run_test_stream.py",
+        "run_file_formats_lane.py",
+        "run_database_regression_ratchet.py",
+    }
+    for job in _workflow()["jobs"].values():
+        for step in job.get("steps", []):
+            for line in step.get("run", "").splitlines():
+                for name in entrypoints:
+                    if f"python scripts/{name}" in line:
+                        assert (
+                            f"python -m liuxin_testing run -- python scripts/{name}"
+                            in line
+                        )
+                        covered.add(name)
+    assert covered == entrypoints
+
+
+@pytest.mark.parametrize("job_name", ["windows", "end-to-end"])
+def test_end_to_end_workflow_requires_cleanup_even_after_failure(job_name) -> None:
+    """Keep cleanup mandatory for end-to-end and report-only Windows tests."""
+    job = _workflow("end-to-end.yml")["jobs"][job_name]
+    verifier = next(
+        step
+        for step in job["steps"]
+        if step.get("run") == "python scripts/check_test_cleanup.py"
+    )
+    assert verifier["if"] == "always()"
+    assert verifier.get("continue-on-error", "false") == "false"
+    assert job.get("continue-on-error", "false") == "false"
+
+
+def test_end_to_end_ci_owns_libraries_and_only_exports_reports() -> None:
+    job = _workflow("end-to-end.yml")["jobs"]["end-to-end"]
+    commands = {step.get("name"): step["run"] for step in job["steps"] if "run" in step}
+    for name in ("Run every kind of job", "Add books to a larger library (Linux)"):
+        command = commands[name]
+        assert "python -m liuxin_testing run --" in command
+        assert "--reports" in command and "--work" not in command
+        assert subprocess.run(["bash", "-n"], input=command, text=True).returncode == 0
+    assert (
+        "$LIUXIN_TEST_SCRATCH/large.sqlite"
+        in commands["Add books to a larger library (Linux)"]
+    )
+
+
+def test_windows_database_partitions_cover_every_file_once() -> None:
+    """Splitting the slow lane must neither drop tests nor run a file twice."""
+    job = _workflow("end-to-end.yml")["jobs"]["windows"]
+    groups = []
+    for lane in job["strategy"]["matrix"]["include"]:
+        args = shlex.split(lane["paths"])
+        roots = [REPO_ROOT / arg for arg in args if not arg.startswith("--")]
+        ignored = [
+            REPO_ROOT / arg.removeprefix("--ignore=")
+            for arg in args
+            if arg.startswith("--ignore=")
+        ]
+        files = {
+            path
+            for root in roots
+            for path in root.rglob("*.py")
+            if path.is_relative_to(REPO_ROOT / "tests/databases")
+            and not any(path.is_relative_to(excluded) for excluded in ignored)
+        }
+        if files:
+            groups.append(files)
+    expected = set((REPO_ROOT / "tests/databases").rglob("*.py"))
+    assert len(groups) >= 4  # caches plus the three former database subgroups
+    assert set.union(*groups) == expected
+    assert sum(map(len, groups)) == len(expected)
+
+
+def test_windows_deadline_leaves_recovery_time_and_reports_interruption() -> None:
+    job = _workflow("end-to-end.yml")["jobs"]["windows"]
+    command = next(
+        step["run"] for step in job["steps"] if step.get("name") == "Run the tests"
+    )
+    line = next(
+        line for line in command.splitlines() if "python -m liuxin_testing run" in line
+    )
+    args = shlex.split(line)
+    deadline = int(args[args.index("--timeout") + 1])
+    assert 0 < deadline <= (int(job["timeout-minutes"]) - 30) * 60
+    assert "|| true" not in command
+    assert "PIPESTATUS" in command
+    # Execute the workflow's status handling with a stand-in command: ordinary
+    # test failures are report-only, but aborts and deadline failures must fail.
+    for code in (0, 1, 2, 74, 124, 130):
+        stub = f"(exit {code}) | cat"
+        shell = command.replace(line, stub)
+        shell = "\n".join(line for line in shell.splitlines() if "::notice" not in line)
+        result = subprocess.run(
+            ["bash", "-e", "-o", "pipefail", "-c", shell], timeout=10
+        )
+        assert result.returncode == (0 if code in (0, 1) else code)
+    # A full report volume must not turn a failed tee into a successful lane.
+    shell = command.replace(line, "(exit 0) | (exit 7)")
+    shell = "\n".join(line for line in shell.splitlines() if "::notice" not in line)
+    result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", shell], timeout=10)
+    assert result.returncode == 7
+
+
+@pytest.mark.parametrize("job_name", ["windows", "end-to-end"])
+def test_interrupted_lane_recovery_precedes_strict_verification(job_name) -> None:
+    steps = _workflow("end-to-end.yml")["jobs"][job_name]["steps"]
+    recovery = next(
+        step for step in steps if step.get("run") == "python -m liuxin_testing recover"
+    )
+    verifier = next(
+        step
+        for step in steps
+        if step.get("run") == "python scripts/check_test_cleanup.py"
+    )
+    assert recovery["if"] == "always()"
+    assert recovery.get("continue-on-error", "false") == "false"
+    assert int(recovery["timeout-minutes"]) <= 10
+    assert steps.index(recovery) < steps.index(verifier)

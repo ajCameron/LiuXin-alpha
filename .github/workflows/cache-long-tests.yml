@@ -43,6 +43,10 @@ jobs:
           python-version: "3.14"
           cache: pip
           cache-dependency-path: pyproject.toml
+      - name: Install pinned test ownership helper
+        uses: ./.github/actions/testing-helper
+        with:
+          revision: af5c63bef06d480c896d8176db50679a0001ccf8
       - name: Build plugin SDK dependency
         uses: ./.github/actions/plugin-sdk
 
@@ -62,7 +66,7 @@ jobs:
           if [[ "$CACHE_CPROFILE" == true ]]; then
             args+=(--cprofile)
           fi
-          python scripts/run_cache_long_tests.py --lane "$CACHE_LANE" --size "$CACHE_SIZE" \
+          python -m liuxin_testing run -- python scripts/run_cache_long_tests.py --lane "$CACHE_LANE" --size "$CACHE_SIZE" \
             --artifacts "$CACHE_ARTIFACTS" "${args[@]}"
       - name: Preserve long-run evidence
         if: always()

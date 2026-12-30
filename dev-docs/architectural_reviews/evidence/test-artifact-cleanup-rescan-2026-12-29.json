@@ -1,0 +1,309 @@
+{
+  "date": "2026-12-29",
+  "kind": "Second review; no implementation source edits",
+  "repositories": {
+    "LiuXin-alpha": {
+      "head": "ab1fbbecf9e8aa052c08c227e47a7dce0cc7d978"
+    },
+    "LiuXin-alpha-calibre-plugin-ports": {
+      "head": "453346d9516e55dc7b6455e664f457cb752a4974"
+    },
+    "LiuXin-alpha-ecosystem-tests": {
+      "head": "6b30eb1ccdf147ebfd4ce9183749ecdd28f468c2"
+    },
+    "LiuXin-alpha-plugins": {
+      "head": "70fccddfb5a516c3339114e0acfe0908db28df0f"
+    },
+    "LiuXin-alpha-plugins-compression": {
+      "head": "6b273f529fb61b2cb3a66c7dad2db32a4483c94a"
+    },
+    "LiuXin-alpha-providers": {
+      "head": "bf29bd1a18d586f8a5844b4d74b9201112bb8b66"
+    },
+    "LiuXin-alpha-rust": {
+      "head": "bf92ffc9fdbb9c9deddc74e0bbbb39ae1aeb22c5"
+    },
+    "LiuXin-alpha-torrent": {
+      "head": "2a2af442e8321dd371fc17611318ff636935e5bd"
+    },
+    "LiuXin-metadata": {
+      "head": "0e5ff13fc54f9f8a60011db91f569625832692e2"
+    },
+    "LiuXin-testing": {
+      "head": null
+    }
+  },
+  "prior_implementation_hashes_verified": 196,
+  "source_changes_since_implementation": [],
+  "scan": {
+    "python_files": {
+      "LiuXin-alpha": 1277,
+      "LiuXin-alpha-calibre-plugin-ports": 288,
+      "LiuXin-alpha-ecosystem-tests": 19,
+      "LiuXin-alpha-plugins": 27,
+      "LiuXin-alpha-plugins-compression": 24,
+      "LiuXin-alpha-providers": 17,
+      "LiuXin-alpha-rust": 130,
+      "LiuXin-alpha-torrent": 27,
+      "LiuXin-metadata": 4,
+      "LiuXin-testing": 1
+    },
+    "calls": 648,
+    "configs": 121,
+    "missing_plugin": [
+      {
+        "path": "LiuXin-alpha/external_plugins/gutenberg/pyproject.toml",
+        "helper": false
+      },
+      {
+        "path": "LiuXin-alpha-providers/gutenberg/pyproject.toml",
+        "helper": false
+      }
+    ],
+    "parse_errors": []
+  },
+  "findings": {
+    "RS-01": {
+      "priority": "P1",
+      "status": "open"
+    },
+    "RS-02": {
+      "priority": "P1",
+      "status": "open"
+    },
+    "RS-03": {
+      "priority": "P1",
+      "status": "open"
+    },
+    "RS-04": {
+      "priority": "P1",
+      "status": "open"
+    },
+    "RS-05": {
+      "priority": "P2",
+      "status": "open"
+    },
+    "RS-06": {
+      "priority": "P2",
+      "status": "open"
+    }
+  },
+  "observations": {
+    "basics": {
+      "missing_executable": {
+        "exception": "CleanupError",
+        "records": [
+          {
+            "schema": 1,
+            "id": "0e3a2c686497438bbc8e745872f4e471",
+            "owner": {
+              "pid": 4,
+              "created": 1317116,
+              "boot": "8d4a56a3-c872-4831-836b-a73bcf286192",
+              "host": "DESKTOP-6LRDEPU:Linux",
+              "namespace": "pid:[4026532359]"
+            },
+            "state": "complete",
+            "started": 1798570641.065246,
+            "repo": "/mnt/c/dev/LiuXin-alpha",
+            "parent": null,
+            "retain_until": 0,
+            "limits": {
+              "run_bytes": 10737418240,
+              "total_bytes": 21474836480,
+              "free_bytes": 10737418240
+            },
+            "finished": 1798570641.794083,
+            "scratch_bytes": 0,
+            "owner_live": true
+          }
+        ]
+      },
+      "new_run_after_closed_retained": {
+        "exception": "CleanupError",
+        "message": "Another test run is active; use LIUXIN_TEST_ALLOW_PARALLEL=1 explicitly"
+      },
+      "expired_retention_live_creator": {
+        "recover": [],
+        "scratch_exists": true,
+        "record_state": "retained"
+      }
+    },
+    "guard-window": {
+      "launcher_returncode": 0,
+      "wrapper_result": {
+        "returncode": -9,
+        "records": [
+          {
+            "schema": 1,
+            "id": "276c207462f0453f97c6dfa0ea634a74",
+            "owner": {
+              "pid": 5,
+              "created": 1323647,
+              "boot": "8d4a56a3-c872-4831-836b-a73bcf286192",
+              "host": "DESKTOP-6LRDEPU:Linux",
+              "namespace": "pid:[4026532252]"
+            },
+            "state": "complete",
+            "started": 1798570708.2934792,
+            "repo": "/tmp/liuxin-rescan-guard-cmzx7e08",
+            "parent": null,
+            "retain_until": 0,
+            "limits": {
+              "run_bytes": 10737418240,
+              "total_bytes": 21474836480,
+              "free_bytes": 10737418240
+            },
+            "returncode": -9,
+            "finished": 1798570709.3235157,
+            "scratch_bytes": 0,
+            "owner_live": true
+          }
+        ]
+      },
+      "writer_live": true,
+      "scratch_exists": false,
+      "output": "",
+      "writer_stopped_by_probe": true
+    },
+    "configs-benchmark": {
+      "host-gutenberg": {
+        "returncode": 0,
+        "output": ".                                                                        [100%]\n1 passed in 0.03s\n",
+        "run_id": null,
+        "stdlib_remaining": true,
+        "pytest_remaining": true
+      },
+      "providers-gutenberg": {
+        "returncode": 0,
+        "output": ".                                                                        [100%]\n1 passed in 0.02s\n",
+        "run_id": null,
+        "stdlib_remaining": true,
+        "pytest_remaining": true
+      },
+      "benchmark": {
+        "returncode": 9,
+        "scratch_remaining": true,
+        "outside_managed": true,
+        "managed_run_states": [
+          "complete"
+        ],
+        "payload_bytes": 1
+      }
+    },
+    "postgres-lock": {
+      "lock_timeout": "0",
+      "statement_timeout": "0",
+      "cleaner_still_running": true,
+      "observed_seconds": 4.07,
+      "wait": [
+        "Lock",
+        "relation"
+      ],
+      "blocked_on_drop": true,
+      "cleanup_after_lock_release": true
+    },
+    "stream-cancel": {
+      "runner_returncode": -15,
+      "child_live_after_runner_termination": true,
+      "child_stopped_by_probe": true
+    },
+    "storage-snapshot": {
+      "registries": [
+        {
+          "path": "/home/blackjane/.local/state/liuxin-testing",
+          "exists": false
+        },
+        {
+          "path": "/mnt/c/dev/LiuXin-alpha/working-memory/test-results/test-cleanup-implementation-20261229/windows-registry",
+          "exists": true,
+          "scratch_bytes": 0,
+          "states": {
+            "complete": 4
+          }
+        }
+      ],
+      "volumes": {
+        "/": {
+          "total": 1081101176832,
+          "used": 15811080192,
+          "free": 1010297741312
+        },
+        "/mnt/c": {
+          "total": 254557282304,
+          "used": 204274319360,
+          "free": 50282962944
+        }
+      },
+      "scope": "Read-only default Linux registry, direct /tmp registries and prior Windows probe registry; not a global artifact purge or a scan of every override."
+    }
+  },
+  "lifecycle_suite": {
+    "summary": "31 passed, 2 Windows-only skipped in 58.27s",
+    "result": {
+      "suite_returncode": 0,
+      "recovered": [],
+      "scratch_bytes": 0,
+      "states": [
+        "complete",
+        "complete"
+      ]
+    }
+  },
+  "source_sha256": {
+    "LiuXin-testing/src/liuxin_testing/_guard.py": "4fb72777cb4fd3c36cc890863a6f9a3a4200f5434436841516016152cce9b3bd",
+    "LiuXin-testing/src/liuxin_testing/process.py": "b1cd429b13b4784079aa7691f27fb64000ed3913be790fc0b77e72862ce24383",
+    "LiuXin-testing/src/liuxin_testing/ownership.py": "2fa97fc12ec40354bf5416be5aca041b7e2cdf37798f21802b4008d6c3575c32",
+    "LiuXin-testing/src/liuxin_testing/resources.py": "fb06987cbb3a0c5797af48a0ba5321fad97d2e92cf89da8f2c29ad56d5d01da4",
+    "LiuXin-testing/src/liuxin_testing/pytest_plugin.py": "f3204bd5b7c1fa6bc7205ef4cd99ad540e066c23fb729c54a9617d7f6dcc5d14",
+    "LiuXin-testing/tests/test_lifetimes.py": "0b0f51371dd515117991ceeee3df1b6076831fb7117e9035f740373ea41b2f23",
+    "LiuXin-alpha-providers/gutenberg/pyproject.toml": "8eabc1b6b07d25e4e190f30e680038ad0b53a284c8764b4c5e508a334979fc65",
+    "LiuXin-alpha/external_plugins/gutenberg/pyproject.toml": "ab35a56384fc0f2561b417e6951b84148acd3d4a373e3c4ae41c8a6b13f98b26",
+    "LiuXin-alpha/scripts/_benchmark_common.py": "4a45a1428db00f3f8ec49092e0501d66f973472a655152f2ab3a1fa369bde10c",
+    "LiuXin-alpha/scripts/benchmark_maintenance.py": "00e32e76d257111802efeb7a191f62a93a19e8585ee8465c81b19ea634c67d08",
+    "LiuXin-alpha/scripts/run_test_stream.py": "a6a8d691379c233905726b4626990a42d2dcd225a1d079be2ec79b6c94be4e91",
+    "LiuXin-alpha/scripts/run_file_formats_lane.py": "55a41f50658e8275bb3e25eba29e3f9e23dc872ef47a3ae15c8710f174c6b1db",
+    "LiuXin-alpha/scripts/verify_plugin_sdk.py": "130633febd7b074b56a97b28fb7747c9113586cf131dd27f8444f80d516bf832",
+    "LiuXin-alpha/scripts/verify_wheel_install.py": "ccd248f1cd4bb9c02fb327aa830a1ecaaf1a9d005d7c6f7f56779ba3ddac25a1",
+    "LiuXin-alpha/.github/workflows/tests-on-push.yml": "a5d4ae4b20347b49c617d4cf5024dc1446d20d161baa982862ab1403f7538a85"
+  },
+  "probe_and_log_sha256": {
+    "working-memory/test-results/test-cleanup-rescan-20261229/allocation-process-inventory.json": "cade00f9cd8b0cccdc1fceb818cbfc09fdf1825b5dab1a94bde6fd8393c38497",
+    "working-memory/test-results/test-cleanup-rescan-20261229/basics.json": "c6e53afddf48a54117d934a05fac36023829476a1460b2581da675938dffb059",
+    "working-memory/test-results/test-cleanup-rescan-20261229/changed-since-implementation.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+    "working-memory/test-results/test-cleanup-rescan-20261229/configs-benchmark.json": "73405424cee8bdeb13254e414ab95a3195243f60e420ad6bf73f711926f59e8c",
+    "working-memory/test-results/test-cleanup-rescan-20261229/configuration-inventory.json": "d0c4e3410da8864eb1c8ff79573c130d6731600e5c99db05fcd40855b5bcf587",
+    "working-memory/test-results/test-cleanup-rescan-20261229/guard-window.json": "14a50235ea3d4510f88691d16802ef16023478f11543f3d12776ce388d9188a0",
+    "working-memory/test-results/test-cleanup-rescan-20261229/lifetimes.log": "f1b2e56e08b961d7c7da65be8e664944e316bbe1a054ed88584a585026da64b7",
+    "working-memory/test-results/test-cleanup-rescan-20261229/postgres-lock.json": "d4dc25f10b793b5a6b7de01f6ae7ba9e1b5f17c0e728443dc6e5352fcd75ebf1",
+    "working-memory/test-results/test-cleanup-rescan-20261229/probe_basics.py": "37f4c6eb3bf5cc23be2f6f8e725a945c74f147eefa6dbe7ebef3c5e5dabd154e",
+    "working-memory/test-results/test-cleanup-rescan-20261229/probe_configs_benchmark.py": "7369e00823b4827df5bd801ebe3386d84c3df0d70e2f64f5c9445485c3b423ad",
+    "working-memory/test-results/test-cleanup-rescan-20261229/probe_guard_window.py": "f656edb80a5a3469305c4b7182188c7d856c90741864a83d8d41aa0f18a8a93b",
+    "working-memory/test-results/test-cleanup-rescan-20261229/probe_postgres_lock.py": "0bc74c30a848e5eb2ab155e740bd3124c05c0e57804a9140a6b203ae015bfcde",
+    "working-memory/test-results/test-cleanup-rescan-20261229/probe_stream_cancel.py": "4c416cfe01dbd04134baf6ac62b79638bfa6736fe1a5de86604d14c0bb8237e5",
+    "working-memory/test-results/test-cleanup-rescan-20261229/rerun_lifetimes.py": "d85aa9662ac10dfce5ff306b9d1a338953122dc3c9cb73b6bf98ee5706423684",
+    "working-memory/test-results/test-cleanup-rescan-20261229/scan-summary.json": "e6d059d1f7bd185616e1a4451f902b2434520ae61ccb3519e645b576c943b5f0",
+    "working-memory/test-results/test-cleanup-rescan-20261229/storage-snapshot.json": "ff3afbd89e5557caac9f13e61122e6fe708798966998c871ef5879cf9d16f64f",
+    "working-memory/test-results/test-cleanup-rescan-20261229/stream-cancel.json": "e0c36b225403dff25b3d9c488797f127e082d6547a4e6ce8e5600261fe279aab"
+  },
+  "probe_cleanup": {
+    "remaining_private_probe_directories": [],
+    "guard_probe_writer_stopped": true,
+    "stream_probe_writer_stopped": true,
+    "postgres_resource_cleanup_verified": true,
+    "preexisting_artifacts_removed": false
+  },
+  "limits": [
+    "Guard launch window uses deterministic SIGKILL fault injection in a disposable helper copy",
+    "Gutenberg config probes use synthetic tests with the actual configurations",
+    "Provisioning probe uses the actual allocation context and a one-byte synthetic database manager",
+    "Maintenance-specific temp/PG paths and additional CI lanes were reviewed statically",
+    "Native Windows/macOS and full native/application/soak suites not rerun",
+    "No actual disk exhaustion or VM power cut",
+    "No existing database contacted"
+  ],
+  "publication": {
+    "commits": false,
+    "pushes": false
+  }
+}

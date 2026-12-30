@@ -1,5 +1,6 @@
 """Real persistence receipts and recovery for every cache writer route."""
 
+import contextlib
 import json
 import sqlite3
 from dataclasses import replace
@@ -153,7 +154,7 @@ def test_writer_commit_failure_rollback_and_external_write(
         return records[0][column]
 
     def durable_value():
-        with sqlite3.connect(path) as reader:
+        with contextlib.closing(sqlite3.connect(path)) as reader, reader:
             if route == "column":
                 return reader.execute(
                     "SELECT route_source_name FROM route_sources WHERE route_source_id=1"
@@ -250,7 +251,7 @@ def test_membership_commit_rollback_and_id_reuse(route_database, storage_type):
     expected = {1: "initial", 2: "second"}
 
     def durable_rows():
-        with sqlite3.connect(path) as reader:
+        with contextlib.closing(sqlite3.connect(path)) as reader, reader:
             return dict(
                 reader.execute(
                     "SELECT route_source_id, route_source_name FROM route_sources"
@@ -376,7 +377,7 @@ def test_storage_repository_commit_rollback_delete_and_failure(
     snapshot = cache.capabilities.consistency.value == "snapshot"
 
     def durable_name():
-        with sqlite3.connect(path) as reader:
+        with contextlib.closing(sqlite3.connect(path)) as reader, reader:
             row = reader.execute(
                 "SELECT digital_asset_name FROM digital_assets WHERE digital_asset_id=100"
             ).fetchone()
@@ -467,7 +468,7 @@ def test_storage_repository_commit_rollback_delete_and_failure(
                 for method in ("reload_link_rows", "reload_link_table", "reload_data"):
                     patch.setattr(cache.storage, method, fail, raising=False)
                 repository.upsert_composite(changed)
-                with sqlite3.connect(path) as reader:
+                with contextlib.closing(sqlite3.connect(path)) as reader, reader:
                     assert reader.execute(
                         "SELECT composite_digital_asset_digital_asset_link_digital_asset_id "
                         "FROM composite_digital_asset_digital_asset_links WHERE "
@@ -534,7 +535,7 @@ def test_storage_repository_commit_rollback_delete_and_failure(
             with pytest.raises(RuntimeError, match="target deletion interrupted"):
                 repository.remove_item_target(target_key)
         assert item_targets("composite_digital_assets") == (100,)
-        with sqlite3.connect(path) as reader:
+        with contextlib.closing(sqlite3.connect(path)) as reader, reader:
             assert (
                 reader.execute(
                     "SELECT COUNT(*) FROM composite_digital_asset_item_links"
@@ -604,7 +605,7 @@ def test_storage_migration_bookkeeping_failure_still_invalidates(
         monkeypatch.setattr(migrations, "record_envelope_migration", fail_recording)
         with pytest.raises(RuntimeError, match="migration receipt unavailable"):
             repository.migrate_envelopes()
-        with sqlite3.connect(path) as reader:
+        with contextlib.closing(sqlite3.connect(path)) as reader, reader:
             raw = reader.execute(
                 "SELECT digital_asset_scratch FROM digital_assets WHERE digital_asset_id=100"
             ).fetchone()[0]

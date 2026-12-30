@@ -14,6 +14,7 @@ Example:
 
 from __future__ import annotations
 
+import contextlib
 import os
 import sqlite3
 import types
@@ -389,7 +390,7 @@ def test_legacy_database_without_column_metadata_uses_inferred_read_policy(
         Database db_type.
     :return: None; failed expectations raise AssertionError.
     """
-    with sqlite3.connect(str(db_path)) as conn:
+    with contextlib.closing(sqlite3.connect(str(db_path))) as conn, conn:
         conn.execute("DROP TABLE column_metadata")
 
     from LiuXin_alpha.databases.database import Database
@@ -436,7 +437,7 @@ def test_legacy_column_metadata_without_presentation_options_reads_neutral_defau
         Database db_type.
     :return: None; failed expectations raise AssertionError.
     """
-    with sqlite3.connect(str(db_path)) as conn:
+    with contextlib.closing(sqlite3.connect(str(db_path))) as conn, conn:
         conn.execute(
             "ALTER TABLE column_metadata "
             "DROP COLUMN column_metadata_formatting_options_json"

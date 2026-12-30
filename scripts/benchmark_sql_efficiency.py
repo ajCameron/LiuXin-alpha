@@ -17,6 +17,7 @@ is removed. No application catalogue or external file collection is opened.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -68,7 +69,7 @@ def _build(path: Path, count: int) -> dict:
     started = time.perf_counter()
     with _open(path, create=True):
         pass
-    with sqlite3.connect(path) as conn:
+    with contextlib.closing(sqlite3.connect(path)) as conn, conn:
         register_search_functions(conn)
         conn.execute("PRAGMA foreign_keys=ON")
         conn.executemany(

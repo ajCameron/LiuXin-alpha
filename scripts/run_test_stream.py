@@ -15,12 +15,11 @@ from __future__ import annotations
 
 import argparse
 import shlex
-import subprocess
 import sys
-
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
+from liuxin_testing import run_process, supervised_main
 
 DATABASE_TEST_FILES = (
     "tests/databases/api/test_database_api_signature_parity.py",
@@ -157,7 +156,9 @@ def resolve_stream_files(repo_root: Path, stream: str) -> list[str]:
             invalid.append(configured_path)
     if invalid:
         joined = ", ".join(repr(path) for path in invalid)
-        raise StreamConfigurationError(f"test stream {stream!r} has invalid paths: {joined}")
+        raise StreamConfigurationError(
+            f"test stream {stream!r} has invalid paths: {joined}"
+        )
 
     return selected
 
@@ -292,8 +293,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(shlex.join(command))
         return 0
 
-    return subprocess.call(command, cwd=repo_root)
+    return run_process(command, cwd=repo_root).returncode
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(supervised_main(main, __file__))

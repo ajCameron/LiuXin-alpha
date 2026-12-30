@@ -49,9 +49,9 @@ jobs:
     needs: scope
     if: needs.scope.outputs.upgrade == 'true'
     # Keep the workflow implementation and reviewed release inventory on the same commit.
-    uses: ajCameron/LiuXin-alpha-ecosystem-tests/.github/workflows/ecosystem.yml@ddb87779e9b74db916eee934669349bcbe776daa
+    uses: ajCameron/LiuXin-alpha-ecosystem-tests/.github/workflows/ecosystem.yml@556be75b91ade14408c000c67a50e4d8459637e3
     with:
-      ecosystem_ref: ddb87779e9b74db916eee934669349bcbe776daa
+      ecosystem_ref: 556be75b91ade14408c000c67a50e4d8459637e3
       candidate_repository: ${{ github.repository }}
       candidate_ref: ${{ github.sha }}
       candidate_project: pyproject.toml

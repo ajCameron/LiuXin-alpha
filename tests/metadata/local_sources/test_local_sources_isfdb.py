@@ -11,6 +11,7 @@ Example:
 """
 from __future__ import annotations
 
+import contextlib
 import queue
 import sqlite3
 from pathlib import Path
@@ -527,7 +528,7 @@ def test_isfdb_identify_by_isbn_prefers_publication_title_work(tmp_path: Path) -
     from LiuXin_alpha.metadata.local_sources.isfdb import ISFDB
 
     db_path = _create_isfdb_fixture(tmp_path / "isfdb.test_db")
-    with sqlite3.connect(db_path) as conn:
+    with contextlib.closing(sqlite3.connect(db_path)) as conn, conn:
         conn.execute("DELETE FROM item_identifiers WHERE item_identifier_scheme = 'isbn_13'")
 
     plugin = ISFDB(database_path=str(db_path))
@@ -621,7 +622,10 @@ def test_isfdb_import_local_source_module() -> None:
 
     :return: None; the function records state or raises through its assertions.
     """
-    from LiuXin_alpha.metadata.local_sources import import_local_source_module, iter_known_local_source_modules
+    from LiuXin_alpha.metadata.local_sources import (
+        import_local_source_module,
+        iter_known_local_source_modules,
+    )
 
     assert "isfdb" in iter_known_local_source_modules()
     mod = import_local_source_module("isfdb")

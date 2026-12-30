@@ -13,6 +13,7 @@ completion is checked as text, not installed or executed by a shell.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import io
 import json
 import sqlite3
@@ -20,11 +21,15 @@ import stat
 import sys
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
 from types import ModuleType
+from typing import Any
 
 import pytest
 
+from LiuXin_alpha.core.settings import (
+    PROFILE_POINTER_FORMAT,
+    apply_system_profile,
+)
 from LiuXin_alpha.surfaces.cli import catalogue as catalogue_cli
 from LiuXin_alpha.surfaces.cli import config_cli
 from LiuXin_alpha.surfaces.cli import diagnostics as diagnostics_cli
@@ -37,10 +42,6 @@ from LiuXin_alpha.surfaces.cli.storage_commands import (
     integrity,
     store_add,
     store_wizard,
-)
-from LiuXin_alpha.core.settings import (
-    PROFILE_POINTER_FORMAT,
-    apply_system_profile,
 )
 
 
@@ -1024,12 +1025,20 @@ def test_persistent_connect_selects_later_commands_and_disconnects_safely(
     monkeypatch.delenv("LIUXIN_PROFILE", raising=False)
     monkeypatch.chdir(tmp_path)
     discovered_database = tmp_path / "loose-library.sqlite"
-    with sqlite3.connect(discovered_database) as connection:
+    with (
+        contextlib.closing(sqlite3.connect(discovered_database)) as connection,
+        connection,
+    ):
         connection.execute("CREATE TABLE sample (id INTEGER PRIMARY KEY)")
     (tmp_path / "not-a-database.sqlite").write_text("not sqlite")
     nested = tmp_path / "nested"
     nested.mkdir()
-    with sqlite3.connect(nested / "nested-library.sqlite") as connection:
+    with (
+        contextlib.closing(
+            sqlite3.connect(nested / "nested-library.sqlite")
+        ) as connection,
+        connection,
+    ):
         connection.execute("CREATE TABLE sample (id INTEGER PRIMARY KEY)")
     root = tmp_path / "connected-system"
     assert cli_main(["init", str(root), "--no-store"]) == 0
@@ -1681,7 +1690,7 @@ def test_connect_menu_selects_cwd_database_and_persists_private_manifest(
     monkeypatch.delenv("LIUXIN_PROFILE", raising=False)
     monkeypatch.chdir(tmp_path)
     database = tmp_path / "books.sqlite"
-    with sqlite3.connect(database) as connection:
+    with contextlib.closing(sqlite3.connect(database)) as connection, connection:
         connection.execute("CREATE TABLE sample (id INTEGER PRIMARY KEY)")
     monkeypatch.setattr(config_cli.sys, "stdin", _TTYInput("1\n"))
 

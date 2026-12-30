@@ -9,14 +9,15 @@ Example:
 
         python -m pytest -q tests/databases/api/test_portable_macros_postgres_live.py
 """
+
 from __future__ import annotations
 
 import os
 import threading
 from types import SimpleNamespace
-import uuid
 
 import pytest
+from liuxin_testing.resources import new_postgres_schema
 
 from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.connection import (
     PostgresConnectionAdapter,
@@ -25,8 +26,8 @@ from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.connection import
 from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.databasedriver import (
     DatabaseDriver,
 )
-from LiuXin_alpha.databases.driver_wrapper import DriverWrapper
 from LiuXin_alpha.databases.db_types.macro_types import LinkValue
+from LiuXin_alpha.databases.driver_wrapper import DriverWrapper
 from LiuXin_alpha.databases.schema_specs import StorageColumnSpec, StorageLinkSpec
 from tests.databases.driver_fixture_schema import revision_statements
 
@@ -85,9 +86,10 @@ def test_portable_macros_against_live_postgres() -> None:
     :return: None; failed expectations raise AssertionError.
     """
 
-    schema = f"liuxin_macro_test_{uuid.uuid4().hex}"
+    url = _live_postgres_url()
+    schema = new_postgres_schema()
     metadata: dict[str, object] = {
-        "postgres_url": _live_postgres_url(),
+        "postgres_url": url,
         "schema": schema,
     }
     driver = None
@@ -175,7 +177,10 @@ def test_portable_macros_against_live_postgres() -> None:
         with pytest.raises(RuntimeError, match="abort aggregate transaction"):
             with macros.transaction():
                 macros.upsert_link(spec, 1, LinkValue(10, priority=7))
-                assert macros.get_column_extrema("macro_live_links", "priority") == (7, 7)
+                assert macros.get_column_extrema("macro_live_links", "priority") == (
+                    7,
+                    7,
+                )
                 raise RuntimeError("abort aggregate transaction")
         assert macros.get_column_extrema("macro_live_links", "priority") == (None, None)
         rows = macros.replace_links(
@@ -197,7 +202,9 @@ def test_portable_macros_against_live_postgres() -> None:
             ),
         )
         assert [row.secondary_id for row in rows] == [11, 10, 12]
-        assert next(row for row in rows if row.secondary_id == 10).extra["note"] == "kept"
+        assert (
+            next(row for row in rows if row.secondary_id == 10).extra["note"] == "kept"
+        )
 
         unique_groups = {
             frozenset(group)
@@ -210,16 +217,22 @@ def test_portable_macros_against_live_postgres() -> None:
             (b"one", b"two"),
             declared_type="BLOB",
         ) as temp_table:
-            assert driver.conn.execute(
-                f'SELECT COUNT(*) FROM pg_temp."{temp_table}"'
-            ).fetchone()[0] == 2
+            assert (
+                driver.conn.execute(
+                    f'SELECT COUNT(*) FROM pg_temp."{temp_table}"'
+                ).fetchone()[0]
+                == 2
+            )
 
         tag_id = macros.ensure_table_value("tags", "tag", "Science Fiction")
-        assert macros.ensure_table_value(
-            "tags",
-            "tag",
-            " SCIENCE   FICTION ",
-        ) == tag_id
+        assert (
+            macros.ensure_table_value(
+                "tags",
+                "tag",
+                " SCIENCE   FICTION ",
+            )
+            == tag_id
+        )
         assert macros.fingerprint_table("macro_live_links") == (
             macros.fingerprint_table("macro_live_links")
         )

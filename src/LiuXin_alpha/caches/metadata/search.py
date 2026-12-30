@@ -194,7 +194,11 @@ class MetadataSearch:
         hydrate: Callable[[MetadataReadSource, int], MetadataT],
     ) -> HydratedMetadataSearchPage[MetadataT]:
         """Search and hydrate a page against one source, restarting complete fallback."""
-        with self._owner._lock():
+        # Compilation resolves many relationships. Reuse and validate one schema
+        # fingerprint, including for native callers outside Core's query scope.
+        # Otherwise PostgreSQL opens a catalog connection for every lookup while
+        # holding the shared database boundary, starving concurrent HTTP calls.
+        with self._owner._lock(), self._owner._schema_scope():
             self._owner._assert_attached()
             plan = metadata_requests.compile_request(
                 self._owner._catalog.search, request

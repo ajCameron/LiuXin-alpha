@@ -8,14 +8,15 @@ Example:
 """
 from __future__ import annotations
 
+import contextlib
 import sqlite3
 
 import pytest
 
-from LiuXin_alpha.caches.metadata import CatalogCache
-from LiuXin_alpha.catalog.catalog import Catalog
 from LiuXin_alpha.caches.cache import create_cache
 from LiuXin_alpha.caches.cache_plugins import create_storage_cache
+from LiuXin_alpha.caches.metadata import CatalogCache
+from LiuXin_alpha.catalog.catalog import Catalog
 from LiuXin_alpha.databases.database import Database
 
 
@@ -78,7 +79,10 @@ def test_storage_cache_catalog_writer_round_trips_through_real_database(
     :return: None; failed expectations raise AssertionError.
     """
     provisioned = provision_named_test_database(name="test_db_13", dst_dir=tmp_path)
-    with sqlite3.connect(provisioned.db_path) as connection:
+    with (
+        contextlib.closing(sqlite3.connect(provisioned.db_path)) as connection,
+        connection,
+    ):
         connection.executescript(
             """
             CREATE TABLE cache_write_sources (

@@ -10,6 +10,7 @@ Example:
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
 from pathlib import Path
@@ -101,7 +102,7 @@ def test_a_job_reads_an_old_record_which_core_rewrote(
         storage = runtime.library.storage
         storage.add_store("Books", "filesystem", root)
         asset = storage.ingest_bytes(b"Emma").asset_record
-    with sqlite3.connect(catalogue) as connection:
+    with contextlib.closing(sqlite3.connect(catalogue)) as connection, connection:
         [(row_id, text)] = connection.execute(
             "SELECT digital_asset_id, digital_asset_scratch FROM digital_assets"
         )

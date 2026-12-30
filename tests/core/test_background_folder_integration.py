@@ -1,5 +1,6 @@
 """Exercise the real durable workers while the live library keeps serving reads."""
 
+import contextlib
 import io
 import sqlite3
 import time
@@ -114,7 +115,10 @@ def test_cancel_or_close_while_real_copy_worker_runs(tmp_path, closing):
         while time.monotonic() < deadline:
             task.poll()
             if closing:
-                with sqlite3.connect(tmp_path / "catalog.sqlite.jobs.sqlite") as ledger:
+                with (
+                    contextlib.closing(sqlite3.connect(tmp_path / "catalog.sqlite.jobs.sqlite")) as ledger,
+                    ledger,
+                ):
                     state = ledger.execute(
                         "SELECT state FROM job_runs ORDER BY job_run_id DESC LIMIT 1"
                     ).fetchone()[0]
@@ -136,7 +140,10 @@ def test_cancel_or_close_while_real_copy_worker_runs(tmp_path, closing):
         assert job["state"] == "cancelled", job
         assert task.batch == 0  # No metadata phase may be scheduled after cancellation.
         assert len(list(source.glob("*.epub"))) == 8
-        with sqlite3.connect(tmp_path / "catalog.sqlite") as database:
+        with (
+            contextlib.closing(sqlite3.connect(tmp_path / "catalog.sqlite")) as database,
+            database,
+        ):
             register_search_functions(database)
             assert database.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
             assert database.execute("SELECT COUNT(*) FROM works").fetchone()[0] == 0

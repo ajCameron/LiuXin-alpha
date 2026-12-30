@@ -4,7 +4,7 @@
 This is a synthetic metadata workload, not a file/SquashFS ingest benchmark. All
 measured mutations use Catalog; lazy delivery uses Core's real jobs path. The
 report distinguishes scheduled work, verified completion and timeout. SQLite
-scratch lives under /tmp; PostgreSQL uses a fresh schema in the supplied test URL.
+scratch and PostgreSQL schema reservations belong to the managed test run.
 """
 
 from __future__ import annotations
@@ -17,13 +17,14 @@ import resource
 import shutil
 import statistics
 import sys
-import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, redirect_stdout
 from datetime import UTC, datetime
 from pathlib import Path
-from uuid import uuid4
+
+from liuxin_testing import Run, supervised_main
+from liuxin_testing.resources import new_postgres_schema, release_postgres_schema
 
 
 def _populate(core, count, batch, label):
@@ -128,7 +129,7 @@ def _verify(core):
 def run(args, scratch, emit):
     from LiuXin_alpha.core.factory import create_core
 
-    schema, cleanup = None, None
+    schema = None
     options = {
         "database_path": scratch / "catalog.sqlite",
         "db_type": args.backend,
@@ -137,16 +138,11 @@ def run(args, scratch, emit):
         "durable_job_path": scratch / "jobs.sqlite",
     }
     if args.backend == "PostgreSQL":
-        from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.connection import (
-            connect_postgres,
-        )
-
         url = os.environ["LIUXIN_TEST_POSTGRES_URL"]
-        schema = "maintenance_bench_" + uuid4().hex
+        schema = new_postgres_schema()
         options.update(
             database_path=url, database_metadata={"postgres_url": url, "schema": schema}
         )
-        cleanup = connect_postgres({"postgres_url": url}, prompt_for_password=False)
     started = time.perf_counter()
     report = {
         "date": datetime.now(UTC).isoformat(),
@@ -244,12 +240,12 @@ def run(args, scratch, emit):
         report["error"] = f"{type(error).__name__}: {error}"
         raise
     finally:
-        if cleanup is not None:
-            with cleanup, cleanup.cursor() as cursor:
-                cursor.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
-            cleanup.close()
-        report["total_seconds"] = time.perf_counter() - started
-        args.output.write_text(json.dumps(report, indent=2) + "\n")
+        try:
+            if schema is not None:
+                release_postgres_schema(schema)
+        finally:
+            report["total_seconds"] = time.perf_counter() - started
+            args.output.write_text(json.dumps(report, indent=2) + "\n")
     return report
 
 
@@ -292,10 +288,8 @@ def main():
         )
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
     output = sys.stdout
-    with tempfile.TemporaryDirectory(
-        prefix="liuxin-maintenance-bench-", dir="/tmp"
-    ) as scratch:
-        scratch = Path(scratch)
+    with Run() as owned:
+        scratch = owned.scratch
         os.environ["LIUXIN_PREFS_DIR"] = str(scratch / "prefs")
         os.environ["LIUXIN_CONFIG_DIR"] = str(scratch / "config")
         with redirect_stdout(sys.stderr):
@@ -308,4 +302,4 @@ def main():
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(supervised_main(main, __file__))

@@ -14,9 +14,10 @@ Examples:
     python scripts/run_end_to_end.py --only build,create,sync,metadata,browse
     python scripts/run_end_to_end.py --library large.sqlite --books 200 --profile
 
-``report.json`` in the work directory holds the results, and ``output.txt`` what LiuXin
-printed. With ``--profile``, each stage also
-gets a ``profile-<stage>.txt`` of collapsed stacks, which flame graph tools read.
+``report.json`` in managed evidence or ``--reports`` holds the results, and ``output.txt``
+what LiuXin printed. An explicit ``--work`` keeps its library and reports. With
+``--profile``, each stage gets a ``profile-<stage>.txt`` of collapsed stacks, which
+flame graph tools read.
 """
 
 from __future__ import annotations
@@ -39,7 +40,13 @@ import zipfile
 import zlib
 from collections import Counter
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager, redirect_stderr, redirect_stdout, suppress
+from contextlib import (
+    ExitStack,
+    contextmanager,
+    redirect_stderr,
+    redirect_stdout,
+    suppress,
+)
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -152,7 +159,9 @@ def _cover(book: dict[str, Any]) -> bytes | None:
         (b"IEND", b""),
     )
     return b"\x89PNG\r\n\x1a\n" + b"".join(
-        struct.pack(">I", len(data)) + name + data
+        struct.pack(">I", len(data))
+        + name
+        + data
         + struct.pack(">I", zlib.crc32(name + data))
         for name, data in parts
     )
@@ -270,7 +279,8 @@ class Reader:
 
     def stop(self) -> None:
         self._stop.set()
-        self._thread.join(60)
+        if self._thread.ident is not None:
+            self._thread.join(60)
 
     def _run(self) -> None:
         requests = (("metadata.search", {"limit": 20}), ("browse.works", {}))
@@ -320,8 +330,11 @@ def check(condition: object, message: object) -> None:
 class Run:
     """Hold the one Core, the library, and what earlier stages left for later ones."""
 
-    def __init__(self, options: argparse.Namespace, work: Path) -> None:
+    def __init__(
+        self, options: argparse.Namespace, work: Path, reports: Path | None = None
+    ) -> None:
         self.options, self.work = options, work
+        self.reports = reports if reports is not None else work
         self.books = Books(options.books, options.kib, options.seed)
         self.originals, self.managed = work / "originals", work / "managed"
         self.made: Counter[str] = Counter()
@@ -634,11 +647,21 @@ class Website:
             ("127.0.0.1", 0), partial(Handler, directory=root)
         )
         self.address = f"http://127.0.0.1:{self._server.server_port}/"
-        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+        try:
+            self._thread = threading.Thread(
+                target=self._server.serve_forever, daemon=True
+            )
+            self._thread.start()
+        except BaseException:
+            self._server.server_close()
+            raise
 
     def stop(self) -> None:
         self._server.shutdown()
         self._server.server_close()
+        self._thread.join(5)
+        if self._thread.is_alive():
+            raise RuntimeError("End-to-end website did not stop")
 
 
 @stage
@@ -649,7 +672,9 @@ def start_website(run: Run) -> dict[str, Any]:
         shelf = root / f"shelf{number // 100}"
         shelf.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, shelf / f"book{number:04}.epub")
-    run.sites = [Website(root) for _ in range(4)]  # One Store for each address.
+    # Register each server immediately so a later startup failure cannot orphan it.
+    for _ in range(4):
+        run.sites.append(Website(root))  # One Store for each address.
     run.site_files = len(files)
     return {"files": len(files)}
 
@@ -1214,7 +1239,7 @@ def run_stage(run: Run, name: str, reader: Reader) -> dict[str, Any]:
             entry.update(status="failed", error="A reader was refused")
     entry["memory_mib"] = _memory()
     if sampler is not None:
-        sampler.write(run.work / f"profile-{name}.txt")
+        sampler.write(run.reports / f"profile-{name}.txt")
     facts = " ".join(f"{key}={value}" for key, value in entry.get("facts", {}).items())
     waited = " ".join(f"{key}={value}" for key, value in entry["reader"].items())
     say(
@@ -1240,6 +1265,11 @@ def main() -> int:
         "--work", type=Path, help="new or empty folder; kept afterwards"
     )
     parser.add_argument(
+        "--reports",
+        type=Path,
+        help="new or empty report folder; defaults to managed evidence or --work",
+    )
+    parser.add_argument(
         "--library",
         type=Path,
         help="start from a copy of this catalogue, such as one made by "
@@ -1261,41 +1291,62 @@ def main() -> int:
     unknown = set(",".join(chosen).split(",")) - {"", *STAGES}
     if unknown:
         parser.error(f"no such stage: {', '.join(sorted(unknown))}")
+    if options.work is None and not os.environ.get("LIUXIN_TEST_RUN_ID"):
+        parser.error("Default work requires the supervised script entry point")
     work = options.work or Path(tempfile.mkdtemp(prefix="liuxin-end-to-end-"))
     work.mkdir(parents=True, exist_ok=True)
     if any(work.iterdir()):
         parser.error(f"{work} is not empty")
+    reports = options.reports or options.work
+    if reports is None:
+        from liuxin_testing.ownership import root_path
+
+        reports = (
+            root_path() / "evidence" / os.environ["LIUXIN_TEST_RUN_ID"] / work.name
+        )
+    reports.mkdir(parents=True, exist_ok=True)
+    if reports != work and any(reports.iterdir()):
+        parser.error(f"{reports} is not empty")
 
     # Home, cache and configuration belong to this run, never to whoever runs it.
     for name in ("LIUXIN_HOME", "LIUXIN_CONFIG_DIR", "LIUXIN_CACHE_DIR"):
         os.environ.setdefault(name, str(work / "home"))
     with (
-        (work / "output.txt").open("w", encoding="utf-8", errors="replace") as output,
+        (reports / "output.txt").open(
+            "w", encoding="utf-8", errors="replace"
+        ) as output,
         redirect_stdout(output),
         redirect_stderr(output),
     ):
-        return run_stages(options, work)
+        return run_stages(options, work, reports)
 
 
-def run_stages(options: argparse.Namespace, work: Path) -> int:
+def run_stages(
+    options: argparse.Namespace, work: Path, reports: Path | None = None
+) -> int:
     """Run the chosen stages in order, then report."""
     names = options.only.split(",") if options.only else list(STAGES)
     names = [name for name in names if name not in options.skip.split(",")]
     if options.library is not None and not options.only:
         names = [name for name in names if name in ON_A_LIBRARY]
     say(f"{platform.platform()}, Python {platform.python_version()}, in {work}")
-    run = Run(options, work)
+    run = Run(options, work, reports)
     reader = Reader(lambda: run.core)
-    reader.start()
     entries = []
-    for name in names:
-        entries.append(run_stage(run, name, reader))
-        if run.core is None and name != "build":
-            say("There is no Core to carry on with.")
-            break
-    missed = offered(run) - run.used if run.core is not None else set()
-    reader.stop()
-    run.close()
+    try:
+        reader.start()
+        for name in names:
+            entries.append(run_stage(run, name, reader))
+            if run.core is None and name != "build":
+                say("There is no Core to carry on with.")
+                break
+        missed = offered(run) - run.used if run.core is not None else set()
+    finally:
+        with ExitStack() as cleanup:
+            cleanup.callback(run.close)
+            for site in run.sites:
+                cleanup.callback(site.stop)
+            cleanup.callback(reader.stop)
 
     excused = options.may_be_unavailable.split(",")
     passed = all(
@@ -1317,10 +1368,12 @@ def run_stages(options: argparse.Namespace, work: Path) -> int:
         "unused_jobs": sorted(missed),
         "stages": entries,
     }
-    (work / "report.json").write_text(json.dumps(report, indent=2, default=str))
-    say(f"{'PASSED' if passed else 'FAILED'}; report in {work / 'report.json'}")
+    (run.reports / "report.json").write_text(json.dumps(report, indent=2, default=str))
+    say(f"{'PASSED' if passed else 'FAILED'}; report in {run.reports / 'report.json'}")
     return 0 if passed else 1
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from liuxin_testing import supervised_main
+
+    raise SystemExit(supervised_main(main, __file__))

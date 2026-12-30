@@ -9,6 +9,7 @@ Core does.
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import sqlite3
@@ -198,7 +199,7 @@ def _count(database: str, sql: str) -> int:
     :param sql: Query returning one number.
     :return: The number.
     """
-    with sqlite3.connect(database) as connection:
+    with contextlib.closing(sqlite3.connect(database)) as connection, connection:
         return int(connection.execute(sql).fetchone()[0])
 
 
@@ -235,7 +236,7 @@ def test_apply_writes_the_plan_and_keeps_the_cache_current(tmp_path: Path) -> No
         )
         == 1
     )
-    with sqlite3.connect(database) as connection:
+    with contextlib.closing(sqlite3.connect(database)) as connection, connection:
         authors = [
             row[0]
             for row in connection.execute(
@@ -828,7 +829,7 @@ def test_identifiers_without_a_place_are_reported_not_fatal(tmp_path: Path) -> N
         "identifier: mobi-asin=0b9c1f2e-5d6a-4c3b-9e8f-7a6b5c4d3e2f (not an ASIN)",
     ]
     assert "identifier: isbn=123 (invalid value)" in books["Mathilda"].not_stored
-    with sqlite3.connect(database) as connection:
+    with contextlib.closing(sqlite3.connect(database)) as connection, connection:
         stored = sorted(
             connection.execute(
                 "SELECT entity_identifier_scheme, entity_identifier_value"
@@ -1071,7 +1072,7 @@ def test_calibre_library_books_take_their_metadata_from_metadata_opf(
     assert created.outcome == "created"
     assert len(created.manifestation_ids) == 2
     assert "identifier: goodreads=12345 (no place on a Manifestation)" in created.not_stored
-    with sqlite3.connect(database) as connection:
+    with contextlib.closing(sqlite3.connect(database)) as connection, connection:
         assert connection.execute(
             "SELECT work_title FROM works WHERE work_id = ?", (created.work_id,)
         ).fetchone() == ("Valperga; or, the Life and Adventures of Castruccio",)
@@ -1192,3 +1193,30 @@ def test_a_zipped_book_is_planned_and_a_container_zip_is_skipped(tmp_path: Path)
     assert [book["title"] for book in plan["books"]] == ["Mathilda"]
     assert [f["file"]["extension"] for f in plan["books"][0]["formats"]] == ["zip"]
     assert plan["failures"] == []
+
+
+@pytest.mark.parametrize("sql", ["SELECT 1", "SELECT * FROM absent_table"])
+def test_count_closes_connection_even_if_query_fails(tmp_path, monkeypatch, sql):
+    """Release the real SQLite handle even while a caller retains its object."""
+    connect = sqlite3.connect
+    opened = []
+
+    def tracked_connect(*args, **kwargs):
+        """Retain handles so garbage collection cannot conceal missing close."""
+        connection = connect(*args, **kwargs)
+        opened.append(connection)
+        return connection
+
+    monkeypatch.setattr(sqlite3, "connect", tracked_connect)
+    try:
+        if "absent_table" in sql:
+            with pytest.raises(sqlite3.OperationalError, match="no such table"):
+                _count(str(tmp_path / "count.sqlite"), sql)
+        else:
+            assert _count(str(tmp_path / "count.sqlite"), sql) == 1
+        assert len(opened) == 1
+        with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+            opened[0].execute("SELECT 1")
+    finally:
+        for connection in opened:
+            connection.close()

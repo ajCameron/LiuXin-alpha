@@ -5,9 +5,9 @@ from __future__ import annotations
 import os
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
-from uuid import uuid4
 
 import pytest
+from liuxin_testing.resources import new_postgres_schema
 
 from LiuXin_alpha.databases.database import Database
 from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL import (
@@ -28,7 +28,7 @@ def target():
     url = os.environ.get("LIUXIN_TEST_POSTGRES_URL", "").strip()
     if not url:
         pytest.skip("LIUXIN_TEST_POSTGRES_URL is not configured.")
-    metadata = {"postgres_url": url, "schema": f"liuxin_creation_{uuid4().hex}"}
+    metadata = {"postgres_url": url, "schema": new_postgres_schema()}
     raw = connect_postgres(metadata, prompt_for_password=False)
     try:
         yield metadata, raw

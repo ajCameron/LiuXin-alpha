@@ -1,5 +1,6 @@
 """One canonical source history shared by Core preferences and administration."""
 
+import contextlib
 from types import SimpleNamespace
 
 import pytest
@@ -54,7 +55,10 @@ def test_source_profiles_and_existing_management_share_owner(manager):
         # Generic preference tables never contain copies of provider options.
         import sqlite3
 
-        with sqlite3.connect(manager.policy.path) as connection:
+        with (
+            contextlib.closing(sqlite3.connect(manager.policy.path)) as connection,
+            connection,
+        ):
             assert not connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE name='preference_profiles'"
             ).fetchone()
