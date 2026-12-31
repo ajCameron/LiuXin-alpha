@@ -287,6 +287,18 @@ def _states(core: Any) -> list[str]:
     return [lane["state"] for lane in core.query("health")["readers"].values()]
 
 
+@pytest.fixture
+def no_hurry(monkeypatch: Any) -> None:
+    """
+    Don't count short waits for Core's own work as somebody waiting.
+
+    It looks for jobs every two seconds. On PostgreSQL that takes about 0.15 s, and more on
+    a busy machine.
+    """
+    monkeypatch.setattr(catalogue_reader, "PATIENCE_SECONDS", 10.0)
+
+
+@pytest.mark.usefixtures("no_hurry")
 def test_whoever_is_alone_starts_none(patient: Any) -> None:
     """A short command would only be slowed down by them."""
     for name, payload in (("browse.works", {}), ("metadata.search", {})):
@@ -337,6 +349,7 @@ def test_the_first_who_waits_gets_the_reader_too(patient: Any) -> None:
         holder.join()
 
 
+@pytest.mark.usefixtures("no_hurry")
 def test_they_end_when_nobody_asks(opened: Opener, monkeypatch: Any) -> None:
     """The memory goes back, and that isn't counted as a failure."""
     monkeypatch.setattr(catalogue_reader, "IDLE_SECONDS", 0.5)
