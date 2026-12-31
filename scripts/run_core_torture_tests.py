@@ -138,7 +138,7 @@ def main():
     parser.add_argument(
         "--readers",
         action="store_true",
-        help="let a reader process answer what it can; SQLite only, in contention and metadata",
+        help="let reader processes answer what they can, in contention and metadata",
     )
     parser.add_argument("--artifacts", type=Path, required=True)
     args = parser.parse_args()

@@ -26,7 +26,7 @@ import sys
 import threading
 import time
 from collections import deque
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any, Final
 
 from LiuXin_alpha.utils.logging import default_log
@@ -224,7 +224,7 @@ class _Process:
 
 class CatalogueReader:
     """
-    Answer one kind of query about one SQLite library through a reader process.
+    Answer one kind of query about one library through a reader process.
 
     It is started when it is first asked, and answers from then on. It does one thing at a
     time, and other callers wait their turn.
@@ -244,6 +244,8 @@ class CatalogueReader:
         lane: ReaderLane = "pages",
         cache_type: str | None = None,
         patient: bool = False,
+        metadata: Mapping[str, Any] | None = None,
+        size: Callable[[], int] | None = None,
     ) -> None:
         """
         Remember what to open. Nothing is started yet.
@@ -253,16 +255,20 @@ class CatalogueReader:
             0
 
 
-        :param path: The library's file.
+        :param path: The library's file, or a name for it if that isn't what it is.
         :param db_type: Its driver's name.
         :param lane: The kind of query, which decides how long an answer may take.
         :param cache_type: The metadata cache which the process keeps, if any.
         :param patient: Start only when woken and if there is memory for it, and end when
             idle. Otherwise start at the first question, and stay.
+        :param metadata: How to connect to the library, unless it is a file. It may hold a
+            password, so it goes to the process through its pipe and nowhere else.
+        :param size: Measures the library in bytes, unless it is a file.
         :return: None.
         """
+        self._size = size or (lambda: os.path.getsize(path))
         self._options = {
-            "path": path,
+            "metadata": dict(metadata or {"database_path": path}),
             "db_type": db_type,
             "cache_type": cache_type,
             "idle_seconds": IDLE_SECONDS if patient else None,
@@ -379,8 +385,8 @@ class CatalogueReader:
         """
         Tell whether there is memory for this reader's cache.
 
-        Searching copies about half the size of the library's file into it. Core may hold as
-        much already, and other programs want some too, so all of that size must be free.
+        Searching copies about half the size of the library into it. Core may hold as much
+        already, and other programs want some too, so all of that size must be free.
 
         Example:
             >>> CatalogueReader("library.sqlite", "SQLite")._has_room()
@@ -396,8 +402,8 @@ class CatalogueReader:
         ):
             return True
         try:
-            needed = os.path.getsize(str(self._options["path"]))
-        except OSError:
+            needed = self._size()
+        except Exception:  # A file which is gone, or a server which doesn't answer.
             return False
         free = free_memory()
         return needed <= (UNMEASURED_ROOM if free is None else free)
@@ -601,6 +607,8 @@ class CatalogueReaders:
         processes: int,
         cached: bool = False,
         patient: bool = False,
+        metadata: Mapping[str, Any] | None = None,
+        size: Callable[[], int] | None = None,
     ) -> None:
         """
         Remember what to open. Nothing is started yet.
@@ -610,13 +618,15 @@ class CatalogueReaders:
             ['pages', 'searches']
 
 
-        :param path: The library's file.
+        :param path: The library's file, or a name for it if that isn't what it is.
         :param db_type: Its driver's name.
         :param processes: 1 for quick reads only, 2 for searches as well.
         :param cached: Whether the readers keep a metadata cache, as their Core does. Each has
             its own. It copies a table only when somebody searches it, so the one for quick
             reads stays small.
         :param patient: Start them only when somebody has had to wait for Core.
+        :param metadata: How to connect to the library, unless it is a file.
+        :param size: Measures the library in bytes, unless it is a file.
         :return: None.
         """
         # Whatever kind Core has, this is the one which leaves rows on disk until needed.
@@ -624,7 +634,13 @@ class CatalogueReaders:
         lanes: tuple[ReaderLane, ...] = ("pages", "searches")
         self.lanes: dict[ReaderLane, CatalogueReader] = {
             lane: CatalogueReader(
-                path, db_type, lane=lane, cache_type=cache_type, patient=patient
+                path,
+                db_type,
+                lane=lane,
+                cache_type=cache_type,
+                patient=patient,
+                metadata=metadata,
+                size=size,
             )
             for lane in lanes[:processes]
         }

@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from LiuXin_alpha_plugins.api.database.driver_types import SQLExecuteOperation, SQLExecuteManyOperation, SQLGetOperation, SQLConnection, SQLCursor, SQLParameters, SQLRow
 
 from LiuXin_alpha_plugins.api.database.portable_macros_api import DatabaseMacrosAPI
+from LiuXin_alpha.databases.connection_hooks import opens_read_only
 from LiuXin_alpha.databases.column_metadata import COLUMN_METADATA_TABLE, infer_column_metadata
 from LiuXin_alpha_plugins.api.database.columns import ColumnMetadata
 from LiuXin_alpha.databases.database_driver_plugins.macros_base import MacrosBase
@@ -35,6 +36,7 @@ from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.config import (
 from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.connection import (
     PostgresConnectionAdapter,
     connect_postgres,
+    DEFAULT_POSTGRES_APPLICATION_NAME,
     redact_postgres_error,
 )
 from LiuXin_alpha.databases.database_driver_plugins.PostgreSQL.link_ddl import (
@@ -289,13 +291,27 @@ class DatabaseDriver(
 
         :return: New tracked PostgreSQL connection adapter.
         """
-        raw = connect_postgres(self.db_metadata)
+        reads_only = opens_read_only()
+        raw = (
+            connect_postgres(
+                self.db_metadata,
+                # A reader process has nobody to ask, and whoever looks after the server
+                # should be able to tell its connection from Core's.
+                prompt_for_password=False,
+                application_name=f"{DEFAULT_POSTGRES_APPLICATION_NAME} reader",
+            )
+            if reads_only
+            else connect_postgres(self.db_metadata)
+        )
         conn = PostgresConnectionAdapter(raw)
         try:
             from LiuXin_alpha.databases.schema_revision import validate_schema_revision
 
             with closing(conn.execute(f"set search_path to {_q(self.schema)}")):
                 pass
+            if reads_only:
+                with closing(conn.execute("set default_transaction_read_only to on")):
+                    pass
             validate_schema_revision(conn, schema=self.schema)
             conn.commit()
             return self._register_open_connection(conn)

@@ -94,7 +94,7 @@ runs the same commands alone, on a fresh copy, in the order the catalogue record
 - a refusal must be one that another client's edit explains, not an internal error.
 
 `--readers` gives the library both [reader processes](reads-without-waiting.md#the-readers), in
-`contention` and `metadata`, on SQLite. Clients then browse and search more, and the replay
+`contention` and `metadata`, on any of the databases. Clients then browse and search more, and the replay
 judges the readers' answers like any others.
 
 So a stale cache, a torn read, a lost update or half a batch fails, without a rule written

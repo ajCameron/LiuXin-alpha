@@ -182,6 +182,20 @@ class CatalogueOwnership:
         self._published_version = version
         return True
 
+    def measure(self):
+        """Read the size of a PostgreSQL library's rows in bytes, without its indexes.
+
+        This uses the owner's own connection, so it waits for no query or command.
+        """
+        with self._mutex, self._handle.cursor() as cursor:
+            cursor.execute(
+                "SELECT coalesce(sum(pg_table_size(c.oid)), 0) FROM pg_class c "
+                "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE n.nspname = %s AND c.relkind = 'r'",
+                (self.connection["database_metadata"]["schema"],),
+            )
+            return int(cursor.fetchone()[0])
+
     def fence_postgres_connection(self, raw, *, borrowed=False):
         """Admit a fresh raw handle before any catalogue operation.
 
@@ -572,10 +586,9 @@ def prepare_to_write(runtime):
 def _provide_readers(owner, runtime):
     """Remember how to start reader processes for this library, unless its settings say not to.
 
-    Without a write-ahead log a reader would hold up every edit, so a library which may
-    not have one gets no readers. Nothing is started before the first question.
+    Nothing is started before the first question.
     """
-    if not _may_have_log(owner):
+    if not _allows_readers(owner):
         return
     from LiuXin_alpha.core.catalogue_reader import CatalogueReaders
     from LiuXin_alpha.core.library_settings import reader_processes
@@ -589,11 +602,19 @@ def _provide_readers(owner, runtime):
             processes=2 if patient else processes,
             cached=runtime.services.cache is not None,
             patient=patient,
+            metadata=owner.connection["database_metadata"] if owner._postgres else None,
+            size=owner.measure if owner._postgres else None,
         )
 
 
-def _may_have_log(owner):
-    """Tell whether the library has a write-ahead log, or will get one when it is changed."""
+def _allows_readers(owner):
+    """Tell whether others may read this library without holding up its edits.
+
+    On PostgreSQL they always may. SQLite needs a write-ahead log for it, which the library
+    has or will get when it is changed.
+    """
+    if owner._postgres:
+        return owner.connection.get("database_provider", "python") == "python"
     return owner.has_log or owner.next_log_attempt is not None
 
 
@@ -604,7 +625,7 @@ def notice_waiting(runtime):
     any. The lock is only tried here: taking and releasing it costs far less than a query.
     """
     readers = getattr(getattr(runtime, "_catalogue_owner", None), "readers", None)
-    if readers is None or not readers.asleep or not _may_have_log(runtime._catalogue_owner):
+    if readers is None or not readers.asleep or not _allows_readers(runtime._catalogue_owner):
         return
     from LiuXin_alpha.core.catalogue_reader import PATIENCE_SECONDS
 
@@ -628,7 +649,7 @@ def ask_reader(runtime, name, query, lane):
     readers = getattr(owner, "readers", None)
     if (
         readers is None
-        or not _may_have_log(owner)
+        or not _allows_readers(owner)
         or runtime._lifecycle.depth > 1
         or runtime._command_lock._is_owned()
         or not runtime.services.reads_only_the_library()

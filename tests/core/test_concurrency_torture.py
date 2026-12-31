@@ -44,7 +44,7 @@ BACKEND = os.environ.get("LIUXIN_TORTURE_BACKEND", "SQLite")
 CACHE = os.environ.get("LIUXIN_TORTURE_CACHE", "schema_backed")
 TRANSPORT = os.environ.get("LIUXIN_TORTURE_TRANSPORT", "local")
 TOPOLOGY = os.environ.get("LIUXIN_TORTURE_TOPOLOGY", "shared")
-READERS = os.environ.get("LIUXIN_TORTURE_READERS") == "1" and BACKEND != "PostgreSQL"
+READERS = os.environ.get("LIUXIN_TORTURE_READERS") == "1"
 
 
 def race(actions, *, salt=0, limit=60):
@@ -109,31 +109,41 @@ def grant():
     return CoreTransportPolicy.read_write("torture-writer")
 
 
-def ask_for_reader(path):
+def ask_for_reader(location):
     """Change the setting in a library which nobody has open."""
-    with closing(sqlite3.connect(path)) as connection, connection:
-        connection.execute(
-            "INSERT INTO preferences (preference_key, preference_value) "
+    if BACKEND == "PostgreSQL":
+        import psycopg2
+
+        opened, table = (
+            psycopg2.connect(location["postgres_url"]),
+            "library.preferences",
+        )
+    else:
+        opened, table = sqlite3.connect(location["database_path"]), "preferences"
+    with closing(opened) as connection, connection:
+        connection.cursor().execute(
+            f"INSERT INTO {table} (preference_key, preference_value) "
             "VALUES ('reader_processes', '2')"
         )
 
 
-def with_reader(path):
+def with_reader(location, jobs):
     """Open a library which has a reader process, and wait until that is ready."""
-    ask_for_reader(path)
-    core = owned(path)
+    ask_for_reader(location)
+    core = owned(location, jobs)
     assert core._catalogue_owner.readers.wait_until_ready()
     return core
 
 
-def owned(path, cache=CACHE):
+def owned(location, jobs, cache=CACHE):
     """Open a library which Core closes itself, as programs do."""
     return create_core(
-        database_path=str(path),
+        database_path=location.get("database_path"),
+        database_metadata=location,
         db_type=BACKEND,
         cache_type=None if cache == "none" else cache,
         enable_maintenance=False,
-        durable_job_path=str(path) + ".jobs",
+        durable_job_path=str(jobs),
         repair_bootstrap_rows=False,
     )
 
@@ -150,7 +160,9 @@ def clients(metadata_template, postgres_template, tmp_path, grant):
             location = {"postgres_url": private, "schema": "library"}
         runtimes = []
         if READERS:
-            runtimes.append(stack.enter_context(with_reader(path)))
+            runtimes.append(
+                stack.enter_context(with_reader(location, tmp_path / "jobs.sqlite"))
+            )
         else:
             database = stack.enter_context(
                 Database(
@@ -278,9 +290,11 @@ def test_hot_record_batches_have_one_winner_and_no_partial_effects(clients):
             )
 
 
-def test_simultaneous_retries_and_conflicting_command_ids_execute_once(clients):
+def test_simultaneous_retries_and_conflicting_command_ids_execute_once(
+    clients, tmp_path
+):
     actors, runtimes = clients
-    path = runtimes[0].database.metadata.get("database_path")
+    location = dict(runtimes[0].database.metadata)
     for round_number in range(ROUNDS):
         command = CoreCommand(
             "metadata.create", {"data": {"title": f"Once{round_number}"}}
@@ -317,7 +331,7 @@ def test_simultaneous_retries_and_conflicting_command_ids_execute_once(clients):
     # Release the owner before reopening; two live owners are prohibited.
     runtimes[0].shutdown()
     with (
-        owned(path)
+        owned(location, tmp_path / "jobs.sqlite")
         if READERS
         else CoreRuntime(
             library=SimpleNamespace(database=runtimes[0].database), cache_type=None

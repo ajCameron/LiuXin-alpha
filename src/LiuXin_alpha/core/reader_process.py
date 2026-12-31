@@ -1,5 +1,5 @@
 """
-Answer questions about a SQLite library in a process of their own.
+Answer questions about a library in a process of their own.
 
 A Core starts one or two of these beside itself, so that whoever browses or searches doesn't
 wait for whoever edits. See ``dev-docs/core/reads-without-waiting.md``. The other side is
@@ -26,10 +26,17 @@ import queue
 import struct
 import sys
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager, nullcontext
 from types import SimpleNamespace
 from typing import IO, TYPE_CHECKING, Any, cast
+
+from LiuXin_alpha.core.reader_snapshots import (
+    Borrowed,
+    Snapshots,
+    Version,
+    snapshots_for,
+)
 
 if TYPE_CHECKING:
     from LiuXin_alpha.caches.read_cache import ReadCache
@@ -42,6 +49,8 @@ type Handler = Callable[[Any, Any], object]
 
 # How the process ends when it has had nothing to do for long enough.
 IDLE_EXIT = 3
+# How often to try to open a library whose tables keep changing meanwhile.
+OPENINGS = 5
 
 _LENGTH = struct.Struct(">Q")
 
@@ -87,54 +96,6 @@ def read_frame(stream: IO[bytes]) -> Any:
     size = _LENGTH.unpack(header)[0]
     data = stream.read(size)
     return pickle.loads(data) if len(data) == size else None
-
-
-class _Borrowed:
-    """
-    Lend a snapshot's connection to code which would otherwise open its own, and close it.
-
-    Example:
-        >>> import sqlite3
-        >>> connection = sqlite3.connect(":memory:")
-        >>> with _Borrowed(connection) as lent:
-        ...     lent.close()
-        >>> connection.execute("SELECT 1").fetchone()
-        (1,)
-    """
-
-    def __init__(self, connection: Any) -> None:
-        """
-        Borrow a connection.
-
-        Example:
-            >>> _Borrowed("a connection").upper()
-            'A CONNECTION'
-
-
-        :param connection: The snapshot's connection, which its owner closes.
-        :return: None.
-        """
-        vars(self)["_connection"] = connection
-
-    def __getattr__(self, name: str) -> Any:
-        """Pass on whatever isn't about the end of the connection or its transaction."""
-        return getattr(vars(self)["_connection"], name)
-
-    def __setattr__(self, name: str, value: object) -> None:
-        """Pass on settings, such as how rows are made. They end with this request."""
-        setattr(vars(self)["_connection"], name, value)
-
-    def __enter__(self) -> _Borrowed:
-        """Enter without starting anything."""
-        return self
-
-    def __exit__(self, *_problem: object) -> None:
-        """Leave the transaction open. SQLite's own connections would commit it."""
-
-    def _keep(self) -> None:
-        """Do nothing, since the snapshot has to last until the request is answered."""
-
-    close = commit = rollback = _keep
 
 
 class _RouteCollector:
@@ -260,21 +221,23 @@ class SnapshotReader:
     Answer requests, each from one version of a library.
 
     Example:
-        >>> reader = SnapshotReader("library.sqlite", "SQLite")  # doctest: +SKIP
+        >>> reader = SnapshotReader({"database_path": "library.sqlite"}, "SQLite")  # doctest: +SKIP
         >>> reader.answer("browse.works", {"limit": 50})["result"]["total_count"]  # doctest: +SKIP
         100000
     """
 
-    def __init__(self, path: str, db_type: str, cache_type: str | None = None) -> None:
+    def __init__(
+        self, metadata: Mapping[str, Any], db_type: str, cache_type: str | None = None
+    ) -> None:
         """
         Open a library for reading only.
 
         Example:
-            >>> SnapshotReader("library.sqlite", "SQLite").stale  # doctest: +SKIP
+            >>> SnapshotReader({"database_path": "library.sqlite"}, "SQLite").stale  # doctest: +SKIP
             False
 
 
-        :param path: The library's file.
+        :param metadata: How to connect to the library: its file, or its server and schema.
         :param db_type: Its driver's name.
         :param cache_type: The metadata cache to keep, if any. It makes searches faster, and
             holds a copy of what they look at.
@@ -282,14 +245,13 @@ class SnapshotReader:
         """
         from LiuXin_alpha.databases.connection_hooks import read_only_connections
         from LiuXin_alpha.databases.database import Database
-        from LiuXin_alpha.databases.write_ahead_log import schema_version
 
         read_only_connections()
         # Taken first: a schema changed while we open is one we may have half read.
-        self._schema = schema_version(path)
+        self._snapshots: Snapshots = snapshots_for(db_type)(metadata)
         self._routes = reader_routes()
         self.database: Database = Database(
-            metadata={"database_path": path},
+            metadata=dict(metadata),
             db_type=db_type,
             create=False,
             backup=False,
@@ -304,15 +266,14 @@ class SnapshotReader:
             self._cache = create_cache(self.database, cache_type)
         self.stale = False
         self._snapshot: Any = None  # The connection of the request being answered.
-        self._strayed = False
         self._runtime: _Runtime | None = None
-        self._runtime_version: int | None = None
+        self._runtime_version: str | None = None
         # From here on, nothing may read except through the snapshot of a request.
         self._driver: Any = self.database.driver
         self._primary: Any = self._driver.conn
-        self._connect = self._driver.get_connection
+        self._snapshots.attach(self._driver)
         self._driver.get_connection = self._open
-        self._primary.set_trace_callback(self._used_primary)
+        self.database.macros._macro_invalidate = lambda: None
 
     def _open(self) -> Any:
         """
@@ -324,35 +285,11 @@ class SnapshotReader:
 
         :return: A connection which its caller may close.
         """
-        return self._connect() if self._snapshot is None else _Borrowed(self._snapshot)
+        if self._snapshot is None:
+            return self._snapshots.connect()
+        return Borrowed(self._snapshot)
 
-    def _used_primary(self, _statement: str) -> None:
-        """
-        Notice a request which uses the connection that stays open.
-
-        Example:
-            >>> reader._used_primary("SELECT 1")  # doctest: +SKIP
-
-
-        :param _statement: The SQL, which doesn't matter.
-        :return: None.
-        """
-        self._strayed = self._strayed or self._snapshot is not None
-
-    def _latest_version(self) -> int:
-        """
-        Read a number which changes whenever anyone commits to the library.
-
-        Example:
-            >>> reader._latest_version() == reader._latest_version()  # doctest: +SKIP
-            True
-
-
-        :return: SQLite's ``data_version``, as the connection that stays open sees it.
-        """
-        return int(self._primary.execute("PRAGMA data_version").fetchone()[0])
-
-    def _runtime_for(self, before: int, after: int) -> _Runtime:
+    def _runtime_for(self, seen: Version) -> _Runtime:
         """
         Give handlers services which remember nothing older than the open snapshot.
 
@@ -361,18 +298,16 @@ class SnapshotReader:
         made anew whenever something was committed. The cache is kept, since it catches up.
 
         Example:
-            >>> reader._runtime_for(7, 7) is reader._runtime_for(7, 7)  # doctest: +SKIP
+            >>> reader._runtime_for(seen) is reader._runtime_for(seen)  # doctest: +SKIP
             True
 
 
-        :param before: The version just before the snapshot began.
-        :param after: The version just after. If it is still the one which the services were
-            made for, nobody has committed since, and so the snapshot is of that version.
+        :param seen: What the open snapshot sees.
         :return: The stand-in for a Core.
         """
         from LiuXin_alpha.core.services import CoreServices
 
-        if self._runtime is None or self._runtime_version != after:
+        if self._runtime is None or self._runtime_version != seen.now:
             library = cast(
                 "CoreLibrary", SimpleNamespace(database=self.database, db=self.database)
             )
@@ -381,7 +316,10 @@ class SnapshotReader:
                     library=library, cache=self._cache, enable_maintenance=False
                 )
             )
-            self._runtime_version = before
+            # So does the driver. It would look again after each request, outside of the
+            # snapshot; see where the library is opened.
+            self._driver._zero_prop_cache()
+            self._runtime_version = seen.since
         return self._runtime
 
     def answer(self, name: str, payload: Any) -> dict[str, Any]:
@@ -402,14 +340,15 @@ class SnapshotReader:
 
         try:
             result = self._read(name, payload)
-            # Whatever still holds the main connection may have read another version.
-            if self._strayed:
+            if self._snapshots.strayed:
                 return {"refused": "it read outside its snapshot"}
             if self.stale:
                 return {"refused": "the library's tables have changed", "stale": True}
             return {"result": to_wire(result)}
         except Exception as error:
-            return {"refused": type(error).__name__}
+            # Without a connection there is nothing more to do here. A new reader may get one.
+            self.stale = self.stale or self._snapshots.broken
+            return {"refused": type(error).__name__, "stale": self.stale}
 
     def _read(self, name: str, payload: Any) -> object:
         """
@@ -423,37 +362,84 @@ class SnapshotReader:
         :param payload: The query's payload.
         :return: What the handler returned, or None if the tables have changed.
         """
-        from LiuXin_alpha.core.queries import CoreQuery
-
-        self._strayed = False
-        before = self._latest_version()
+        self._snapshots.before()
         macros: Any = self.database.macros
         with macros.read_transaction() as connection:
-            # The first read is what fixes the version which this transaction sees.
-            schema = connection.execute("PRAGMA schema_version").fetchone()
-            if schema is None or int(schema[0]) != self._schema:
-                self.stale = True
-                return None
-            after = self._latest_version()
-
-            def join() -> AbstractContextManager[Any]:
-                """Let a handler which wants a snapshot of its own share this one."""
-                return nullcontext(connection)
-
-            # The driver asks its main connection what the tables look like. For now that is
-            # the snapshot's, so those answers belong to the same version.
-            self._driver.conn = connection
-            macros.read_transaction = join
             self._snapshot = connection
             try:
-                if self._cache is not None:
-                    self._cache.follow_snapshot()
-                runtime = self._runtime_for(before, after)
-                return self._routes[name](runtime, CoreQuery(name, payload))
+                return self._answer_inside(name, payload, connection)
             finally:
                 self._snapshot = None
-                del macros.read_transaction
-                self._driver.conn = self._primary
+
+    def _answer_inside(self, name: str, payload: Any, connection: Any) -> object:
+        """
+        Run a query's handler with everything it may read from set to one snapshot.
+
+        Example:
+            >>> reader._answer_inside("browse.categories", {}, connection)  # doctest: +SKIP
+
+
+        :param name: One of ``reader_routes``.
+        :param payload: The query's payload.
+        :param connection: The snapshot's connection, on which nothing has been read yet.
+        :return: What the handler returned, or None if the tables have changed.
+        """
+        from LiuXin_alpha.core.queries import CoreQuery
+
+        seen = self._snapshots.look(connection)
+        if seen.tables != self._snapshots.tables:
+            self.stale = True
+            return None
+
+        def join() -> AbstractContextManager[Any]:
+            """Let a handler which wants a snapshot of its own share this one."""
+            return nullcontext(connection)
+
+        # The driver asks its main connection what the tables look like. For now that is the
+        # snapshot's, so those answers belong to the same version.
+        macros: Any = self.database.macros
+        self._driver.conn = connection
+        macros.read_transaction = join
+        self._snapshots.answering(connection)
+        try:
+            if self._cache is not None:
+                self._cache.follow_snapshot()
+            runtime = self._runtime_for(seen)
+            return self._routes[name](runtime, CoreQuery(name, payload))
+        finally:
+            self._snapshots.answering(None)
+            del macros.read_transaction
+            self._driver.conn = self._primary
+
+
+def open_steadily(
+    metadata: Mapping[str, Any], db_type: str, **options: Any
+) -> SnapshotReader:
+    """
+    Open a library, again if its tables were changed just then.
+
+    PostgreSQL's driver refuses tables which change while it reads what they look like. That
+    is no reason to do without a reader, and it is over soon.
+
+    Example:
+        >>> open_steadily({"database_path": "library.sqlite"}, "SQLite").stale  # doctest: +SKIP
+        False
+
+
+    :param metadata: How to connect to the library.
+    :param db_type: Its driver's name.
+    :param options: Whatever else ``SnapshotReader`` takes.
+    :return: The open reader.
+    """
+    kind = snapshots_for(db_type)
+    for _ in range(OPENINGS - 1):
+        before = kind(metadata).tables
+        try:
+            return SnapshotReader(metadata, db_type, **options)
+        except Exception:
+            if kind(metadata).tables == before:
+                raise
+    return SnapshotReader(metadata, db_type, **options)
 
 
 def main() -> None:
@@ -481,7 +467,7 @@ def main() -> None:
     try:
         options = requests.get()
         idle_seconds = options.pop("idle_seconds", None)
-        reader = SnapshotReader(**options)
+        reader = open_steadily(**options)
     except Exception as error:
         write_frame(answers, {"failed": f"{type(error).__name__}: {error}"})
         os._exit(1)
