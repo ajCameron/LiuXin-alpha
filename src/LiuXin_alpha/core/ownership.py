@@ -570,7 +570,7 @@ def prepare_to_write(runtime):
 
 
 def _provide_readers(owner, runtime):
-    """Keep reader processes ready for this library if its settings ask for them.
+    """Remember how to start reader processes for this library, unless its settings say not to.
 
     Without a write-ahead log a reader would hold up every edit, so a library which may
     not have one gets no readers. Nothing is started before the first question.
@@ -582,17 +582,36 @@ def _provide_readers(owner, runtime):
 
     processes = reader_processes(runtime.database.macros)
     if processes:
+        patient = processes == "auto"
         owner.readers = CatalogueReaders(
             owner.connection["database_path"],
             owner.connection["db_type"],
-            processes=processes,
+            processes=2 if patient else processes,
             cached=runtime.services.cache is not None,
+            patient=patient,
         )
 
 
 def _may_have_log(owner):
     """Tell whether the library has a write-ahead log, or will get one when it is changed."""
     return owner.has_log or owner.next_log_attempt is not None
+
+
+def notice_waiting(runtime):
+    """Start the readers if the caller has to wait for Core's lock, which it takes next.
+
+    So a library which is used by one person at a time, or by one short command, never has
+    any. The lock is only tried here: taking and releasing it costs far less than a query.
+    """
+    readers = getattr(getattr(runtime, "_catalogue_owner", None), "readers", None)
+    if readers is None or not readers.asleep or not _may_have_log(runtime._catalogue_owner):
+        return
+    from LiuXin_alpha.core.catalogue_reader import PATIENCE_SECONDS
+
+    if runtime._command_lock.acquire(timeout=PATIENCE_SECONDS):
+        runtime._command_lock.release()
+    else:
+        readers.wake()
 
 
 def ask_reader(runtime, name, query, lane):
@@ -618,7 +637,27 @@ def ask_reader(runtime, name, query, lane):
         return UNANSWERED
     runtime._lifecycle.check_admission(name)
     runtime._check_catalogue_ownership(name)
-    return readers.ask(lane, name, query.payload)
+    reader = readers.reader_for(lane, name, query.payload)
+    if reader is None:
+        return UNANSWERED
+    _wait_for_either(runtime, readers, reader)
+    return reader.ask(name, query.payload)
+
+
+def _wait_for_either(runtime, readers, reader):
+    """Wait until Core is free or this reader is ready, whichever is first.
+
+    A reader needs a second or two to start, and Core may be busy for much longer. If Core
+    is free at once, as it is for whoever is alone, nothing is started.
+    """
+    from LiuXin_alpha.core.catalogue_reader import PATIENCE_SECONDS
+
+    while not reader.ready:
+        if runtime._command_lock.acquire(timeout=PATIENCE_SECONDS):
+            runtime._command_lock.release()
+            return
+        readers.wake()
+        reader.wake()
 
 
 def readers_status(runtime):

@@ -5463,13 +5463,18 @@
       "methods": [
         "__init__",
         "_available",
+        "_has_room",
         "_lost",
         "_pass_on",
+        "_sleep",
         "_start",
         "ask",
+        "asleep",
         "close",
+        "ready",
         "status",
-        "wait_until_ready"
+        "wait_until_ready",
+        "wake"
       ],
       "attributes": [],
       "host_aliases": [],

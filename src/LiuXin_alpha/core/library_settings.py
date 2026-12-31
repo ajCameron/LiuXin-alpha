@@ -101,7 +101,7 @@ def _backup_copies(_runtime: CoreRuntime, value: Any) -> int:
     return copies
 
 
-def _reader_processes(_runtime: CoreRuntime, value: Any) -> int:
+def _reader_processes(_runtime: CoreRuntime, value: Any) -> int | str:
     """
     Check a value for the reader_processes setting.
 
@@ -113,26 +113,32 @@ def _reader_processes(_runtime: CoreRuntime, value: Any) -> int:
     :param _runtime: Not needed.
     :param value: The value asked for.
     :return: The value to store.
-    :raises CoreDispatchError: If it is none of 0, 1, 2 and off.
+    :raises CoreDispatchError: If it is none of auto, off, 0, 1 and 2.
     """
-    known = {"0": 0, "off": 0, "1": 1, "2": 2}
+    known: dict[str | None, int | str] = {
+        "auto": "auto",
+        "0": 0,
+        "off": 0,
+        "1": 1,
+        "2": 2,
+    }
     chosen = None if isinstance(value, bool) else str(value).strip().casefold()
     if chosen not in known:
-        raise CoreDispatchError("`reader_processes` must be 0, 1, 2 or off.")
+        raise CoreDispatchError("`reader_processes` must be auto, off, 0, 1 or 2.")
     return known[chosen]
 
 
-def reader_processes(macros: Any) -> int:
+def reader_processes(macros: Any) -> int | str:
     """
     Read how many reader processes a library asks for.
 
     Example:
         >>> reader_processes(database.macros)  # doctest: +SKIP
-        0
+        'auto'
 
 
     :param macros: The library's portable SQL macros.
-    :return: 0, 1 or 2.
+    :return: 0, 1, 2 or ``"auto"``, which is also the answer to a value nobody understands.
     """
     rows = macros.get_rows("preferences", where={"preference_key": "reader_processes"})
     for row in rows:
@@ -140,7 +146,7 @@ def reader_processes(macros: Any) -> int:
             return _reader_processes(None, json.loads(row["preference_value"]))  # type: ignore[arg-type]
         except CoreDispatchError, TypeError, ValueError:
             break
-    return 0
+    return "auto"
 
 
 def _write_ahead_log(_runtime: CoreRuntime, value: Any) -> str:
@@ -187,12 +193,13 @@ LIBRARY_SETTINGS = {
         check=_backup_copies,
     ),
     "reader_processes": LibrarySetting(
-        default="0",
+        default="auto",
         summary=(
             "How many processes read the library beside the one which edits it, so that "
             "browsing and searching don't wait. Changes the next time it is opened."
         ),
         choices=(
+            "auto: two, once somebody has had to wait",
             "0 or off: none",
             "1: one, for pages",
             "2: another as well, for searches",

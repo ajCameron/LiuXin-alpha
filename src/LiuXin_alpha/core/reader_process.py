@@ -40,6 +40,9 @@ if TYPE_CHECKING:
 
 type Handler = Callable[[Any, Any], object]
 
+# How the process ends when it has had nothing to do for long enough.
+IDLE_EXIT = 3
+
 _LENGTH = struct.Struct(">Q")
 
 
@@ -476,13 +479,18 @@ def main() -> None:
 
     threading.Thread(target=listen, name="liuxin-reader-listen", daemon=True).start()
     try:
-        reader = SnapshotReader(**requests.get())
+        options = requests.get()
+        idle_seconds = options.pop("idle_seconds", None)
+        reader = SnapshotReader(**options)
     except Exception as error:
         write_frame(answers, {"failed": f"{type(error).__name__}: {error}"})
         os._exit(1)
     write_frame(answers, {"ready": os.getpid()})
     while not reader.stale:
-        name, payload = requests.get()
+        try:
+            name, payload = requests.get(timeout=idle_seconds)
+        except queue.Empty:
+            os._exit(IDLE_EXIT)
         write_frame(answers, reader.answer(name, payload))
     os._exit(0)
 

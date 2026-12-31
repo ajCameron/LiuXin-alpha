@@ -8,6 +8,9 @@ A reader only makes Core faster. Whenever it isn't there, is slow to start, refu
 Each reader does one thing at a time. So there is one for quick reads and one for searches, and
 nobody who turns a page waits for somebody else's search.
 
+By default they are patient: none is started until somebody has had to wait for Core, and one
+which has had nothing to do for a while ends. Whoever is alone with a library never needs one.
+
 Example:
     >>> reader = CatalogueReader("library.sqlite", "SQLite")
     >>> reader.status()["state"], reader.close()
@@ -16,6 +19,7 @@ Example:
 
 from __future__ import annotations
 
+import os
 import queue
 import subprocess
 import sys
@@ -39,6 +43,12 @@ START_SECONDS = 120.0
 # After this many failures in this many seconds, do without a reader for as long again.
 FAILURES_ALLOWED = 3
 FAILURE_SECONDS = 300.0
+# A patient reader is started once somebody has waited this long for Core.
+PATIENCE_SECONDS = 0.1
+# And it ends after this long without a question.
+IDLE_SECONDS = 600.0
+# Where nothing says how much memory is free, only smaller libraries get a second cache.
+UNMEASURED_ROOM = 1024**3
 # Quick queries, unless they are asked to find some text.
 _LOOK_FOR_TEXT = frozenset({"browse.works", "rows.query"})
 
@@ -54,6 +64,39 @@ class Unanswered:
 
 
 UNANSWERED: Final = Unanswered()
+
+
+def free_memory() -> int | None:
+    """
+    Read how much memory new processes can use without pushing others out.
+
+    Example:
+        >>> free = free_memory()
+        >>> free is None or free > 0
+        True
+
+
+    :return: Bytes, or None on a system which isn't asked.
+    """
+    if sys.platform == "win32":
+        import ctypes
+
+        # MEMORYSTATUSEX: its size, the load in percent, then seven 64-bit numbers, of which
+        # the second is the physical memory available.
+        status = (ctypes.c_ulonglong * 8)()
+        ctypes.cast(status, ctypes.POINTER(ctypes.c_ulong))[0] = ctypes.sizeof(status)
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(status):
+            return None
+        return int(status[2])
+    try:
+        with open("/proc/meminfo", encoding="ascii") as lines:
+            for line in lines:
+                name, _, value = line.partition(":")
+                if name == "MemAvailable":
+                    return int(value.split()[0]) * 1024
+    except OSError, ValueError, IndexError:
+        pass
+    return None
 
 
 class _Process:
@@ -140,6 +183,25 @@ class _Process:
             return None
         return answer if isinstance(answer, dict) else None
 
+    def ended_idle(self) -> bool:
+        """
+        Tell whether the process has ended by itself, for want of questions.
+
+        Example:
+            >>> process.ended_idle()  # doctest: +SKIP
+            False
+
+
+        :return: False if it still runs, or ended in any other way.
+        """
+        from LiuXin_alpha.core.reader_process import IDLE_EXIT
+
+        try:
+            # Its end of the pipe closes just before the process is gone.
+            return self.child.wait(1) == IDLE_EXIT
+        except subprocess.TimeoutExpired:
+            return False
+
     def kill(self) -> None:
         """
         End the process, whatever it is doing. It holds nothing which needs saving.
@@ -181,6 +243,7 @@ class CatalogueReader:
         *,
         lane: ReaderLane = "pages",
         cache_type: str | None = None,
+        patient: bool = False,
     ) -> None:
         """
         Remember what to open. Nothing is started yet.
@@ -194,10 +257,19 @@ class CatalogueReader:
         :param db_type: Its driver's name.
         :param lane: The kind of query, which decides how long an answer may take.
         :param cache_type: The metadata cache which the process keeps, if any.
+        :param patient: Start only when woken and if there is memory for it, and end when
+            idle. Otherwise start at the first question, and stay.
         :return: None.
         """
-        self._options = {"path": path, "db_type": db_type, "cache_type": cache_type}
+        self._options = {
+            "path": path,
+            "db_type": db_type,
+            "cache_type": cache_type,
+            "idle_seconds": IDLE_SECONDS if patient else None,
+        }
         self._lane = lane
+        self._patient = patient
+        self._awake = not patient
         self._turn = threading.Lock()
         self._state = threading.Condition()
         self._process: _Process | None = None
@@ -222,6 +294,8 @@ class CatalogueReader:
         :param payload: Its checked payload.
         :return: The result in wire form, or ``UNANSWERED`` for Core to answer by itself.
         """
+        if not self._awake:
+            return UNANSWERED
         if not self._available():
             return self._pass_on("there was none ready")
         with self._turn:
@@ -236,12 +310,97 @@ class CatalogueReader:
                 self._answered += 1
                 return answer["result"]
             if answer is None:
+                if process.ended_idle():
+                    self._sleep(process)
+                    return UNANSWERED
                 self._lost(process, "it stopped or took too long", failure=True)
                 return self._pass_on("it stopped or took too long")
             reason = str(answer.get("refused"))
             if answer.get("stale"):
                 self._lost(process, reason, failure=False)
             return self._pass_on(reason)
+
+    @property
+    def ready(self) -> bool:
+        """
+        Tell whether this reader can be asked now.
+
+        Example:
+            >>> CatalogueReader("library.sqlite", "SQLite").ready
+            False
+
+
+        :return: False while it is asleep, starting, resting or closed.
+        """
+        return self._ready and not self._closed
+
+    @property
+    def asleep(self) -> bool:
+        """
+        Tell whether this reader waits to be woken.
+
+        Example:
+            >>> CatalogueReader("library.sqlite", "SQLite", patient=True).asleep
+            True
+
+
+        :return: False for one which is running, starting or has been closed.
+        """
+        return not self._awake and not self._closed
+
+    def wake(self) -> None:
+        """
+        Start this reader now unless it is running, or has failed too often lately.
+
+        Example:
+            >>> reader.wake()  # doctest: +SKIP
+
+
+        :return: None; it opens the library in the background.
+        """
+        self._awake = True
+        self._available()
+
+    def _sleep(self, process: _Process) -> None:
+        """
+        Accept that a reader has ended because nobody asked it anything.
+
+        Example:
+            >>> reader._sleep(process)  # doctest: +SKIP
+
+
+        :param process: The one which has ended.
+        :return: None; the next one starts when somebody has to wait again.
+        """
+        self._awake = False
+        self._lost(process, "nobody asked it anything", failure=False)
+
+    def _has_room(self) -> bool:
+        """
+        Tell whether there is memory for this reader's cache.
+
+        Searching copies about half the size of the library's file into it. Core may hold as
+        much already, and other programs want some too, so all of that size must be free.
+
+        Example:
+            >>> CatalogueReader("library.sqlite", "SQLite")._has_room()
+            True
+
+
+        :return: True also for one which keeps no cache, or which was asked for by number.
+        """
+        if (
+            not self._patient
+            or self._lane != "searches"
+            or self._options["cache_type"] is None
+        ):
+            return True
+        try:
+            needed = os.path.getsize(str(self._options["path"]))
+        except OSError:
+            return False
+        free = free_memory()
+        return needed <= (UNMEASURED_ROOM if free is None else free)
 
     def _pass_on(self, reason: str) -> Unanswered:
         """
@@ -280,6 +439,9 @@ class CatalogueReader:
                 len(self._failures) == FAILURES_ALLOWED
                 and now - self._failures[0] < FAILURE_SECONDS
             ):
+                return False
+            if not self._has_room():
+                self._last_problem = "there is too little free memory for its cache"
                 return False
             self._starting = True
         threading.Thread(
@@ -362,7 +524,7 @@ class CatalogueReader:
         :param seconds: How long to wait.
         :return: True if it can be asked now.
         """
-        self._available()
+        self.wake()
         with self._state:
             self._state.wait_for(lambda: not self._starting, seconds)
             return self._ready
@@ -383,6 +545,8 @@ class CatalogueReader:
             state = "not started"
             if self._closed:
                 state = "closed"
+            elif self.asleep:
+                state = "asleep"
             elif self._ready:
                 state = "ready"
             elif self._starting:
@@ -430,7 +594,13 @@ class CatalogueReaders:
     """
 
     def __init__(
-        self, path: str, db_type: str, *, processes: int, cached: bool = False
+        self,
+        path: str,
+        db_type: str,
+        *,
+        processes: int,
+        cached: bool = False,
+        patient: bool = False,
     ) -> None:
         """
         Remember what to open. Nothing is started yet.
@@ -446,15 +616,40 @@ class CatalogueReaders:
         :param cached: Whether the readers keep a metadata cache, as their Core does. Each has
             its own. It copies a table only when somebody searches it, so the one for quick
             reads stays small.
+        :param patient: Start them only when somebody has had to wait for Core.
         :return: None.
         """
         # Whatever kind Core has, this is the one which leaves rows on disk until needed.
         cache_type = "schema_backed" if cached else None
         lanes: tuple[ReaderLane, ...] = ("pages", "searches")
         self.lanes: dict[ReaderLane, CatalogueReader] = {
-            lane: CatalogueReader(path, db_type, lane=lane, cache_type=cache_type)
+            lane: CatalogueReader(
+                path, db_type, lane=lane, cache_type=cache_type, patient=patient
+            )
             for lane in lanes[:processes]
         }
+
+    def reader_for(
+        self, lane: ReaderLane, name: str, payload: Mapping[str, Any]
+    ) -> CatalogueReader | None:
+        """
+        Find the reader which answers a query.
+
+        Example:
+            >>> readers = CatalogueReaders("library.sqlite", "SQLite", processes=2)
+            >>> readers.reader_for("pages", "browse.works", {}) is readers.lanes["pages"]
+            True
+
+
+        :param lane: The kind which the route was registered with.
+        :param name: The route.
+        :param payload: Its checked payload.
+        :return: The reader, or None if this library has none for such a query.
+        """
+        # Finding some text means looking at every row, which is a search by another name.
+        if name in _LOOK_FOR_TEXT and payload.get("text"):
+            lane = "searches"
+        return self.lanes.get(lane)
 
     def ask(self, lane: ReaderLane, name: str, payload: Mapping[str, Any]) -> Any:
         """
@@ -469,11 +664,36 @@ class CatalogueReaders:
         :param payload: Its checked payload.
         :return: The result in wire form, or ``UNANSWERED`` for Core to answer by itself.
         """
-        # Finding some text means looking at every row, which is a search by another name.
-        if name in _LOOK_FOR_TEXT and payload.get("text"):
-            lane = "searches"
-        reader = self.lanes.get(lane)
+        reader = self.reader_for(lane, name, payload)
         return UNANSWERED if reader is None else reader.ask(name, payload)
+
+    @property
+    def asleep(self) -> bool:
+        """
+        Tell whether any of them waits to be woken.
+
+        Example:
+            >>> CatalogueReaders("library.sqlite", "SQLite", processes=2).asleep
+            False
+
+
+        :return: True if ``wake`` would start one.
+        """
+        return any(reader.asleep for reader in self.lanes.values())
+
+    def wake(self) -> None:
+        """
+        Start those which are asleep, because somebody is waiting for Core.
+
+        Example:
+            >>> readers.wake()  # doctest: +SKIP
+
+
+        :return: None; they open the library in the background.
+        """
+        for reader in self.lanes.values():
+            if reader.asleep:
+                reader.wake()
 
     def wait_until_ready(self, seconds: float = START_SECONDS) -> bool:
         """

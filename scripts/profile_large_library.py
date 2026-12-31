@@ -574,7 +574,7 @@ def main() -> int:
         parser.error(f"no such task: {', '.join(sorted(unknown))}")
     # What importing new books needs from run_end_to_end.
     options.books, options.kib, options.library = options.new_books, 16, None
-    options.books_with_metadata = 10**9
+    options.books_with_metadata, options.readers = 10**9, "auto"
     if options.measure is not None:
         return measure(options)
 

@@ -305,6 +305,7 @@ def build_seed(work: Path, books: int, seed: int) -> Path:
         job_timeout=7200.0,
         books_with_metadata=10**9,
         library=None,
+        readers="auto",
     )
     run = end_to_end.Run(options, work)
     for name in ("build", "create", "sync", "import-folder", "metadata"):

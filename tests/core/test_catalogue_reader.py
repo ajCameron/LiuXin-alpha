@@ -195,15 +195,129 @@ def test_nothing_is_remembered_from_before_a_write(core: Any) -> None:
     assert found == _own_answer(core, "catalog.fields.list", {})
 
 
-def test_there_is_none_unless_asked_for(opened: Opener) -> None:
-    """Browsing alone starts no process."""
+def _hold_core(core: Any, seconds: float) -> threading.Thread:
+    """Keep Core busy for a while, as a long command would."""
+    held = threading.Event()
+
+    def hold() -> None:
+        with core._command_lock:
+            held.set()
+            time.sleep(seconds)
+
+    holder = threading.Thread(target=hold)
+    holder.start()
+    assert held.wait(10)
+    return holder
+
+
+@pytest.fixture
+def patient(opened: Opener) -> Iterator[Any]:
+    """Open a filled library which has no settings of its own."""
+    with opened() as first:
+        _fill(first)
+        # A library's first command adds a table for them, and new tables need new readers.
+        _add(first, "Lady Susan")
+    with opened(cache_type="schema_backed") as runtime:
+        yield runtime
+
+
+def _states(core: Any) -> list[str]:
+    return [lane["state"] for lane in core.query("health")["readers"].values()]
+
+
+def test_whoever_is_alone_starts_none(patient: Any) -> None:
+    """A short command would only be slowed down by them."""
+    for name, payload in (("browse.works", {}), ("metadata.search", {})):
+        for _ in range(3):
+            patient.query(name, payload)
+    _add(patient, "Emma")
+    assert _states(patient) == ["asleep", "asleep"]
+    assert all(
+        lane["process"] is None for lane in patient.query("health")["readers"].values()
+    )
+
+
+@pytest.mark.parametrize("waits", ["reader", "writer"])
+def test_they_start_when_somebody_has_to_wait(patient: Any, waits: str) -> None:
+    """Whoever writes waits for Core, and the next one who reads doesn't."""
+    holder = _hold_core(patient, 1.0)
+    if waits == "reader":
+        assert _count(patient, "alpha") == 2
+    else:
+        _add(patient, "Emma")
+    holder.join()
+    assert "asleep" not in _states(patient)
+    assert patient._catalogue_owner.readers.wait_until_ready()
+    before = _answered(patient)
+    assert _count(patient, "alpha") == 2
+    assert patient.query("browse.works", {})["total_count"] >= len(TITLES)
+    assert _answered(patient) == before + 2
+
+
+def test_the_first_who_waits_gets_the_reader_too(patient: Any) -> None:
+    """A search may take minutes, and a reader is ready in seconds."""
+    held, done = threading.Event(), threading.Event()
+
+    def hold() -> None:
+        with patient._command_lock:
+            held.set()
+            done.wait(120)
+
+    holder = threading.Thread(target=hold)
+    holder.start()
+    try:
+        assert held.wait(10)
+        assert _count(patient, "alpha") == 2
+        assert holder.is_alive()
+        assert _reader(patient).status()["answered"] == 1
+    finally:
+        done.set()
+        holder.join()
+
+
+def test_they_end_when_nobody_asks(opened: Opener, monkeypatch: Any) -> None:
+    """The memory goes back, and that isn't counted as a failure."""
+    monkeypatch.setattr(catalogue_reader, "IDLE_SECONDS", 0.5)
     with opened() as core:
-        _add(core, "Emma")
-        assert _count(core, "Emma") == 1
+        _fill(core)
+        for _ in range(catalogue_reader.FAILURES_ALLOWED + 1):
+            assert core._catalogue_owner.readers.wait_until_ready()
+            for lane in ("pages", "searches"):
+                _reader(core, lane)._process.child.wait(30)
+            assert _count(core, "alpha") == 2
+            assert core.query("browse.works", {})["total_count"] == len(TITLES)
+            assert _states(core) == ["asleep", "asleep"]
+        assert _reader(core).status()["problem"] is None
+
+
+def test_a_cache_needs_room(patient: Any, monkeypatch: Any) -> None:
+    """A second copy of a big library must not push other programs out of memory."""
+    monkeypatch.setattr(catalogue_reader, "free_memory", lambda: 0)
+    readers = patient._catalogue_owner.readers
+    assert not readers.wait_until_ready()
+    assert _count(patient, "alpha") == 2
+    assert patient.query("browse.works", {})["total_count"] == len(TITLES) + 1
+    assert _states(patient) == ["ready", "not started"]
+    assert "memory" in _reader(patient).status()["problem"]
+    # It is looked at again, since other programs end too.
+    monkeypatch.setattr(catalogue_reader, "free_memory", lambda: 2**40)
+    assert readers.wait_until_ready()
+    assert _states(patient) == ["ready", "ready"]
+
+
+def test_they_can_be_turned_off(opened: Opener) -> None:
+    """Then nobody gets any, however long they wait."""
+    with opened() as first:
+        first.command("preferences.set", {"key": "reader_processes", "value": "off"})
+        _fill(first)
+        with pytest.raises(CoreError, match="reader_processes"):
+            first.command("preferences.set", {"key": "reader_processes", "value": 7})
+    with opened() as core:
+        holder = _hold_core(core, 0.5)
+        assert _count(core, "alpha") == 2
+        holder.join()
         assert core._catalogue_owner.readers is None
         assert core.query("health")["readers"] is None
-        with pytest.raises(CoreError, match="reader_processes"):
-            core.command("preferences.set", {"key": "reader_processes", "value": 7})
 
 
 def test_one_process_is_for_pages_only(opened: Opener) -> None:
