@@ -306,6 +306,9 @@ def work_files(
     """
     item_ids = work_item_ids(runtime, work)
     legacy: list[dict[str, Any]] = []
+    # A library on PostgreSQL never had this table. Its files are all managed ones.
+    if "files" not in runtime.services.database.get_tables():
+        return _asset_records(runtime, item_ids)
     seen: set[int] = set()
     for row in related_rows(runtime, work, "files", source_table="works"):
         file_id = row.get("file_id")
