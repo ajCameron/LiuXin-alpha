@@ -15,6 +15,9 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+from LiuXin_alpha.databases.hidden_passwords import (
+    is_server_address as is_server_address,  # Surfaces ask here.
+)
 from LiuXin_alpha.databases.providers import normalize_database_provider
 
 
@@ -87,6 +90,9 @@ def resolve_database_connection(
         )
         if selected is None or not str(selected).strip():
             raise ValueError("A database path is required.")
+        if is_server_address(str(selected)):
+            # It would be a new file, in a folder which is named after the password.
+            raise ValueError("This is the address of a PostgreSQL library, not a file.")
         path = str(Path(selected).expanduser().resolve())
     metadata["database_path"] = path
     connection = {"database_path": path, "db_type": kind, "database_metadata": metadata}

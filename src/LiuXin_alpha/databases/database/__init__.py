@@ -67,6 +67,7 @@ from LiuXin_alpha.databases.database.search_mixin import DatabaseSearchMixin
 from LiuXin_alpha.databases.database.tree_mixin import DatabaseTreeMixin
 from LiuXin_alpha.databases.database_driver_plugins.registry import load_database_driver
 from LiuXin_alpha.databases.driver_wrapper import DriverWrapper
+from LiuXin_alpha.databases.hidden_passwords import without_passwords
 from LiuXin_alpha.databases.maintenance import Maintainer
 from LiuXin_alpha.databases.metadata_sql import MetadataSQL
 from LiuXin_alpha.databases.row import Row
@@ -1382,11 +1383,11 @@ class Database(
             True
 
 
-        :return: Multiline string, including unredacted metadata.
+        :return: Multiline string, including the metadata without passwords.
         """
         rtn_str = f"LiuXin DatabasePing - Type:{self.type}\n"
         rtn_str += "metadata:\n"
-        rtn_str += pprint.pformat(self.metadata) + "\n"
+        rtn_str += pprint.pformat(without_passwords(self.metadata)) + "\n"
         return rtn_str
 
     def __str__(self) -> str:
@@ -1431,7 +1432,7 @@ class Database(
             "[ LX_database - type - "
             + six_unicode(db_type)
             + " at "
-            + six_unicode(db_path)
+            + six_unicode(without_passwords(db_path))
             + " ]"
         )
 

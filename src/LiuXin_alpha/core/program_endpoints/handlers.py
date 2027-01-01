@@ -1019,7 +1019,7 @@ class DatabaseSchemaHandlers(Protocol):
 
         :param runtime: Runtime exposing the database object to inspect.
         :param query: Ignored query envelope; no fields are consumed.
-        :return: Raw identity/type values, optional exists flag, and copied Mapping metadata or an empty dictionary.
+        :return: Raw identity/type values, optional exists flag, and copied Mapping metadata without passwords, or an empty dictionary.
         """
         ...
 

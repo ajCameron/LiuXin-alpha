@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING, Any
 from LiuXin_alpha_plugins.cli import CONTEXT_API, CommandCoreClient
 from LiuXin_alpha_plugins.preferences import PluginPreferencesClient, PreferenceScope
 
+from LiuXin_alpha.core.connections import is_server_address
+
 if TYPE_CHECKING:
     from LiuXin_alpha_plugins.registry import PluginRegistration, RegistrySnapshot
 
@@ -60,6 +62,8 @@ def _connection_arguments(
             db_type=profile.values.get("db_type") or values["db_type"],
             database_metadata=deepcopy(profile.values.get("database_metadata") or {}),
         )
+    if is_server_address(str(values["database"] or "")):
+        values["db_type"] = "PostgreSQL"
     local_database = str(values["db_type"]).strip().casefold() not in {
         "postgres",
         "postgresql",

@@ -441,8 +441,7 @@ def redact_postgres_url(value: object) -> str:
     Mask authority passwords and query values whose keys contain secret markers.
 
     Markers are pass, password, token, secret and key, matched case-insensitively.
-    URLs without a scheme or network location pass through unchanged, including their
-    query text. An initial parsing failure returns an invalid-URL marker; this helper
+    Text without a scheme passes through unchanged, including its query. An initial parsing failure returns an invalid-URL marker; this helper
     is not a general credential scrubber.
 
     Example:
@@ -461,7 +460,7 @@ def redact_postgres_url(value: object) -> str:
         parts = urlsplit(text)
     except ValueError:
         return "<invalid database url>"
-    if not parts.scheme or not parts.netloc:
+    if not parts.scheme:
         return text
 
     username = parts.username or ""
@@ -485,7 +484,12 @@ def redact_postgres_url(value: object) -> str:
         else:
             query_items.append((key, item_value))
     query = urlencode(query_items, doseq=True)
-    return urlunsplit((parts.scheme, netloc, parts.path, query, parts.fragment))
+    shown = urlunsplit((parts.scheme, netloc, parts.path, query, parts.fragment))
+    # Without a host, as for a local socket, this drops the slashes which were there.
+    start = f"{parts.scheme}:"
+    if not netloc and text[len(start) :].startswith("//"):
+        shown = f"{start}//{shown[len(start) :].removeprefix('//')}"
+    return shown
 
 
 def add_password_to_url(url: str, password: str) -> str:

@@ -76,7 +76,7 @@ def exercise_restore(database, tmp_path):
         identities = publish(service)
         assert len(identities) == 1
         registry = JobHandlerRegistry()
-        registry.register(WorkflowHandler(str(database.uuid)))
+        registry.register(WorkflowHandler(str(database.uuid), owner=lambda: core))
         assert JobWorker(repository=service.repository, handlers=registry).run_once()
         run = service.repository.get_run(service._run_id(identities[0]))
         assert run.state is JobRunState.SUCCEEDED, run.error_text

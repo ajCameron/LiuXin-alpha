@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Literal, overload
 
 from LiuXin_alpha.configuration import ConfigurationPaths
+from LiuXin_alpha.core.connections import is_server_address
 from LiuXin_alpha.core import CoreClientAPI, core_client, create_core
 
 
@@ -260,6 +261,9 @@ class SurfaceCoreSession:
 
         # The application boundary owns composition. Surface modules never
         # construct Database, Library, Catalog, Cache, or StorageManager.
+        if is_server_address(str(database_path)):
+            # As a file it would be a new library, in a folder named after the password.
+            db_type = "PostgreSQL"
         server_database = str(db_type).strip().casefold() in {
             "postgres",
             "postgresql",

@@ -29,6 +29,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
+from LiuXin_alpha.configuration import configuration_paths
+from LiuXin_alpha.databases.hidden_passwords import name_for_address
 from LiuXin_alpha.ingest.embedded_metadata.store_files import replica_keys
 from LiuXin_alpha.storage.api.storage_manager_api import ReplicaMode
 from LiuXin_alpha.storage.api.storage_manager_api.models.asset_identity import (
@@ -137,6 +139,25 @@ def named_store(storage: Any, choice: str) -> UUID:
     return UUID(str(found[0]))
 
 
+def plans_folder(database_path: str) -> Path:
+    """
+    Choose where a catalogue's plans are kept.
+
+    Example:
+        >>> plans_folder("/lib/books.sqlite").as_posix()
+        '/lib/ingest-plans'
+
+
+    :param database_path: Catalogue file path, or the address of one on a server.
+    :return: A folder beside the file. A server's catalogue has one among LiuXin's settings,
+        since there is nothing here to put it beside.
+    """
+    name = name_for_address(database_path)
+    if name is not None:
+        return configuration_paths().preferences / "ingest-plans" / name
+    return Path(database_path).expanduser().parent / "ingest-plans"
+
+
 def cover_folder(database_path: str) -> Path:
     """
     Choose where covers wait between a plan and its application.
@@ -146,10 +167,10 @@ def cover_folder(database_path: str) -> Path:
         '/lib/ingest-plans/covers'
 
 
-    :param database_path: Catalogue file path.
-    :return: A folder beside the catalogue, shared by all its plans.
+    :param database_path: Catalogue file path, or the address of one on a server.
+    :return: A folder shared by all plans of the catalogue.
     """
-    return Path(database_path).expanduser().parent / "ingest-plans" / "covers"
+    return plans_folder(database_path) / "covers"
 
 
 class WaitingCovers:

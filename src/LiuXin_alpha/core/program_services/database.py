@@ -22,6 +22,7 @@ from LiuXin_alpha.core.program_services.payloads import (
     _payload,
     plain,
 )
+from LiuXin_alpha.databases.hidden_passwords import without_passwords
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.commands import CoreCommand
@@ -45,7 +46,7 @@ def database_info(runtime: CoreRuntime, query: CoreQuery) -> dict[str, Any]:
 
     :param runtime: Runtime exposing the database object to inspect.
     :param query: Ignored query envelope; no fields are consumed.
-    :return: Raw identity/type values, optional exists flag, and copied Mapping metadata or an empty dictionary.
+    :return: Raw identity/type values, optional exists flag, and copied Mapping metadata without passwords, or an empty dictionary.
     """
     del query
     db = runtime.database
@@ -77,7 +78,9 @@ def database_info(runtime: CoreRuntime, query: CoreQuery) -> dict[str, Any]:
             if callable(getattr(db, "check_exists", None))
             else None
         ),
-        "metadata": dict(metadata) if isinstance(metadata, Mapping) else {},
+        "metadata": (
+            without_passwords(metadata) if isinstance(metadata, Mapping) else {}
+        ),
     }
 
 

@@ -296,3 +296,29 @@ through `--url`, `--service`, `LIUXIN_POSTGRES_URL`, `LIUXIN_DATABASE_URL`,
 Missing privilege checks after schema creation usually mean the database-local
 setup section was not run, or default privileges were not applied for the owner
 role that created the LiuXin tables.
+
+## Passwords
+
+The address of a library may hold a password. Only connecting needs it, so nothing else gets it.
+[`databases/hidden_passwords.py`](../../src/LiuXin_alpha/databases/hidden_passwords.py) has the
+functions for this. Use them for anything new which shows, logs or saves an address.
+
+- **Shown and logged:** rows, the database, `database.info`, and so the terminal and the web
+  pages say `postgresql://reader:***@localhost/library`.
+- **Saved jobs** keep the address without its password. When one runs, the Core which owns the
+  library puts its own back in, so a job also survives a changed password. A job for any other
+  address which has a password is refused.
+- **Import plans** of a library on a server are in `ingest-plans` among LiuXin's settings, in a
+  folder whose name is made from the server and the database only.
+- **An address is never a file.** `--database postgresql://...` opens PostgreSQL without
+  `--db-type`. It used to make an empty SQLite library, in a folder named after the password.
+
+Before 2027-01-01 all of these held the password. Jobs which were saved until then still do, in
+the library's `application_command_outbox` table, its backups and the job file. They still run.
+For a library which ran jobs, change the password.
+
+Whoever starts a program with the address as an argument shows it in the list of processes.
+`LIUXIN_POSTGRES_PASSWORD` or a service file avoids that.
+
+`tests/core/test_hidden_passwords_postgres_live.py` asks every query and searches every table and
+file for a password.

@@ -22,6 +22,10 @@ from LiuXin_alpha.core.errors import CoreDispatchError, core_error_details
 from LiuXin_alpha.core.program_services.native_metadata.common import copy_input
 from LiuXin_alpha.core.wire import to_wire
 from LiuXin_alpha.databases import command_journal as journal
+from LiuXin_alpha.databases.hidden_passwords import (
+    fill_in_connection,
+    hide_connection,
+)
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.queries import CoreQuery
@@ -528,6 +532,13 @@ def submit_workflow(
             "job_timeout_s must be positive and finite, or -1", code="invalid_payload"
         )
     timeout = None if timeout == -1 else timeout
+    saved_kwargs = hide_connection(kwargs)
+    if fill_in_connection(saved_kwargs, runtime.services.database_connection) != kwargs:
+        raise CoreDispatchError(
+            "A job can't keep the password of another address. Leave the database out of "
+            "the request to use the open library.",
+            code="invalid_payload",
+        )
     database = runtime.database
     schema = getattr(database.driver, "schema", None)
     digest = fingerprint(command)
@@ -572,7 +583,7 @@ def submit_workflow(
                 "version": 1,
                 "library_uuid": str(database.uuid),
                 "function": function_name,
-                "kwargs": to_wire(kwargs),
+                "kwargs": to_wire(saved_kwargs),
                 "label": label,
                 "timeout_s": timeout,
                 "preferences": captured_application,
