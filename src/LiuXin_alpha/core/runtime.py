@@ -74,6 +74,7 @@ from LiuXin_alpha.core.payloads import (
 from LiuXin_alpha.core.queries import CoreQuery, CoreQueryResult
 from LiuXin_alpha.core.services import CoreServices
 from LiuXin_alpha.core.wire import to_wire
+from LiuXin_alpha.databases.hidden_passwords import fill_in_connection
 from LiuXin_alpha.utils.jobs import default_job_manager
 from LiuXin_alpha.utils.jobs.manager import JobManagerAPI, JobState
 
@@ -2855,6 +2856,8 @@ class CoreRuntime(CoreAPI):
         sync_kwargs = self._normalize_sync_job_kwargs(payload)
 
         connection = self.services.database_connection
+        # Clients only see addresses without passwords, and may send one back.
+        sync_kwargs = fill_in_connection(sync_kwargs, connection)
         path = sync_kwargs.get("database_path")
         kind = sync_kwargs.get("db_type")
         provider = sync_kwargs.get("database_provider")

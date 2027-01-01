@@ -19,7 +19,11 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-from LiuXin_alpha.ingest.embedded_metadata.covers import WaitingCovers, book_cover
+from LiuXin_alpha.ingest.embedded_metadata.covers import (
+    WaitingCovers,
+    book_cover,
+    plans_folder,
+)
 from LiuXin_alpha.ingest.embedded_metadata.models import (
     ROLE_METADATA_SOURCE,
     FileFacts,
@@ -312,14 +316,14 @@ def default_plan_path(
         '/lib/ingest-plans/metadata-plan-store-3-20261127T180000Z.json'
 
 
-    :param database_path: Catalogue file path.
+    :param database_path: Catalogue file path, or the address of one on a server.
     :param store_id: Store the plan covers.
     :param now: Time used in the name; defaults to the current UTC time.
-    :return: Path in an ``ingest-plans`` folder next to the catalogue.
+    :return: Path in the catalogue's folder of plans; see ``plans_folder``.
     """
     moment = (now or datetime.now(UTC)).astimezone(UTC)
     name = f"metadata-plan-store-{store_id}-{moment:%Y%m%dT%H%M%SZ}.json"
-    return Path(database_path).expanduser().parent / "ingest-plans" / name
+    return plans_folder(database_path) / name
 
 
 def stream_batch_path(database_path: str, stream: str, batch: int) -> Path:
@@ -331,7 +335,7 @@ def stream_batch_path(database_path: str, stream: str, batch: int) -> Path:
         '/lib/ingest-plans/metadata-stream-store-3-20261128T020000Z/batch-0007.json'
 
 
-    :param database_path: Catalogue file path.
+    :param database_path: Catalogue file path, or the address of one on a server.
     :param stream: Stream name, one path segment.
     :param batch: One-based batch number.
     :return: Path of the batch's plan.
@@ -341,7 +345,7 @@ def stream_batch_path(database_path: str, stream: str, batch: int) -> Path:
         raise ValueError(f"Not a stream name: {stream!r}")
     if batch < 1:
         raise ValueError("A stream batch number must be >= 1.")
-    folder = Path(database_path).expanduser().parent / "ingest-plans" / stream
+    folder = plans_folder(database_path) / stream
     return folder / f"batch-{batch:04d}.json"
 
 

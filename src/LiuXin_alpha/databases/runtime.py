@@ -18,6 +18,7 @@ from LiuXin_alpha.storage.durable_manager import (
     StorageManager,
 )
 from LiuXin_alpha.storage.api import StorageManagementError
+from LiuXin_alpha.databases.hidden_passwords import without_passwords
 from LiuXin_alpha.databases.maintenance.service import Maintainer
 from LiuXin_alpha.utils.logging import default_log
 
@@ -151,7 +152,10 @@ def bootstrap_storage_manager(
             "Storage manager bootstrap failed.",
             exc,
             "WARNING",
-            ("database_path", metadata.get("database_path") if metadata else None),
+            (
+                "database_path",
+                without_passwords(metadata.get("database_path")) if metadata else None,
+            ),
         )
         report = StorageBootstrapReport(
             discovered_configurations=0,

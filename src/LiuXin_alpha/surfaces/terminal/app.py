@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from LiuXin_alpha.core import CoreClientAPI
+from LiuXin_alpha.databases.hidden_passwords import is_server_address
 from LiuXin_alpha.surfaces.core import (
     add_core_client_arguments,
     open_surface_core_from_args,
@@ -171,6 +172,33 @@ def run_windowed_text_browser(
     )
 
 
+def _prepare_to_create(database_path: str | None, never_create: bool) -> bool:
+    """
+    Tell whether a database file has to be made, and make the folder for it.
+
+    Example:
+        >>> _prepare_to_create("postgresql://localhost/library", False)
+        False
+
+
+    :param database_path: A file, or the address of a server, where nothing is created.
+    :param never_create: Refuse a file which isn't there.
+    :return: True if the file is missing and may be created.
+    :raises FileNotFoundError: It is missing and may not.
+    """
+    if database_path is None or is_server_address(str(database_path)):
+        return False
+    db_path = Path(database_path).expanduser()
+    if db_path.exists():
+        return False
+    if never_create:
+        raise FileNotFoundError(
+            f"Database does not exist and creation is disabled: {db_path}"
+        )
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    return True
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """
     Parse options, optionally create a database, then run the selected terminal mode in a Core session.
@@ -215,19 +243,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             database_path = str(created_path)
             db_type = wizard_config.db_type
 
-        if database_path is not None:
-            db_path = Path(database_path).expanduser()
-            if args.no_create_if_missing and not db_path.exists():
-                raise FileNotFoundError(
-                    f"Database does not exist and creation is disabled: {db_path}"
-                )
-            create_if_missing = bool(
-                not args.no_create_if_missing and not db_path.exists()
-            )
-            if create_if_missing:
-                db_path.parent.mkdir(parents=True, exist_ok=True)
-        else:
-            create_if_missing = False
+        create_if_missing = _prepare_to_create(database_path, args.no_create_if_missing)
 
         args.database = database_path
         args.db_type = db_type

@@ -32,7 +32,6 @@ def test_refresh_and_acquire_durable_commands(metadata_db, tmp_path, monkeypatch
     sources.configure("files", "local-files", {"root": str(source)})
     service = delivery_service(metadata_db, tmp_path / "jobs.sqlite")
     handlers = JobHandlerRegistry()
-    handlers.register(WorkflowHandler(str(metadata_db.uuid)))
     with create_core(
         database=metadata_db,
         enable_maintenance=False,
@@ -40,6 +39,9 @@ def test_refresh_and_acquire_durable_commands(metadata_db, tmp_path, monkeypatch
         provider_sources_directory=str(sources.directory),
     ) as runtime:
         runtime._durable_jobs = service
+        handlers.register(
+            WorkflowHandler(str(metadata_db.uuid), owner=lambda: runtime)
+        )
         command = CoreCommand("providers.refresh.start", {"provider_id": "files"})
         accepted = runtime.execute_command(command).result
         assert runtime.execute_command(command).result == accepted

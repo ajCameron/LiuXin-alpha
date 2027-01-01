@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Self
 
 from LiuXin_alpha.configuration import capture_preferences, use_preferences
 from LiuXin_alpha.core.connections import resolve_database_connection
+from LiuXin_alpha.databases.hidden_passwords import without_passwords
 
 if TYPE_CHECKING:
     from types import TracebackType
@@ -264,7 +265,7 @@ class LibraryServices:
                 (
                     "database_path",
                     (
-                        metadata.get("database_path")
+                        without_passwords(metadata.get("database_path"))
                         if (metadata := getattr(database, "metadata", None))
                         else None
                     ),

@@ -17,6 +17,7 @@ from LiuXin_alpha.configuration import CapturedPreferences, use_preferences
 from LiuXin_alpha.core.wire import to_wire
 from LiuXin_alpha.core.worker_gateway import worker_owner
 from LiuXin_alpha.databases import command_outbox
+from LiuXin_alpha.databases.hidden_passwords import fill_in_connection
 from LiuXin_alpha.jobs.models import JobDefinition, JobResultPolicy
 
 if TYPE_CHECKING:
@@ -184,7 +185,12 @@ class WorkflowHandler(JobHandlerAPI):
             worker_owner(self._owner()),
             operation_scope(run_context.raise_if_cancel_requested),
         ):
-            kwargs = dict(payload["kwargs"])
+            # It was saved without the library's password, which its Core knows.
+            owner: Any = self._owner()
+            kwargs = fill_in_connection(
+                payload["kwargs"],
+                None if owner is None else owner.services.database_connection,
+            )
             kwargs.pop("plugin_policy_path", None)
             if payload["function"] == "run_ingest_metadata_apply_job":
                 from LiuXin_alpha.core.metadata_apply_workflow import run
