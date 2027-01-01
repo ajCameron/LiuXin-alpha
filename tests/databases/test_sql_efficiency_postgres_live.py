@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+from contextlib import closing
+
 import pytest
 
 from LiuXin_alpha.catalog.catalog import Catalog
 from LiuXin_alpha.databases.db_types.macro_types import LinkValue
-from LiuXin_alpha.databases.query_indexes import QUERY_INDEXES
+from LiuXin_alpha.databases.ordered_pages import PageRequest, read_ordered_page
+from LiuXin_alpha.databases.query_indexes import (
+    POSTGRES_ORDER_INDEXES,
+    QUERY_INDEXES,
+)
 from LiuXin_alpha.errors import DatabaseIntegrityError
 from tests.databases.test_transaction_ownership_postgres_live import (
     pg_database as pg_database,
@@ -133,9 +139,10 @@ def test_postgres_query_index_migration_checks_definitions_and_obeys_outer_rollb
     db, _, _ = pg_database
     macros = db.macros
     with macros.transaction() as conn:
-        for index in QUERY_INDEXES:
+        indexes = (*QUERY_INDEXES, *POSTGRES_ORDER_INDEXES)
+        for index in indexes:
             conn.execute(f'DROP INDEX IF EXISTS "{db.driver.schema}"."{index.name}"')
-    wanted = tuple(index.name for index in QUERY_INDEXES)
+    wanted = tuple(index.name for index in indexes)
     assert macros.audit_query_indexes().missing == wanted
     with pytest.raises(RuntimeError, match="rollback migration"):
         with macros.transaction():
@@ -154,3 +161,59 @@ def test_postgres_query_index_migration_checks_definitions_and_obeys_outer_rollb
     assert macros.audit_query_indexes().conflicts == (index.name,)
     with pytest.raises(DatabaseIntegrityError, match="Conflicting query indexes"):
         macros.migrate_query_indexes()
+
+
+@pytest.mark.parametrize("index", POSTGRES_ORDER_INDEXES, ids=lambda index: index.name)
+def test_postgres_reads_a_list_in_order_from_its_index(pg_database, index):
+    """It is ignored without a word unless it says exactly what the query does."""
+    db, _, _ = pg_database
+    macros = db.macros
+    assert macros.audit_query_indexes().clean  # A new library has them.
+    with macros.transaction() as conn:
+        column = index.columns[0]
+        conn.execute(
+            f'INSERT INTO "{db.driver.schema}".{index.table} ({column}) VALUES (?)',
+            ("Emma",),
+        ).close()
+    asked = []
+    with macros.read_transaction() as conn:
+        conn.execute("SET LOCAL enable_seqscan = off").close()
+        conn.execute("SET LOCAL enable_sort = off").close()
+        execute = conn.execute
+
+        def explain(sql, values=()):
+            if "ORDER BY" in sql:
+                with closing(execute("EXPLAIN " + sql, values)) as cursor:
+                    asked.append(" ".join(str(tuple(row)[0]) for row in cursor))
+            return execute(sql, values)
+
+        conn.execute = explain
+        try:
+            for descending in (False, True):
+                read_ordered_page(
+                    macros,
+                    PageRequest(index.table, index.columns[0], descending=descending),
+                )
+        finally:
+            del conn.execute
+    assert len(asked) == 2
+    assert all(index.name in plan and "Sort" not in plan for plan in asked), asked
+
+
+def test_postgres_refuses_another_index_by_the_name_of_an_ordered_one(pg_database):
+    db, _, _ = pg_database
+    macros = db.macros
+    index = POSTGRES_ORDER_INDEXES[0]
+    for keys in (
+        "lower(work_title), work_id",
+        'work_title COLLATE "C", work_id',
+        'lower(work_sort_title) COLLATE "C", work_id',
+        'lower(work_title) COLLATE "C" DESC, work_id',
+        'lower(work_title) COLLATE "C"',
+    ):
+        with macros.transaction() as conn:
+            conn.execute(f'DROP INDEX "{db.driver.schema}"."{index.name}"')
+            conn.execute(
+                f'CREATE INDEX "{index.name}" ON "{db.driver.schema}".works ({keys})'
+            )
+        assert macros.audit_query_indexes().conflicts == (index.name,), keys

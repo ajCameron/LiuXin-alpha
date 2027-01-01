@@ -267,9 +267,9 @@ Pages of 50, typical and for 95 of 100, in ms:
 
 On `auto` they are as fast as with `2`. Without any cache a page takes 61 to 66 ms.
 
-So nobody waits for anybody there either, but pages are slower than on SQLite. A page alone takes
-63 ms, and half of that is PostgreSQL sorting all titles: its libraries have no index for that
-order. With one it took 26 ms.
+So nobody waits for anybody there either, but pages were slower than on SQLite: half of a page's
+time was PostgreSQL sorting all titles. Since 2027-01-01 there is
+[an index for that](browsing.md#on-postgresql), which the table above doesn't include.
 
 ### Adding a query
 

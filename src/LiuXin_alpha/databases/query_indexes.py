@@ -30,6 +30,7 @@ from LiuXin_alpha.databases.search_functions import (
     IDENTIFIER_KEY_FUNCTION,
     TEXT_KEY_FUNCTION,
     record_search_index_semantics,
+    server_text_order,
 )
 from LiuXin_alpha.databases.sqlite_uri import sqlite_file_uri
 
@@ -38,7 +39,7 @@ from LiuXin_alpha.databases.sqlite_uri import sqlite_file_uri
 class QueryIndex:
     """Declare one nonunique physical index and the columns it depends on.
 
-    Expressions, when supplied, replace plain column keys in SQLite DDL. Audits
+    Expressions, when supplied, replace plain column keys in the DDL. Audits
     compare definitions before adopting an existing index with the same name.
     """
 
@@ -107,6 +108,21 @@ SQLITE_SEARCH_INDEXES = tuple(
 )
 
 
+# Pages of a list are read from these, where a server would otherwise sort every row.
+POSTGRES_ORDER_INDEXES = tuple(
+    QueryIndex(
+        f"idx_{table}_{suffix}_order",
+        table,
+        (column, identity),
+        (server_text_order(f'"{column}"'), f'"{identity}"'),
+    )
+    for table, suffix, column, identity in (
+        ("works", "title", "work_title", "work_id"),
+        ("agents", "name", "agent_canonical_name", "agent_id"),
+    )
+)
+
+
 def _create_sql(index: QueryIndex, table_sql: str) -> str:
     """Build idempotent index DDL from a trusted declaration and qualified table SQL."""
     keys = index.expressions or tuple(f'"{column}"' for column in index.columns)
@@ -167,17 +183,57 @@ def rebuild_sqlite_search_indexes(path: str | os.PathLike[str]) -> None:
 
 
 def _required_indexes(macros: SQLPortableMacrosMixin) -> tuple[QueryIndex, ...]:
-    """Select common indexes and the normalized-search indexes supported by this backend."""
-    extra = SQLITE_SEARCH_INDEXES if macros.supports_normalized_search() else ()
-    return (*QUERY_INDEXES, *extra)
+    """Select common indexes and those for this backend's way of comparing text."""
+    if macros.supports_normalized_search():
+        return (*QUERY_INDEXES, *SQLITE_SEARCH_INDEXES)
+    if hasattr(macros._macro_driver(), "schema"):
+        return (*QUERY_INDEXES, *POSTGRES_ORDER_INDEXES)
+    return QUERY_INDEXES
 
 
+def _server_index_matches(
+    conn: RowSQLConnection, schema: str, index: QueryIndex
+) -> bool | None:
+    """Return None for absence; otherwise compare the definition of an index on expressions."""
+    with closing(
+        conn.execute(
+            """SELECT t.relname, i.indisunique, i.indisvalid, i.indpred IS NULL,
+                      am.amname, pg_get_indexdef(i.indexrelid)
+               FROM pg_catalog.pg_class n
+               JOIN pg_catalog.pg_namespace ns ON ns.oid = n.relnamespace
+               JOIN pg_catalog.pg_index i ON i.indexrelid = n.oid
+               JOIN pg_catalog.pg_class t ON t.oid = i.indrelid
+               JOIN pg_catalog.pg_am am ON am.oid = n.relam
+               WHERE ns.nspname = ? AND n.relname = ?""",
+            (schema, index.name),
+        )
+    ) as cursor:
+        row = cursor.fetchone()
+    if row is None:
+        return None
+    table, unique, valid, unfiltered, method, stored = row
+
+    def keys(sql: str) -> str:
+        """Compare what is in the parentheses. Names here need no quotes, which are left out."""
+        listed = sql[sql.index("(") :]
+        return "".join(listed.split()).replace('"', "").replace("::text", "").casefold()
+
+    return (
+        table == index.table
+        and not unique
+        and valid
+        and unfiltered
+        and method == "btree"
+        and keys(stored) == keys(_create_sql(index, index.table))
+    )
 
 
 def _index_matches(macros: SQLPortableMacrosMixin, index: QueryIndex) -> bool | None:
     """Return None for absence; otherwise require the exact plain index shape."""
     conn = macros._macro_connection()
     driver = macros._macro_driver()
+    if hasattr(driver, "schema") and index.expressions:
+        return _server_index_matches(conn, getattr(driver, "schema"), index)
     if hasattr(driver, "schema"):
         rows = tuple(
             conn.execute(

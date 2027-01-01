@@ -991,6 +991,7 @@ TABLE_DEFINITIONS: tuple[TableDefinition, ...] = (
             'create index if not exists "idx_works_canonical_title" on "works" ("work_canonical_title")',
             'create index if not exists "idx_works_sort_title" on "works" ("work_sort_title")',
             'create index if not exists "idx_works_title" on "works" ("work_title")',
+            'create index if not exists "idx_works_title_order" on "works" (lower("work_title") collate "C", "work_id")',
         ),
     ),
     TableDefinition(
@@ -1107,6 +1108,7 @@ TABLE_DEFINITIONS: tuple[TableDefinition, ...] = (
             'create index if not exists "idx_agents_type" on "agents" ("agent_type")',
             'create index if not exists "idx_agents_canonical_name" on "agents" ("agent_canonical_name")',
             'create index if not exists "idx_agents_sort_name" on "agents" ("agent_sort_name")',
+            'create index if not exists "idx_agents_name_order" on "agents" (lower("agent_canonical_name") collate "C", "agent_id")',
         ),
     ),
     TableDefinition(
