@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
 from typing import override
+from uuid import uuid4
 
 from LiuXin_alpha.storage.api import errors as storage_errors
 from LiuXin_alpha.storage.api import models as storage_models
@@ -387,6 +388,108 @@ class ReplicaLifecycleMixin(_StorageManagerState):
             )
         return self._update_replica_observation(
             claimed.replica_id, observation, if_revision=claimed.revision
+        )
+
+    def plan_identified_copy(
+        self,
+        size_bytes: int,
+        digest: storage_models.Digest,
+        destination_store_ref: storage_models.StoreUUID,
+        *,
+        name: str | None = None,
+    ) -> tuple[bool, storage_models.Location]:
+        """
+        Say where a Store keeps some bytes, or should, when nothing else is known of them.
+
+        This is the first half of :meth:`ingest_identified_stream`, for a caller which moves
+        the bytes itself and then calls :meth:`record_identified_copy`. It changes nothing.
+        A recorded copy which has gone missing is put back at its own address.
+
+        Example:
+            >>> exists, location = manager.plan_identified_copy(9, digest, store_uuid)  # doctest: +SKIP
+
+
+        :param size_bytes: How many bytes there are.
+        :param digest: Their SHA-256.
+        :param destination_store_ref: Store which should hold them.
+        :param name: A file name which the Store may take into account.
+        :return: Whether a readable copy is recorded there, and the address.
+        """
+        asset = self.find_digital_asset_record_by_digest(digest, size_bytes=size_bytes)
+        lost = None
+        if asset is not None:
+            for known in self.iter_replica_records(
+                digital_asset_id=asset.digital_asset_id,
+                store_ref=destination_store_ref,
+                mode=manager_api.ReplicaMode.ACTIVE,
+            ):
+                if self._record_is_readable(known):
+                    return True, known.location
+            lost = self.find_lost_replica(asset.digital_asset_id, destination_store_ref)
+        store = self._require_writable_destination(
+            destination_store_ref,
+            manager_api.ReplicaMode.ACTIVE if lost is None else lost.mode,
+            expected_size=size_bytes,
+        )
+        if lost is not None:
+            return False, lost.location
+        try:
+            return False, store.allocate_location(
+                expected_size=size_bytes, expected_digest=digest, name_hint=name
+            )
+        except storage_errors.StoreUnsupportedOperation:
+            return False, store.location(uuid4().hex)
+
+    def record_identified_copy(
+        self,
+        size_bytes: int,
+        digest: storage_models.Digest,
+        location: storage_models.Location,
+        observation: manager_api.ReplicaObservation,
+        *,
+        metadata: manager_api.DigitalAssetMetadata,
+    ) -> manager_api.DigitalAssetIngestResult:
+        """
+        Record bytes which the caller has put in a Store and read back.
+
+        The caller answers for the observation; no bytes are read. Called inside a
+        transaction, the Asset and its Replica are recorded together or not at all.
+
+        Example:
+            >>> result = manager.record_identified_copy(  # doctest: +SKIP
+            ...     9, digest, location, observation, metadata=metadata
+            ... )
+
+
+        :param size_bytes: How many bytes there are.
+        :param digest: Their SHA-256.
+        :param location: Where they are, from :meth:`plan_identified_copy`.
+        :param observation: What the caller found there.
+        :param metadata: Describes a new Asset. A known one keeps its own.
+        :return: The Asset and Replica, and which of them are new.
+        """
+        policies = self._placement_policy_ids(location.store_ref)
+        known = self.find_digital_asset_record_by_digest(digest, size_bytes=size_bytes)
+        asset = known or self.declare_digital_asset(
+            manager_api.DigitalAssetDeclaration(
+                size_bytes, (digest,), metadata, *policies
+            )
+        )
+        with self._lock:
+            placed = self._live_replica_at_locked(location) is not None
+        if known is not None and not placed:
+            asset = self._capture_first_placement_policies(asset, *policies)
+        replica = self.record_replica_copy(
+            asset.digital_asset_id, location, observation
+        )
+        return manager_api.DigitalAssetIngestResult(
+            uuid4(),
+            asset,
+            replica,
+            asset_created=known is None,
+            replica_created=not placed,
+            deduplicated=known is not None,
+            verified=replica.state is manager_api.ReplicaState.VERIFIED,
         )
 
     @override
