@@ -650,7 +650,8 @@ def test_plan_store_metadata_end_to_end_writes_nothing(tmp_path: Path) -> None:
     shelf = by_key["shelf/frankenstein.epub"]
     assert [facts.file.extension for facts in shelf.files] == ["epub", "fb2"]
     assert shelf.work_check.decision == "match"
-    assert set(shelf.flags) == {
+    # Its date is a 1st of January. On that day it looks as if only the year were known.
+    assert set(shelf.flags) - {"date_may_be_partial"} == {
         "formats_disagree",
         "possible_duplicate_in_catalogue",
         "possible_duplicate_in_run",
