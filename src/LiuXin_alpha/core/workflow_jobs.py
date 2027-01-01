@@ -445,41 +445,37 @@ def run_ingest_web_job(
     database_provider: str = "python",
     options: Mapping[str, Any] | None = None,
     resume: str | None = None,
+    request_id: str | None = None,
 ) -> dict[str, Any]:
-    """Run registration or acquisition through existing Library lifecycle and storage owners."""
-    import json
+    """
+    Crawl a website, and download its books into a Store if asked.
 
+    This crawls, downloads and copies by itself, and asks the catalogue's owner to record
+    what it did; see ``ingest/web/steps.py``.
+
+    Example:
+        >>> report = run_ingest_web_job(  # doctest: +SKIP
+        ...     database_path="library.sqlite", db_type="SQLite",
+        ...     options=WebIngestOptions("https://example.org/books/").to_dict(),
+        ... )
+
+
+    :param database_path: Existing database location understood by the selected driver.
+    :param db_type: Library database driver selector.
+    :param database_metadata: Captured target/schema and backend connection options.
+    :param database_provider: Whole-database factory selector, independent of db_type.
+    :param options: Controls of a new run; None with ``resume``.
+    :param resume: Saved run to continue under the controls it was started with.
+    :param request_id: Identity of this request, shared by each attempt at it, which lets
+        an interrupted job continue the run it began.
+    :return: The run's report.
+    """
+    arguments = dict(locals())
+    from LiuXin_alpha.core.claimed_work import open_work
     from LiuXin_alpha.ingest.web.application import WebIngestApplication
-    from LiuXin_alpha.ingest.web.models import WebIngestOptions
-    from LiuXin_alpha.ingest.web.repository import WebIngestRepository
 
-    with _open_library_services(
-        database_path=database_path,
-        db_type=db_type,
-        database_metadata=database_metadata,
-        database_provider=database_provider,
-        create=False,
-    ) as lifecycle:
-        if resume:
-            saved = WebIngestRepository(lifecycle.library.database, create=False).run(
-                str(UUID(resume))
-            )
-            values = json.loads(saved["web_ingest_run_options_json"])
-        else:
-            values = dict(options or {})
-            if not values.get("state_directory") and str(db_type).lower() in {
-                "sqlite",
-                "apsw",
-            }:
-                values["state_directory"] = str(
-                    Path(database_path).expanduser().resolve().parent / "web-ingest"
-                )
-        controls = WebIngestOptions.from_mapping(values)
-        return (
-            WebIngestApplication(lifecycle.library, controls, resume=resume)
-            .run()
-            .to_dict()
-        )
+    with open_work("run_ingest_web_job", arguments) as work:
+        return WebIngestApplication(work).run().to_dict()
 
 
 def run_ingest_metadata_plan_job(

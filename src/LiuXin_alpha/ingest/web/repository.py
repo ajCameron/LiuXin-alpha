@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import time
+from contextlib import closing
 from typing import Any
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
@@ -49,6 +50,15 @@ _TABLES = {
 }
 
 
+# What a worker is told about a recorded link.
+_LINK = "remote_file_id, remote_file_url, remote_file_referrer"
+
+
+def remote_identity(root: str, url: str) -> str:
+    """Name a link by where it was found and where it leads, never by its contents."""
+    return str(uuid5(NAMESPACE_URL, f"liuxin:remote:{root}\n{url}"))
+
+
 def now_ms() -> int:
     """Use wall time for durable observations and cross-process lease expiry."""
     return int(time.time() * 1000)
@@ -81,7 +91,7 @@ class WebIngestRepository:
         self, root: str, url: str, referrer: str | None = None
     ) -> dict[str, Any]:
         """Record a link observation without inventing a hash, size or acquired timestamp."""
-        identity = str(uuid5(NAMESPACE_URL, f"liuxin:remote:{root}\n{url}"))
+        identity = remote_identity(root, url)
         with self.macros.transaction(serialized=True):
             rows = self.macros.get_rows(
                 "remote_files", where={"remote_file_id": identity}
@@ -126,9 +136,54 @@ class WebIngestRepository:
             )
         ]
 
-    def new_run(self, options: WebIngestOptions) -> str:
+    def file(self, remote_id: str) -> dict[str, Any] | None:
+        """Return one recorded link."""
+        rows = self.macros.get_rows("remote_files", where={"remote_file_id": remote_id})
+        return None if not rows else dict(rows[0])
+
+    def page(self, root: str, after: str, limit: int) -> list[dict[str, Any]]:
+        """Return a website's next recorded links after an address."""
+        if "remote_files" not in self.db.get_tables():
+            return []
+        return self._read(
+            f"SELECT {_LINK} FROM remote_files WHERE remote_file_root_url = ? "
+            "AND remote_file_url > ? ORDER BY remote_file_url LIMIT ?",
+            (root, after, limit),
+        )
+
+    def selection(self, run_id: str, after: str, limit: int) -> list[dict[str, Any]]:
+        """Return a run's next selected links after an address, and their state."""
+        return self._read(
+            f"SELECT {_LINK}, web_ingest_item_state, web_ingest_item_receipt_json "
+            "FROM web_ingest_items JOIN remote_files "
+            "ON remote_file_id = web_ingest_item_remote_file_id "
+            "WHERE web_ingest_item_run_id = ? AND remote_file_url > ? "
+            "ORDER BY remote_file_url LIMIT ?",
+            (run_id, after, limit),
+        )
+
+    def _read(self, sql: str, values: tuple[Any, ...]) -> list[dict[str, Any]]:
+        """Run one bounded query, which names its columns first."""
+        names = [
+            name.strip()
+            for name in sql.removeprefix("SELECT ").split(" FROM ")[0].split(",")
+        ]
+        with self.macros.read_transaction() as connection:
+            with closing(connection.execute(sql, values)) as cursor:
+                return [
+                    dict(zip(names, tuple(row), strict=True))
+                    for row in cursor.fetchall()
+                ]
+
+    def has_run(self, run_id: str) -> bool:
+        """Tell whether a run was saved."""
+        return bool(
+            self.macros.get_rows("web_ingest_runs", where={"web_ingest_run_id": run_id})
+        )
+
+    def new_run(self, options: WebIngestOptions, identity: str | None = None) -> str:
         """Allocate a distinct capture attempt; re-crawling never rewrites earlier receipts."""
-        identity = str(uuid4())
+        identity = identity or str(uuid4())
         self.macros.insert_row(
             "web_ingest_runs",
             {
@@ -189,18 +244,33 @@ class WebIngestRepository:
                 id_column="web_ingest_run_id",
             )
 
-    def claim(self, run_id: str, *, lease_ms: int) -> str:
-        """Serialize claims so two workers cannot publish or clean one run's staging."""
+    def claim(
+        self,
+        run_id: str,
+        *,
+        lease_ms: int,
+        request: str | None = None,
+        again: bool = False,
+    ) -> str:
+        """Serialize claims so two workers cannot publish or clean one run's staging.
+
+        A claim says which job request made it. Another attempt at the same request, and
+        nobody else, may take over a claim which hasn't expired yet.
+        """
+        mine = f"{request}:" if request else None
         with self.macros.transaction(serialized=True):
             run = self.run(run_id)
             if (
                 run["web_ingest_run_owner"]
                 and run["web_ingest_run_lease_until"] > now_ms()
+                and not (
+                    again and mine and run["web_ingest_run_owner"].startswith(mine)
+                )
             ):
                 raise WebRunBusyError(
                     "this web ingest run is active; resume after its owner releases or lease expires"
                 )
-            owner = str(uuid4())
+            owner = (mine or "") + str(uuid4())
             self.macros.update_row(
                 "web_ingest_runs",
                 run_id,
@@ -213,16 +283,24 @@ class WebIngestRepository:
             )
             return owner
 
-    def heartbeat(self, run_id: str, owner: str, *, lease_ms: int) -> None:
-        """Fence expired owners before extending a live lease."""
+    def heartbeat(
+        self, run_id: str, owner: str, *, lease_ms: int, received: int | None = None
+    ) -> None:
+        """Fence expired owners before extending a live lease.
+
+        ``received`` is the run's total so far. It counts bytes whose file failed too, and
+        never goes back.
+        """
         with self.macros.transaction(serialized=True):
             self.require_owner(run_id, owner)
+            values = {"web_ingest_run_lease_until": now_ms() + lease_ms}
+            if received is not None:
+                saved = int(self.run(run_id)["web_ingest_run_bytes_received"])
+                values["web_ingest_run_bytes_received"] = max(saved, int(received))
             self.macros.update_row(
                 "web_ingest_runs",
                 run_id,
-                {
-                    "web_ingest_run_lease_until": now_ms() + lease_ms,
-                },
+                values,
                 id_column="web_ingest_run_id",
             )
 
@@ -234,29 +312,6 @@ class WebIngestRepository:
             or run["web_ingest_run_lease_until"] <= now_ms()
         ):
             raise WebRunBusyError("web ingest lease was lost; this worker must stop")
-
-    def charge_bytes(self, run_id: str, owner: str, count: int, limit: int) -> int:
-        """Count received payload even if a subsequent staging write or publication fails."""
-        from LiuXin_alpha.ingest.web.models import WebIngestLimitError
-
-        with self.macros.transaction(serialized=True):
-            self.require_owner(run_id, owner)
-            total = int(self.run(run_id)["web_ingest_run_bytes_received"]) + count
-            self.macros.update_row(
-                "web_ingest_runs",
-                run_id,
-                {
-                    "web_ingest_run_bytes_received": total,
-                },
-                id_column="web_ingest_run_id",
-            )
-        # The body bytes have already arrived. Record even a rejected lookahead
-        # byte, outside the transaction that will propagate the limit error.
-        if total > limit:
-            raise WebIngestLimitError(
-                "web ingest reached its total download byte limit"
-            )
-        return total
 
     def item(self, run_id: str, remote_id: str) -> dict[str, Any] | None:
         """Read the latest state for one URL within this exact run."""

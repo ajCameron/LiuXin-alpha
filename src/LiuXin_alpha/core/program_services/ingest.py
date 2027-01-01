@@ -437,6 +437,7 @@ def ingest_web_start(runtime: CoreRuntime, command: CoreCommand) -> dict[str, An
             "db_type": _database_type(runtime),
             "options": options,
             "resume": resume,
+            "request_id": command.command_id,
         },
         default_label="web ingest",
     )

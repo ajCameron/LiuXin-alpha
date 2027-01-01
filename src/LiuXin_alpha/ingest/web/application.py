@@ -1,13 +1,16 @@
-"""Compose bounded web discovery, durable observations and optional managed acquisition."""
+"""Compose bounded web discovery, durable observations and optional managed acquisition.
+
+This never opens the catalogue. What it needs from there are the steps in ``steps.py``,
+which the catalogue's owner runs, and the loan of the Store which gets the files.
+"""
 
 from __future__ import annotations
 
-import dataclasses
-import json
 import tempfile
 import time
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 from uuid import UUID
 
 from LiuXin_alpha.ingest.sources.html_common import (
@@ -30,85 +33,91 @@ from LiuXin_alpha.ingest.web.models import (
     WebIngestReport,
     WebRunBusyError,
 )
-from LiuXin_alpha.ingest.web.repository import WebIngestRepository
+from LiuXin_alpha.ingest.web.repository import remote_identity
 from LiuXin_alpha.ingest.web.staging import WebStaging
 from LiuXin_alpha.ingest.web.transport import SiteTransport
-from LiuXin_alpha.storage.api import StoreAPI
+
+# Links are recorded this many at a time, or after this long, so that a crawl which is cut
+# off loses few. Received bytes are saved in the same way.
+LINKS_AT_ONCE = 10
+LINKS_WAIT_SECONDS = 2.0
+SAVE_BYTES = 4 * 1024 * 1024
+SAVE_SECONDS = 2.0
+HEARTBEAT_SECONDS = 10.0
+
+
+class Work(Protocol):
+    """What a run asks of the catalogue's owner; see ``core/claimed_work.py``."""
+
+    def step(self, name: str, **arguments: Any) -> dict[str, Any]:
+        """Run one of the steps in ``ingest/web/steps.py``."""
+        ...
+
+    def store(self, store_ref: UUID) -> Any:
+        """Borrow a Store for the contents of its files."""
+
+    def checkpoint(self) -> None:
+        """Stop here if the job was cancelled or has run out of time."""
 
 
 class WebIngestApplication:
-    """Own one serial attempt while using the catalogue and storage services supplied by Library."""
+    """Crawl and download for one run, and have the catalogue's owner record it."""
 
-    def __init__(
-        self, library: Any, options: WebIngestOptions, *, resume: str | None = None
-    ) -> None:
-        self.library = library
-        resume = None if resume is None else str(UUID(resume))
-        self.resuming = resume is not None
-        self.repository = WebIngestRepository(
-            library.database, create=not options.dry_run
-        )
-        if resume:
-            saved = self.repository.run(str(UUID(resume)))
-            options = WebIngestOptions.from_mapping(
-                json.loads(saved["web_ingest_run_options_json"])
-            )
-        self.options = options
-        self.destination = (
-            self._destination()
-            if options.mode == "download" and not options.dry_run
-            else None
-        )
-        if self.destination is not None and not resume:
-            self.options = dataclasses.replace(
-                options, destination=str(self.destination.store_ref)
-            )
-        self.run_id = (
-            None
-            if options.dry_run
-            else (resume or self.repository.new_run(self.options))
-        )
-        self.lease_ms = int(max(120.0, options.timeout_s * 3) * 1000)
-        self.owner = (
-            None
-            if self.run_id is None
-            else self.repository.claim(self.run_id, lease_ms=self.lease_ms)
-        )
-        self._last_heartbeat = 0.0
-        self.budget = WebBudget(self.options, self._heartbeat, self._charge)
+    def __init__(self, work: Work) -> None:
+        self.work = work
+        begun = work.step("web.begin")
+        self.options = WebIngestOptions.from_mapping(begun["options"])
+        self.run_id: str | None = begun["run_id"]
+        self.claim: str | None = begun["claim"]
+        self.resuming = bool(begun.get("resuming"))
+        self.discovered = bool(begun.get("discovered"))
+        self.received = self._saved_bytes = int(begun.get("received", 0))
+        self._saved_at = time.monotonic()
+        self._links: list[dict[str, Any]] = []
+        self._links_since = 0.0
+        self.budget = WebBudget(self.options, self._tick, self._charge)
         self.transport = SiteTransport(self.options, self.budget)
         self.report = WebIngestReport(
             self.run_id, self.options.root_url, self.options.mode
         )
         self.candidates: dict[str, dict[str, Any]] = {}
 
-    def _destination(self) -> StoreAPI:
-        """Pin destination identity before persisting a new run's replay controls."""
-        manager = self.library.storage
-        selected = (
-            UUID(self.options.destination)
-            if self.options.destination
-            else manager.get_default_store_ref()
-        )
-        destination = manager.get_store(selected)
-        destination.startup()
-        if destination.configuration.read_only:
-            raise ValueError("web downloads require a writable managed destination")
-        return destination
+    def _step(self, name: str, **arguments: Any) -> dict[str, Any]:
+        """Run a step for this run, which has to be claimed by this worker still."""
+        return self.work.step(name, run_id=self.run_id, claim=self.claim, **arguments)
 
-    def _heartbeat(self) -> None:
-        """Amortize lease updates without holding catalogue transactions across network I/O."""
-        if self.run_id is not None and time.monotonic() - self._last_heartbeat >= 10:
-            assert self.owner is not None
-            self.repository.heartbeat(self.run_id, self.owner, lease_ms=self.lease_ms)
-            self._last_heartbeat = time.monotonic()
+    def _tick(self) -> None:
+        """Notice being cancelled, and keep the claim alive during slow network requests."""
+        self.work.checkpoint()
+        if self.run_id is None:
+            return
+        if self._links and time.monotonic() - self._links_since >= LINKS_WAIT_SECONDS:
+            self._record_links()
+        if time.monotonic() - self._saved_at >= HEARTBEAT_SECONDS:
+            self._save_progress()
+
+    def _save_progress(self) -> None:
+        self._step("web.progress", received=self.received)
+        self._saved_bytes, self._saved_at = self.received, time.monotonic()
 
     def _charge(self, count: int) -> int:
-        """Keep byte limits durable across resumed attempts, including failed transfers."""
-        assert self.run_id is not None and self.owner is not None
-        return self.repository.charge_bytes(
-            self.run_id, self.owner, count, self.options.max_total_bytes
-        )
+        """Count received bytes against the run's limit, whether or not they are kept.
+
+        The total is saved every few megabytes and after each file, so it lasts across
+        attempts. Only a crash can lose the last few of them.
+        """
+        self.received += count
+        if self.received > self.options.max_total_bytes:
+            self._save_progress()
+            raise WebIngestLimitError(
+                "web ingest reached its total download byte limit"
+            )
+        if (
+            self.received - self._saved_bytes >= SAVE_BYTES
+            or time.monotonic() - self._saved_at >= SAVE_SECONDS
+        ):
+            self._save_progress()
+        return self.received
 
     def run(self) -> WebIngestReport:
         """Retain partial observations and failures; never label them a complete site inventory."""
@@ -148,20 +157,24 @@ class WebIngestApplication:
         finally:
             self.report.registered_files = len(self.candidates)
             if self.run_id is not None:
-                assert self.owner is not None
-                self.report.downloaded_bytes = self.repository.run(self.run_id)[
-                    "web_ingest_run_bytes_received"
-                ]
-                self.repository.finish(self.run_id, self.owner, self.report.to_dict())
+                self._save_progress()
+                self.report.downloaded_bytes = self.received
+                self._step("web.finish", report=self.report.to_dict())
         return self.report
 
     def _collect_bounded(self) -> bool:
         """Keep a full selection usable when a further candidate reaches its ceiling."""
         try:
-            self._collect()
+            try:
+                self._collect()
+            finally:
+                # Also after a failed crawl, whose links are worth keeping.
+                self._record_links()
         except WebIngestLimitError as error:
             self.report.errors.append(str(error))
             return False
+        if self.run_id is not None and not self.discovered and not self.report.errors:
+            self._step("web.discovered")
         return True
 
     def _consider(self, url: str, referrer: str | None = None) -> None:
@@ -180,34 +193,45 @@ class WebIngestApplication:
             return
         if len(self.candidates) >= self.options.max_files:
             raise WebIngestLimitError("web ingest reached its selected-file limit")
-        if self.options.dry_run:
-            self.candidates[normalized] = {"remote_file_url": normalized}
+        self.candidates[normalized] = {
+            "remote_file_id": remote_identity(self.options.root_url, normalized),
+            "remote_file_url": normalized,
+            "remote_file_referrer": referrer,
+        }
+        if self.run_id is None:
             return
-        assert self.run_id is not None and self.owner is not None
-        self.repository.require_owner(self.run_id, self.owner)
-        candidate = self.repository.observe(self.options.root_url, normalized, referrer)
-        self._select(candidate)
+        if not self._links:
+            self._links_since = time.monotonic()
+        self._links.append({"url": normalized, "referrer": referrer})
+        if len(self._links) >= LINKS_AT_ONCE:
+            self._record_links()
 
-    def _select(self, candidate: dict[str, Any]) -> None:
+    def _record_links(self) -> None:
+        """Have the links which were just found recorded and selected."""
+        links, self._links = self._links, []
+        if links:
+            self._step("web.select", links=links)
+
+    def _select(self, candidate: dict[str, Any]) -> bool:
         """Select a stored observation without pretending it was seen again on the website."""
         url = candidate["remote_file_url"]
         if url in self.candidates or not self.options.accepts(url):
-            return
+            return False
         if len(self.candidates) >= self.options.max_files:
             raise WebIngestLimitError("web ingest reached its selected-file limit")
         self.candidates[url] = candidate
-        if self.options.dry_run:
-            return
-        assert self.run_id is not None and self.owner is not None
-        if self.repository.item(self.run_id, candidate["remote_file_id"]) is None:
-            state = "registered" if self.options.mode == "register" else "pending"
-            self.repository.save_item(
-                self.run_id,
-                self.owner,
-                candidate["remote_file_id"],
-                state=state,
-                receipt={},
-            )
+        return True
+
+    def _pages(self, name: str, **arguments: Any) -> Iterator[list[dict[str, Any]]]:
+        """Read a list from the owner, which gives a few hundred at a time."""
+        after, more = "", True
+        while more:
+            self.budget.tick()
+            answer = self.work.step(name, after=after, **arguments)
+            files, more = answer["files"], answer["more"]
+            if files:
+                after = files[-1]["remote_file_url"]
+                yield files
 
     def _observation(self, details: dict[str, object]) -> None:
         """Capture the referring page where the discovery backend supplies one."""
@@ -220,26 +244,33 @@ class WebIngestApplication:
     def _collect(self) -> None:
         """Reuse recorded candidates on request, otherwise crawl with the existing adapters."""
         if self.resuming:
-            assert self.run_id is not None
-            wanted = {
-                row["web_ingest_item_remote_file_id"]
-                for row in self.repository.items(self.run_id)
-            }
-            for candidate in self.repository.files(self.options.root_url):
-                if candidate["remote_file_id"] in wanted:
+            for files in self._pages(
+                "web.selected", run_id=self.run_id, claim=self.claim
+            ):
+                for candidate in files:
                     self._select(candidate)
-            if self.repository.run(self.run_id)["web_ingest_run_discovery_complete"]:
+            if self.discovered:
                 return
         self._discover()
-        if self.run_id is not None and not self.report.errors:
-            assert self.owner is not None
-            self.repository.discovery_complete(self.run_id, self.owner)
+
+    def _choose_recorded(self) -> None:
+        """Select what earlier runs recorded, as far as the limit allows."""
+        for files in self._pages("web.known", root_url=self.options.root_url):
+            chosen: list[str] = []
+            try:
+                for candidate in files:
+                    if self._select(candidate):
+                        chosen.append(candidate["remote_file_id"])
+            finally:
+                for start in range(0, len(chosen) if self.run_id else 0, LINKS_AT_ONCE):
+                    self._step(
+                        "web.choose", remote_ids=chosen[start : start + LINKS_AT_ONCE]
+                    )
 
     def _discover(self) -> None:
         """Choose current catalogue observations or a fresh bounded crawl."""
         if self.options.registered_only:
-            for candidate in self.repository.files(self.options.root_url):
-                self._select(candidate)
+            self._choose_recorded()
             return
         if self.options.accepts(self.options.root_url):
             self._consider(self.options.root_url)
@@ -303,21 +334,18 @@ class WebIngestApplication:
             raise ValueError(
                 "download mode requires a state_directory for owned staging"
             )
-        assert (
-            self.run_id is not None
-            and self.owner is not None
-            and self.destination is not None
-        )
+        assert self.run_id is not None and self.options.destination is not None
+        destination = self.work.store(UUID(self.options.destination))
+        destination.startup()
         acquisition = WebAcquisition(
-            manager=self.library.storage,
-            destination=self.destination,
-            repository=self.repository,
+            step=self._step,
+            destination=destination,
             run_id=self.run_id,
-            owner=self.owner,
             options=self.options,
             staging=WebStaging(Path(self.options.state_directory), self.run_id),
             budget=self.budget,
             transport=self.transport,
+            received=lambda: self.received,
         )
         for candidate in self.candidates.values():
             self.budget.tick()
@@ -340,23 +368,8 @@ class WebIngestApplication:
 
     def _record_failure(self, candidate: dict[str, Any], error: Exception) -> None:
         """Preserve complete staging after publication errors, and make transfer failures visible."""
-        assert self.run_id is not None and self.owner is not None
-        identity = candidate["remote_file_id"]
-        previous = self.repository.item(self.run_id, identity)
-        state = previous["web_ingest_item_state"] if previous else "failed"
-        retained = state in {"staged", "downloaded"}
-        receipt = (
-            json.loads(previous["web_ingest_item_receipt_json"])
-            if retained and previous
-            else {}
-        )
-        self.repository.save_item(
-            self.run_id,
-            self.owner,
-            identity,
-            state=state if retained else "failed",
-            receipt=receipt,
-            error=str(error),
+        self._step(
+            "web.failed", remote_id=candidate["remote_file_id"], error=str(error)
         )
         self.report.errors.append(f"{candidate['remote_file_url']}: {error}")
         self.report.files.append(
