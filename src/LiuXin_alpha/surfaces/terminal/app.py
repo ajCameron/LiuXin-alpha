@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from LiuXin_alpha.core import CoreClientAPI
-from LiuXin_alpha.databases.hidden_passwords import is_server_address
+from LiuXin_alpha.core.connections import is_server_address
 from LiuXin_alpha.surfaces.core import (
     add_core_client_arguments,
     open_surface_core_from_args,

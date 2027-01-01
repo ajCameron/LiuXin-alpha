@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Literal, overload
 
 from LiuXin_alpha.configuration import ConfigurationPaths
-from LiuXin_alpha.databases.hidden_passwords import is_server_address
+from LiuXin_alpha.core.connections import is_server_address
 from LiuXin_alpha.core import CoreClientAPI, core_client, create_core
 
 

@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 from LiuXin_alpha_plugins.cli import CONTEXT_API, CommandCoreClient
 from LiuXin_alpha_plugins.preferences import PluginPreferencesClient, PreferenceScope
 
-from LiuXin_alpha.databases.hidden_passwords import is_server_address
+from LiuXin_alpha.core.connections import is_server_address
 
 if TYPE_CHECKING:
     from LiuXin_alpha_plugins.registry import PluginRegistration, RegistrySnapshot
