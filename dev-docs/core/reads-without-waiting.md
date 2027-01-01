@@ -58,7 +58,7 @@ SQLite with a write-ahead log. Typical time for a page, in ms:
 - **A process is hardly affected by anything.** 95 of 100 pages took no more than 51 ms.
 
 The readers had no cache, and only said that they were done; sending 50 books back will add a
-little. PostgreSQL and Windows were not measured.
+little. PostgreSQL was [measured later](#on-postgresql); Windows was not.
 
 ### Why SQLite needs the write-ahead log
 
@@ -141,6 +141,7 @@ Each was a pull request which is useful alone and can be undone. All are built.
    difficult parts: starting, falling back, dying and shutting down.
 3. **[The other catalogue reads, and the second reader](#the-readers).** *Built 2026-12-30.*
 4. **On by default.** *Built 2026-12-30,* after [the checks below](#was-it-worth-it).
+5. **[Readers for PostgreSQL](#on-postgresql).** *Built 2026-12-31.*
 
 Separately:
 
@@ -179,7 +180,7 @@ On `auto`:
 - **They end after 10 minutes without a question,** and their memory goes back.
 - **The one for searches needs room for its cache.** Searching copies about half the size of the
   library's file into it, and Core may hold as much already. So it starts only if as much memory is
-  free as the file is large. If not, Core searches, `health` says why, and pages still don't wait.
+  free as the file is large. On PostgreSQL the size of its tables counts. If not, Core searches, `health` says why, and pages still don't wait.
   Without a cache it needs little, and always starts.
 
 ### What they gain
@@ -224,8 +225,51 @@ where one Core had 641 MB. Both were ready after 3 s.
   database's, and with that in the way a page waited 9 s for a search after all.
 - Readers have a cache if their Core has one, always `schema_backed`. An answer's `source`,
   `consistency` and `generation` describe the reader's.
-- There are none for PostgreSQL, a network drive, or a library which may not have a write-ahead
+- There are none for a SQLite library on a network drive, or one which may not have a write-ahead
   log.
+- What differs between the two databases is in
+  [`core/reader_snapshots.py`](../../src/LiuXin_alpha/core/reader_snapshots.py), and nowhere else:
+  how to tell versions apart, how to notice new tables, and which connection to use.
+
+### On PostgreSQL
+
+Everything above holds there too: the same routes, settings and promises. These are different:
+
+- **Each reader keeps one connection** and uses it for every request, since opening one takes
+  longer than most reads. In `pg_stat_activity` it is called `liuxin-alpha reader`. So a library
+  whose readers are running has two connections more. Between requests they are idle, with no
+  transaction open.
+- **A snapshot has a name there,** `pg_current_snapshot()`. The same name means that nobody has
+  committed anything, so whatever is remembered is still right. After a new name the reader checks
+  what the tables look like, which takes 4 ms.
+- **They can't write.** The server refuses it for the whole session.
+- **A lost connection needs a new reader.** Core answers the request which noticed.
+- **A killed reader's search ends on the server too,** within about 2 s, or after 10 minutes if the
+  server can't look out for that.
+- **Passwords stay private.** The process is told how to connect through its pipe, so nothing
+  shows up in a list of processes or in `health`. It never asks for one: a password which was
+  typed into Core is in its environment, which its readers inherit.
+- **They may start for somebody who is alone.** Core looks for jobs every two seconds, and holds
+  its lock for about 0.15 s while it does so (0.03 s on SQLite). Whoever asks just then has waited
+  long enough to start them.
+- **A long search keeps old rows from being cleaned up** until it is done, as any long read does on
+  PostgreSQL.
+
+100,000 books on the same machine as the server, two processors, the `schema_backed` cache.
+Pages of 50, typical and for 95 of 100, in ms:
+
+| Meanwhile | Without | With both |
+| --- | --- | --- |
+| searches by tag and title | 205, 454 | 135, 229 |
+| a search for a word anywhere | 462, 707 | 120, 189 |
+| new books, 30 at a time | 309, 550 | 141, 195 |
+| a repair plan, which took 75 s | not run | 154, 198 |
+
+On `auto` they are as fast as with `2`. Without any cache a page takes 61 to 66 ms.
+
+So nobody waits for anybody there either, but pages are slower than on SQLite. A page alone takes
+63 ms, and half of that is PostgreSQL sorting all titles: its libraries have no index for that
+order. With one it took 26 ms.
 
 ### Adding a query
 
@@ -238,7 +282,8 @@ until there is one. A plugin which replaces a route is always answered by Core.
 ### How they are tested
 
 - `tests/core/test_catalogue_reader.py` compares every route's answer with Core's, each time just
-  after a write. It also kills, stops and outdates the readers.
+  after a write. It also kills, stops and outdates the readers. It does all of that on PostgreSQL
+  too if `LIUXIN_TEST_POSTGRES_URL` names a server.
 - `scripts/run_core_torture_tests.py --readers` has the replay judge what they answer while others
   edit. It has caught a reader which answered one version late, and one whose cache didn't
   always catch up.
@@ -263,7 +308,8 @@ searched by itself on one of the two processors.
 - **Edits are no slower.** See [What they gain](#what-they-gain).
 - **The log stayed at 4 MB** while books were added without a pause and pages were read. A closed
   library is one file.
-- **The torture suite passes with readers on,** on SQLite and SQLite/APSW. PostgreSQL has none.
+- **The torture suite passes with readers on,** on SQLite, SQLite/APSW and, since the next day,
+  PostgreSQL.
 - **Killing a reader loses no request,** and killing Core leaves no reader behind.
 - **The end-to-end run has them on,** on Linux and Windows: `run_end_to_end.py --readers 2`.
 

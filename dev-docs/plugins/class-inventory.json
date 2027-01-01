@@ -6819,11 +6819,10 @@
       "bases": [],
       "methods": [
         "__init__",
-        "_latest_version",
+        "_answer_inside",
         "_open",
         "_read",
         "_runtime_for",
-        "_used_primary",
         "answer"
       ],
       "attributes": [],
@@ -6837,6 +6836,39 @@
       "sdk_targets": [],
       "evidence": [
         "host:src/LiuXin_alpha/core/reader_process.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/core/reader_snapshots.py",
+      "name": "Snapshots",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "__init__",
+        "answering",
+        "attach",
+        "before",
+        "broken",
+        "connect",
+        "look",
+        "strayed"
+      ],
+      "attributes": [
+        "tables"
+      ],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.core.reader_snapshots.Snapshots",
+      "family": "Core application services",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Application assembly, persistence or client/service boundary; not a plugin superclass.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/core/reader_snapshots.py"
       ]
     },
     {

@@ -79,19 +79,20 @@ def another(metadata_template, postgres_template, tmp_path):
         if postgres_template is None:
             path = tmp_path / "another.sqlite"
             copyfile(metadata_template, path)
-            if READERS:  # So that both catalogues end with the same rows.
-                ask_for_reader(path)
-            yield {"database_path": str(path)}
+            location = {"database_path": str(path)}
         else:
             _, private = stack.enter_context(disposable_database(*postgres_template))
-            yield {"postgres_url": private, "schema": "library"}
+            location = {"postgres_url": private, "schema": "library"}
+        if READERS:  # So that both catalogues end with the same rows.
+            ask_for_reader(location)
+        yield location
 
 
 @pytest.fixture
-def alone(another):
+def alone(another, tmp_path):
     """Give a second Core, for one client at a time and without a reader."""
     if READERS:
-        with owned(another["database_path"], cache="none") as core:
+        with owned(another, tmp_path / "alone.sqlite", cache="none") as core:
             core._catalogue_owner.readers = None
             yield core
         return

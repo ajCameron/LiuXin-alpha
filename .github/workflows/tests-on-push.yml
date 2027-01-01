@@ -376,6 +376,25 @@ jobs:
           --backend SQLite --clients 8 --rounds 4 --seeds 0 1
           --timeout 900
           --artifacts "${{ runner.temp }}/core-concurrency/readers"
+      # The lifecycle scope is short, so its job has time for these.
+      - name: Check reader processes on PostgreSQL
+        if: matrix.scope == 'lifecycle'
+        env:
+          PYTHONPATH: src
+          LIUXIN_TEST_POSTGRES_URL: postgresql://liuxin_test:liuxin_test@localhost:5432/liuxin_test
+        run: python -m pytest -q tests/core/test_catalogue_reader.py -k PostgreSQL
+      - name: Race edits and table changes with reader processes on PostgreSQL
+        if: matrix.scope == 'lifecycle'
+        env:
+          PYTHONPATH: src
+          LIUXIN_TEST_POSTGRES_URL: postgresql://liuxin_test:liuxin_test@localhost:5432/liuxin_test
+        run: |
+          for scope in contention metadata; do
+            python scripts/run_core_torture_tests.py --scope "$scope" --readers \
+              --backend PostgreSQL --topology shared --clients 8 --rounds 4 --seeds 0 \
+              --timeout 1500 \
+              --artifacts "${{ runner.temp }}/core-concurrency/readers-$scope"
+          done
       - name: Preserve Core concurrency evidence
         if: always()
         uses: actions/upload-artifact@v4

@@ -11,6 +11,8 @@ Example:
 from __future__ import annotations
 
 import base64
+import contextlib
+import json
 import os
 import signal
 import subprocess
@@ -23,11 +25,12 @@ from typing import Any
 
 import pytest
 
-from LiuXin_alpha.core import catalogue_reader
+from LiuXin_alpha.core import catalogue_reader, reader_process
 from LiuXin_alpha.core.errors import CoreError
 from LiuXin_alpha.core.factory import create_core
 from LiuXin_alpha.core.reader_process import reader_routes
 from tests.support.catalogue_questions import fill, questions
+from tests.support.core_crash import disposable_database
 
 TITLES = ["beta", "Alpha", "Straße", "alpha", "Émile", "Zeta", "gamma"]
 type Opener = Callable[..., Any]
@@ -63,23 +66,67 @@ def _fill(core: Any) -> None:
         )
 
 
-@pytest.fixture(params=["SQLite", "SQLite_apsw"])
-def opened(request: Any, tmp_path: Path) -> Opener:
-    """Open one library, as often as a test likes."""
+@pytest.fixture(scope="module")
+def empty_postgres(tmp_path_factory: Any) -> Iterator[str]:
+    """Make one empty library on PostgreSQL. A copy of it takes far less time."""
+    server = os.environ.get("LIUXIN_TEST_POSTGRES_URL")
+    if not server:
+        pytest.skip("LIUXIN_TEST_POSTGRES_URL names no server")
+    with disposable_database(server) as (name, url):
+        create_core(
+            db_type="PostgreSQL",
+            database_metadata={"postgres_url": url, "schema": "library"},
+            create=True,
+            durable_job_path=str(tmp_path_factory.mktemp("empty") / "jobs"),
+            enable_maintenance=False,
+        ).shutdown()
+        yield name
+
+
+@pytest.fixture(params=["SQLite", "SQLite_apsw", "PostgreSQL"])
+def library(request: Any, tmp_path: Path) -> Iterator[dict[str, Any]]:
+    """Make room for a library, and say how to connect to it."""
     if request.param == "SQLite_apsw":
         pytest.importorskip("apsw")
+    if request.param != "PostgreSQL":
+        path = str(tmp_path / "library.sqlite")
+        yield {
+            "db_type": request.param,
+            "database_path": path,
+            "database_metadata": {"database_path": path},
+        }
+        return
+    template = request.getfixturevalue("empty_postgres")
+    server = os.environ["LIUXIN_TEST_POSTGRES_URL"]
+    with disposable_database(server, template) as (_name, url):
+        (tmp_path / "made").touch()
+        metadata = {"postgres_url": url, "schema": "library"}
+        yield {"db_type": "PostgreSQL", "database_metadata": metadata}
+
+
+@pytest.fixture
+def opened(library: dict[str, Any], tmp_path: Path) -> Opener:
+    """Open one library, as often as a test likes."""
 
     def open_library(**options: Any) -> Any:
+        create = not (tmp_path / "made").exists()
+        (tmp_path / "made").touch()
         return create_core(
-            database_path=str(tmp_path / "library.sqlite"),
-            db_type=request.param,
-            create=not (tmp_path / "library.sqlite").exists(),
+            **library,
+            create=create,
             durable_job_path=str(tmp_path / "jobs"),
             enable_maintenance=False,
             **options,
         )
 
     return open_library
+
+
+@pytest.fixture
+def file_only(library: dict[str, Any]) -> None:
+    """Leave out PostgreSQL, whose files are none of our business."""
+    if library["db_type"] == "PostgreSQL":
+        pytest.skip("Only SQLite has a file of its own")
 
 
 @pytest.fixture
@@ -218,13 +265,40 @@ def patient(opened: Opener) -> Iterator[Any]:
         # A library's first command adds a table for them, and new tables need new readers.
         _add(first, "Lady Susan")
     with opened(cache_type="schema_backed") as runtime:
+        _settle(runtime)
         yield runtime
+
+
+def _settle(core: Any) -> None:
+    """Wait until Core has looked for work which was left over. It holds its lock for that."""
+    free = 0
+    limit = time.monotonic() + 30
+    while free < 10:
+        assert time.monotonic() < limit, "Core is still busy"
+        if core._command_lock.acquire(blocking=False):
+            core._command_lock.release()
+            free += 1
+        else:
+            free = 0
+        time.sleep(0.03)
 
 
 def _states(core: Any) -> list[str]:
     return [lane["state"] for lane in core.query("health")["readers"].values()]
 
 
+@pytest.fixture
+def no_hurry(monkeypatch: Any) -> None:
+    """
+    Don't count short waits for Core's own work as somebody waiting.
+
+    It looks for jobs every two seconds. On PostgreSQL that takes about 0.15 s, and more on
+    a busy machine.
+    """
+    monkeypatch.setattr(catalogue_reader, "PATIENCE_SECONDS", 10.0)
+
+
+@pytest.mark.usefixtures("no_hurry")
 def test_whoever_is_alone_starts_none(patient: Any) -> None:
     """A short command would only be slowed down by them."""
     for name, payload in (("browse.works", {}), ("metadata.search", {})):
@@ -275,6 +349,7 @@ def test_the_first_who_waits_gets_the_reader_too(patient: Any) -> None:
         holder.join()
 
 
+@pytest.mark.usefixtures("no_hurry")
 def test_they_end_when_nobody_asks(opened: Opener, monkeypatch: Any) -> None:
     """The memory goes back, and that isn't counted as a failure."""
     monkeypatch.setattr(catalogue_reader, "IDLE_SECONDS", 0.5)
@@ -471,20 +546,68 @@ def test_new_tables_need_a_new_reader(core: Any) -> None:
     assert _answered(core) == before + 1
 
 
-def test_it_cannot_write(core: Any, opened: Opener, tmp_path: Path) -> None:
+@pytest.mark.parametrize("changes", [1, reader_process.OPENINGS])
+def test_new_tables_while_it_opens(
+    opened: Opener, library: dict[str, Any], monkeypatch: Any, changes: int
+) -> None:
+    """PostgreSQL's driver refuses those. That is over soon, unless something is wrong."""
+    with opened() as core:
+        tries: list[int] = []
+
+        def open_reader(_metadata: Any, _db_type: str) -> str:
+            tries.append(len(tries))
+            if len(tries) > changes:
+                return "open"
+            with core.database.macros.transaction() as connection:
+                connection.execute(f"CREATE TABLE new{len(tries)} (new_id INTEGER)")
+            raise RuntimeError("Schema changed during discovery")
+
+        monkeypatch.setattr(reader_process, "SnapshotReader", open_reader)
+        if changes < reader_process.OPENINGS:
+            assert reader_process.open_steadily(**_whole(library)) == "open"
+        else:
+            with pytest.raises(RuntimeError):
+                reader_process.open_steadily(**_whole(library))
+        assert len(tries) == min(changes + 1, reader_process.OPENINGS)
+
+
+def test_what_is_wrong_with_a_library_stays_wrong(
+    opened: Opener, library: dict[str, Any], monkeypatch: Any
+) -> None:
+    """Trying again is for tables which have changed."""
+    tries: list[object] = []
+
+    def fail(*given: Any) -> None:
+        tries.append(given)
+        raise RuntimeError("broken")
+
+    monkeypatch.setattr(reader_process, "SnapshotReader", fail)
+    opened().shutdown()
+    with pytest.raises(RuntimeError):
+        reader_process.open_steadily(**_whole(library))
+    assert len(tries) == 1
+
+
+def _whole(library: dict[str, Any]) -> dict[str, Any]:
+    """Say how to connect in the words which a reader process is told."""
+    return {"metadata": library["database_metadata"], "db_type": library["db_type"]}
+
+
+def test_it_cannot_write(core: Any, library: dict[str, Any]) -> None:
     """Even a mistake in it can't change the library."""
-    db_type = _reader(core)._options["db_type"]
     script = (
-        "import sys\n"
+        "import json, sys\n"
         "from LiuXin_alpha.core.reader_process import SnapshotReader\n"
-        "reader = SnapshotReader(*sys.argv[1:])\n"
+        "library = json.load(sys.stdin)\n"
+        "reader = SnapshotReader(library['database_metadata'], library['db_type'])\n"
         "try:\n"
-        "    reader._connect().execute('DELETE FROM works')\n"
+        "    reader._open().execute('DELETE FROM works')\n"
         "except Exception as error:\n"
         "    print('refused:', error)\n"
     )
     said = subprocess.run(
-        [sys.executable, "-c", script, str(tmp_path / "library.sqlite"), db_type],
+        [sys.executable, "-c", script],
+        input=json.dumps(library),
         capture_output=True,
         text=True,
         env=_environment(),
@@ -494,7 +617,9 @@ def test_it_cannot_write(core: Any, opened: Opener, tmp_path: Path) -> None:
     assert _count(core, "alpha") == 2
 
 
-def test_many_ask_at_once_and_it_closes_under_them(core: Any, tmp_path: Path) -> None:
+def test_many_ask_at_once_and_it_closes_under_them(
+    core: Any, library: dict[str, Any], tmp_path: Path
+) -> None:
     """Whoever is late is told that Core has closed, and nothing is left behind."""
     wrong: list[Any] = []
     children = [_reader(core, lane)._process.child for lane in ("pages", "searches")]
@@ -523,9 +648,10 @@ def test_many_ask_at_once_and_it_closes_under_them(core: Any, tmp_path: Path) ->
         assert not asker.is_alive()
     assert wrong == []
     assert all(child.poll() is not None for child in children)
-    assert _files(tmp_path) == {""}
+    assert _left_behind(library, tmp_path) == 0
 
 
+@pytest.mark.usefixtures("file_only")
 def test_browsing_still_leaves_the_file_as_it_was(core: Any, tmp_path: Path) -> None:
     """The reader opens the library too, and must not change it either."""
     path = tmp_path / "library.sqlite"
@@ -536,28 +662,25 @@ def test_browsing_still_leaves_the_file_as_it_was(core: Any, tmp_path: Path) -> 
     assert _files(tmp_path) == {""}
 
 
-def test_it_goes_when_core_is_killed(core: Any, opened: Opener, tmp_path: Path) -> None:
+def test_it_goes_when_core_is_killed(
+    core: Any, opened: Opener, library: dict[str, Any], tmp_path: Path
+) -> None:
     """Otherwise nobody could close the library properly again."""
     core.shutdown()
     script = (
-        "import os, sys\n"
+        "import json, os, sys\n"
         "from LiuXin_alpha.core.factory import create_core\n"
-        "core = create_core(database_path=sys.argv[1], db_type=sys.argv[2],\n"
-        "                   durable_job_path=sys.argv[3], enable_maintenance=False)\n"
+        "core = create_core(**json.load(sys.stdin),\n"
+        "                   durable_job_path=sys.argv[1], enable_maintenance=False)\n"
         "core.command('metadata.create', {'level': 'work', 'data': {'title': 'Last'}})\n"
         "assert core._catalogue_owner.readers.wait_until_ready()\n"
         "assert core.query('browse.works', {'text': 'Last'})['total_count'] == 1\n"
         "os._exit(7)\n"
     )
     ended = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            script,
-            str(tmp_path / "library.sqlite"),
-            _reader(core)._options["db_type"],
-            str(tmp_path / "jobs"),
-        ],
+        [sys.executable, "-c", script, str(tmp_path / "jobs")],
+        input=json.dumps(library),
+        text=True,
         env=_environment(),
         stdout=subprocess.DEVNULL,
         check=False,
@@ -568,7 +691,7 @@ def test_it_goes_when_core_is_killed(core: Any, opened: Opener, tmp_path: Path) 
         with opened() as again:
             assert _count(again, "Last") == 1
         # Only the last process to have the library open can turn its log off.
-        if _files(tmp_path) == {""}:
+        if _left_behind(library, tmp_path) == 0:
             break
         assert time.monotonic() < limit, "The reader outlived its Core"
         time.sleep(0.2)
@@ -584,3 +707,75 @@ def _files(folder: Path) -> set[str]:
     """Name the library's own files."""
     names = {path.name for path in folder.glob("library.sqlite*")}
     return {name.removeprefix("library.sqlite") for name in names} - {".core.lock"}
+
+
+def _left_behind(library: dict[str, Any], folder: Path) -> int:
+    """Count what is left of readers once their Core has gone."""
+    if library["db_type"] != "PostgreSQL":
+        return len(_files(folder) - {""})
+    return len(_connections(library))
+
+
+def _connections(library: dict[str, Any]) -> list[tuple[int, str]]:
+    """List the readers which the server knows of, and what each is doing."""
+    import psycopg2
+
+    connection = psycopg2.connect(library["database_metadata"]["postgres_url"])
+    try:
+        with connection, connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT pid, state FROM pg_stat_activity WHERE datname = "
+                "current_database() AND application_name = 'liuxin-alpha reader'"
+            )
+            return [(int(process), str(state)) for process, state in cursor.fetchall()]
+    finally:
+        connection.close()
+
+
+@pytest.fixture
+def on_postgres(library: dict[str, Any]) -> dict[str, Any]:
+    """Run a test which is about the server on PostgreSQL only."""
+    if library["db_type"] != "PostgreSQL":
+        pytest.skip("SQLite has no server")
+    return library
+
+
+def test_each_keeps_one_idle_connection(on_postgres: dict[str, Any], core: Any) -> None:
+    """An open transaction would be in the way of new tables, and of cleaning up."""
+    before = sorted(_connections(on_postgres))
+    for name, payload in questions():
+        with contextlib.suppress(CoreError):
+            core.query(name, payload)
+    assert sorted(_connections(on_postgres)) == before
+    assert [state for _process, state in before] == ["idle", "idle"]
+
+
+def test_a_lost_connection_needs_a_new_reader(
+    on_postgres: dict[str, Any], core: Any
+) -> None:
+    """The server may be restarted, and whoever asks next is answered all the same."""
+    import psycopg2
+
+    old = _reader(core).status()["process"]
+    connection = psycopg2.connect(on_postgres["database_metadata"]["postgres_url"])
+    with connection, connection.cursor() as cursor:
+        for process, _state in _connections(on_postgres):
+            cursor.execute("SELECT pg_terminate_backend(%s)", (process,))
+    connection.close()
+    assert _count(core, "alpha") == 2
+    assert _reader(core).wait_until_ready()
+    assert _reader(core).status()["process"] != old
+    before = _answered(core)
+    assert _count(core, "alpha") == 2
+    assert _answered(core) == before + 1
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no /proc")
+def test_the_password_is_not_shown(on_postgres: dict[str, Any], core: Any) -> None:
+    """Anyone on this computer can read how a process was started."""
+    url = on_postgres["database_metadata"]["postgres_url"]
+    started = Path(f"/proc/{_reader(core).status()['process']}/cmdline")
+    assert started.exists() is Path("/proc").exists()
+    if started.exists():
+        assert url not in started.read_text()
+    assert url not in json.dumps(core.query("health")["readers"])
