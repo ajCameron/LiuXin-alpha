@@ -35,3 +35,20 @@ about the same however large the library is.
   [`execution_bounds.py`](../../src/LiuXin_alpha/core/execution_bounds.py), and so is a cache
   which may not fall back to the database. `rows.query` in a Core without a cache still has
   that limit, and so does `search.global` for a view.
+
+## On PostgreSQL
+
+Titles and names are in the order of their lower-case text there. Two indexes hold that order,
+`idx_works_title_order` and `idx_agents_name_order`, so that a page needs no sorting. A page of 50
+from 100,000 books takes 45 ms with them and about 100 ms without, measured one after the other on
+the same machine.
+
+- **New libraries have them.** An older one gets them with `liuxin db migrations apply --yes`, or
+  from any client with `database.migrations.apply`, and `status` in place of `apply` says whether
+  they are missing. It takes about half a second for 100,000 books. Without them everything still
+  works.
+- **The query and the index have to say exactly the same,** or PostgreSQL ignores the index. Both
+  get it from `server_text_order` in
+  [`databases/search_functions.py`](../../src/LiuXin_alpha/databases/search_functions.py).
+- Far into a long list a page still takes longer, 100 ms at book 50,000, because the server counts
+  its way there.

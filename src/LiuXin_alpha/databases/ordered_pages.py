@@ -14,7 +14,10 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 from LiuXin_alpha.databases.schema_readers import quote_identifier
-from LiuXin_alpha.databases.search_functions import TEXT_KEY_FUNCTION
+from LiuXin_alpha.databases.search_functions import (
+    TEXT_KEY_FUNCTION,
+    server_text_order,
+)
 
 if TYPE_CHECKING:
     from LiuXin_alpha_plugins.api.database.driver_types import SQLConnection
@@ -182,7 +185,7 @@ class _Source:
         text = (
             f"{TEXT_KEY_FUNCTION}({column})"
             if macros.supports_normalized_search()
-            else f'LOWER({column}) COLLATE "C"'
+            else server_text_order(column)
         )
         if request.order == "text":
             return (text,)

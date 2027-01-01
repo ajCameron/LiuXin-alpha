@@ -22,6 +22,23 @@ TEXT_KEY_FUNCTION = "liuxin_text_key_v1"
 IDENTIFIER_KEY_FUNCTION = "liuxin_identifier_key_v1"
 
 
+def server_text_order(column: str) -> str:
+    """
+    Write the order of text on a server, which has no functions of ours.
+
+    An index is only used if it says exactly the same as the query, so both ask here.
+
+    Example:
+        >>> server_text_order('"work_title"')
+        'LOWER("work_title") COLLATE "C"'
+
+
+    :param column: A quoted column.
+    :return: SQL for sorting by it, or for an index.
+    """
+    return f'LOWER({column}) COLLATE "C"'
+
+
 def _rebuild_command(connection: RowSQLConnection) -> str:
     """Quote the interpreter and actual path for POSIX shells or Windows PowerShell."""
     import os

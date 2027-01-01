@@ -141,7 +141,7 @@ As of **2026-12-30**, after `2f2031d1`. The table of 2026-11-30 is in the histor
 | Job workers | Scans, imports, backups, squashfs publishing and Provider jobs ask Core to [read and write for them](worker-batches-and-lifecycle.md) | Web ingest, metadata planning and the long storage and database operations still open the catalogue, on connections which Core issues |
 | Generic writes | The terminal's `on`, `off` and row commands, and the web surface, still use `admin.row.*` | Named operations |
 | Long operations | Imports and `sync store` commit in small steps. Provider and file reads, `storage.status`, `storage.policy.violations` and `storage.reconcile.plan` do their slow part outside the lock | `storage.repair.plan` and `storage.store.evacuate.plan` |
-| Concurrency | Safe, and tested by [racing and killing it](concurrency-torture.md). One lock: 147 of 152 queries wait for every command and for each other. [Reader processes](reads-without-waiting.md#the-readers) answer 72 of them once somebody has to wait, on SQLite and PostgreSQL | An index for title order on PostgreSQL |
+| Concurrency | Safe, and tested by [racing and killing it](concurrency-torture.md). One lock: 147 of 152 queries wait for every command and for each other. [Reader processes](reads-without-waiting.md#the-readers) answer 72 of them once somebody has to wait, on SQLite and PostgreSQL | The queries which still wait |
 | Going around Core | `core.library` can still be used directly, without the lock. No surface does | A check which keeps it so (CB-07) |
 
 ## Proposed work, in order
