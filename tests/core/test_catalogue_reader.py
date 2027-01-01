@@ -292,8 +292,8 @@ def no_hurry(monkeypatch: Any) -> None:
     """
     Don't count short waits for Core's own work as somebody waiting.
 
-    It looks for jobs every two seconds. On PostgreSQL that takes about 0.15 s, and more on
-    a busy machine.
+    Its worker opens the library after the start, and for each job it is given. That takes
+    0.15 s on PostgreSQL, and more on a busy machine.
     """
     monkeypatch.setattr(catalogue_reader, "PATIENCE_SECONDS", 10.0)
 

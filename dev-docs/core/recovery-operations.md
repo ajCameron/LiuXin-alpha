@@ -65,10 +65,12 @@ also reports the latest linked attempt and its execution receipt.
 `create_core` starts queued-work supervision by default when it owns a persistent
 connection and durable ledger. `start_jobs=False` explicitly selects inspection or
 manual draining. SQLite/APSW default to a sibling `.jobs.sqlite` ledger; PostgreSQL
-needs an explicit durable ledger path. Worker graphs are independently opened with
-the captured backend, connection metadata, schema and library UUID. Outbox polling
-does not start storage. Shutdown stops polling without discarding accepted work or
-claiming an active workflow has been undone.
+needs an explicit durable ledger path. Worker graphs are independently opened with the captured
+backend, connection metadata, schema and library UUID. Delivery does not start storage. Whoever
+accepts a job wakes the worker, which then opens the catalogue and hands it over. It also does so
+at the start, for what a crash left behind, two seconds after a failure, and once a minute. An
+idle Core holds its lock for nothing else. Shutdown stops polling without discarding accepted work
+or claiming an active workflow has been undone.
 
 Keep the job ledger and its `.execution-locks` directory on a local filesystem.
 OS locks exclude cooperating executors across retry attempts; backup workflow
