@@ -40,6 +40,13 @@ class DurableJobView(ManagedJob):
     durable: dict[str, Any] = field(default_factory=dict)
 
 
+# Only the Core which owns a catalogue accepts jobs for it, and wakes its worker for each.
+# What a crash left behind is found at the start. So this is for the unforeseen.
+OUTBOX_CHECK_SECONDS = 60.0
+# How many accepted jobs are handed over at once.
+OUTBOX_PAGE = 32
+
+
 class DurableJobService:
     """Own one library's lazy ledger and worker with independently opened services.
 
@@ -154,17 +161,23 @@ class DurableJobService:
         """Use the same worker registry for audits and maintenance outbox deliveries."""
         next_publication = 0.0
         next_submission = 0.0
+        next_recovery = 0.0
         recovery_cursor = 0
         while not worker._stop.is_set():
             submitted = self._submitted.is_set()
             self._submitted.clear()
             if self._workflow_polling and (
-                submitted or time.monotonic() >= next_submission
+                submitted or time.monotonic() >= next_recovery
             ):
                 try:
-                    from LiuXin_alpha.core.workflow_delivery import publish
+                    # This opens the catalogue and holds up everybody else meanwhile. So
+                    # it isn't done every time: see OUTBOX_CHECK_SECONDS.
+                    if submitted or time.monotonic() >= next_submission:
+                        next_submission = 0.0  # Try again soon if this fails.
+                        from LiuXin_alpha.core.workflow_delivery import publish
 
-                    publish(self)
+                        if len(publish(self, limit=OUTBOX_PAGE)) < OUTBOX_PAGE:
+                            next_submission = time.monotonic() + OUTBOX_CHECK_SECONDS
                     from LiuXin_alpha.jobs.recovery import resume_interrupted
 
                     _, recovery_cursor = resume_interrupted(
@@ -176,7 +189,7 @@ class DurableJobService:
                     default_log.error(
                         "Workflow outbox delivery failed (%s)", type(error).__name__
                     )
-                next_submission = time.monotonic() + 2.0
+                next_recovery = time.monotonic() + 2.0
             if self._maintenance_polling and time.monotonic() >= next_publication:
                 next_publication = time.monotonic() + 2.0
                 try:

@@ -164,16 +164,12 @@ class CatalogueOwnership:
     def catalogue_changed(self, runtime):
         """Report whether another connection may have committed since the last call.
 
-        SQLite counts other connections' commits per connection, so an owner can skip
-        publishing when a worker only read. The caller holds the command lock, which
-        every worker commit also needs. Anything uncertain counts as changed.
+        So an owner can skip publishing when a worker only read. The caller holds the
+        command lock, which every worker commit also needs. Anything uncertain counts as
+        changed, and on PostgreSQL so does a commit to any other database of the server.
         """
-        if self._postgres:
-            return True
-        connection = getattr(getattr(runtime.database, "driver", None), "conn", None)
         try:
-            rows = list(connection.execute("PRAGMA data_version"))
-            version = (id(connection), int(rows[0][0]))
+            version = self._version(runtime)
         except Exception:
             self._published_version = None
             return True
@@ -181,6 +177,20 @@ class CatalogueOwnership:
             return False
         self._published_version = version
         return True
+
+    def _version(self, runtime):
+        """Read something which is different after every commit by somebody else.
+
+        SQLite counts those per connection. A snapshot on PostgreSQL has a name, which
+        says which transactions it can't see yet.
+        """
+        if self._postgres:
+            with self._mutex, self._handle.cursor() as cursor:
+                cursor.execute("SELECT pg_current_snapshot()::text")
+                return cursor.fetchone()[0]
+        connection = runtime.database.driver.conn
+        rows = list(connection.execute("PRAGMA data_version"))
+        return (id(connection), int(rows[0][0]))
 
     def measure(self):
         """Read the size of a PostgreSQL library's rows in bytes, without its indexes.

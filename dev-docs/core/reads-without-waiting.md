@@ -249,9 +249,6 @@ Everything above holds there too: the same routes, settings and promises. These 
 - **Passwords stay private.** The process is told how to connect through its pipe, so nothing
   shows up in a list of processes or in `health`. It never asks for one: a password which was
   typed into Core is in its environment, which its readers inherit.
-- **They may start for somebody who is alone.** Core looks for jobs every two seconds, and holds
-  its lock for about 0.15 s while it does so (0.03 s on SQLite). Whoever asks just then has waited
-  long enough to start them.
 - **A long search keeps old rows from being cleaned up** until it is done, as any long read does on
   PostgreSQL.
 

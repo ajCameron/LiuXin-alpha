@@ -99,3 +99,23 @@ def test_postgres_auto_attach_and_option_conflicts(target, tmp_path, monkeypatch
                 except Exception:
                     pass
                 client.close()
+
+
+def test_core_knows_whether_anybody_has_committed(target):
+    """It used to refresh its Stores after every look which a worker took."""
+    with create_core(**target, create=True, enable_maintenance=False) as runtime:
+        owner = runtime._catalogue_owner
+        # Commits to other databases of the server count too, so try more than once.
+        assert not all(owner.catalogue_changed(runtime) for _ in range(20))
+        with closing(
+            connect_postgres(target["database_metadata"], prompt_for_password=False)
+        ) as raw:
+            schema = target["database_metadata"]["schema"]
+            with raw, raw.cursor() as cursor:
+                cursor.execute(
+                    f"INSERT INTO {schema}.preferences (preference_key, "
+                    "preference_value) VALUES ('seen', '1')"
+                )
+        assert owner.catalogue_changed(runtime)
+        owner._handle.close()
+        assert owner.catalogue_changed(runtime)
