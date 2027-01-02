@@ -1,5 +1,6 @@
 """Check bounded reads and resource-version continuity without loading full files."""
 
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -40,7 +41,10 @@ def test_changed_file_cannot_be_spliced_into_continued_read(tmp_path):
     path.write_bytes(b"a" * (1024 * 1024 + 1))
     row = {"file_original_path": str(path)}
     first = read_range(None, kind="legacy-file", row=row, store=None)
+    before = path.stat().st_mtime_ns
     path.write_bytes(b"b" * (1024 * 1024 + 1))
+    # Two writes within one tick of the file system's clock would look the same.
+    os.utime(path, ns=(before + 10**9, before + 10**9))
     with pytest.raises(CoreError) as error:
         read_range(
             None,
