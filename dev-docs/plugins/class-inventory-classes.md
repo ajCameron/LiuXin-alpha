@@ -980,6 +980,7 @@ An extracted supporting value is not counted as an extracted plugin base.
 | [Host.ingest.embedded_metadata.planning.Matcher](../../src/LiuXin_alpha/ingest/embedded_metadata/planning.py) | internal | **host-owned** | Application assembly, persistence or client/service boundary; not a plugin superclass. Retain in the application; revisit only with an explicit new extension-family design. |
 | [Host.ingest.web.application.Work](../../src/LiuXin_alpha/ingest/web/application.py) | internal | **host-owned** | Application assembly, persistence or client/service boundary; not a plugin superclass. Retain in the application; revisit only with an explicit new extension-family design. |
 | [Host.ingest.web.steps.Owner](../../src/LiuXin_alpha/ingest/web/steps.py) | internal | **host-owned** | Application assembly, persistence or client/service boundary; not a plugin superclass. Retain in the application; revisit only with an explicit new extension-family design. |
+| [Host.storage.operation_context.Turn](../../src/LiuXin_alpha/storage/operation_context.py) | internal | **host-owned** | Application assembly, persistence or client/service boundary; not a plugin superclass. Retain in the application; revisit only with an explicit new extension-family design. |
 
 ## Database drivers and support
 

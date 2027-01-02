@@ -27,6 +27,7 @@ from LiuXin_alpha.core.program_services.storage_placement import (
     verified_outside_source,
 )
 from LiuXin_alpha.storage import api
+from LiuXin_alpha.storage.operation_context import aside, give_way
 
 
 @dataclass(frozen=True)
@@ -68,7 +69,9 @@ def _available(manager: api.StorageManagerAPI, store_ref: UUID) -> bool:
     :return: Status.available on success, or False when lookup/status access raises Exception.
     """
     try:
-        return manager.get_store(store_ref).status().available
+        store = manager.get_store(store_ref)
+        with aside():
+            return store.status().available
     except Exception:
         # An unavailable backend is a rejected destination, not a failed plan.
         return False
@@ -219,7 +222,7 @@ def _entry(
 def _asset_entries(
     context: _PlacementContext,
     asset_id: api.DigitalAssetID,
-    sources: Sequence[api.ReplicaRecord],
+    source_ids: Sequence[api.ReplicaID],
 ) -> tuple[EvacuationEntry, ...]:
     """
     Group source claims by replacement mode and plan each group in enum-value order.
@@ -235,10 +238,18 @@ def _asset_entries(
 
     :param context: Shared manager and configuration bindings for the source-store plan.
     :param asset_id: Digital Asset whose record, policies, and live claims are read afresh.
-    :param sources: Source-store claims to group, preserving input order within each target mode.
+    :param source_ids: Source-store claims to group, preserving input order within each target mode.
     :return: One entry per replacement-mode group; an empty source sequence yields an empty tuple.
     """
+    give_way()
     asset = context.manager.get_digital_asset_record(asset_id)
+    known = {
+        record.replica_id: record
+        for record in context.manager.iter_replica_records(digital_asset_id=asset_id)
+        if record.state is not api.ReplicaState.DELETED
+    }
+    # Somebody may have removed one since the Store was listed.
+    sources = [known[number] for number in source_ids if number in known]
     policies = context.manager.resolve_effective_policies(asset_id)
     by_mode: dict[api.ReplicaMode, list[api.ReplicaRecord]] = {}
     for record in sources:
@@ -253,11 +264,7 @@ def _asset_entries(
             else record.mode
         )
         by_mode.setdefault(mode, []).append(record)
-    occupied = {
-        record.location.store_ref
-        for record in context.manager.iter_replica_records(digital_asset_id=asset_id)
-        if record.state is not api.ReplicaState.DELETED
-    }
+    occupied = {record.location.store_ref for record in known.values()}
     return tuple(
         _entry(
             context,
@@ -301,17 +308,10 @@ def build_evacuation_plan(
         raise CoreDispatchError(
             "Evacuation destination must differ from the source Store."
         )
-    live_records = sorted(
-        (
-            record
-            for record in manager.iter_replica_records(store_ref=source_ref)
-            if record.state is not api.ReplicaState.DELETED
-        ),
-        key=lambda record: (int(record.digital_asset_id), int(record.replica_id)),
-    )
-    grouped: dict[api.DigitalAssetID, list[api.ReplicaRecord]] = {}
-    for record in live_records:
-        grouped.setdefault(record.digital_asset_id, []).append(record)
+    claims = manager.list_store_claims(source_ref)
+    grouped: dict[api.DigitalAssetID, list[api.ReplicaID]] = {}
+    for claim in claims:
+        grouped.setdefault(claim.digital_asset_id, []).append(claim.replica_id)
     selected = sorted(grouped)[:max_assets]
     try:
         default_ref = manager.get_default_store_ref()
@@ -342,7 +342,5 @@ def build_evacuation_plan(
         max_assets=max_assets,
         entries=entries,
         deletes_source_bytes=not source.read_only
-        and any(
-            record.mode is not api.ReplicaMode.UNMANAGED for record in live_records
-        ),
+        and any(claim.mode is not api.ReplicaMode.UNMANAGED for claim in claims),
     )

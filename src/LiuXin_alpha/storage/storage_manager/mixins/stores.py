@@ -17,6 +17,7 @@ from LiuXin_alpha.storage.api import errors as storage_errors
 from LiuXin_alpha.storage.api import models as storage_models
 from LiuXin_alpha.storage.api import storage_manager_api as manager_api
 from LiuXin_alpha.storage.api import store_api
+from LiuXin_alpha.storage.operation_context import aside
 from LiuXin_alpha.storage.storage_manager.mixins._state import _StorageManagerState
 from LiuXin_alpha.storage.storage_manager.mixins._types import (
     _backed_store_uuid,
@@ -594,8 +595,9 @@ class StoreAdministrationMixin(_StorageManagerState):
                 continue
             try:
                 factory = self._require_store_factory()
-                store = factory(configuration)
-                status = store.startup()
+                with aside():
+                    store = factory(configuration)
+                    status = store.startup()
                 if not status.available and not include_offline:
                     store.close()
                     skipped += 1

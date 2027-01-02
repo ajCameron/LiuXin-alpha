@@ -539,9 +539,7 @@ def test_reconcile_reload_failure_consumes_budget_but_not_final_health() -> None
         SimpleNamespace(healthy=True),
     ]
     manager.reload_stores.side_effect = RuntimeError("reload failed")
-    manager.iter_replica_records.return_value = [
-        SimpleNamespace(replica_id=1, state="unverified")
-    ]
+    manager.list_replica_ids.return_value = ([], 1)
     result = storage_integrity.storage_reconcile_apply(
         SimpleNamespace(library=SimpleNamespace(storage=manager)),
         SimpleNamespace(payload={"max_actions": 1}),
@@ -569,9 +567,7 @@ def test_reconcile_reports_a_long_run_within_what_core_can_return() -> None:
     manager = Mock()
     manager.get_operational_status.return_value = SimpleNamespace(healthy=False)
     manager.reload_stores.return_value = None
-    manager.iter_replica_records.return_value = [
-        SimpleNamespace(replica_id=number, state="present") for number in range(files)
-    ]
+    manager.list_replica_ids.return_value = (list(range(files)), files)
     manager.verify_replica.side_effect = lambda number: SimpleNamespace(
         healthy=number != files - 1
     )

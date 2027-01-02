@@ -31,11 +31,11 @@ class GatedStorage:
         self.release = Event()
         self.verified = []
 
-    def iter_replica_records(self):
-        return [
-            SimpleNamespace(replica_id=i, digital_asset_id=10 + i, state="present")
-            for i in (1, 2)
-        ]
+    def list_replica_ids(self, states, *, offset, limit):
+        return [1, 2][offset : offset + limit], 2
+
+    def get_replica_record(self, replica_id):
+        return SimpleNamespace(replica_id=replica_id, digital_asset_id=10 + replica_id)
 
     def verify_replica(self, replica_id, *, calculate_digests):
         self.entered.set()
@@ -226,7 +226,7 @@ finally:
 
 
 @pytest.mark.parametrize("db_type", ["SQLite", "SQLite_apsw"])
-def test_factory_uses_independent_library_and_reopens_audit_receipt(tmp_path, db_type):
+def test_factory_audits_cores_own_library_and_reopens_the_receipt(tmp_path, db_type):
     from LiuXin_alpha.core.factory import create_core
 
     if db_type == "SQLite_apsw":
@@ -278,7 +278,6 @@ def test_factory_uses_independent_library_and_reopens_audit_receipt(tmp_path, db
         assert receipt["checked"] == 1
         assert receipt["results"][0]["replica_id"] == stored["replica_id"]
         assert receipt["healthy"] == 1
-        # A real separate graph persisted the observation; the main manager reloads it.
         after = runtime.library.storage.get_replica_record(stored["replica_id"])
         assert after.revision != before.revision
         assert after.observation.checked_at is not None

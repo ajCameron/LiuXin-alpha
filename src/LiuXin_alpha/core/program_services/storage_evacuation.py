@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from LiuXin_alpha.core.errors import CoreDispatchError
+from LiuXin_alpha.core.long_operations import sharing
 from LiuXin_alpha.core.payloads import boolean
 from LiuXin_alpha.core.program_services.evacuation_execution import execute_evacuation
 from LiuXin_alpha.core.program_services.evacuation_models import (
@@ -123,12 +124,13 @@ def storage_store_evacuate_plan(
         raise CoreDispatchError("`store` is required.")
     max_assets = optional_int(values, "max_assets", default=100, minimum=1)
     assert max_assets is not None
-    return _storage_store_evacuation_plan_payload(
-        runtime,
-        store_reference=reference,
-        destination_reference=values.get("destination_store"),
-        max_assets=min(max_assets, 10_000),
-    )
+    with sharing(runtime):
+        return _storage_store_evacuation_plan_payload(
+            runtime,
+            store_reference=reference,
+            destination_reference=values.get("destination_store"),
+            max_assets=min(max_assets, 10_000),
+        )
 
 
 def storage_store_evacuate_apply(

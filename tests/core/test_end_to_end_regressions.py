@@ -138,7 +138,7 @@ def test_a_library_opens_again_after_a_web_ingest(opened, cache):
 
 @pytest.mark.parametrize("mode", ["native", "wget"])
 def test_starting_a_website_store_does_not_crawl_it(opened, website, mode):
-    """A Store starts with its library and with many jobs, so it may only ask if it is up."""
+    """A Store starts with its library, so it may only ask if it is up. Jobs start none."""
     if mode == "wget" and which("wget") is None:
         pytest.skip("wget is not installed")
     synchronise(opened(), website, mode)
@@ -151,7 +151,7 @@ def test_starting_a_website_store_does_not_crawl_it(opened, website, mode):
 
     website.asked.clear()
     assert finish(core, "storage.audit.start", {"limit": 1})["ok"]
-    assert 1 <= website.asked["requests"] <= 2
+    assert website.asked["requests"] == 0
 
     # Asking for the Store's condition still counts what it holds.
     [store] = core.library.storage.iter_stores()

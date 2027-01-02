@@ -65,7 +65,8 @@ def test_an_accepted_job_is_found_at_once(core: Any, looks: list[float]) -> None
             job["state"] == "succeeded" for job in core.query("jobs.list", {})["jobs"]
         )
     )
-    assert len(looks) == 2
+    # The first look may still have been going on, and have found it.
+    assert len(looks) <= 2
 
 
 def test_a_job_which_could_not_be_handed_over_is_tried_again_soon(

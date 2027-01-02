@@ -6,6 +6,8 @@ here; no step takes SQL or names a function. The owner checks the job's claim, r
 job's captured options, and runs the step in one transaction which it publishes before
 replying. A job which has lost its claim, or been cancelled, changes nothing.
 
+Long storage and database operations run as Core instead; see ``core/long_operations.py``.
+
 For the contents of files a job asks for a Store by identity. The owner checks the claim
 and lends it the Store, and the job reads and writes there without holding up Core.
 
@@ -15,9 +17,10 @@ A job run without an owning Core runs the same steps on a library opened for it.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import asdict, dataclass
 from inspect import signature
+from types import SimpleNamespace
 from typing import Any, BinaryIO, Literal, Protocol
 from uuid import UUID, uuid4
 
@@ -56,6 +59,9 @@ USES_STORES = (
     "run_ingest_web_job",
     "run_ingest_metadata_plan_job",
 )
+
+# Jobs which run as Core.
+LONG_OPERATIONS = ("run_application_operation_job",)
 
 
 @dataclass(frozen=True)
@@ -131,6 +137,9 @@ class Work(Protocol):
     def checkpoint(self) -> None:
         """Stop here if the job was cancelled or has run out of time."""
 
+    def as_core(self) -> AbstractContextManager[Any]:
+        """Run a long operation as Core does a command; see ``core/long_operations.py``."""
+
 
 class ClaimedWork:
     """Ask the Core which owns the catalogue."""
@@ -166,6 +175,19 @@ class ClaimedWork:
             self._gateway, self._claim, sync_identity(scan), self.checkpoint
         )
 
+    @contextmanager
+    def as_core(self) -> Iterator[Any]:
+        from LiuXin_alpha.core.long_operations import Turn
+
+        runtime = self._gateway.core("Long operations need a worker in Core's process")
+
+        def check() -> None:
+            self.checkpoint()
+            check_run(runtime, self._claim, *LONG_OPERATIONS)
+
+        with Turn(runtime, check).taken():
+            yield runtime
+
 
 class OpenedWork:
     """Use a library this job opened for itself."""
@@ -197,6 +219,16 @@ class OpenedWork:
 
     def catalogue(self, scan: Mapping[str, Any]) -> SyncCatalogue:
         return OpenedCatalogue(self._library, scan)
+
+    @contextmanager
+    def as_core(self) -> Iterator[Any]:
+        # The operations need services, not another Core.
+        yield SimpleNamespace(
+            library=self._library,
+            database=self._library.db,
+            services=self._owner.services,
+            durable_jobs=None,
+        )
 
 
 @contextmanager

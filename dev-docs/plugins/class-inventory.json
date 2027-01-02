@@ -5498,6 +5498,7 @@
         "Protocol"
       ],
       "methods": [
+        "as_core",
         "catalogue",
         "checkpoint",
         "step",
@@ -7071,6 +7072,7 @@
       ],
       "methods": [
         "__init__",
+        "_library",
         "run",
         "validate_payload"
       ],
@@ -31451,6 +31453,9 @@
         "get_replica_record",
         "iter_replica_records",
         "iter_store_files",
+        "list_digital_asset_ids",
+        "list_replica_ids",
+        "list_store_claims",
         "page_store_files",
         "remove_replica",
         "replicate_digital_asset",
@@ -33718,6 +33723,31 @@
     {
       "repository": "host",
       "source": "src/LiuXin_alpha/storage/operation_context.py",
+      "name": "Turn",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "aside",
+        "give_way"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.storage.operation_context.Turn",
+      "family": "Core application services",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Application assembly, persistence or client/service boundary; not a plugin superclass.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/storage/operation_context.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/storage/operation_context.py",
       "name": "_CheckedReader",
       "variants": 1,
       "bases": [],
@@ -34011,6 +34041,7 @@
       "methods": [
         "_add_replica",
         "_calculate_location_digests",
+        "_live_replica_at_locked",
         "_require_same_identity",
         "_update_replica_observation",
         "adopt_location",
@@ -34312,6 +34343,7 @@
         "_journal_ingest_published",
         "_journal_ingest_started",
         "_live_replica_at_locked",
+        "_look_at_replica",
         "_metadata_transaction",
         "_new_hashers",
         "_new_revision_locked",
@@ -34680,11 +34712,15 @@
         "_StorageManagerState"
       ],
       "methods": [
+        "_store_reads",
         "find_lost_replica",
         "forget_replica",
         "get_replica_record",
         "iter_replica_records",
         "iter_store_files",
+        "list_digital_asset_ids",
+        "list_replica_ids",
+        "list_store_claims",
         "page_store_files",
         "plan_identified_copy",
         "plan_replica_copy",

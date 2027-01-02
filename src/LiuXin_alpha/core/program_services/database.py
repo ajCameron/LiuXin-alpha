@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Mapping
+from contextlib import closing, nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -23,6 +24,7 @@ from LiuXin_alpha.core.program_services.payloads import (
     plain,
 )
 from LiuXin_alpha.databases.hidden_passwords import without_passwords
+from LiuXin_alpha.storage.operation_context import aside
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.commands import CoreCommand
@@ -360,7 +362,11 @@ def database_backup(
     driver = getattr(runtime.database, "driver", None)
     direct = getattr(driver, "direct_backup", None)
     if callable(direct):
-        result = direct(None if output_path in (None, "") else str(output_path))
+        # Reading a whole library takes a while. With a write-ahead log others may
+        # change it meanwhile; without one, they would only fail to.
+        owner = getattr(runtime, "_catalogue_owner", None)
+        with aside() if getattr(owner, "has_log", False) else nullcontext():
+            result = direct(None if output_path in (None, "") else str(output_path))
     else:
         if output_path not in (None, ""):
             raise CoreDispatchError(
@@ -378,16 +384,18 @@ def database_backup(
             )
         path = Path(str(backup_path)).expanduser().resolve(strict=False)
         try:
-            connection = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
-            try:
+            with (
+                aside(),
+                closing(
+                    sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+                ) as connection,
+            ):
                 from LiuXin_alpha.databases.search_functions import (
                     register_search_functions,
                 )
 
                 register_search_functions(connection)
                 rows = connection.execute("PRAGMA quick_check").fetchall()
-            finally:
-                connection.close()
         except sqlite3.Error as error:
             raise CoreDispatchError(f"Backup verification failed: {error}") from error
         messages = [str(row[0]) for row in rows]

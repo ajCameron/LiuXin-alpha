@@ -72,7 +72,9 @@ class DurableJobService:
         self.path = Path(path)
         self.library_uuid = library_uuid
         self._handler = StorageAuditHandler(
-            library_uuid=library_uuid, open_library=open_library
+            library_uuid=library_uuid,
+            open_library=open_library,
+            owner=lambda: self.owner(),
         )
         from LiuXin_alpha.core.maintenance_jobs import MaintenanceJobHandler
 
