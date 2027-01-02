@@ -145,8 +145,8 @@ Each was a pull request which is useful alone and can be undone. All are built.
 
 Separately:
 
-- `storage.repair.plan` and `storage.store.evacuate.plan` should do their counting outside the lock,
-  as `storage.status` does.
+- `storage.repair.plan` and `storage.store.evacuate.plan` read only what they need, and let others
+  in between files. *Done 2027-01-02.*
 
 ## The readers
 

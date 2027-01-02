@@ -16,6 +16,7 @@ from uuid import UUID
 
 from LiuXin_alpha_plugins.api.storage.errors import StoreUnavailable
 from LiuXin_alpha_plugins.api.storage.models import Location, StoreStatus, StoreUUID
+from LiuXin_alpha.storage.operation_context import aside
 from LiuXin_alpha.storage.api.storage_manager_api.models import (
     BackupPolicyID,
     BackupPolicyRecord,
@@ -454,12 +455,9 @@ class StoreAdministrationAPI(abc.ABC):
 
         for configuration in self.iter_store_configurations():
             try:
-                if refresh:
-                    status = self.get_store(
-                        configuration.store_uuid
-                    ).status(refresh=True)
-                else:
-                    status = self.get_store(configuration.store_uuid).status()
+                store = self.get_store(configuration.store_uuid)
+                with aside():
+                    status = store.status(refresh=True) if refresh else store.status()
             except StoreUnavailable as error:
                 status = StoreStatus(
                     available=False,

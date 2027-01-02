@@ -8,10 +8,10 @@ its files needs no records at all: their columns hold the key, state and size.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import TYPE_CHECKING, Any, cast
 
-from LiuXin_alpha.databases.column_reads import read_columns
+from LiuXin_alpha.databases.column_reads import ids_page, read_columns
 from LiuXin_alpha.storage.api import models as storage_models
 from LiuXin_alpha.storage.api import storage_manager_api as manager_api
 
@@ -107,6 +107,88 @@ class StoreReads:
         rows = self._file_rows(store_ref, after=after, limit=limit)[:limit]
         last = int(rows[-1][0]) if len(rows) == limit else None
         return self._readable(rows), last
+
+    def claims(self, store_ref: storage_models.StoreUUID) -> list[manager_api.StoreClaim]:
+        """
+        List every Replica in one Store which isn't deleted, decoding no records.
+
+        Example:
+            >>> reads.claims(store_uuid)  # doctest: +SKIP
+            [StoreClaim(replica_id=12, digital_asset_id=3, mode=<ReplicaMode.ACTIVE: 'active'>)]
+
+
+        :param store_ref: The Store's UUID.
+        :return: The claims, in Replica order.
+        """
+        found = [
+            manager_api.StoreClaim(
+                cast(manager_api.ReplicaID, int(replica_id)),
+                cast(manager_api.DigitalAssetID, int(asset_id)),
+                manager_api.ReplicaMode(mode or "active"),
+            )
+            for store_id in self._repository.lookups.store_ids(store_ref)
+            for replica_id, asset_id, mode, state in read_columns(
+                self._repository.macros,
+                "asset_replicas",
+                (
+                    "asset_replica_id",
+                    "asset_replica_digital_asset_id",
+                    "asset_replica_mode",
+                    "asset_replica_presence_status",
+                ),
+                where={"asset_replica_store_id": store_id},
+            )
+            if asset_id is not None and state != "deleted"
+        ]
+        return sorted(found, key=lambda claim: int(claim.replica_id))
+
+    def replica_ids(
+        self, states: Collection[manager_api.ReplicaState], offset: int, limit: int | None
+    ) -> tuple[list[manager_api.ReplicaID], int]:
+        """
+        List some Replicas in any of these states, and count them all.
+
+        Example:
+            >>> reads.replica_ids({manager_api.ReplicaState.MISSING}, 0, 10)  # doctest: +SKIP
+            ([12], 1)
+
+
+        :param states: The states to look for.
+        :param offset: How many to leave out at the start.
+        :param limit: Most to list; None for all.
+        :return: The lowest IDs first, and how many there are in all.
+        """
+        found, total = ids_page(
+            self._repository.macros,
+            "asset_replicas",
+            among=(
+                "asset_replica_presence_status",
+                "unverified",
+                sorted(state.value for state in states),
+            ),
+            offset=offset,
+            limit=limit,
+        )
+        return [cast(manager_api.ReplicaID, number) for number in found], total
+
+    def asset_ids(
+        self, limit: int | None
+    ) -> tuple[list[manager_api.DigitalAssetID], int]:
+        """
+        List the first Assets, and count them all.
+
+        Example:
+            >>> reads.asset_ids(2)  # doctest: +SKIP
+            ([1, 2], 40)
+
+
+        :param limit: Most to list; None for all.
+        :return: The lowest IDs first, and how many there are in all.
+        """
+        found, total = ids_page(
+            self._repository.macros, "digital_assets", limit=limit
+        )
+        return [cast(manager_api.DigitalAssetID, number) for number in found], total
 
     def _file_rows(
         self, store_ref: storage_models.StoreUUID, **page: int

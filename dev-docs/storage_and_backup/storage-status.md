@@ -102,5 +102,5 @@ Core's old rule ignored the first two and the last, and took archive copies for 
 
 ## Open
 
-- `storage.repair.plan` takes about 4 ms for each file, holding Core's lock: 0.4 s for its usual
-  100 files, and 40 s for 10,000.
+- `storage.repair.plan` takes about 4 ms for each file: 0.4 s for its usual 100 files, and 40 s for
+  10,000. Others get their turn in between.

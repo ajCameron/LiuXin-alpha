@@ -8,14 +8,19 @@ completed physical changes when a later phase fails.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
-from typing import override
+from collections.abc import Collection, Iterable, Iterator
+from typing import Any, override
 from uuid import uuid4
 
 from LiuXin_alpha.storage.api import errors as storage_errors
 from LiuXin_alpha.storage.api import models as storage_models
 from LiuXin_alpha.storage.api import placement_hints_api
 from LiuXin_alpha.storage.api import storage_manager_api as manager_api
+from LiuXin_alpha.storage.operation_context import (
+    aside,
+    checked_reader,
+    checkpoint,
+)
 from LiuXin_alpha.storage.storage_manager.mixins._state import _StorageManagerState
 
 
@@ -185,6 +190,84 @@ class ReplicaLifecycleMixin(_StorageManagerState):
             for replica_id, asset_id, key, size in page[0]
         ], page[1]
 
+    def _store_reads(self) -> Any | None:
+        """Give the column reads, where the registry is a database which has them."""
+        return getattr(self._replicas, "in_store", None)
+
+    @override
+    def list_store_claims(
+        self, store_ref: storage_models.StoreUUID
+    ) -> list[manager_api.StoreClaim]:
+        """
+        List a Store's claims from its catalogue columns where the registry can.
+
+        Example:
+            >>> claims = manager.list_store_claims(store_uuid)  # doctest: +SKIP
+
+
+        :param store_ref: The Store's UUID.
+        :return: Its Replicas which aren't deleted, in ID order.
+        """
+
+        reads = self._store_reads()
+        if reads is None:
+            return super().list_store_claims(store_ref)
+        with self._lock:
+            claims: list[manager_api.StoreClaim] = reads.claims(store_ref)
+        return claims
+
+    @override
+    def list_replica_ids(
+        self,
+        states: Collection[manager_api.ReplicaState],
+        *,
+        offset: int = 0,
+        limit: int | None = None,
+    ) -> tuple[list[manager_api.ReplicaID], int]:
+        """
+        List some Replicas by state from catalogue columns where the registry can.
+
+        Example:
+            >>> found, total = manager.list_replica_ids({ReplicaState.MISSING}, limit=10)  # doctest: +SKIP
+
+
+        :param states: The states to look for.
+        :param offset: How many to leave out at the start.
+        :param limit: Most to list; None for all.
+        :return: The lowest IDs first, and how many there are in all.
+        """
+
+        reads = self._store_reads()
+        if reads is None:
+            return super().list_replica_ids(states, offset=offset, limit=limit)
+        with self._lock:
+            page: tuple[list[manager_api.ReplicaID], int] = reads.replica_ids(
+                states, offset, limit
+            )
+        return page
+
+    @override
+    def list_digital_asset_ids(
+        self, *, limit: int | None = None
+    ) -> tuple[list[manager_api.DigitalAssetID], int]:
+        """
+        List the first Assets from catalogue columns where the registry can.
+
+        Example:
+            >>> found, total = manager.list_digital_asset_ids(limit=100)  # doctest: +SKIP
+
+
+        :param limit: Most to list; None for all.
+        :return: The lowest IDs first, and how many there are in all.
+        """
+
+        reads = self._store_reads()
+        if reads is None:
+            return super().list_digital_asset_ids(limit=limit)
+        with self._lock:
+            page: tuple[list[manager_api.DigitalAssetID], int] = reads.asset_ids(limit)
+        return page
+
     @override
     def replicate_digital_asset(
         self,
@@ -264,12 +347,7 @@ class ReplicaLifecycleMixin(_StorageManagerState):
             else lost.location
         )
         try:
-            with self.get(source_record.location) as source:
-                from LiuXin_alpha.storage.operation_context import (
-                    checked_reader,
-                    checkpoint,
-                )
-
+            with aside(), self.get(source_record.location) as source:
                 checkpoint()
                 store.put(
                     location,

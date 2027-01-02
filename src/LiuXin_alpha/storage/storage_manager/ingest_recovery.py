@@ -15,6 +15,7 @@ from LiuXin_alpha.storage.api import errors as storage_errors
 from LiuXin_alpha.storage.api import models as storage_models
 from LiuXin_alpha.storage.api import storage_manager_api as manager_api
 from LiuXin_alpha.storage.api import store_api
+from LiuXin_alpha.storage.operation_context import aside
 from LiuXin_alpha.storage.storage_manager.database_repository import (
     DatabaseStorageMetadataRepository,
 )
@@ -38,6 +39,12 @@ class IngestRecoveryHost(Protocol):
     _replicas: MutableMapping[manager_api.ReplicaID, manager_api.ReplicaRecord]
     _ingest_operations: MutableMapping[UUID, _IngestOperation]
     ingest_recovery_issues: tuple[str, ...]
+
+    def _live_replica_at_locked(
+        self, location: storage_models.Location
+    ) -> manager_api.ReplicaRecord | None:
+        """Find who claims a Location, while the caller holds the lock."""
+        ...
 
     def get_digital_asset_record(
         self, asset_id: manager_api.DigitalAssetID
@@ -236,26 +243,19 @@ class IngestRecoveryService:
                 asset_record = self.host.get_digital_asset_record(
                     asset_value.digital_asset_id
                 )
-                info = self.host.stat(location)
-                if info.size is None:
-                    raise storage_errors.StorageIntegrityError(
-                        "recovery cannot verify a publication with unknown size."
+                with aside():
+                    info = self.host.stat(location)
+                    if info.size is None:
+                        raise storage_errors.StorageIntegrityError(
+                            "recovery cannot verify a publication with unknown size."
+                        )
+                    observed = self.host._calculate_location_digests(
+                        location,
+                        tuple(digest.algorithm for digest in asset_record.digests),
                     )
-                observed = self.host._calculate_location_digests(
-                    location,
-                    tuple(digest.algorithm for digest in asset_record.digests),
-                )
                 self.host._require_same_identity(asset_record, info.size, observed)
                 with self.host._lock:
-                    existing = next(
-                        (
-                            record
-                            for record in self.host._replicas.values()
-                            if record.location == location
-                            and record.state is not manager_api.ReplicaState.DELETED
-                        ),
-                        None,
-                    )
+                    existing = self.host._live_replica_at_locked(location)
                 if (
                     existing is not None
                     and existing.digital_asset_id != asset_record.digital_asset_id

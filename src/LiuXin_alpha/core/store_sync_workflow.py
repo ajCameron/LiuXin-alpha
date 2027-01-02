@@ -153,10 +153,73 @@ def html_scan(options: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def source_scan(options: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Read ``storage.source.register`` options as a scan, if that kind of source needs one."""
+    from LiuXin_alpha.library.library import Library
+
+    payload = options["payload"]
+    kind = str(payload.get("kind") or "").strip().lower().replace("-", "_")
+    chosen = payload.get("options")
+    request = {"sync_id": options.get("request_id")}
+    if not isinstance(chosen, Mapping):
+        return None
+    if kind in ("wget_html", "native_html"):
+        scan = html_scan({"kind": kind, "options": chosen, **request})
+    elif kind == "unmanaged_disk":
+        bound = signature(Library.register_unmanaged_disk).bind(None, **chosen)
+        bound.apply_defaults()
+        scan = disk_scan({**bound.arguments, **request})
+        del scan["self"]
+    elif kind == "rclone_http":
+        bound = signature(Library.register_rclone_http_store).bind(None, **chosen)
+        bound.apply_defaults()
+        scan = _rclone_scan(bound.arguments) | request
+    else:
+        return None
+    return {**scan, "source_kind": kind}
+
+
+def _rclone_scan(given: Mapping[str, Any]) -> dict[str, Any]:
+    """Read ``Library.register_rclone_http_store`` arguments as a scan."""
+    names = (
+        "store_name",
+        "source_label",
+        "ebook_extensions",
+        "capture_hashes",
+        "attach_store_links",
+        "max_http_requests_per_hour",
+    )
+    tuning = (
+        "apply_rclone_tpslimit",
+        "rclone_tpslimit_burst",
+        "enforce_global_rate_limit",
+        "rclone_exe",
+        "timeout_s",
+    )
+    return {
+        "mode": "rclone",
+        "store_root_uri": given["remote_url"],
+        "store_kind": "rclone_http_readonly",
+        "rclone_args": tuple(given["rclone_args"] or ()),
+        **{name: given[name] for name in names},
+        "backend_options": {name: given[name] for name in tuning},
+    }
+
+
+def _registered_source(options: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Read a long operation's options as a scan, refusing one which doesn't scan."""
+    registers = options.get("operation") == "storage.source.register"
+    scan = source_scan(options) if registers else None
+    if scan is None:
+        raise CoreDispatchError("This job scans nothing")
+    return scan
+
+
 SCANS: dict[str, Callable[[Mapping[str, Any]], Mapping[str, Any]]] = {
     "run_sync_store_job": lambda options: options,
     "run_ingest_disk_job": disk_scan,
     "run_ingest_remote_html_job": html_scan,
+    "run_application_operation_job": _registered_source,
 }
 
 
@@ -179,7 +242,11 @@ def _remote_settings(options: Mapping[str, Any], rate: float | None) -> dict[str
     }
     mode = sync_mode(options)
     if mode == "rclone":
-        return {**settings, "rclone_args": options["rclone_args"]}
+        return {
+            **settings,
+            "rclone_args": options["rclone_args"],
+            **options.get("backend_options", {}),
+        }
     settings |= {
         "timeout_s": options["crawler_timeout_s"],
         "recurse": options["crawler_recurse"],

@@ -18,6 +18,7 @@ from LiuXin_alpha.storage.api import errors as storage_errors
 from LiuXin_alpha.storage.api import storage_manager_api as manager_api
 from LiuXin_alpha.storage.api import store_api
 from LiuXin_alpha.storage.api.models import Location
+from LiuXin_alpha.storage.operation_context import aside
 from LiuXin_alpha.storage.storage_manager.file_tally import (
     FIRST_FILES,
     File,
@@ -343,7 +344,9 @@ class StorageOperationalStatusMixin(_StorageManagerState):
         """
 
         count, finish = self.operational_status_steps(refresh_stores=refresh_stores)
-        return finish(count())
+        with aside():
+            files = count()
+        return finish(files)
 
     def operational_status_steps(
         self,

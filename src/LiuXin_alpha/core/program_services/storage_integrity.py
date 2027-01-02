@@ -21,7 +21,7 @@ from LiuXin_alpha.core.program_services.payloads import (
     _required_int,
     plain,
 )
-from LiuXin_alpha.storage.api import DigitalAssetID, ReplicaID
+from LiuXin_alpha.storage.api import DigitalAssetID, ReplicaID, ReplicaState
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.commands import CoreCommand
@@ -304,24 +304,25 @@ def storage_reconcile_apply(
         receipts.append(
             {"action": "reload_stores", "ok": True, "report": plain(reload_report)}
         )
-    candidates = sorted(
-        (
-            record
-            for record in manager.iter_replica_records()
-            if str(getattr(record.state, "value", record.state))
-            in {"present", "unverified", "missing", "unavailable", "corrupt"}
-        ),
-        key=lambda record: int(record.replica_id),
-    )
     remaining = max(0, max_actions - len(receipts))
-    for record in candidates[:remaining]:
+    candidates, available = manager.list_replica_ids(
+        {
+            ReplicaState.PRESENT,
+            ReplicaState.UNVERIFIED,
+            ReplicaState.MISSING,
+            ReplicaState.UNAVAILABLE,
+            ReplicaState.CORRUPT,
+        },
+        limit=remaining,
+    )
+    for replica_id in candidates:
         try:
-            report = manager.verify_replica(record.replica_id)
+            report = manager.verify_replica(replica_id)
         except Exception as error:
             receipts.append(
                 {
                     "action": "verify_replica",
-                    "replica_id": int(record.replica_id),
+                    "replica_id": int(replica_id),
                     "ok": False,
                     "error": str(error) or type(error).__name__,
                 }
@@ -330,7 +331,7 @@ def storage_reconcile_apply(
             receipts.append(
                 {
                     "action": "verify_replica",
-                    "replica_id": int(record.replica_id),
+                    "replica_id": int(replica_id),
                     "ok": bool(report.healthy),
                     "report": plain(report),
                 }
@@ -348,7 +349,7 @@ def storage_reconcile_apply(
         "actions": listed,
         "action_count": len(receipts),
         "actions_failed": len(failed),
-        "actions_truncated": len(candidates) > remaining,
+        "actions_truncated": available > remaining,
         "deferred": (
             "Replica placement, deletion, and ingest retry require their "
             "dedicated explicit commands."

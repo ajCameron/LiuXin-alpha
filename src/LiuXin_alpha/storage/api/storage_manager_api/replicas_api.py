@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import abc
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator
+from typing import Any
 
 from LiuXin_alpha_plugins.api.storage.models import StoreUUID
 from LiuXin_alpha_plugins.api.storage.placement_hints_api import StoragePlacementHints
@@ -24,7 +25,9 @@ from LiuXin_alpha.storage.api.storage_manager_api.models import (
     ReplicaID,
     ReplicaMode,
     ReplicaRemovalReport,
+    ReplicaState,
     ReplicaVerificationReport,
+    StoreClaim,
 )
 
 
@@ -119,6 +122,75 @@ class ReplicaLifecycleAPI(abc.ABC):
         :return: The files as in ``iter_store_files``, and where to go on, or None at the end.
         """
         return list(self.iter_store_files(store_ref)), None
+
+    def list_store_claims(self, store_ref: StoreUUID) -> list[StoreClaim]:
+        """
+        List which Assets a Store holds, without the rest of what their records say.
+
+        This default reads each Replica's record; a manager which can do better overrides it.
+
+        Example:
+            >>> claims = manager.list_store_claims(store_uuid)  # doctest: +SKIP
+
+
+        :param store_ref: The Store's UUID.
+        :return: Its Replicas which aren't deleted, in ID order.
+        """
+        return sorted(
+            StoreClaim(record.replica_id, record.digital_asset_id, record.mode)
+            for record in self.iter_replica_records(store_ref=store_ref)
+            if record.state is not ReplicaState.DELETED
+        )
+
+    def list_replica_ids(
+        self,
+        states: Collection[ReplicaState],
+        *,
+        offset: int = 0,
+        limit: int | None = None,
+    ) -> tuple[list[ReplicaID], int]:
+        """
+        List some Replicas by their recorded state, and count them all.
+
+        This default reads each Replica's record; a manager which can do better overrides it.
+
+        Example:
+            >>> found, total = manager.list_replica_ids({ReplicaState.MISSING}, limit=10)  # doctest: +SKIP
+
+
+        :param states: The states to look for.
+        :param offset: How many to leave out at the start.
+        :param limit: Most to list; None for all.
+        :return: The lowest IDs first, and how many there are in all.
+        """
+        found = sorted(
+            record.replica_id
+            for record in self.iter_replica_records()
+            if record.state in states
+        )
+        end = None if limit is None else offset + limit
+        return found[offset:end], len(found)
+
+    def list_digital_asset_ids(
+        self, *, limit: int | None = None
+    ) -> tuple[list[DigitalAssetID], int]:
+        """
+        List the first registered Assets, and count them all.
+
+        This default reads each Asset's record; a manager which can do better overrides it.
+
+        Example:
+            >>> found, total = manager.list_digital_asset_ids(limit=100)  # doctest: +SKIP
+
+
+        :param limit: Most to list; None for all.
+        :return: The lowest IDs first, and how many there are in all.
+        """
+        manager: Any = self  # Assets are another part of the same manager.
+        found = sorted(
+            record.digital_asset_id for record in manager.iter_digital_asset_records()
+        )
+        return found[:limit], len(found)
 
     @abc.abstractmethod
     def replicate_digital_asset(

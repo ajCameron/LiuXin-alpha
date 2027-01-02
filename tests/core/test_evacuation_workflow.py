@@ -98,6 +98,10 @@ def evacuation():
         )
 
     manager.iter_replica_records.side_effect = replicas
+    manager.list_store_claims.side_effect = lambda store_ref: [
+        api.StoreClaim(record.replica_id, record.digital_asset_id, record.mode)
+        for record in replicas(store_ref=store_ref)
+    ]
 
     def replicate(asset_id, *, destination_store_ref, source_replica_id, mode, verify):
         """

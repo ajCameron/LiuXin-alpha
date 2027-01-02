@@ -90,11 +90,21 @@ def _open_library_services(
     return standalone()
 
 
-def run_application_operation_job(**kwargs: Any) -> dict[str, Any]:
-    """Dispatch the explicitly registered long operations using an owned graph."""
+def run_application_operation_job(
+    *,
+    database_path: str,
+    db_type: str,
+    operation: str,
+    payload: dict[str, Any],
+    database_metadata: dict[str, Any] | None = None,
+    database_provider: str = "python",
+    request_id: str | None = None,
+) -> dict[str, Any]:
+    """Run one of the long operations which ``core/workflow_operations.py`` registers."""
+    options = dict(locals())
     from LiuXin_alpha.core.workflow_operations import run
 
-    return run(**kwargs)
+    return run(**options)
 
 
 def run_provider_acquire_job(**kwargs: Any) -> dict[str, Any]:

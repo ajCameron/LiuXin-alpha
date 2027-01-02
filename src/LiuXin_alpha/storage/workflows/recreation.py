@@ -31,6 +31,7 @@ from LiuXin_alpha.storage.api.storage_manager_api.models import (
     ReplicaState,
     Reproducibility,
 )
+from LiuXin_alpha.storage.operation_context import aside
 from LiuXin_alpha.utils.local_paths import file_uri_path
 
 
@@ -109,7 +110,7 @@ def _copy_verified(
         raise ValueError("Recipe material requires identity and a nonnegative budget")
     hashers = {item.algorithm: hashlib.new(item.algorithm) for item in digests}
     total = 0
-    with target.open("xb") as output:
+    with aside(), target.open("xb") as output:
         while True:
             checkpoint()
             chunk = source.read(min(1024 * 1024, max_bytes - total + 1))
@@ -142,6 +143,41 @@ def _artifact_source(manager: Any, artifact: Any) -> AbstractContextManager[Bina
             "Pinned executor/dependencies require a managed Asset or local file URI"
         )
     return Path(file_uri_path(uri.path)).open("rb")
+
+
+def _execute(
+    command: list[str],
+    directory: Path,
+    environment: dict[str, str],
+    checkpoint: Callable[[], None],
+) -> None:
+    """Run a recipe's program to its end, or kill it when the caller wants to stop."""
+    process = subprocess.Popen(
+        command,
+        cwd=directory,
+        env=environment,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=os.name == "posix",
+    )
+    try:
+        while process.poll() is None:
+            checkpoint()
+            time.sleep(0.1)
+        if process.returncode != 0:
+            raise RuntimeError(
+                f"Pinned executor exited with status {process.returncode}"
+            )
+    finally:
+        if process.poll() is None:
+            if os.name == "posix":
+                import signal
+
+                os.killpg(process.pid, signal.SIGKILL)
+            else:
+                process.kill()
+            process.wait()
 
 
 def recreate_asset(
@@ -226,32 +262,13 @@ def recreate_asset(
             if output.exists() or output.is_symlink():
                 raise ValueError("Recipe output overlaps staged material")
             checkpoint()
-            process = subprocess.Popen(
-                [str(executable), *recipe.command[1:]],
-                cwd=directory,
-                env=environment,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                start_new_session=os.name == "posix",
-            )
-            try:
-                while process.poll() is None:
-                    checkpoint()
-                    time.sleep(0.1)
-                if process.returncode != 0:
-                    raise RuntimeError(
-                        f"Pinned executor exited with status {process.returncode}"
-                    )
-            finally:
-                if process.poll() is None:
-                    if os.name == "posix":
-                        import signal
-
-                        os.killpg(process.pid, signal.SIGKILL)
-                    else:
-                        process.kill()
-                    process.wait()
+            with aside():
+                _execute(
+                    [str(executable), *recipe.command[1:]],
+                    directory,
+                    environment,
+                    checkpoint,
+                )
             if (
                 output.is_symlink()
                 or not output.is_file()

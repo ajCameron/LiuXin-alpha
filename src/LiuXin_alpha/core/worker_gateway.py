@@ -121,6 +121,16 @@ class WorkerGateway:
                 checkpoint()
                 time.sleep(0.1)
 
+    def core(self, refusal: str) -> Any:
+        """Give the owning Core itself, which only a worker in its process may use."""
+        from LiuXin_alpha.core.runtime import CoreRuntime
+
+        runtime: Any = self._client
+        # Not hasattr: a remote client answers to any name.
+        if not isinstance(runtime, CoreRuntime):
+            raise CoreDispatchError(refusal, code="capability_unavailable")
+        return runtime
+
     def lend_store(
         self, claim: WorkerClaim, store_ref: UUID, functions: tuple[str, ...]
     ) -> Any:
@@ -128,15 +138,7 @@ class WorkerGateway:
 
         The Store is a live object, so this needs a worker inside the owner's process.
         """
-        from LiuXin_alpha.core.runtime import CoreRuntime
-
-        runtime: Any = self._client
-        # Not hasattr: a remote client answers to any name.
-        if not isinstance(runtime, CoreRuntime):
-            raise CoreDispatchError(
-                "Stores can only be lent to workers in Core's own process",
-                code="capability_unavailable",
-            )
+        runtime = self.core("Stores can only be lent to workers in Core's own process")
         with runtime._command_lock:
             check_run(runtime, claim, *functions)
             return step_storage(runtime)().get_store(store_ref)

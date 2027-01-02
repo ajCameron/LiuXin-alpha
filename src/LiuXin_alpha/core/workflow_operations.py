@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 from LiuXin_alpha.core.commands import CoreCommand
+
+REGISTER = "storage.source.register"
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.runtime import CoreRuntime
@@ -69,6 +70,7 @@ def submit(runtime: Any, command: CoreCommand) -> dict[str, Any]:
             **_database_connection(runtime),
             "operation": command.name,
             "payload": options,
+            "request_id": command.command_id,
         },
         default_label=command.name,
     )
@@ -129,26 +131,30 @@ def run(
     payload: dict[str, Any],
     database_metadata: dict[str, Any] | None = None,
     database_provider: str = "python",
+    request_id: str | None = None,
 ) -> dict[str, Any]:
-    """Execute the selected domain adapter with one independently owned graph."""
-    from LiuXin_alpha.core.workflow_context import checkpoint
-    from LiuXin_alpha.core.workflow_jobs import _open_library_services
+    """Run the selected operation as Core, or on a library opened here if there is none.
 
+    Registering a source scans it as ``sync store`` does, which needs no lock meanwhile.
+    """
+    from LiuXin_alpha.core.claimed_work import open_work
+    from LiuXin_alpha.core.program_services.payloads import plain
+    from LiuXin_alpha.core.store_sync_workflow import source_scan, synchronise
+
+    options = dict(locals())
     selected = handlers().get(operation)
     if selected is None:
         raise ValueError("Unknown durable application operation")
-    with _open_library_services(
-        database_path=database_path,
-        db_type=db_type,
-        database_metadata=database_metadata,
-        database_provider=database_provider,
-    ) as services:
-        # Domain adapters need services, not another catalogue-owning runtime.
-        runtime = SimpleNamespace(
-            library=services.library,
-            database=services.database,
-            services=services.core_services,
-            durable_jobs=None,
-        )
-        checkpoint()
-        return selected(runtime, CoreCommand(operation, payload))
+    with open_work("run_application_operation_job", options) as work:
+        work.checkpoint()
+        scan = source_scan(options) if operation == REGISTER else None
+        if scan is not None:
+            report = synchronise(work.catalogue(scan), scan, checkpoint=work.checkpoint)
+            return {
+                "kind": scan["source_kind"],
+                "registered": True,
+                "report": plain(report),
+            }
+        with work.as_core() as core:
+            result: dict[str, Any] = selected(core, CoreCommand(operation, payload))
+            return result

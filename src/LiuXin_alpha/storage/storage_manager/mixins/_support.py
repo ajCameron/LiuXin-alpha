@@ -21,6 +21,7 @@ from LiuXin_alpha.storage.api import errors as storage_errors
 from LiuXin_alpha.storage.api import models as storage_models
 from LiuXin_alpha.storage.api import placement_hints_api, store_api
 from LiuXin_alpha.storage.api import storage_manager_api as manager_api
+from LiuXin_alpha.storage.operation_context import aside, checkpoint, staying
 from LiuXin_alpha.storage.storage_manager.mixins._state import _StorageManagerState
 from LiuXin_alpha.storage.storage_manager.mixins._types import (
     _Hasher,
@@ -408,7 +409,7 @@ class _StorageManagerSupportMixin(_StorageManagerState):
                 identity,
                 RLock(),
             )
-        with identity_lock:
+        with staying(), identity_lock:
             return self._complete_authoritative_ingest_locked(
                 request=request,
                 operation_id=operation_id,
@@ -815,8 +816,6 @@ class _StorageManagerSupportMixin(_StorageManagerState):
         hashers = self._new_hashers(algorithms)
         with self.get(location) as source:
             while True:
-                from LiuXin_alpha.storage.operation_context import checkpoint
-
                 checkpoint()
                 chunk = source.read(1024 * 1024)
                 if not chunk:
@@ -885,6 +884,31 @@ class _StorageManagerSupportMixin(_StorageManagerState):
         :param asset_record: Expected byte identity for comparison; agreement with record.digital_asset_id is not checked here.
         :param calculate_digests: Whether to compare authoritative stat SHA-256 or compute registered algorithms in addition to size.
         :return: Verification report with existence/state/evidence and diagnostics; manager observations remain unchanged.
+        """
+
+        with aside():
+            return self._look_at_replica(
+                record, asset_record, calculate_digests=calculate_digests
+            )
+
+    def _look_at_replica(
+        self,
+        record: manager_api.ReplicaRecord,
+        asset_record: manager_api.DigitalAssetRecord,
+        *,
+        calculate_digests: bool,
+    ) -> manager_api.ReplicaVerificationReport:
+        """
+        Do what ``_inspect_replica`` says, using only the Store.
+
+        Example:
+            >>> report = manager._look_at_replica(record, asset_record, calculate_digests=True)  # doctest: +SKIP
+
+
+        :param record: Replica whose Location is looked at.
+        :param asset_record: The bytes which should be there.
+        :param calculate_digests: Whether to compare digests as well as the size.
+        :return: What was found.
         """
 
         checked_at = datetime.now(UTC)
@@ -1042,13 +1066,14 @@ class _StorageManagerSupportMixin(_StorageManagerState):
         :param asset_record: What should be there.
         :return: None if it is.
         """
-        if self.stat(location).size != asset_record.size_bytes:
-            raise
-        observed = self._calculate_location_digests(
-            location, (digest.algorithm for digest in asset_record.digests)
-        )
-        if set(observed) != set(asset_record.digests):
-            raise
+        with aside():
+            if self.stat(location).size != asset_record.size_bytes:
+                raise
+            observed = self._calculate_location_digests(
+                location, (digest.algorithm for digest in asset_record.digests)
+            )
+            if set(observed) != set(asset_record.digests):
+                raise
 
     def _add_replica(
         self,
@@ -1171,7 +1196,8 @@ class _StorageManagerSupportMixin(_StorageManagerState):
                 f"{mode.value} Replicas."
             )
         store = self.get_store(store_ref)
-        status = store.status()
+        with aside():
+            status = store.status()
         if not status.available:
             raise storage_errors.StoreUnavailable(configuration.store_name)
         if not status.writable:

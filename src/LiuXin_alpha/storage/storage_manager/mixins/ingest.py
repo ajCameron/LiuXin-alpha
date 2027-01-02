@@ -20,6 +20,7 @@ from LiuXin_alpha.storage.api import errors as storage_errors
 from LiuXin_alpha.storage.api import models as storage_models
 from LiuXin_alpha.storage.api import placement_hints_api, store_api
 from LiuXin_alpha.storage.api import storage_manager_api as manager_api
+from LiuXin_alpha.storage.operation_context import aside, checkpoint
 from LiuXin_alpha.storage.storage_manager.mixins._state import _StorageManagerState
 from LiuXin_alpha.storage.storage_manager.mixins._types import (
     _AdoptIngestRequest,
@@ -100,19 +101,18 @@ class DigitalAssetIngestMixin(_StorageManagerState):
         hashers = self._new_hashers(algorithms)
         total = 0
         with tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024) as spool:
-            while True:
-                from LiuXin_alpha.storage.operation_context import checkpoint
-
-                checkpoint()
-                chunk = stream.read(1024 * 1024)
-                if not chunk:
-                    break
-                if not isinstance(chunk, bytes):
-                    raise TypeError("ingest streams must return bytes.")
-                spool.write(chunk)
-                total += len(chunk)
-                for hasher in hashers.values():
-                    hasher.update(chunk)
+            with aside():
+                while True:
+                    checkpoint()
+                    chunk = stream.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    if not isinstance(chunk, bytes):
+                        raise TypeError("ingest streams must return bytes.")
+                    spool.write(chunk)
+                    total += len(chunk)
+                    for hasher in hashers.values():
+                        hasher.update(chunk)
             if expected_size is not None and total != expected_size:
                 raise storage_errors.StorageIntegrityError(
                     f"expected {expected_size} bytes, received {total}."
@@ -875,11 +875,13 @@ class DigitalAssetIngestMixin(_StorageManagerState):
                     "ingest operation ID was already used for a different request."
                 )
             return prior.result
-        info = self.stat(location)
+        with aside():
+            info = self.stat(location)
 
         if digital_asset_id is None:
-            observed = self._calculate_location_digests(location, ("sha256",))
-            after = self.stat(location)
+            with aside():
+                observed = self._calculate_location_digests(location, ("sha256",))
+                after = self.stat(location)
             if (info.size, info.modified_at, info.version) != (
                 after.size,
                 after.modified_at,
@@ -893,10 +895,11 @@ class DigitalAssetIngestMixin(_StorageManagerState):
             )
         else:
             asset_record = self.get_digital_asset_record(digital_asset_id)
-            observed = self._calculate_location_digests(
-                location,
-                tuple(digest.algorithm for digest in asset_record.digests),
-            )
+            with aside():
+                observed = self._calculate_location_digests(
+                    location,
+                    tuple(digest.algorithm for digest in asset_record.digests),
+                )
             after = self.stat(location)
             if (info.size, info.modified_at, info.version) != (
                 after.size,

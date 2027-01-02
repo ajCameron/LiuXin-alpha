@@ -987,7 +987,12 @@ def recover(run: Run) -> dict[str, Any]:
         library.storage.store_bytes(
             b"gone", original_name="x.epub", store=uuid4(), operation_id=operation
         )
-    run.job("storage.recovery.recover-pending", {"operation_id": str(operation)})
+    # Nothing was written, so it can only be given up, and the job has to say so.
+    run.job(
+        "storage.recovery.recover-pending",
+        {"operation_id": str(operation)},
+        state="failed",
+    )
     listed = run.core.query("storage.recovery.list", {"limit": 10_000})["operations"]
     states = {entry["operation_id"]: entry["state"] for entry in listed}
     check(states[str(operation)] == "failed", states[str(operation)])

@@ -13,7 +13,9 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from LiuXin_alpha.core.errors import CoreDispatchError
+from LiuXin_alpha.core.long_operations import sharing
 from LiuXin_alpha.core.program_services.payloads import _optional_int, _payload, plain
+from LiuXin_alpha.storage.operation_context import give_way
 
 if TYPE_CHECKING:
     from LiuXin_alpha.core.commands import CoreCommand
@@ -31,8 +33,7 @@ def _storage_repair_plan_payload(
     """
     Plan selected Assets in numeric-ID order, preserving manager action order and deferring deletion/recreation.
 
-    All-Asset enumeration is materialized/sorted before slicing; a requested Asset
-    uses direct lookup. Failures in an Asset's replication/backup/policy calls add
+    Only the chosen Assets are read; a requested Asset uses direct lookup. Failures in an Asset's replication/backup/policy calls add
     a warning and skip its actions, but other attribute/projection errors propagate.
     Verification IDs are deduplicated across the whole selected scope; destinations
     and deferred removals are not deduplicated across replication and backup plans.
@@ -55,22 +56,18 @@ def _storage_repair_plan_payload(
     from LiuXin_alpha.storage import api as storage_api
 
     if asset_id is None:
-        all_assets = sorted(
-            manager.iter_digital_asset_records(),
-            key=lambda record: int(record.digital_asset_id),
-        )
+        selected, available = manager.list_digital_asset_ids(limit=max_assets)
     else:
-        all_assets = [
-            manager.get_digital_asset_record(storage_api.DigitalAssetID(asset_id))
-        ]
-    selected = all_assets[:max_assets]
+        selected, available = [storage_api.DigitalAssetID(asset_id)], 1
     actions: list[dict[str, Any]] = []
     deferred: list[dict[str, Any]] = []
     warnings: list[str] = []
     seen_verifications: set[int] = set()
-    for asset in selected:
-        current_asset_id = int(asset.digital_asset_id)
+    for selected_id in selected:
+        give_way()
+        current_asset_id = int(selected_id)
         try:
+            asset = manager.get_digital_asset_record(selected_id)
             replication = manager.plan_replication(asset.digital_asset_id)
             backup = manager.plan_backup(asset.digital_asset_id)
             policies = manager.resolve_effective_policies(asset.digital_asset_id)
@@ -148,8 +145,8 @@ def _storage_repair_plan_payload(
     return {
         "asset_id": asset_id,
         "assets_scanned": len(selected),
-        "assets_available": len(all_assets),
-        "complete": len(selected) == len(all_assets),
+        "assets_available": available,
+        "complete": len(selected) == available,
         "max_assets": max_assets,
         "actions": actions,
         "action_count": len(actions),
@@ -189,11 +186,12 @@ def storage_repair_plan(
     asset_id = _optional_int(payload, "asset_id", minimum=1)
     max_assets = _optional_int(payload, "max_assets", default=100, minimum=1)
     assert max_assets is not None
-    return _storage_repair_plan_payload(
-        runtime.library.storage,
-        asset_id=asset_id,
-        max_assets=min(max_assets, 10_000),
-    )
+    with sharing(runtime):
+        return _storage_repair_plan_payload(
+            runtime.library.storage,
+            asset_id=asset_id,
+            max_assets=min(max_assets, 10_000),
+        )
 
 
 def storage_repair_apply(

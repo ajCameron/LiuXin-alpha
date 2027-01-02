@@ -80,7 +80,8 @@ SQLite, SQLite/APSW and PostgreSQL.
 [claimed steps](../core/worker-batches-and-lifecycle.md#claimed-steps-and-lent-stores).
 `ingest disk`, remote HTML ingest, Provider jobs, both backup jobs and squashfs publishing
 no longer open the catalogue, nor do web ingest and metadata planning since 2027-01-02. The long
-storage and database operations still do.
+storage and database operations [run as Core](../core/worker-batches-and-lifecycle.md#long-operations-run-as-core)
+since then.
 
 Moving the saved backup job showed that it had never been able to run through Core on
 SQLite. The builder adds its workspace to the plan, and saving progress was then refused
@@ -136,7 +137,7 @@ everything goes through its commands and queries. The evidence since this review
   processes are built.
 - `core.library` still lets code in the same process go around the lock. No surface does, and
   nothing checks that.
-- The long storage and database operations still open the
-  catalogue in their workers, on connections which Core issues.
+- Upkeep of derived data and the delivery of accepted commands still open the catalogue, on
+  connections which Core issues.
 - On Windows only the end-to-end run is required to pass; the unit tests just report. Nothing
   tests a power cut.

@@ -12,6 +12,7 @@ import dataclasses
 
 from datetime import datetime
 from enum import StrEnum
+from typing import NamedTuple
 from uuid import UUID
 
 from LiuXin_alpha_plugins.api.storage.models import Digest, Location
@@ -177,6 +178,24 @@ class ReplicaDeclaration:
 
         if self.digital_asset_id <= 0:
             raise ValueError("digital_asset_id must be positive.")
+
+
+class StoreClaim(NamedTuple):
+    """
+    Say that a Store holds an Asset, without the rest of what its Replica's record says.
+
+    Example:
+        >>> StoreClaim(ReplicaID(12), DigitalAssetID(3), ReplicaMode.ACTIVE).replica_id
+        12
+
+    :ivar replica_id: Registered claim.
+    :ivar digital_asset_id: Whose bytes they are.
+    :ivar mode: What the copy is for.
+    """
+
+    replica_id: ReplicaID
+    digital_asset_id: DigitalAssetID
+    mode: ReplicaMode
 
 
 @dataclasses.dataclass(slots=True, frozen=True)
@@ -664,4 +683,5 @@ __all__ = [
     "ReplicaDeletionRecovery",
     "ReplicaState",
     "ReplicaVerificationReport",
+    "StoreClaim",
 ]

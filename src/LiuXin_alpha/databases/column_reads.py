@@ -103,6 +103,50 @@ def columns_holding(
     return found
 
 
+def ids_page(
+    macros: Any,
+    table: str,
+    *,
+    among: tuple[str, str, Sequence[str]] | None = None,
+    offset: int = 0,
+    limit: int | None = None,
+) -> tuple[list[int], int]:
+    """
+    List some row IDs, lowest first, and count them all.
+
+    Example:
+        >>> ids_page(db.macros, "stores", limit=1)  # doctest: +SKIP
+        ([1], 3)
+
+
+    :param macros: The database's portable SQL macros.
+    :param table: Table to read.
+    :param among: A text column, what it means where it is empty, and the values it may have.
+    :param offset: How many to leave out at the start.
+    :param limit: Most IDs to list; None for all.
+    :return: The IDs, and how many there are in all.
+    """
+    table = macros._physical_table(table)
+    row_id = quote_identifier(macros._row_id_column(table, None))
+    condition, values = "1 = 1", list[Any]()
+    if among is not None:
+        column, empty, allowed = among
+        macros._validate_columns(table, (column,))
+        condition = (
+            f"COALESCE(NULLIF({quote_identifier(column)}, ''), ?)"
+            f" IN ({', '.join('?' for _ in allowed)})"
+        )
+        values = [empty, *allowed]
+    source = f"{macros._macro_table_sql(table)} WHERE {condition}"
+    [(total,)] = _fetch(macros, f"SELECT COUNT(*) FROM {source}", values)
+    listed = _fetch(
+        macros,
+        f"SELECT {row_id} FROM {source} ORDER BY {row_id} LIMIT ? OFFSET ?",
+        (*values, int(total) if limit is None else limit, offset),
+    )
+    return [int(found) for (found,) in listed], int(total)
+
+
 def rows_holding(
     macros: Any, table: str, column: str, values: Sequence[Any]
 ) -> list[Mapping[str, Any]]:
@@ -197,6 +241,7 @@ def _fetch(macros: Any, sql: str, values: Sequence[Any]) -> list[tuple[Any, ...]
 __all__ = [
     "columns_holding",
     "has_repeats",
+    "ids_page",
     "ids_not_ending_with",
     "read_columns",
     "rows_holding",

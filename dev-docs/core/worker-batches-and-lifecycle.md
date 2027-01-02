@@ -190,8 +190,47 @@ The first question in a library may find no index of its names or titles. Core t
 one over as many steps as that takes, and the job repeats its question until it is answered.
 Other clients get their turn in between. An interrupted plan is simply made again.
 
-Still opening the catalogue in their workers: the long storage and database operations in
-`core/workflow_operations.py`.
+## Long operations run as Core
+
+Checking, copying, restoring, repairing and emptying Stores, and backing up or tidying the
+database, are many short looks at the catalogue with slow work between them. Their jobs are
+Core's own code, so they use Core's own library and hold its lock as a command does. They
+let go of it while bytes move. See `core/long_operations.py`.
+
+- **`aside()` marks the slow work.** Storage uses it wherever it copies or checks bytes, asks
+  a Store how it is, or runs a program. Nothing inside may use the catalogue. For ordinary
+  callers it does nothing.
+- **`give_way()` lets others in between short pieces of work,** such as planning one file
+  after another. It does so at most every 50 ms.
+- **Before the lock is free,** what was committed is shown to Core's cache. **After it is taken
+  again,** the job's claim, its cancellation and Core's ownership are checked. Anything may have
+  changed meanwhile, so storage records only what still fits.
+- **The lock is kept** inside a transaction, in a call nested in another, and while the
+  storage manager's own lock is held. It is also kept while a file is being added, because
+  that holds a lock for its very bytes: a client adding the same file would wait for it
+  while having Core's lock, and the job would wait for Core. `staying()` marks such places.
+
+Recovering an interrupted ingest now says which file it had to give up. Opening a library for
+the job used to settle that first, and the job then found nothing wrong.
+
+Registering a source scans as `sync store` does, and needs no lock for it. Storage audits run
+as Core too. All of this works only inside Core's own process.
+
+At 100,000 books, with files missing everywhere:
+
+| | Before | After | Longest wait for others |
+| --- | --- | --- | --- |
+| Plan a repair of 100 files | 42 s | 0.4 s | 42 → 0.4 s |
+| Plan emptying a Store, 100 files | 8.3 s | 0.7 s | 8.3 → 0.7 s |
+| Repair 100 files | 19 s | 2.2 s | 0.6 → 0.1 s |
+| Check 100 copies | 20 s | 4.6 s | 0.8 → 0.1 s |
+| Reconcile | 26 s | 8.7 s | 0.8 → 0.2 s |
+
+Most of that is from no longer reading every record to pick a few.
+
+**What still opens the library for itself:** upkeep of derived data (`core/maintenance_jobs.py`)
+and the delivery of accepted commands to the job list, on connections which Core issues. So do
+jobs which run where no Core owns the library.
 
 ## Acceptance and boundaries
 
