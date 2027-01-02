@@ -974,6 +974,8 @@ An extracted supporting value is not counted as an extracted plugin base.
 | [Host.core.settings.ResolvedSystemProfile](../../src/LiuXin_alpha/core/settings.py) | internal | **host-owned** | Application assembly, persistence or client/service boundary; not a plugin superclass. Retain in the application; revisit only with an explicit new extension-family design. |
 | [Host.core.store_sync_workflow.SyncCatalogue](../../src/LiuXin_alpha/core/store_sync_workflow.py) | internal | **host-owned** | Application assembly, persistence or client/service boundary; not a plugin superclass. Retain in the application; revisit only with an explicit new extension-family design. |
 | [Host.core.transport.bounds.DeadlineReader](../../src/LiuXin_alpha/core/transport/bounds.py) | internal | **host-owned** | Application assembly, persistence or client/service boundary; not a plugin superclass. Retain in the application; revisit only with an explicit new extension-family design. |
+| [Host.ingest.web.application.Work](../../src/LiuXin_alpha/ingest/web/application.py) | internal | **host-owned** | Application assembly, persistence or client/service boundary; not a plugin superclass. Retain in the application; revisit only with an explicit new extension-family design. |
+| [Host.ingest.web.steps.Owner](../../src/LiuXin_alpha/ingest/web/steps.py) | internal | **host-owned** | Application assembly, persistence or client/service boundary; not a plugin superclass. Retain in the application; revisit only with an explicit new extension-family design. |
 
 ## Database drivers and support
 

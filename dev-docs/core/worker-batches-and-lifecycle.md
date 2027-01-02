@@ -159,6 +159,7 @@ for these through `workers.step`; see `core/claimed_work.py`.
 | saved backup | load; keep the builder's settings; save progress; register the archive | sources or an output which live in a Store |
 | squashfs publishing | list files without a digest; declare the Store and its files; read the plan; record the archive; make the Store usable; register its Replicas | none: it reads local files |
 | unsaved squashfs backup | none | the same |
+| web ingest | begin or continue a run; record and select links; save progress; note a download; plan a copy; record a checked copy with its receipt; finish | the destination |
 | Provider acquisition | none | the destination |
 | Provider refresh | none | none |
 
@@ -178,8 +179,11 @@ itself. Before that, an archive may exist which nothing accounts for, so a perso
 PostgreSQL catalogues have no `backup_presence_links` table, so Core refuses a saved backup
 there before building anything. Unsaved squashfs backups work on every database.
 
-Still opening the catalogue in their workers: web ingest, the metadata
-import's planning, and the long storage and database operations in `core/workflow_operations.py`.
+A web ingest which is cut off continues the run it began, without fetching again what it has.
+See [its own notes](../ingest/web_ingest_operations.md#ownership-and-validation).
+
+Still opening the catalogue in their workers: the metadata import's planning, and the long
+storage and database operations in `core/workflow_operations.py`.
 
 ## Acceptance and boundaries
 

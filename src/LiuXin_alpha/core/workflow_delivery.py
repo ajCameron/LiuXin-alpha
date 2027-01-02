@@ -137,6 +137,9 @@ class WorkflowHandler(JobHandlerAPI):
                 return squashfs_publish_steps.can_continue(
                     claimed_work.StepOwner(owner.database, step_storage(owner), options)
                 )
+        if payload["function"] == "run_ingest_web_job":
+            # Earlier jobs don't say which run they began, so a person has to.
+            return bool(payload["kwargs"].get("request_id"))
         # These read or register idempotently, so an interrupted run can rerun;
         # a metadata plan only reads the catalogue and rewrites its plan file.
         return payload["function"] in {

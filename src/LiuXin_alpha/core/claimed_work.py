@@ -53,6 +53,7 @@ USES_STORES = (
     "run_provider_acquire_job",
     "run_squashfs_backup_job",
     "run_persisted_backup_job",
+    "run_ingest_web_job",
 )
 
 
@@ -84,10 +85,14 @@ def _steps() -> dict[str, dict[str, Step]]:
         folder_import_steps,
         squashfs_publish_steps,
     )
+    from LiuXin_alpha.ingest.web.steps import STEPS as web_steps
 
     return {
         "run_ingest_disk_job": folder_import_steps.STEPS,
         "run_persisted_backup_job": backup_workflow_steps.STEPS,
+        "run_ingest_web_job": {
+            name: Step(run, kind) for name, (run, kind) in web_steps.items()
+        },
         "run_publish_open_squashfs_store_job": squashfs_publish_steps.STEPS,
         "run_publish_squashfs_files_job": squashfs_publish_steps.STEPS,
     }

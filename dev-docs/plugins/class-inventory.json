@@ -16372,6 +16372,59 @@
     },
     {
       "repository": "host",
+      "source": "src/LiuXin_alpha/ingest/web/application.py",
+      "name": "Work",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "checkpoint",
+        "step",
+        "store"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.ingest.web.application.Work",
+      "family": "Core application services",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Application assembly, persistence or client/service boundary; not a plugin superclass.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/ingest/web/application.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/ingest/web/steps.py",
+      "name": "Owner",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "database",
+        "options",
+        "resumed",
+        "storage"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.ingest.web.steps.Owner",
+      "family": "Core application services",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Application assembly, persistence or client/service boundary; not a plugin superclass.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/ingest/web/steps.py"
+      ]
+    },
+    {
+      "repository": "host",
       "source": "src/LiuXin_alpha/jobs/handlers/existing_drive_squashfs_backup.py",
       "name": "ExistingDriveSquashfsBackupJobHandler",
       "variants": 1,
@@ -34523,7 +34576,9 @@
         "get_replica_record",
         "iter_replica_records",
         "iter_store_files",
+        "plan_identified_copy",
         "plan_replica_copy",
+        "record_identified_copy",
         "record_replica_copy",
         "replicate_digital_asset",
         "verify_composite_digital_asset",
@@ -55316,6 +55371,7 @@
       "attributes": [],
       "host_aliases": [
         "LiuXin_alpha.ingest.folder.StoreAlreadyExists",
+        "LiuXin_alpha.ingest.web.acquisition.StoreAlreadyExists",
         "LiuXin_alpha.storage.api.StorageAlreadyExists",
         "LiuXin_alpha.storage.api.StoreAlreadyExists",
         "LiuXin_alpha.storage.api.errors.StorageAlreadyExists",
@@ -55393,6 +55449,7 @@
         "LiuXin_alpha.storage.api.errors.StoreError",
         "LiuXin_alpha.storage.api.storage_manager_api.errors.StorageError",
         "LiuXin_alpha.storage.api.store_api.file_api.StoreError",
+        "LiuXin_alpha.storage.copies.StorageError",
         "LiuXin_alpha.storage.drivers._errors.StorageError",
         "LiuXin_alpha.storage.drivers.archive_common.StorageError",
         "LiuXin_alpha.storage.drivers.filesystem.StorageError",
@@ -55573,7 +55630,6 @@
       "methods": [],
       "attributes": [],
       "host_aliases": [
-        "LiuXin_alpha.ingest.folder.StoreNotFound",
         "LiuXin_alpha.storage.api.StorageNotFound",
         "LiuXin_alpha.storage.api.StoreNotFound",
         "LiuXin_alpha.storage.api.errors.StorageNotFound",
@@ -55581,6 +55637,7 @@
         "LiuXin_alpha.storage.api.storage_manager_api.router_api.StoreNotFound",
         "LiuXin_alpha.storage.api.store_api.file_api.StoreNotFound",
         "LiuXin_alpha.storage.api.store_driver_api.readable_api.StorageNotFound",
+        "LiuXin_alpha.storage.copies.StoreNotFound",
         "LiuXin_alpha.storage.drivers._errors.StorageNotFound",
         "LiuXin_alpha.storage.drivers.filesystem.StorageNotFound",
         "LiuXin_alpha.storage.drivers.ftp.StorageNotFound",
@@ -55887,6 +55944,7 @@
         "LiuXin_alpha.ingest.native_disk.Digest",
         "LiuXin_alpha.ingest.stores.Digest",
         "LiuXin_alpha.ingest.web.acquisition.Digest",
+        "LiuXin_alpha.ingest.web.steps.Digest",
         "LiuXin_alpha.library.library.Digest",
         "LiuXin_alpha.storage.api.Digest",
         "LiuXin_alpha.storage.api.models.Digest",
@@ -56106,6 +56164,7 @@
         "LiuXin_alpha.ingest.models.Location",
         "LiuXin_alpha.ingest.native_disk.Location",
         "LiuXin_alpha.ingest.stores.Location",
+        "LiuXin_alpha.ingest.web.steps.Location",
         "LiuXin_alpha.library.library.Location",
         "LiuXin_alpha.storage.api.Location",
         "LiuXin_alpha.storage.api.models.Location",
@@ -56777,7 +56836,6 @@
         "LiuXin_alpha.core.collaborators.StoreAPI",
         "LiuXin_alpha.ingest.stores.StoreAPI",
         "LiuXin_alpha.ingest.web.acquisition.StoreAPI",
-        "LiuXin_alpha.ingest.web.application.StoreAPI",
         "LiuXin_alpha.ingest.web.budget.StoreAPI",
         "LiuXin_alpha.library.library.StoreAPI",
         "LiuXin_alpha.storage.api.StoreAPI",
