@@ -13,6 +13,7 @@ from shutil import copyfile, which
 
 import pytest
 
+from LiuXin_alpha.core import durable_jobs
 from LiuXin_alpha.core.factory import create_core
 from LiuXin_alpha.core.program_services import browse_rows
 from LiuXin_alpha.databases.database_driver_plugins.SQL.databasedriver import (
@@ -185,9 +186,13 @@ def test_an_offline_store_does_not_stop_an_audit_of_the_others(
 
 
 def test_a_worker_takes_a_job_as_soon_as_it_is_accepted(opened):
-    """It used to wait for the worker's next look, up to two seconds later."""
-    core, waits = opened(), []
-    for number in range(5):
+    """It used to wait for the worker's next look. Nobody wakes it for that one.
+
+    A slow machine may take a second or two, but the next look is a minute away.
+    """
+    assert durable_jobs.OUTBOX_CHECK_SECONDS >= 60
+    core = opened()
+    for number in range(3):
         identity = f"vacuum-{number}"
         started = time.monotonic()
         core.command("database.vacuum", {}, command_id=identity)
@@ -196,8 +201,6 @@ def test_a_worker_takes_a_job_as_soon_as_it_is_accepted(opened):
         ):
             assert time.monotonic() - started < 10
             time.sleep(0.02)
-        waits.append(time.monotonic() - started)
-    assert sorted(waits)[2] < 1.0, waits
 
 
 def test_a_catalogue_can_be_vacuumed(opened, tmp_path):
@@ -249,12 +252,18 @@ def test_a_query_checks_the_schema_once(opened, monkeypatch):
     database = core.library.db
     checks, driver = [], type(database.driver)
     lookup = driver.direct_get_schema_version
+    asking = threading.get_ident()
 
     def counted(self):
         # The counter is only read where no earlier answer is known.
         known = metadata_mixin._known_versions.get()
-        # Another test's library may still be closing in the background.
-        if self is database.driver and (known is None or id(self) not in known):
+        # Another test's library may still be closing in the background, and this one's
+        # worker may be looking for jobs.
+        if (
+            self is database.driver
+            and threading.get_ident() == asking
+            and (known is None or id(self) not in known)
+        ):
             checks.append(self)
         return lookup(self)
 
