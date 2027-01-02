@@ -11,6 +11,7 @@ an open transaction.
 from __future__ import annotations
 
 import random
+import time
 import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
@@ -413,8 +414,9 @@ def test_catalogues_opened_again_share_and_catch_up_the_index(tmp_path: Path) ->
         assert catalog.works.match(MetadataCandidate({"title": "Emma"})).entity_id == emma
 
 
+@pytest.mark.parametrize("sliced", [False, True], ids=["at once", "in slices"])
 def test_changes_made_while_an_index_builds_are_in_it(
-    services: Any, monkeypatch: pytest.MonkeyPatch
+    services: Any, monkeypatch: pytest.MonkeyPatch, sliced: bool
 ) -> None:
     """
     Change a row already read, delete another and add one between the pages of a first build.
@@ -425,6 +427,7 @@ def test_changes_made_while_an_index_builds_are_in_it(
 
     :param services: Services over a fresh catalogue.
     :param monkeypatch: Makes pages small and changes rows between them.
+    :param sliced: Whether each call reads one page, and is repeated.
     :return: None.
     """
     works = services.core_services.catalog.works
@@ -432,10 +435,11 @@ def test_changes_made_while_an_index_builds_are_in_it(
         works.create({"title": title}) for title in ("Emma", "Persuasion", "Sanditon")
     )
     monkeypatch.setattr(row_index, "PAGE_SIZE", 2)
+    monkeypatch.setattr(row_index, "SLICE_ROWS", 2)
     page, added = RowIndex._page, []
 
-    def interrupted(self: RowIndex, macros: Any, after: int | None) -> Any:
-        found = page(self, macros, after)
+    def interrupted(self: RowIndex, macros: Any, after: int | None, **more: Any) -> Any:
+        found = page(self, macros, after, **more)
         if not added:
             added.append(works.create({"title": "Mansfield Park"}))
             works.update(emma, {"title": "Northanger Abbey"})
@@ -444,6 +448,15 @@ def test_changes_made_while_an_index_builds_are_in_it(
 
     monkeypatch.setattr(RowIndex, "_page", interrupted)
     catalog = services.core_services.catalog
+    unready = 0
+    while sliced:
+        try:
+            with row_index.building_in_slices(time.monotonic()):
+                works.match(MetadataCandidate({"title": "Emma"}))
+            break
+        except row_index.IndexBuilding:
+            unready += 1
+    assert unready == (1 if sliced else 0)
     assert _title_ids(catalog, "Northanger Abbey") == {emma}
     assert _title_ids(catalog, "Emma") == _title_ids(catalog, "Persuasion") == set()
     assert _title_ids(catalog, "Mansfield Park") == set(added)

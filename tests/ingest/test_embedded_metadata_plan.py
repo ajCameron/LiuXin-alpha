@@ -33,8 +33,9 @@ from LiuXin_alpha.ingest.embedded_metadata import (
     read_file,
     select_files,
 )
+from LiuXin_alpha.ingest.embedded_metadata.planning import CatalogMatcher
 from LiuXin_alpha.ingest.embedded_metadata.reading import calendar_date
-from tests.support.embedded_metadata_books import epub_bytes, fb2_bytes
+from tests.support.embedded_metadata_books import epub_bytes, fb2_bytes, plan_source
 
 TODAY = date(2026, 11, 27)
 
@@ -460,7 +461,7 @@ def test_plan_books_applies_the_agreed_rules() -> None:
         ),
         _facts("shelf/notes.epub", "Notes", "J. Smith", languages=("xx",)),
     ]
-    books = plan_books(catalog, facts)
+    books = plan_books(CatalogMatcher(catalog), facts)
 
     assert [[f.file.extension for f in book.files] for book in books] == [
         ["epub", "pdf"],
@@ -505,7 +506,7 @@ def test_plan_summary_counts_distinct_names() -> None:
     catalog = _catalog()
     plan = MetadataIngestPlan(store={"store_id": 1})
     plan.books = plan_books(
-        catalog,
+        CatalogMatcher(catalog),
         [_facts("a.epub", "A", tags=("New",)), _facts("b.epub", "B", tags=("new",))],
     )
     summary = plan.summary()
@@ -633,10 +634,7 @@ def test_plan_store_metadata_end_to_end_writes_nothing(tmp_path: Path) -> None:
     before = _last_change(database)
     with _open(database) as lifecycle:
         plan = plan_store_metadata(
-            database=lifecycle.database,
-            library=lifecycle.library,
-            catalog=lifecycle.core_services.catalog,
-            store_id=1,
+            plan_source(lifecycle),
         )
     assert _last_change(database) == before
 

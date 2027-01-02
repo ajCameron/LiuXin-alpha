@@ -74,6 +74,7 @@ The code lives in [`ingest.embedded_metadata`](../../src/LiuXin_alpha/ingest/emb
 | --- | --- |
 | `models` | Frozen plan records, flags and decisions; JSON projection |
 | `reading` | File selection, reading through the Store, normalisation |
+| `plan_source` | What a plan asks of Core, in [short steps](../core/worker-batches-and-lifecycle.md#claimed-steps-and-lent-stores): the Store's files, the known tags, how names resolve, similar Works |
 | `planning` | Name resolution, the Work check, grouping formats, duplicates within the run |
 | `runner` | One Store or one batch of folders end to end, plan file, job result |
 | `applying` | Loading a plan, re-checking it, writing each book, the apply report |
@@ -228,9 +229,9 @@ values (added 2026-12-06).
   grew with the square of the library. Matchers now find their candidates
   through indexes kept current from the change log (see
   [Candidate selection](../catalog/catalog-matching-policy.md#candidate-selection)).
-  The file check reads only the planned Asset's Replicas. Indexes are built
-  once per Core process and then caught up, because plan jobs run in Core and
-  share them.
+  The file check reads only the planned Asset's Replicas. Core builds the
+  indexes once, in short steps, and then catches them up. Every plan asks Core,
+  so all share them, on PostgreSQL too.
 - **Only the primary format's tags and credits are used.** Other formats are
   read and kept in the plan, but their tags aren't merged into the book's.
 

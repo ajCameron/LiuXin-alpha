@@ -149,6 +149,43 @@ class ReplicaLifecycleMixin(_StorageManagerState):
             yield asset_id, key, size
 
     @override
+    def page_store_files(
+        self, store_ref: storage_models.StoreUUID, *, after: int = 0, limit: int = 1000
+    ) -> tuple[list[tuple[manager_api.DigitalAssetID, str, int | None]], int | None]:
+        """
+        List some of a Store's readable files from its catalogue columns where the registry can.
+
+        Example:
+            >>> files, last = manager.page_store_files(store_uuid, after=0)  # doctest: +SKIP
+
+
+        :param store_ref: The Store's UUID.
+        :param after: What the last call returned, or 0 to start.
+        :param limit: Most Replicas to look at.
+        :return: The files as in ``iter_store_files``, and where to go on, or None at the end.
+        """
+
+        with self._lock:
+            in_store = getattr(self._replicas, "in_store", None)
+            page = (
+                None
+                if in_store is None
+                else in_store.files_page(store_ref, after, limit)
+            )
+        if page is None:
+            return super().page_store_files(store_ref, after=after, limit=limit)
+        return [
+            (
+                asset_id,
+                self.get_replica_record(replica_id).location.key
+                if key is None
+                else key,
+                size,
+            )
+            for replica_id, asset_id, key, size in page[0]
+        ], page[1]
+
+    @override
     def replicate_digital_asset(
         self,
         digital_asset_id: manager_api.DigitalAssetID,

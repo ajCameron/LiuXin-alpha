@@ -24,6 +24,9 @@ _CHAPTER = (
     '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>c</title></head>'
     "<body><p>Text.</p></body></html>"
 )
+from typing import Any
+
+from LiuXin_alpha.ingest.embedded_metadata import PlanSource
 
 
 def epub_bytes(
@@ -143,3 +146,29 @@ def fb2_bytes(
 
 
 __all__ = ["epub_bytes", "fb2_bytes"]
+
+
+def plan_source(services: Any, store_id: int = 1) -> PlanSource:
+    """
+    Plan from a library which the test opened, without a Core.
+
+    Example:
+        >>> plan_source(services).store["store_id"]  # doctest: +SKIP
+        1
+
+
+    :param services: Open LibraryServices.
+    :param store_id: The Store to read.
+    :return: What ``plan_store_metadata`` takes.
+    """
+    from LiuXin_alpha.core.claimed_work import OpenedWork
+
+    return PlanSource(
+        OpenedWork(
+            "run_ingest_metadata_plan_job",
+            {"store_id": store_id},
+            services.library,
+            lambda: None,
+            services.core_services,
+        )
+    )

@@ -488,7 +488,7 @@ class Library:
 
 def books_folder(folder: Path, count: int) -> Path:
     """Write small books which share names, so later books reuse earlier rows."""
-    from tests.support.embedded_metadata_books import epub_bytes, fb2_bytes
+    from tests.support.embedded_metadata_books import epub_bytes, fb2_bytes, plan_source
 
     folder.mkdir(parents=True)
     for number in range(count):
@@ -541,10 +541,7 @@ def build_library(backend: str, root: Path, books: Path, database: dict) -> Libr
         enable_maintenance=False,
     ) as services:
         plan = plan_store_metadata(
-            database=services.database,
-            library=services.library,
-            catalog=services.core_services.catalog,
-            store_id=1,
+            plan_source(services),
         )
     write_plan(plan, library.plan)
     return library

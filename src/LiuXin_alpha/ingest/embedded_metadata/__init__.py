@@ -37,6 +37,7 @@ from LiuXin_alpha.ingest.embedded_metadata.models import (
     Resolution,
     WorkCheck,
 )
+from LiuXin_alpha.ingest.embedded_metadata.plan_source import PlanSource
 from LiuXin_alpha.ingest.embedded_metadata.planning import plan_books
 from LiuXin_alpha.ingest.embedded_metadata.reading import (
     DEFAULT_MAX_BYTES,
@@ -63,6 +64,7 @@ __all__ = [
     "IngestFile",
     "MetadataIngestPlan",
     "PlanError",
+    "PlanSource",
     "PlannedBook",
     "Resolution",
     "RunLog",

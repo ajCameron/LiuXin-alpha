@@ -243,8 +243,7 @@ The full scan it replaces took about 2 s per lookup at 200,000 Works.
 **Keeping current.** An index is built on first use and follows the catalogue
 change log (`databases/change_log.py`). The log records every committed
 insert, update and delete, including writes from other processes. Indexes of an
-SQLite catalogue are shared by every Catalog the process opens on that file,
-since each Core plan job opens its own. They are keyed by the file's real path,
+SQLite catalogue are shared by every Catalog the process opens on that file. They are keyed by the file's real path,
 device and inode, so a replaced catalogue gets new indexes. A lock serialises
 use across threads.
 
@@ -252,6 +251,11 @@ use across threads.
 rows in short pages into a separate copy, applies what changed meanwhile, and only then
 takes the index's lock to hand it over. One long read snapshot would hold Core's lock in a
 Core job, and so stop everybody else for seconds.
+
+A metadata plan asks Core for its matches, and there even the pages would follow each other
+without a break. So these steps use `building_in_slices`: a lookup builds for 50 ms, then
+raises `IndexBuilding`, and the next one goes on from there. Code which turns a failed lookup
+into an answer must let `IndexBuilding` pass.
 
 **Lock order.** Take the database's lock before an index's, never the other way round. In a
 Core job a transaction waits for Core's lock, and a Core command already holds that lock

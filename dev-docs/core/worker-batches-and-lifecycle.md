@@ -148,6 +148,8 @@ for these through `workers.step`; see `core/claimed_work.py`.
 - **The owner checks the claim before and after a writing step.** It reads the job's options
   from the captured job, runs the step in one transaction, and publishes before it replies.
   A job which has lost its claim or been cancelled changes nothing.
+- **A step is short.** Everybody else waits for it. On PostgreSQL a reading or writing step
+  looks only once whether the tables have changed. One which adds a Store still looks often.
 - **Steps leave no receipts.** Each may be repeated safely.
 - **Stores are lent, not opened.** For file contents, a job asks for a Store by identity. The
   owner checks the claim and lends its own Store, and the job reads and writes there without
@@ -160,6 +162,7 @@ for these through `workers.step`; see `core/claimed_work.py`.
 | squashfs publishing | list files without a digest; declare the Store and its files; read the plan; record the archive; make the Store usable; register its Replicas | none: it reads local files |
 | unsaved squashfs backup | none | the same |
 | web ingest | begin or continue a run; record and select links; save progress; note a download; plan a copy; record a checked copy with its receipt; finish | the destination |
+| metadata planning | describe the Store; list its files and the known tags; say how names would be stored; look for similar Works | the Store it reads |
 | Provider acquisition | none | the destination |
 | Provider refresh | none | none |
 
@@ -182,8 +185,13 @@ there before building anything. Unsaved squashfs backups work on every database.
 A web ingest which is cut off continues the run it began, without fetching again what it has.
 See [its own notes](../ingest/web_ingest_operations.md#ownership-and-validation).
 
-Still opening the catalogue in their workers: the metadata import's planning, and the long
-storage and database operations in `core/workflow_operations.py`.
+Metadata planning asks many questions at once, and each step answers as many as fit in 50 ms.
+The first question in a library may find no index of its names or titles. Core then builds
+one over as many steps as that takes, and the job repeats its question until it is answered.
+Other clients get their turn in between. An interrupted plan is simply made again.
+
+Still opening the catalogue in their workers: the long storage and database operations in
+`core/workflow_operations.py`.
 
 ## Acceptance and boundaries
 

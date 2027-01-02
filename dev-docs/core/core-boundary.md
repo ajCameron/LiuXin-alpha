@@ -138,7 +138,7 @@ As of **2026-12-30**, after `2f2031d1`. The table of 2026-11-30 is in the histor
 | --- | --- | --- |
 | Local clients | `core_client(runtime=...)` returns a restricted `LocalCoreClient` | Plugins get it too |
 | Who owns a catalogue | One Core. A second is refused, and terminals and CLI commands [connect to the first](ownership-and-hosting.md) | |
-| Job workers | Scans, imports, web ingest, backups, squashfs publishing and Provider jobs ask Core to [read and write for them](worker-batches-and-lifecycle.md) | Metadata planning and the long storage and database operations still open the catalogue, on connections which Core issues |
+| Job workers | Scans, metadata planning, imports, web ingest, backups, squashfs publishing and Provider jobs ask Core to [read and write for them](worker-batches-and-lifecycle.md) | The long storage and database operations still open the catalogue, on connections which Core issues |
 | Generic writes | The terminal's `on`, `off` and row commands, and the web surface, still use `admin.row.*` | Named operations |
 | Long operations | Imports and `sync store` commit in small steps. Provider and file reads, `storage.status`, `storage.policy.violations` and `storage.reconcile.plan` do their slow part outside the lock | `storage.repair.plan` and `storage.store.evacuate.plan` |
 | Concurrency | Safe, and tested by [racing and killing it](concurrency-torture.md). One lock: 147 of 152 queries wait for every command and for each other. [Reader processes](reads-without-waiting.md#the-readers) answer 72 of them once somebody has to wait, on SQLite and PostgreSQL | The queries which still wait |
@@ -153,12 +153,11 @@ As of **2026-12-30**, after `2f2031d1`. The table of 2026-11-30 is in the histor
 - **CB-02, named operations for generic writes.** Start with attaching a file to an
   Item, then the web surface's `admin.row` writes.
 - **CB-03, workers stop opening the catalogue.** Done for `sync store`,
-  `ingest disk`, remote HTML and web ingest, backups, squashfs publishing and Provider jobs.
-  Next are metadata planning and the long storage operations.
+  `ingest disk`, remote HTML and web ingest, metadata planning, backups, squashfs
+  publishing and Provider jobs. Next are the long storage operations.
   Each returns what it found, and Core applies it through a CB-01 job. The ingest
-  metadata dry run changes too. Its worker would read the files and return their
-  facts, and Core would do the name matching and planning. That fits Work
-  matching moving out of ingest.
+  metadata dry run reads the files in its worker and asks Core only to match names and
+  titles. That fits Work matching moving out of ingest.
 - **CB-04, a restricted local client.** *Done 2026-12-01, except for plugins.* This closes CORE-05. Surfaces, the CLI and
   plugins get the adapter instead of `CoreRuntime`.
 - **CB-05, one Core per catalogue.** *Done 2026-12-24.* Core holds a lock for as long as its process
