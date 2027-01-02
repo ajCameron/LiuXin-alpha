@@ -27,7 +27,8 @@ def test_postgres_command_replay_and_outer_rollback(pg_database, mode):
         assert len(runtime.catalog.works.list()) == 1
         rolled_back = CoreCommand("metadata.create", {"data": {"title": "Rolled back"}})
         with pytest.raises(RuntimeError, match="rollback"):
-            with db.macros.transaction():
+            # Whoever goes around Core needs its lock first, or could block it for ever.
+            with runtime._command_lock, db.macros.transaction():
                 assert (
                     runtime.execute_command(rolled_back).result["persistence"]
                     == "pending"
