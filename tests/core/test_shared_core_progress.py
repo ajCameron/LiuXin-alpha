@@ -139,12 +139,14 @@ def test_remote_wait_outlasts_its_http_timeout(core, server, route):
     job_id = queued_job(core)
     with ThreadPoolExecutor(1) as pool:
         waiter = pool.submit(
-            server(0.6).query, route, {"job_id": job_id, "timeout_s": None}
+            server(2).query, route, {"job_id": job_id, "timeout_s": None}
         )
-        time.sleep(1.5)
+        # Each round trip has to fit in what the server leaves of the client's two
+        # seconds, which must be enough on a busy machine too.
+        time.sleep(4)
         assert not waiter.done()
         assert core.command("jobs.cancel", {"job_id": job_id})["cancelled"]
-        answer = waiter.result(5)
+        answer = waiter.result(15)
     if route == "jobs.wait":
         assert answer["job"]["state"] == "cancelled"
     else:

@@ -43,6 +43,14 @@ Tests use disposable catalogue copies and loopback servers, never a user's
 library. Direct pytest invocation skips the storms unless `LIUXIN_CORE_TORTURE=1`;
 use the runner to get the hard deadline and retained evidence.
 
+## Watching for use without the lock
+
+Core's lock is what makes one connection safe for every thread. A statement which runs
+without it hardly ever does visible harm, so no storm can be relied on to find it. Instead,
+every test in `tests/core` watches each statement, and fails if Core ran one on the shared
+connection without the lock, or changed anything without it on a connection of its own. See
+`tests/support/core_lock_watch.py`. Statements which a test runs by itself don't count.
+
 ## Invariants
 
 - Many clients observe the same Work revision and submit atomic Work-plus-Tag

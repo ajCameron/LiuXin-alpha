@@ -204,7 +204,8 @@ let go of it while bytes move. See `core/long_operations.py`.
   after another. It does so at most every 50 ms.
 - **Before the lock is free,** what was committed is shown to Core's cache. **After it is taken
   again,** the job's claim, its cancellation and Core's ownership are checked. Anything may have
-  changed meanwhile, so storage records only what still fits.
+  changed meanwhile, so storage records only what still fits. A file which somebody else
+  added or checked during a check is looked at again, up to three times in all.
 - **The lock is kept** inside a transaction, in a call nested in another, and while the
   storage manager's own lock is held. It is also kept while a file is being added, because
   that holds a lock for its very bytes: a client adding the same file would wait for it

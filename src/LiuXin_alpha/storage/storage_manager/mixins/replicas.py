@@ -23,6 +23,9 @@ from LiuXin_alpha.storage.operation_context import (
 )
 from LiuXin_alpha.storage.storage_manager.mixins._state import _StorageManagerState
 
+# How often a file is checked again because somebody else changed its record meanwhile.
+LOOKS_AT_A_CHANGING_FILE = 3
+
 
 class ReplicaLifecycleMixin(_StorageManagerState):
     """
@@ -630,8 +633,10 @@ class ReplicaLifecycleMixin(_StorageManagerState):
         The report becomes an observation with error messages joined by semicolons, then the update
         hook replaces metadata and advances revision/generation. Observation validation or
         persistence can fail after inspection. This method does not require the report to be
-        healthy. The initial record revision guards the update; stale inspections and pending or
-        deleted claims are refused rather than reviving evidence after a concurrent deletion.
+        healthy. The initial record revision guards the update. A file whose record changed during
+        the inspection, or whose Store was opened anew, is inspected again, up to three times in
+        all. Deleted claims, and ones about to be deleted, are refused rather than reviving
+        evidence after a concurrent deletion.
 
         Example:
             >>> report = manager.verify_replica(replica_id, calculate_digests=True)  # doctest: +SKIP
@@ -642,24 +647,61 @@ class ReplicaLifecycleMixin(_StorageManagerState):
         :return: Inspection report after its observation update succeeds, including unhealthy outcomes.
         """
 
-        record = self.get_replica_record(replica_id)
-        asset_record = self.get_digital_asset_record(record.digital_asset_id)
-        report = self._inspect_replica(
-            record,
-            asset_record,
-            calculate_digests=calculate_digests,
+        looks_left = LOOKS_AT_A_CHANGING_FILE
+        while True:
+            looks_left -= 1
+            record = self.get_replica_record(replica_id)
+            asset_record = self.get_digital_asset_record(record.digital_asset_id)
+            store = self._stores.get(record.location.store_ref)
+            report = self._inspect_replica(
+                record,
+                asset_record,
+                calculate_digests=calculate_digests,
+            )
+            if (
+                looks_left
+                and report.state is manager_api.ReplicaState.UNAVAILABLE
+                and self._stores.get(record.location.store_ref) is not store
+            ):
+                # The Store was opened anew meanwhile, which says nothing about the file.
+                continue
+            observation = manager_api.ReplicaObservation(
+                report.state,
+                observed_size_bytes=report.observed_size_bytes,
+                observed_digests=report.observed_digests,
+                checked_at=report.checked_at,
+                failure_reason="; ".join(report.errors) if report.errors else None,
+            )
+            try:
+                self._update_replica_observation(
+                    replica_id, observation, if_revision=record.revision
+                )
+            except storage_errors.StoragePreconditionFailed:
+                # Somebody else may have checked or added the same file meanwhile.
+                if not looks_left or not self._can_look_again(record):
+                    raise
+                continue
+            return report
+
+    def _can_look_again(self, looked_at: manager_api.ReplicaRecord) -> bool:
+        """
+        Tell whether a file whose record changed during a look is still there to be looked at.
+
+        Example:
+            >>> manager._can_look_again(record)  # doctest: +SKIP
+            True
+
+
+        :param looked_at: The record as it was before the look.
+        :return: False if nothing changed, or if the file was removed or is about to be.
+        """
+        record = self._replicas.get(looked_at.replica_id)
+        return (
+            record is not None
+            and record.revision != looked_at.revision
+            and record.state
+            not in (manager_api.ReplicaState.DELETED, manager_api.ReplicaState.DELETING)
         )
-        observation = manager_api.ReplicaObservation(
-            report.state,
-            observed_size_bytes=report.observed_size_bytes,
-            observed_digests=report.observed_digests,
-            checked_at=report.checked_at,
-            failure_reason="; ".join(report.errors) if report.errors else None,
-        )
-        self._update_replica_observation(
-            replica_id, observation, if_revision=record.revision
-        )
-        return report
 
     @override
     def verify_digital_asset(

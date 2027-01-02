@@ -21,7 +21,7 @@ Example:
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from typing import Any, NamedTuple
 from uuid import UUID
@@ -547,6 +547,27 @@ def tally_records(
     return tally
 
 
+def catalogue_tables(macros: Any) -> tuple[str, ...]:
+    """
+    Name the tables which describe files, as they are written in SQL.
+
+    Finding them uses the connection which everybody shares. So whoever counts files beside
+    others has to do this first, while nobody else can use the library.
+
+    Example:
+        >>> catalogue_tables(database.macros)  # doctest: +SKIP
+        ('"digital_assets"', '"asset_replicas"', '"stores"')
+
+
+    :param macros: The database's portable SQL macros.
+    :return: The tables of files, of their copies and of Stores.
+    """
+    return tuple(
+        macros._macro_table_sql(macros._physical_table(name))
+        for name in ("digital_assets", "asset_replicas", "stores")
+    )
+
+
 class CatalogueFiles:
     """
     Read files from a catalogue's columns, decoding no records.
@@ -556,23 +577,20 @@ class CatalogueFiles:
         ...     files.after(0, 100)
     """
 
-    def __init__(self, macros: Any, connection: Any) -> None:
+    def __init__(self, tables: tuple[str, ...], connection: Any) -> None:
         """
         Read through one connection.
 
         Example:
-            >>> CatalogueFiles(database.macros, connection)  # doctest: +SKIP
+            >>> CatalogueFiles(catalogue_tables(database.macros), connection)  # doctest: +SKIP
 
 
-        :param macros: The database's portable SQL macros, which name its tables.
+        :param tables: What ``catalogue_tables`` answered.
         :param connection: An open connection, which stays the caller's.
         :return: None.
         """
         self._connection = connection
-        self._assets, self._replicas, self._stores = (
-            macros._macro_table_sql(macros._physical_table(name))
-            for name in ("digital_assets", "asset_replicas", "stores")
-        )
+        self._assets, self._replicas, self._stores = tables
 
     def _read(self, sql: str, values: tuple[Any, ...] = ()) -> list[Any]:
         """Run one read to its end."""
@@ -674,7 +692,9 @@ class CatalogueFiles:
 
 
 @contextmanager
-def catalogue_files(macros: Any) -> Iterator[CatalogueFiles]:
+def catalogue_files(
+    macros: Any, tables: tuple[str, ...] | None = None
+) -> Iterator[CatalogueFiles]:
     """
     Read files on a connection of their own, or in the calling thread's open transaction.
 
@@ -684,14 +704,16 @@ def catalogue_files(macros: Any) -> Iterator[CatalogueFiles]:
 
 
     :param macros: The database's portable SQL macros.
+    :param tables: What ``catalogue_tables`` answered before, or None to ask it now.
     :return: The reads, until the block ends.
     """
+    tables = tables or catalogue_tables(macros)
     active = macros.current_transaction_connection()
     if active is not None:
-        yield CatalogueFiles(macros, active)
+        yield CatalogueFiles(tables, active)
         return
     with closing(macros._macro_driver().get_connection()) as connection:
-        yield CatalogueFiles(macros, connection)
+        yield CatalogueFiles(tables, connection)
 
 
 def files_after(macros: Any, asset_id: int, limit: int) -> list[File]:
@@ -716,7 +738,11 @@ def files_after(macros: Any, asset_id: int, limit: int) -> list[File]:
 
 
 def tally_catalogue(
-    macros: Any, *, page: int = PAGE, first: int = FIRST_FILES
+    macros: Any,
+    *,
+    page: int = PAGE,
+    first: int = FIRST_FILES,
+    tables: tuple[str, ...] | None = None,
 ) -> FileTally:
     """
     Count files from a catalogue's columns.
@@ -731,10 +757,11 @@ def tally_catalogue(
     :param macros: The database's portable SQL macros.
     :param page: Files to read at a time.
     :param first: Files to remember in each situation.
+    :param tables: What ``catalogue_tables`` answered, if others may use the library now.
     :return: The files by situation, with Stores named by their UUIDs.
     """
     counted = FileTally(first)
-    with catalogue_files(macros) as catalogue:
+    with catalogue_files(macros, tables) as catalogue:
         last = 0
         while files := catalogue.after(last, page):
             for file in files:
@@ -746,6 +773,25 @@ def tally_catalogue(
     for store_ref, spread in named.spreads.items():
         named.samples[store_ref] = [places[n] for n in spread.picked() if n in places]
     return named
+
+
+def catalogue_counter(
+    macros: Any, *, first: int = FIRST_FILES
+) -> Callable[[], FileTally]:
+    """
+    Prepare to count files while others may use the library.
+
+    Example:
+        >>> count = catalogue_counter(database.macros)  # doctest: +SKIP
+        >>> count().groups  # doctest: +SKIP
+
+
+    :param macros: The database's portable SQL macros, which nobody else is using now.
+    :param first: Files to remember in each situation.
+    :return: The counting, which uses a connection of its own.
+    """
+    tables = catalogue_tables(macros)
+    return lambda: tally_catalogue(macros, first=first, tables=tables)
 
 
 def known_copies(copies: Iterable[Copy], store_refs: Mapping[Any, UUID]) -> list[Copy]:
@@ -802,7 +848,9 @@ __all__ = [
     "Situation",
     "Spread",
     "Standing",
+    "catalogue_counter",
     "catalogue_files",
+    "catalogue_tables",
     "files_after",
     "known_copies",
     "record_files",
