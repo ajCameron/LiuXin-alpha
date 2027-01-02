@@ -25,6 +25,8 @@ def read_columns(
     *,
     where: Mapping[str, Any] | None = None,
     joined: tuple[str, str, Sequence[str]] | None = None,
+    after: int | None = None,
+    limit: int | None = None,
 ) -> list[tuple[Any, ...]]:
     """
     Read chosen columns of the rows which match, in ID order.
@@ -40,6 +42,8 @@ def read_columns(
     :param where: Exact values which the rows must hold; None matches SQL NULL.
     :param joined: Another table, the column of ``table`` holding its row's ID, and its
         columns to add to each result. They are None where it has no such row.
+    :param after: Only rows with higher IDs than this.
+    :param limit: Most rows to read.
     :return: One tuple for each row: ``columns``, then the joined columns.
     """
     table = macros._physical_table(table)
@@ -59,11 +63,44 @@ def read_columns(
             f" {quote_identifier(macros._row_id_column(other, None))}"
             f" = {quote_identifier(holder)}"
         )
-    return _fetch(
-        macros,
-        f"SELECT {', '.join(chosen)} FROM {source} WHERE {condition} ORDER BY {order}",
-        values,
-    )
+    if after is not None:
+        condition, values = f"({condition}) AND {order} > ?", (*values, after)
+    sql = f"SELECT {', '.join(chosen)} FROM {source} WHERE {condition} ORDER BY {order}"
+    if limit is not None:
+        sql, values = f"{sql} LIMIT ?", (*values, limit)
+    return _fetch(macros, sql, values)
+
+
+def columns_holding(
+    macros: Any, table: str, columns: Sequence[str], values: Sequence[Any]
+) -> list[tuple[Any, ...]]:
+    """
+    Read chosen columns of the rows whose first chosen column holds any of these values.
+
+    Example:
+        >>> columns_holding(db.macros, "stores", ("store_id", "store_name"), (1, 2))  # doctest: +SKIP
+        [(1, 'Originals'), (2, 'Copies')]
+
+
+    :param macros: The database's portable SQL macros.
+    :param table: Table to read.
+    :param columns: Its columns to return. The first is looked in and should be indexed.
+    :param values: Different values to look for, of any number.
+    :return: One tuple for each row, in no order.
+    """
+    table = macros._physical_table(table)
+    macros._validate_columns(table, columns)
+    chosen = [quote_identifier(name) for name in columns]
+    found: list[tuple[Any, ...]] = []
+    for start in range(0, len(values), 500):
+        some = tuple(values[start : start + 500])
+        found += _fetch(
+            macros,
+            f"SELECT {', '.join(chosen)} FROM {macros._macro_table_sql(table)}"
+            f" WHERE {chosen[0]} IN ({', '.join('?' for _ in some)})",
+            some,
+        )
+    return found
 
 
 def rows_holding(
@@ -157,4 +194,10 @@ def _fetch(macros: Any, sql: str, values: Sequence[Any]) -> list[tuple[Any, ...]
         cursor.close()
 
 
-__all__ = ["has_repeats", "ids_not_ending_with", "read_columns", "rows_holding"]
+__all__ = [
+    "columns_holding",
+    "has_repeats",
+    "ids_not_ending_with",
+    "read_columns",
+    "rows_holding",
+]

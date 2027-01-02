@@ -13,15 +13,19 @@ Formats of one book are files in the same folder with the same title, authors
 and languages; each becomes its own Manifestation and Item under one Work. The
 same book found in different folders is planned twice and flagged both times.
 Matching only reads; nothing here writes to the catalogue.
+
+Planning itself needs no catalogue. It asks a :class:`Matcher` about all names and
+titles first, which in a job asks Core (see ``plan_source.py``).
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
-from typing import Any
+from typing import Any, Protocol
 
 from LiuXin_alpha.catalog.api.common import MetadataCandidate
+from LiuXin_alpha.catalog.matching.row_index import IndexBuilding
 from LiuXin_alpha.ingest.embedded_metadata.identifiers import sort_identifiers
 from LiuXin_alpha.ingest.embedded_metadata.models import (
     DECISION_AMBIGUOUS,
@@ -69,6 +73,154 @@ _FORMAT_PREFERENCE = (
 BookIdentity = tuple[str, tuple[str, ...], tuple[str, ...]]
 LanguageKey = Callable[[str], str]
 Lookup = Callable[[], Any]
+# A kind of name (``agent``, ``tag``, ``series`` or ``language``), and the name.
+Name = tuple[str, str]
+
+
+class Matcher(Protocol):
+    """What planning asks about the catalogue."""
+
+    def resolve(self, names: Sequence[Name]) -> list[Resolution]:
+        """Resolve names, in the order asked."""
+        ...
+
+    def check(self, questions: Sequence[Mapping[str, Any]]) -> list[WorkCheck]:
+        """Look for Works like these books, each as ``work_question`` gives it."""
+        ...
+
+
+class CatalogMatcher:
+    """
+    Answer from an open catalogue.
+
+    Example:
+        >>> CatalogMatcher(catalog).resolve([("tag", "Gothic")])[0].decision  # doctest: +SKIP
+        'reuse'
+    """
+
+    def __init__(self, catalog: Any) -> None:
+        """
+        Bind the catalogue.
+
+        Example:
+            >>> CatalogMatcher(object()).resolve([])
+            []
+
+
+        :param catalog: Catalog exposing ``works``, ``agents``, ``tags``, ``series`` and ``languages``.
+        :return: None.
+        """
+        self._catalog = catalog
+
+    def resolve(self, names: Sequence[Name]) -> list[Resolution]:
+        """
+        Resolve names, in the order asked.
+
+        Example:
+            >>> CatalogMatcher(catalog).resolve([("agent", "Mary Shelley")])  # doctest: +SKIP
+
+
+        :param names: Kinds and names.
+        :return: One resolution each.
+        """
+        resolver = NameResolver(self._catalog)
+        lookups = {
+            "agent": resolver.agent,
+            "tag": resolver.tag,
+            "series": resolver.series,
+            "language": resolver.language,
+        }
+        return [lookups[kind](value) for kind, value in names]
+
+    def check(self, questions: Sequence[Mapping[str, Any]]) -> list[WorkCheck]:
+        """
+        Look for Works like these books.
+
+        Example:
+            >>> CatalogMatcher(catalog).check([{"title": "Emma"}])  # doctest: +SKIP
+
+
+        :param questions: Books, each as ``work_question`` gives it.
+        :return: One check each.
+        """
+        return [check_work(self._catalog, question) for question in questions]
+
+
+class KnownNames:
+    """
+    Remember how names resolve, asking once for each distinct name in a run.
+
+    Example:
+        >>> names = KnownNames(CatalogMatcher(catalog))  # doctest: +SKIP
+        >>> names.learn([("tag", "Gothic")])  # doctest: +SKIP
+        >>> names("tag", "gothic").decision  # doctest: +SKIP
+        'reuse'
+    """
+
+    def __init__(self, matcher: Matcher) -> None:
+        """
+        Start knowing nothing.
+
+        Example:
+            >>> KnownNames(CatalogMatcher(object()))._known
+            {}
+
+
+        :param matcher: Whom to ask.
+        :return: None.
+        """
+        self._matcher = matcher
+        self._known: dict[Name, Resolution] = {}
+
+    def learn(self, names: Sequence[Name]) -> None:
+        """
+        Ask about the names not yet known, all together.
+
+        Example:
+            >>> names.learn([("agent", "Mary Shelley"), ("tag", "Gothic")])  # doctest: +SKIP
+
+
+        :param names: Kinds and names, with repeats.
+        :return: None.
+        """
+        wanted: dict[Name, Name] = {}
+        for kind, value in names:
+            key = (kind, value.casefold())
+            if key not in self._known:
+                wanted.setdefault(key, (kind, value))
+        answers = self._matcher.resolve(list(wanted.values())) if wanted else []
+        self._known.update(zip(wanted, answers, strict=True))
+
+    def __call__(self, kind: str, value: str) -> Resolution:
+        """
+        Give what is known about a name, in this spelling.
+
+        Example:
+            >>> names("tag", "Gothic").decision  # doctest: +SKIP
+            'reuse'
+
+
+        :param kind: Kind of name.
+        :param value: Name as read.
+        :return: Its resolution.
+        """
+        self.learn([(kind, value)])
+        return _respelled(self._known[kind, value.casefold()], value)
+
+    def language_key(self, code: str) -> str:
+        """
+        Return a comparison key for a language code: its catalogue row when seeded.
+
+        Example:
+            >>> names.language_key("en") == names.language_key("eng")  # doctest: +SKIP
+            True
+
+
+        :param code: Language code as read.
+        :return: ``#<language id>`` for a seeded language, otherwise the folded code.
+        """
+        entity_id = self("language", code).entity_id
+        return code.casefold() if entity_id is None else f"#{entity_id}"
 
 
 class NameResolver:
@@ -155,23 +307,6 @@ class NameResolver:
             return Resolution(code, DECISION_UNKNOWN, reason="not a seeded language")
         return resolution
 
-    def language_key(self, code: str) -> str:
-        """
-        Return a comparison key for a language code: its catalogue row when seeded.
-
-        Example:
-            >>> NameResolver(catalog).language_key("en") == NameResolver(catalog).language_key("eng")  # doctest: +SKIP
-            True
-
-
-        :param code: Language code as read.
-        :return: ``#<language id>`` for a seeded language, otherwise the folded code.
-        """
-        resolution = self.language(code)
-        if resolution.entity_id is not None:
-            return f"#{resolution.entity_id}"
-        return code.casefold()
-
     def _language_match(self, code: str) -> Any:
         """
         Match a code exactly, then by its primary subtag.
@@ -212,7 +347,7 @@ class NameResolver:
 
 
 def plan_books(
-    catalog: Any, facts: Sequence[FileFacts], *, start: int = 1
+    matcher: Matcher, facts: Sequence[FileFacts], *, start: int = 1
 ) -> list[PlannedBook]:
     """
     Group file facts into books and plan each against the catalogue.
@@ -222,35 +357,61 @@ def plan_books(
     numbers its batches' books on from the last batch with ``start``.
 
     Example:
-        >>> books = plan_books(catalog, facts)  # doctest: +SKIP
+        >>> books = plan_books(CatalogMatcher(catalog), facts)  # doctest: +SKIP
         >>> books[0].work_check.decision  # doctest: +SKIP
         'no_match'
 
 
-    :param catalog: Catalog exposing ``works``, ``agents``, ``tags``, ``series`` and ``languages``.
+    :param matcher: Whom to ask about the catalogue.
     :param facts: Facts for every file read, in folder order.
     :param start: Index of the first book.
     :return: Planned books in the order their first file appeared.
     """
-    resolver = NameResolver(catalog)
+    names = KnownNames(matcher)
+    names.learn([("language", code) for item in facts for code in item.languages])
     sources = {
         item.file.folder: item for item in facts if item.role == ROLE_METADATA_SOURCE
     }
     groups = group_formats(
         [item for item in facts if item.role != ROLE_METADATA_SOURCE],
-        language_key=resolver.language_key,
+        language_key=names.language_key,
         whole_folders=sources.keys(),
     )
+    bases = [sources.get(group[0].file.folder, group[0]) for group in groups]
+    names.learn([name for basis in bases for name in _names(basis)])
+    checks = matcher.check([work_question(basis) for basis in bases])
     identities: dict[int, BookIdentity] = {}
     seen: dict[BookIdentity, list[int]] = {}
     books = []
-    for index, group in enumerate(groups, start=start):
+    planned = zip(groups, bases, checks, strict=True)
+    for index, (group, basis, work_check) in enumerate(planned, start=start):
         source = sources.get(group[0].file.folder)
-        books.append(_plan_book(index, group, resolver, catalog, source=source))
-        identity = book_identity(source or group[0], language_key=resolver.language_key)
+        books.append(_plan_book(index, group, names, work_check, source=source))
+        identity = book_identity(basis, language_key=names.language_key)
         identities[index] = identity
         seen.setdefault(identity, []).append(index)
     return [_with_run_duplicates(book, seen[identities[book.index]]) for book in books]
+
+
+def _names(facts: FileFacts) -> list[Name]:
+    """
+    List the names on a book which the catalogue may hold, languages apart.
+
+    Example:
+        >>> from LiuXin_alpha.ingest.embedded_metadata.models import IngestFile
+        >>> _names(FileFacts(IngestFile(1, "a.epub", "epub"), title="A", authors=("B",), series="C"))
+        [('agent', 'B'), ('series', 'C')]
+
+
+    :param facts: Facts which describe the book.
+    :return: Kinds and names.
+    """
+    return [
+        *(("agent", name) for name in facts.authors),
+        *(("agent", name) for name in (facts.publisher,) if name is not None),
+        *(("tag", name) for name in facts.tags),
+        *(("series", name) for name in (facts.series,) if name is not None),
+    ]
 
 
 def group_formats(
@@ -319,8 +480,8 @@ def book_identity(
 def _plan_book(
     index: int,
     group: list[FileFacts],
-    resolver: NameResolver,
-    catalog: Any,
+    names: KnownNames,
+    work_check: WorkCheck,
     *,
     source: FileFacts | None = None,
 ) -> PlannedBook:
@@ -331,23 +492,22 @@ def _plan_book(
     from the primary format. Each format keeps its own embedded values.
 
     Example:
-        >>> book = _plan_book(1, group, NameResolver(catalog), catalog)  # doctest: +SKIP
+        >>> book = _plan_book(1, group, names, WorkCheck("no_match"))  # doctest: +SKIP
 
 
     :param index: One-based book index.
     :param group: The book's formats, primary first.
-    :param resolver: Shared name resolver.
-    :param catalog: Catalog for the Work check.
+    :param names: How names resolve, shared by the run.
+    :param work_check: What the catalogue holds like it.
     :param source: The folder's calibre ``metadata.opf`` facts, or None.
     :return: The planned book, without in-run duplicate references.
     """
     basis = source or group[0]
-    authors = tuple(resolver.agent(name) for name in basis.authors)
-    publisher = None if basis.publisher is None else resolver.agent(basis.publisher)
-    tags = tuple(resolver.tag(name) for name in basis.tags)
-    series = None if basis.series is None else resolver.series(basis.series)
-    languages = tuple(resolver.language(code) for code in basis.languages)
-    work_check = check_work(catalog, basis)
+    authors = tuple(names("agent", name) for name in basis.authors)
+    publisher = None if basis.publisher is None else names("agent", basis.publisher)
+    tags = tuple(names("tag", name) for name in basis.tags)
+    series = None if basis.series is None else names("series", basis.series)
+    languages = tuple(names("language", code) for code in basis.languages)
     flags = set(basis.notes)
     if source is not None:
         flags.add(FLAG_METADATA_FROM_SIDECAR)
@@ -401,7 +561,27 @@ def _title_and_authors(facts: FileFacts) -> tuple[str, tuple[str, ...]]:
     return title, authors
 
 
-def check_work(catalog: Any, facts: FileFacts) -> WorkCheck:
+def work_question(facts: FileFacts) -> dict[str, Any]:
+    """
+    Keep what the Work matcher needs to know about a book.
+
+    Example:
+        >>> from LiuXin_alpha.ingest.embedded_metadata.models import IngestFile
+        >>> work_question(FileFacts(IngestFile(1, "a.epub", "epub"), title="A", authors=("B",)))
+        {'title': 'A', 'authors': ['B'], 'identifiers': []}
+
+
+    :param facts: Facts which describe the book.
+    :return: Plain values for ``check_work``.
+    """
+    return {
+        "title": facts.title,
+        "authors": list(facts.authors),
+        "identifiers": [list(pair) for pair in facts.identifiers],
+    }
+
+
+def check_work(catalog: Any, question: Mapping[str, Any]) -> WorkCheck:
     """
     Ask the Work matcher whether the catalogue already holds this book.
 
@@ -412,26 +592,28 @@ def check_work(catalog: Any, facts: FileFacts) -> WorkCheck:
     It is still reported through ``identifiers_not_stored``.
 
     Example:
-        >>> check_work(catalog, facts).decision  # doctest: +SKIP
+        >>> check_work(catalog, work_question(facts)).decision  # doctest: +SKIP
         'no_match'
 
 
     :param catalog: Catalog exposing ``works.match``.
-    :param facts: Primary file's facts.
+    :param question: The book, as ``work_question`` gives it.
     :return: The matcher's decision, or an ``error`` check if matching raised.
     """
     hints: dict[str, Any] = {}
-    if facts.authors:
-        hints["agents"] = list(facts.authors)
-    identifiers = _matchable_identifiers(facts.identifiers)
+    if question.get("authors"):
+        hints["agents"] = list(question["authors"])
+    identifiers = _matchable_identifiers(question.get("identifiers", ()))
     if identifiers:
         hints["identifiers"] = [
             {"scheme": scheme, "value": value} for scheme, value in identifiers
         ]
     try:
         result = catalog.works.match(
-            MetadataCandidate({"title": facts.title}, hints=hints)
+            MetadataCandidate({"title": question["title"]}, hints=hints)
         )
+    except IndexBuilding:
+        raise  # Not an answer: the caller asks again.
     except Exception as exc:  # Matching must not stop a dry run.
         return WorkCheck(DECISION_ERROR, reason=f"{type(exc).__name__}: {exc}"[:300])
     return WorkCheck(
@@ -443,7 +625,7 @@ def check_work(catalog: Any, facts: FileFacts) -> WorkCheck:
 
 
 def _matchable_identifiers(
-    pairs: Sequence[tuple[str, str]],
+    pairs: Sequence[Sequence[str]],
 ) -> list[tuple[str, str]]:
     """
     Keep the identifiers whose values normalise, so the Work matcher can use them.
@@ -485,6 +667,8 @@ def _resolution(value: str, lookup: Lookup) -> Resolution:
     """
     try:
         result = lookup()
+    except IndexBuilding:
+        raise  # Not an answer: the caller asks again.
     except Exception as exc:  # Matching must not stop a dry run.
         return Resolution(
             value, DECISION_ERROR, reason=f"{type(exc).__name__}: {exc}"[:300]
@@ -611,9 +795,13 @@ def _with_run_duplicates(
 
 
 __all__ = [
+    "CatalogMatcher",
+    "KnownNames",
+    "Matcher",
     "NameResolver",
     "book_identity",
     "check_work",
     "group_formats",
     "plan_books",
+    "work_question",
 ]

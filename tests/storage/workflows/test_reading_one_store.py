@@ -14,7 +14,7 @@ import dataclasses
 
 import pytest
 
-from LiuXin_alpha.ingest.embedded_metadata.store_files import store_file_rows
+from LiuXin_alpha.ingest.embedded_metadata.store_files import file_rows, page_of_files
 from LiuXin_alpha.storage import api
 from LiuXin_alpha.storage.api.storage_manager_api import READABLE_REPLICA_STATES
 from LiuXin_alpha.storage.api.storage_manager_api.replicas_api import (
@@ -77,7 +77,7 @@ def test_a_stores_files_are_listed_without_decoding_them(db, shelves, decoded):
     manager, main, spare, assets = shelves
     files = list(manager.iter_store_files(main))
     copies = list(manager.iter_store_files(spare))
-    rows = store_file_rows(db, manager, main)
+    rows = file_rows(page_of_files(db, manager, main)[0])
     assert decoded == []
     assert [(asset, size) for asset, _, size in files] == list(
         zip(assets, (3, 6, 5), strict=True)
@@ -118,4 +118,4 @@ def test_a_key_the_database_escapes_comes_back_whole(db, shelves, name):
         first, location=dataclasses.replace(first.location, key=name)
     )
     assert next(iter(manager.iter_store_files(main)))[:2] == (assets[0], name)
-    assert store_file_rows(db, manager, main)[0]["file_storage_key"] == name
+    assert file_rows(page_of_files(db, manager, main)[0])[0]["file_storage_key"] == name

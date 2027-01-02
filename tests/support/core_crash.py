@@ -516,6 +516,7 @@ def build_library(backend: str, root: Path, books: Path, database: dict) -> Libr
     """Create a catalogue, register ``books`` as a Store and review a plan for it."""
     from LiuXin_alpha.core.library_services import LibraryServices
     from LiuXin_alpha.ingest.embedded_metadata import plan_store_metadata, write_plan
+    from tests.support.embedded_metadata_books import plan_source
 
     library = Library(backend, root, database, root / "jobs.sqlite")
     with LibraryServices.open(
@@ -541,10 +542,7 @@ def build_library(backend: str, root: Path, books: Path, database: dict) -> Libr
         enable_maintenance=False,
     ) as services:
         plan = plan_store_metadata(
-            database=services.database,
-            library=services.library,
-            catalog=services.core_services.catalog,
-            store_id=1,
+            plan_source(services),
         )
     write_plan(plan, library.plan)
     return library

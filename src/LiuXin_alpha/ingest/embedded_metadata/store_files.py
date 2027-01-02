@@ -10,12 +10,16 @@ the StorageManager writes inside the caller's transaction.
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from pathlib import PurePosixPath
 from typing import Any
 from uuid import UUID
 
-from LiuXin_alpha.databases.column_reads import read_columns
+from LiuXin_alpha.databases.column_reads import columns_holding
 from LiuXin_alpha.storage.api.storage_manager_api import READABLE_REPLICA_STATES
+
+# Asset ID, key, size in bytes and linked Item.
+StoreFile = tuple[int, str, int, int | None]
 
 PRIMARY_ROLE = "primary_payload"
 _LINKS = "digital_asset_item_links"
@@ -23,66 +27,92 @@ _LINK_ASSET = "digital_asset_item_link_digital_asset_id"
 _LINK_ITEM = "digital_asset_item_link_item_id"
 
 
-def store_file_rows(
-    database: Any, storage: Any, store_ref: UUID
-) -> list[dict[str, Any]]:
+def page_of_files(
+    database: Any, storage: Any, store_ref: UUID, *, after: int = 0, limit: int = 1000
+) -> tuple[list[StoreFile], int | None]:
     """
-    List a Store's files as ingest rows, one per Asset with a readable Replica there.
-
-    An Asset with several Replicas in the Store is listed once, at its first key
-    in sort order.
+    List some of a Store's readable files, in one short read.
 
     Example:
-        >>> rows = store_file_rows(db, library.storage, store_uuid)  # doctest: +SKIP
-        >>> sorted(rows[0])  # doctest: +SKIP
-        ['file_extension', 'file_id', 'file_item_id', 'file_size_bytes', 'file_storage_key']
+        >>> page_of_files(db, library.storage, store_uuid)  # doctest: +SKIP
+        ([(3, 'shelf/frankenstein.epub', 4096, None)], None)
 
 
     :param database: Open catalogue database with the portable SQL macros.
     :param storage: StorageManager owning the Store's Replicas and Assets.
     :param store_ref: The Store's UUID.
+    :param after: What the last call returned, or 0 to start.
+    :param limit: Most Replicas to look at.
+    :return: Asset ID, key, size and linked Item of each file, and where to go on, or
+        None at the end. An Asset comes once for each of its Replicas.
+    """
+    found, last = storage.page_store_files(store_ref, after=after, limit=limit)
+    linked = linked_items(database, sorted({asset_id for asset_id, _, _ in found}))
+    return [
+        (
+            asset_id,
+            key,
+            int(
+                storage.get_digital_asset_record(asset_id).size_bytes
+                if size is None
+                else size
+            ),
+            linked.get(asset_id),
+        )
+        for asset_id, key, size in found
+    ], last
+
+
+def file_rows(files: Iterable[StoreFile]) -> list[dict[str, Any]]:
+    """
+    Turn a Store's files into ingest rows, one per Asset.
+
+    An Asset with several Replicas in the Store is listed once, at its first key
+    in sort order.
+
+    Example:
+        >>> [row["file_storage_key"] for row in file_rows([(3, "b.epub", 9, None), (3, "a.epub", 9, None)])]
+        ['a.epub']
+
+
+    :param files: Every file, from ``page_of_files``.
     :return: Rows with ``file_id`` (the Asset ID), ``file_storage_key``,
         ``file_extension``, ``file_item_id`` (a linked Item, or None) and
         ``file_size_bytes``.
     """
-    linked = linked_items(database)
-    keys: dict[int, str] = {}
-    sizes: dict[int, int | None] = {}
-    for asset_id, key, size in storage.iter_store_files(store_ref):
-        if asset_id not in keys or key < keys[asset_id]:
-            keys[asset_id] = key
-            sizes[asset_id] = size
-    rows = []
-    for asset_id, key in keys.items():
-        size = sizes[asset_id]
-        if size is None:
-            size = storage.get_digital_asset_record(asset_id).size_bytes
-        rows.append(
-            {
-                "file_id": asset_id,
-                "file_storage_key": key,
-                "file_extension": PurePosixPath(key).suffix.lower().lstrip("."),
-                "file_item_id": linked.get(asset_id),
-                "file_size_bytes": int(size),
-            }
-        )
-    return rows
+    chosen: dict[int, StoreFile] = {}
+    for file in files:
+        if file[0] not in chosen or file[1] < chosen[file[0]][1]:
+            chosen[file[0]] = file
+    return [
+        {
+            "file_id": asset_id,
+            "file_storage_key": key,
+            "file_extension": PurePosixPath(key).suffix.lower().lstrip("."),
+            "file_item_id": item_id,
+            "file_size_bytes": size,
+        }
+        for asset_id, key, size, item_id in chosen.values()
+    ]
 
 
-def linked_items(database: Any) -> dict[int, int]:
+def linked_items(database: Any, asset_ids: Sequence[int]) -> dict[int, int]:
     """
-    Map each Asset linked to an Item to that Item, whatever the link's role.
+    Map each of these Assets which is linked to an Item to that Item, whatever the link's role.
 
     Example:
-        >>> linked_items(db)  # doctest: +SKIP
+        >>> linked_items(db, [3, 4])  # doctest: +SKIP
         {3: 12}
 
 
     :param database: Open catalogue database with the portable SQL macros.
+    :param asset_ids: Different Asset IDs.
     :return: Asset ID to Item ID; with several links, the lowest Item ID.
     """
     linked: dict[int, int] = {}
-    for asset, item in read_columns(database.macros, _LINKS, (_LINK_ASSET, _LINK_ITEM)):
+    for asset, item in columns_holding(
+        database.macros, _LINKS, (_LINK_ASSET, _LINK_ITEM), asset_ids
+    ):
         asset_id, item_id = int(asset), int(item)
         linked[asset_id] = min(item_id, linked.get(asset_id, item_id))
     return linked

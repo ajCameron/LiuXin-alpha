@@ -31,7 +31,7 @@ from LiuXin_alpha.ingest.embedded_metadata import (
     plan_store_metadata,
     write_plan,
 )
-from tests.support.embedded_metadata_books import epub_bytes, fb2_bytes
+from tests.support.embedded_metadata_books import epub_bytes, fb2_bytes, plan_source
 
 PROMETHEUS = "<p>A modern Prometheus.</p>"
 
@@ -136,10 +136,7 @@ def _plan(database: str, path: Path) -> dict[str, Any]:
     """
     with _open(database) as lifecycle:
         plan = plan_store_metadata(
-            database=lifecycle.database,
-            library=lifecycle.library,
-            catalog=lifecycle.core_services.catalog,
-            store_id=1,
+            plan_source(lifecycle),
         )
     write_plan(plan, path)
     return load_plan(path)

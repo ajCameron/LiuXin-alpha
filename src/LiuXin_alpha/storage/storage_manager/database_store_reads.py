@@ -85,9 +85,47 @@ class StoreReads:
         :param store_ref: The Store's UUID.
         :return: Replica ID, Asset ID, key and the Asset's size, in Replica order.
         """
-        found: list[StoreFile] = []
+        return self._readable(self._file_rows(store_ref))
+
+    def files_page(
+        self, store_ref: storage_models.StoreUUID, after: int, limit: int
+    ) -> tuple[list[StoreFile], int | None]:
+        """
+        List the readable ones among the next Replicas in one Store.
+
+        Example:
+            >>> reads.files_page(store_uuid, 0, 100)  # doctest: +SKIP
+            ([(12, 3, 'shelf/frankenstein.epub', 4096)], None)
+
+
+        :param store_ref: The Store's UUID.
+        :param after: The last Replica already looked at, or 0 to start.
+        :param limit: Most Replicas to look at.
+        :return: The files as in ``files``, and the last Replica looked at, or None if
+            there are no more.
+        """
+        rows = self._file_rows(store_ref, after=after, limit=limit)[:limit]
+        last = int(rows[-1][0]) if len(rows) == limit else None
+        return self._readable(rows), last
+
+    def _file_rows(
+        self, store_ref: storage_models.StoreUUID, **page: int
+    ) -> list[tuple[Any, ...]]:
+        """
+        Read the columns which describe a Store's files, in Replica order.
+
+        Example:
+            >>> reads._file_rows(store_uuid, after=0, limit=1)  # doctest: +SKIP
+            [(12, 3, 'shelf/frankenstein.epub', 'present', 4096)]
+
+
+        :param store_ref: The Store's UUID.
+        :param page: Optional ``after`` and ``limit``, for each of the Store's rows.
+        :return: Replica ID, Asset ID, key, state and the Asset's size.
+        """
+        rows: list[tuple[Any, ...]] = []
         for store_id in self._repository.lookups.store_ids(store_ref):
-            for replica_id, asset_id, key, state, size in read_columns(
+            rows += read_columns(
                 self._repository.macros,
                 "asset_replicas",
                 (
@@ -102,20 +140,34 @@ class StoreReads:
                     "asset_replica_digital_asset_id",
                     ("digital_asset_size_bytes",),
                 ),
-            ):
-                if asset_id is None or key is None:
-                    continue
-                if (state or "unverified") not in manager_api.READABLE_REPLICA_STATES:
-                    continue
-                found.append(
-                    (
-                        cast(manager_api.ReplicaID, int(replica_id)),
-                        cast(manager_api.DigitalAssetID, int(asset_id)),
-                        None if "\\" in key else str(key),
-                        None if size is None else int(size),
-                    )
-                )
-        return found
+                **page,
+            )
+        return sorted(rows, key=lambda row: int(row[0]))
+
+    def _readable(self, rows: list[tuple[Any, ...]]) -> list[StoreFile]:
+        """
+        Keep the files whose recorded state lets them be read.
+
+        Example:
+            >>> reads._readable([(12, 3, "a.epub", "missing", 5)])  # doctest: +SKIP
+            []
+
+
+        :param rows: Rows from ``_file_rows``.
+        :return: Replica ID, Asset ID, key and the Asset's size.
+        """
+        return [
+            (
+                cast(manager_api.ReplicaID, int(replica_id)),
+                cast(manager_api.DigitalAssetID, int(asset_id)),
+                None if "\\" in key else str(key),
+                None if size is None else int(size),
+            )
+            for replica_id, asset_id, key, state, size in rows
+            if asset_id is not None
+            and key is not None
+            and (state or "unverified") in manager_api.READABLE_REPLICA_STATES
+        ]
 
 
 __all__ = ["StoreFile", "StoreReads"]

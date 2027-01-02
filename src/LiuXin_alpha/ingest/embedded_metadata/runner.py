@@ -1,8 +1,8 @@
 """
 Run a metadata ingest dry run over one Store and write its plan as JSON.
 
-The caller supplies an open database, Library and Catalog; this module only
-reads from them. Tags the catalogue already knows are offered to the readers,
+What it needs from the catalogue it asks of a :class:`PlanSource`, which only
+reads. Tags the catalogue already knows are offered to the readers,
 so keyword splitting can recognise them. The plan file is the one thing written,
 apart from an optional run log of each file read, how long it took and what the
 readers logged while reading it.
@@ -13,11 +13,10 @@ from __future__ import annotations
 import json
 import re
 import time
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from uuid import UUID
 
 from LiuXin_alpha.ingest.embedded_metadata.covers import (
     WaitingCovers,
@@ -32,6 +31,7 @@ from LiuXin_alpha.ingest.embedded_metadata.models import (
     IngestFile,
     MetadataIngestPlan,
 )
+from LiuXin_alpha.ingest.embedded_metadata.plan_source import PlanSource
 from LiuXin_alpha.ingest.embedded_metadata.planning import plan_books
 from LiuXin_alpha.ingest.embedded_metadata.reading import (
     DEFAULT_MAX_BYTES,
@@ -47,15 +47,7 @@ from LiuXin_alpha.ingest.embedded_metadata.sidecars import (
     REASON_METADATA_SIDECAR,
     calibre_library_roots,
 )
-from LiuXin_alpha.ingest.embedded_metadata.store_files import store_file_rows
 
-_STORE_COLUMNS = (
-    "store_id",
-    "store_uuid",
-    "store_name",
-    "store_kind",
-    "store_root_uri",
-)
 # The file readers log each failure with a traceback; the plan already records
 # every failure, so a large run would otherwise bury its progress lines. The
 # run log keeps them instead, against the file being read.
@@ -67,11 +59,8 @@ Progress = Callable[[int, int], None]
 
 
 def plan_store_metadata(
+    source: PlanSource,
     *,
-    database: Any,
-    library: Any,
-    catalog: Any,
-    store_id: int,
     extensions: Collection[str] | None = None,
     limit: int | None = None,
     max_bytes: int = DEFAULT_MAX_BYTES,
@@ -91,16 +80,12 @@ def plan_store_metadata(
     with whatever the readers logged while reading it.
 
     Example:
-        >>> plan = plan_store_metadata(database=db, library=lib, catalog=cat, store_id=1)  # doctest: +SKIP
+        >>> plan = plan_store_metadata(PlanSource(work))  # doctest: +SKIP
         >>> plan.summary()["books"]  # doctest: +SKIP
         12
 
 
-    :param database: Open database supporting ``get_row_from_id`` and ``macros.get_rows``.
-    :param library: Library whose ``get_store`` opens the Store by UUID and whose
-        ``storage`` lists its Replicas.
-    :param catalog: Catalog used for read-only matching.
-    :param store_id: ``stores.store_id`` of the Store to read.
+    :param source: The Store to read, and the catalogue's answers.
     :param extensions: Optional extensions to read; None reads every readable one.
     :param limit: Optional number of files after which no new folder is started.
     :param max_bytes: Largest file to read.
@@ -113,7 +98,6 @@ def plan_store_metadata(
     :param covers: Where to keep each planned book's cover until the plan is applied;
         None when the library doesn't save covers.
     :return: The plan, including skipped counts and per-file failures.
-    :raises ValueError: If the Store does not exist.
     """
     from LiuXin_alpha.metadata.file_sources import (
         get_metadata,
@@ -121,10 +105,9 @@ def plan_store_metadata(
     )
     from LiuXin_alpha.metadata.file_sources.keywords import using_known_tags
 
-    store_row = _store_row(database, store_id)
-    store_ref = UUID(str(store_row["store_uuid"]))
-    store = library.get_store(store_ref)
-    rows = list(store_file_rows(database, library.storage, store_ref))
+    store_row = source.store
+    store = source.open_store()
+    rows = source.rows()
     calibre_roots = calibre_library_roots(
         str(row.get("file_storage_key") or "") for row in rows
     )
@@ -154,12 +137,13 @@ def plan_store_metadata(
         )
     with (
         noting_stop(log, "plan_stopped", lambda: {"after_file": current}),
-        using_known_tags(lambda: _known_tags(catalog)),
+        using_known_tags(source.known_tags),
         captured_logger(
             _READER_LOGGER, log, quiet=quiet_readers, context=lambda: current
         ),
     ):
         for position, file in enumerate(files, start=1):
+            source.checkpoint()
             current = {"file_id": file.file_id, "key": file.storage_key}
             began = time.perf_counter()
             outcome = read_file(
@@ -185,7 +169,7 @@ def plan_store_metadata(
         facts = _without_orphan_sources(facts, plan.skipped)
         plan.files_read = len(facts)
         reading_done = time.perf_counter()
-        plan.books = plan_books(catalog, facts, start=first_index)
+        plan.books = plan_books(source, facts, start=first_index)
         if covers is not None:
             chosen = [book_cover(book.to_dict()) for book in plan.books]
             covers.keep_only(str(found[0].get("sha256")) for found in chosen if found)
@@ -400,62 +384,6 @@ def _book_line(book: Any) -> dict[str, Any]:
         "work_decision": book.work_check.decision,
         "flags": list(book.flags),
     }
-
-
-def _store_row(database: Any, store_id: int) -> dict[str, Any]:
-    """
-    Load the Store's identifying columns.
-
-    Example:
-        >>> _store_row(db, 1)["store_kind"]  # doctest: +SKIP
-        'on_disk_existing_unmanaged_drive'
-
-
-    :param database: Open database.
-    :param store_id: Store id.
-    :return: Id, UUID, name, kind and root URI.
-    :raises ValueError: If no such Store exists.
-    """
-    row = database.get_row_from_id("stores", int(store_id))
-    if row is None:
-        raise ValueError(f"No store found for id {store_id}.")
-    return _columns(row, _STORE_COLUMNS)
-
-
-def _columns(row: Any, names: tuple[str, ...]) -> dict[str, Any]:
-    """
-    Copy named columns out of a database row facade.
-
-    Example:
-        >>> _columns({"a": 1, "b": 2}, ("a",))
-        {'a': 1}
-
-
-    :param row: Row supporting item access.
-    :param names: Columns to copy.
-    :return: Plain mapping of those columns.
-    """
-    return {name: row[name] for name in names}
-
-
-def _known_tags(catalog: Any) -> list[str]:
-    """
-    List every tag name in the catalogue, for keyword splitting.
-
-    Example:
-        >>> _known_tags(catalog)  # doctest: +SKIP
-        ['Gothic', 'Science fiction']
-
-
-    :param catalog: Catalog exposing ``tags.iter_rows``.
-    :return: Non-empty tag names.
-    """
-    names = []
-    for row in catalog.tags.iter_rows():
-        value = row.get("tag") if isinstance(row, Mapping) else None
-        if value:
-            names.append(str(value))
-    return names
 
 
 __all__ = [

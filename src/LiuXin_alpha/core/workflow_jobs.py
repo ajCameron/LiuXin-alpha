@@ -499,8 +499,8 @@ def run_ingest_metadata_plan_job(
     """
     Plan, without writing, the books a Store's unattached files would add.
 
-    The worker opens its own read handle, reads each file through the Store,
-    matches against the catalogue and writes the full plan as JSON. Beside the
+    The worker borrows the Store to read each file, asks Core how the catalogue
+    matches it, and writes the full plan as JSON. Beside the
     plan, a ``.log.jsonl`` run log records each file as it is read: its outcome,
     how long it took and what the readers logged. The returned result carries
     the summary, the plan's and log's paths, the last folder read and a small
@@ -530,11 +530,12 @@ def run_ingest_metadata_plan_job(
     :param batch: The stream's batch number, from 1.
     :return: Summary, plan and log paths, last folder, and samples of books and failures.
     """
+    from LiuXin_alpha.core.claimed_work import open_work
     from LiuXin_alpha.ingest.embedded_metadata import (
         DEFAULT_MAX_BYTES,
+        PlanSource,
         RunLog,
         WaitingCovers,
-        cover_choice,
         cover_folder,
         default_plan_path,
         log_path_for,
@@ -544,6 +545,13 @@ def run_ingest_metadata_plan_job(
         write_plan,
     )
 
+    options = {
+        "database_path": database_path,
+        "db_type": db_type,
+        "database_metadata": database_metadata,
+        "database_provider": database_provider,
+        "store_id": store_id,
+    }
     every = max(1, int(progress_every))
 
     def progress(done: int, total: int) -> None:
@@ -569,20 +577,11 @@ def run_ingest_metadata_plan_job(
         target = default_plan_path(database_path, int(store_id))
     with (
         RunLog(log_path_for(target)) as log,
-        _open_library_services(
-            database_path=database_path,
-            db_type=db_type,
-            database_metadata=database_metadata,
-            database_provider=database_provider,
-            create=False,
-        ) as lifecycle,
+        open_work("run_ingest_metadata_plan_job", options) as work,
     ):
-        choice = cover_choice(lifecycle.core_services.library_preferences)
+        source = PlanSource(work)
         plan = plan_store_metadata(
-            database=lifecycle.database,
-            library=lifecycle.library,
-            catalog=lifecycle.core_services.catalog,
-            store_id=int(store_id),
+            source,
             extensions=extensions,
             limit=limit,
             max_bytes=DEFAULT_MAX_BYTES if max_bytes is None else int(max_bytes),
@@ -591,9 +590,9 @@ def run_ingest_metadata_plan_job(
             first_index=int(first_index),
             log=log,
             covers=(
-                None
-                if choice == "off"
-                else WaitingCovers(cover_folder(database_path))
+                WaitingCovers(cover_folder(database_path))
+                if source.keeps_covers
+                else None
             ),
         )
     return plan_result(plan, write_plan(plan, target), run_log_path=log.path)

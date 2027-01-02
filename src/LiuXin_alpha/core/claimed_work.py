@@ -54,6 +54,7 @@ USES_STORES = (
     "run_squashfs_backup_job",
     "run_persisted_backup_job",
     "run_ingest_web_job",
+    "run_ingest_metadata_plan_job",
 )
 
 
@@ -65,6 +66,7 @@ class StepOwner:
     storage: Callable[[], Any]
     options: Mapping[str, Any]
     resumed: bool = False
+    services: Any = None  # CoreServices: the Catalog and the library's preferences.
 
 
 @dataclass(frozen=True)
@@ -85,6 +87,7 @@ def _steps() -> dict[str, dict[str, Step]]:
         folder_import_steps,
         squashfs_publish_steps,
     )
+    from LiuXin_alpha.ingest.embedded_metadata.plan_source import STEPS as plan_steps
     from LiuXin_alpha.ingest.web.steps import STEPS as web_steps
 
     return {
@@ -92,6 +95,9 @@ def _steps() -> dict[str, dict[str, Step]]:
         "run_persisted_backup_job": backup_workflow_steps.STEPS,
         "run_ingest_web_job": {
             name: Step(run, kind) for name, (run, kind) in web_steps.items()
+        },
+        "run_ingest_metadata_plan_job": {
+            name: Step(run, kind) for name, (run, kind) in plan_steps.items()
         },
         "run_publish_open_squashfs_store_job": squashfs_publish_steps.STEPS,
         "run_publish_squashfs_files_job": squashfs_publish_steps.STEPS,
@@ -170,9 +176,12 @@ class OpenedWork:
         options: Mapping[str, Any],
         library: Any,
         checkpoint: Callable[[], None],
+        services: Any = None,
     ):
         self._function, self._library = function, library
-        self._owner = StepOwner(library.db, lambda: library.storage, options)
+        self._owner = StepOwner(
+            library.db, lambda: library.storage, options, services=services
+        )
         self.checkpoint = checkpoint
 
     def step(self, name: str, **arguments: Any) -> dict[str, Any]:
@@ -220,7 +229,9 @@ def open_work(function: str, options: Mapping[str, Any]) -> Iterator[Work]:
             )
         }
     ) as services:
-        yield OpenedWork(function, options, services.library, checkpoint)
+        yield OpenedWork(
+            function, options, services.library, checkpoint, services.core_services
+        )
 
 
 class LentStores:
@@ -275,6 +286,7 @@ def handle(runtime: Any, command: CoreCommand) -> dict[str, Any]:
         step_storage(runtime),
         bound_options(function, captured),
         resumed=run.attempt_number > 1,
+        services=runtime.services,
     )
 
     def commit(api: Any) -> dict[str, Any]:
@@ -286,9 +298,12 @@ def handle(runtime: Any, command: CoreCommand) -> dict[str, Any]:
         if step.kind == "write":
             answer: dict[str, Any] = runtime.services.metadata.batch(commit).result
             return answer
+        if step.kind == "read":
+            # PostgreSQL then looks once whether its tables have changed, not at each read.
+            with runtime.database.driver.schema_write_scope():
+                return {"result": step.run(owner, arguments)}
         result = step.run(owner, arguments)
-    if step.kind == "declare":
-        runtime.services.reconcile({"source": "worker_step"})
+    runtime.services.reconcile({"source": "worker_step"})
     return {"result": result}
 
 

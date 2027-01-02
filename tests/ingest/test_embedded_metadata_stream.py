@@ -35,7 +35,7 @@ from LiuXin_alpha.surfaces.terminal.commands.ingest_metadata_stream import (
     StreamOptions,
     run_stream,
 )
-from tests.support.embedded_metadata_books import epub_bytes, fb2_bytes
+from tests.support.embedded_metadata_books import epub_bytes, fb2_bytes, plan_source
 
 
 def _row(file_id: int, key: str, *, item_id: int | None = None) -> dict[str, Any]:
@@ -214,10 +214,7 @@ def test_plan_records_its_folders_and_numbers_books_from_first_index(
     database = _catalogue(tmp_path)
     with _open(database) as lifecycle:
         plan = plan_store_metadata(
-            database=lifecycle.database,
-            library=lifecycle.library,
-            catalog=lifecycle.core_services.catalog,
-            store_id=1,
+            plan_source(lifecycle),
             limit=1,
             after_folder="a",
             first_index=7,

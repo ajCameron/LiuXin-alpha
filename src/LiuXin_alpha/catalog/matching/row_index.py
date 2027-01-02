@@ -29,9 +29,11 @@ next catch-up in case they were rolled back. Changes to older rows are picked up
 transaction; meanwhile the re-read of candidate rows keeps every result true.
 
 Indexes of an SQLite catalogue are shared by every Catalog the process opens on
-that file (each Core plan job opens its own), so they are built once per process
-and then only caught up. The file's device and inode are part of the key, so a
+that file, so they are built once per process and then only caught up. The file's device and inode are part of the key, so a
 replaced catalogue gets new indexes. A lock serialises use across threads.
+
+Building an index for a million rows takes a while. A caller which holds up others can
+build it in short slices: see :func:`building_in_slices`.
 
 Without a change log, or for repositories that do not expose the database
 operations needed (test doubles), :func:`candidate_rows` returns None and the
@@ -57,6 +59,7 @@ from collections.abc import (
     Sequence,
 )
 from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 from difflib import SequenceMatcher
 from typing import Any, cast
 
@@ -66,6 +69,8 @@ from .policy import normalise_match_text
 # Above this many pending log entries, rebuilding is cheaper than catching up.
 CATCH_UP_LIMIT = 50_000
 PAGE_SIZE = 5_000
+# Rows to read at a time when building in slices: a few milliseconds' work.
+SLICE_ROWS = 500
 # Rebuild trigram postings once removed or replaced rows leave this share stale.
 STALE_SHARE = 0.25
 # Catalogues whose indexes a process keeps between Catalog instances.
@@ -74,6 +79,9 @@ SHARED_DATABASES = 4
 BACKGROUND_INTERVAL_S = 2.0
 _PAD_START = "\x01\x01"
 _PAD_END = "\x02\x02"
+
+# When to stop building, in a caller which builds in slices.
+_slice_ends: ContextVar[float | None] = ContextVar("index_slice_ends", default=None)
 
 RowKeys = Callable[[RowMapping], Iterable[Hashable]]
 RowTexts = Callable[[RowMapping], Iterable[object]]
@@ -87,6 +95,39 @@ class IndexUnavailable(RuntimeError):
         >>> isinstance(IndexUnavailable("no log"), RuntimeError)
         True
     """
+
+
+class IndexBuilding(Exception):
+    """
+    The index isn't ready yet, and the caller's time for building it is over: ask again.
+
+    Example:
+        >>> isinstance(IndexBuilding("works"), IndexUnavailable)
+        False
+    """
+
+
+@contextmanager
+def building_in_slices(until: float) -> Iterator[None]:
+    """
+    Build indexes only until a moment, and then raise :class:`IndexBuilding`.
+
+    The next lookup goes on where this one stopped. Every lookup reads at least one page,
+    so repeating it always ends.
+
+    Example:
+        >>> with building_in_slices(time.monotonic() + 0.05):  # doctest: +SKIP
+        ...     catalog.works.match(candidate)
+
+
+    :param until: The moment, by ``time.monotonic``.
+    :return: Context for the lookups.
+    """
+    token = _slice_ends.set(until)
+    try:
+        yield
+    finally:
+        _slice_ends.reset(token)
 
 
 def trigram_tokens(text: str) -> list[str]:
@@ -240,6 +281,9 @@ class RowIndex:
         self._postings: dict[str, array[int]] = {}
         self._posted = 0
         self._stale = 0
+        # A copy being built in slices, and the last row it has read.
+        self._partial: RowIndex | None = None
+        self._read_to: int | None = None
 
     # Reading rows -----------------------------------------------------------------
 
@@ -418,14 +462,9 @@ class RowIndex:
 
         macros = self._macros()
         self._clear()
-        table = self.repository.table_name
         if with_cursor:
-            schema = self._schema()
             try:
-                with macros.read_transaction() as connection:
-                    if table not in change_log.covered_tables(connection, schema=schema):
-                        raise IndexUnavailable(f"change log does not cover {table}")
-                    self._cursor = change_log.current_cursor(connection, schema=schema)
+                self._take_cursor()
                 self._read_all(macros)
                 self._apply_log(change_log)
             except change_log.ChangeLogUnavailable as exc:
@@ -434,6 +473,26 @@ class RowIndex:
             self._cursor = None
             self._read_all(macros)
         self.ready = True
+
+    def _take_cursor(self) -> None:
+        """
+        Note where the change log stands, before reading the rows.
+
+        Example:
+            >>> index._take_cursor()  # doctest: +SKIP
+
+
+        :return: None.
+        :raises IndexUnavailable: If the log does not cover the table.
+        :raises ChangeLogUnavailable: If there is no log.
+        """
+        from LiuXin_alpha.databases import change_log
+
+        table, schema = self.repository.table_name, self._schema()
+        with self._macros().read_transaction() as connection:
+            if table not in change_log.covered_tables(connection, schema=schema):
+                raise IndexUnavailable(f"change log does not cover {table}")
+            self._cursor = change_log.current_cursor(connection, schema=schema)
 
     def _unbuilt(self) -> bool:
         """Tell whether every row must be read before a lookup outside a transaction."""
@@ -455,6 +514,49 @@ class RowIndex:
             keys=self._row_keys, texts=self._row_texts, columns=self._columns
         )
         fresh.refresh(repository)
+        return fresh
+
+    def built_by(self, until: float, repository: Any) -> RowIndex:
+        """
+        Go on building a separate copy, and give it once it is complete.
+
+        Hold ``lock``: unlike :meth:`built_apart`, calls share the copy.
+
+        Example:
+            >>> fresh = index.built_by(time.monotonic() + 0.05, catalog.works)  # doctest: +SKIP
+
+
+        :param until: When to stop, by ``time.monotonic``. One page is always read.
+        :param repository: The caller's repository for this table, outside a transaction.
+        :return: A ready index with the same derivation.
+        :raises IndexBuilding: If there is more to read.
+        :raises IndexUnavailable: If the catalogue has no usable change log.
+        """
+        from LiuXin_alpha.databases import change_log
+
+        fresh = self._partial
+        if fresh is None:
+            fresh = RowIndex(
+                keys=self._row_keys, texts=self._row_texts, columns=self._columns
+            )
+            fresh.repository = repository
+            try:
+                fresh._take_cursor()
+            except change_log.ChangeLogUnavailable as exc:
+                raise IndexUnavailable(str(exc)) from exc
+            self._partial = fresh
+        fresh.repository = repository
+        macros = fresh._macros()
+        while not fresh._read_page(macros, limit=SLICE_ROWS):
+            if time.monotonic() >= until:
+                raise IndexBuilding(repository.table_name)
+        self._partial = None
+        try:
+            fresh._apply_log(change_log)
+        except change_log.ChangeLogUnavailable as exc:
+            # Too much has changed since the copy was begun. The next call begins another.
+            raise IndexBuilding(str(exc)) from exc
+        fresh.ready = True
         return fresh
 
     def adopt(self, fresh: RowIndex) -> None:
@@ -488,16 +590,30 @@ class RowIndex:
         :param macros: Database macros.
         :return: None.
         """
-        after: int | None = None
-        while True:
-            rows, complete = self._page(macros, after)
-            for row in rows:
-                after = self._put(self._mapping(row))
-            if complete or not rows:
-                return
+        self._read_to = None
+        while not self._read_page(macros):
+            pass
+
+    def _read_page(self, macros: Any, *, limit: int | None = None) -> bool:
+        """
+        Index the next page of rows.
+
+        Example:
+            >>> index._read_page(macros)  # doctest: +SKIP
+            True
+
+
+        :param macros: Database macros.
+        :param limit: Most rows to read; None for the usual number.
+        :return: True if they were the last.
+        """
+        rows, complete = self._page(macros, self._read_to, limit=limit)
+        for row in rows:
+            self._read_to = self._put(self._mapping(row))
+        return complete or not rows
 
     def _page(
-        self, macros: Any, after: int | None
+        self, macros: Any, after: int | None, *, limit: int | None = None
     ) -> tuple[Sequence[Mapping[str, Any]], bool]:
         """
         Read the next page of rows, with only the columns the index needs.
@@ -508,6 +624,7 @@ class RowIndex:
 
         :param macros: Database macros.
         :param after: Read rows with IDs above this; None starts at the first.
+        :param limit: Most rows to read; None for the usual number.
         :return: The rows, and whether they are the last.
         """
         options: dict[str, Any] = {}
@@ -520,7 +637,10 @@ class RowIndex:
         return cast(
             tuple[Sequence[Mapping[str, Any]], bool],
             macros.get_rows_page(
-                self.repository.table_name, limit=PAGE_SIZE, after_id=after, **options
+                self.repository.table_name,
+                limit=PAGE_SIZE if limit is None else limit,
+                after_id=after,
+                **options,
             ),
         )
 
@@ -604,6 +724,7 @@ class RowIndex:
         """
         self.ready = False
         self._cursor = None
+        self._partial = None
         self._max_id = 0
         self._unsettled.clear()
         self._keys_by_id.clear()
@@ -926,7 +1047,9 @@ def _current(index: RowIndex, repository: Any) -> Iterator[RowIndex]:
     :param repository: The caller's repository for its table.
     :return: Context lending the index, locked and current.
     :raises IndexUnavailable: If the index can't be kept.
+    :raises IndexBuilding: If it isn't ready, in a caller which builds in slices.
     """
+    until = _slice_ends.get()
     with index.lock:
         index.repository = repository
         unbuilt = index._unbuilt()
@@ -934,10 +1057,12 @@ def _current(index: RowIndex, repository: Any) -> Iterator[RowIndex]:
             index.refresh(repository)
             yield index
             return
-    fresh = index.built_apart(repository) if unbuilt else None
+    fresh = index.built_apart(repository) if unbuilt and until is None else None
     lock = getattr(repository.db, "lock", None)
     with lock if callable(getattr(lock, "acquire", None)) else nullcontext():
         with index.lock:
+            if until is not None and index._unbuilt():
+                fresh = index.built_by(until, repository)
             if fresh is not None:
                 index.adopt(fresh)
             index.refresh(repository)
@@ -1037,8 +1162,10 @@ def refresh_indexes(
 
 __all__ = [
     "CATCH_UP_LIMIT",
+    "IndexBuilding",
     "IndexUnavailable",
     "RowIndex",
+    "building_in_slices",
     "candidate_rows",
     "catalog_repositories",
     "index_for",

@@ -16229,6 +16229,113 @@
     },
     {
       "repository": "host",
+      "source": "src/LiuXin_alpha/ingest/embedded_metadata/plan_source.py",
+      "name": "Owner",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "database",
+        "options",
+        "services",
+        "storage"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.ingest.embedded_metadata.plan_source.Owner",
+      "family": "Core application services",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Application assembly, persistence or client/service boundary; not a plugin superclass.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/ingest/embedded_metadata/plan_source.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/ingest/embedded_metadata/plan_source.py",
+      "name": "PlanSource",
+      "variants": 1,
+      "bases": [],
+      "methods": [
+        "__init__",
+        "_ask",
+        "_pages",
+        "check",
+        "known_tags",
+        "open_store",
+        "resolve",
+        "rows"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.ingest.embedded_metadata.plan_source.PlanSource",
+      "family": "Core application services",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Application assembly, persistence or client/service boundary; not a plugin superclass.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/ingest/embedded_metadata/plan_source.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/ingest/embedded_metadata/plan_source.py",
+      "name": "Work",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "checkpoint",
+        "step",
+        "store"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.ingest.embedded_metadata.plan_source.Work",
+      "family": "Core application services",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Application assembly, persistence or client/service boundary; not a plugin superclass.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/ingest/embedded_metadata/plan_source.py"
+      ]
+    },
+    {
+      "repository": "host",
+      "source": "src/LiuXin_alpha/ingest/embedded_metadata/planning.py",
+      "name": "Matcher",
+      "variants": 1,
+      "bases": [
+        "Protocol"
+      ],
+      "methods": [
+        "check",
+        "resolve"
+      ],
+      "attributes": [],
+      "host_aliases": [],
+      "id": "LiuXin_alpha.ingest.embedded_metadata.planning.Matcher",
+      "family": "Core application services",
+      "role": "internal",
+      "status": "host-owned",
+      "reason": "Application assembly, persistence or client/service boundary; not a plugin superclass.",
+      "next_action": "Retain in the application; revisit only with an explicit new extension-family design.",
+      "sdk_targets": [],
+      "evidence": [
+        "host:src/LiuXin_alpha/ingest/embedded_metadata/planning.py"
+      ]
+    },
+    {
+      "repository": "host",
       "source": "src/LiuXin_alpha/ingest/folder.py",
       "name": "CopySteps",
       "variants": 1,
@@ -31344,6 +31451,7 @@
         "get_replica_record",
         "iter_replica_records",
         "iter_store_files",
+        "page_store_files",
         "remove_replica",
         "replicate_digital_asset",
         "verify_composite_digital_asset",
@@ -34575,6 +34683,7 @@
         "get_replica_record",
         "iter_replica_records",
         "iter_store_files",
+        "page_store_files",
         "plan_identified_copy",
         "plan_replica_copy",
         "record_identified_copy",

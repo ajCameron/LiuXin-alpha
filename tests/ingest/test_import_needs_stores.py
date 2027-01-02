@@ -1,5 +1,5 @@
 """
-A job which can't read the library's list of Stores says so.
+A job which opens the library for itself, and can't read its list of Stores, says so.
 
 Example:
     python -m pytest -q tests/ingest/test_import_needs_stores.py
@@ -11,6 +11,8 @@ from typing import Any
 
 import pytest
 
+from LiuXin_alpha.core.ownership import owned_worker_library
+from LiuXin_alpha.storage.api import StorageManagementError
 from LiuXin_alpha.storage.storage_manager.store_bootstrap import StoreBootstrapper
 from tests.databases.caches.test_metadata_api import (
     metadata_template as metadata_template,
@@ -32,10 +34,12 @@ def test_a_job_which_cannot_read_the_stores_gives_the_reason(
 
     with opened() as library:
         shelf = library.store("Shelf", writable=False)
+        owner = library.core._catalogue_owner
+        connection = library.core.services.database_connection
         with monkeypatch.context() as broken:
             broken.setattr(StoreBootstrapper, "load", locked)
-            ended = library.ended("ingest.metadata.plan", store_id=shelf)
-        assert not ended["ok"]
-        assert "couldn't read the library's Stores: database is locked" in str(ended)
-
+            with pytest.raises(StorageManagementError, match="database is locked"):
+                with owned_worker_library(owner, **connection, create=False):
+                    pytest.fail("It went on without Stores")
+        # A plan asks Core, whose Stores are open already.
         assert library.job("ingest.metadata.plan", store_id=shelf)["report_path"]

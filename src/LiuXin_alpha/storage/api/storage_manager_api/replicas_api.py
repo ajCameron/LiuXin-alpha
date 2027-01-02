@@ -101,6 +101,25 @@ class ReplicaLifecycleAPI(abc.ABC):
             if record.observation.state in READABLE_REPLICA_STATES:
                 yield record.digital_asset_id, str(record.location.key), None
 
+    def page_store_files(
+        self, store_ref: StoreUUID, *, after: int = 0, limit: int = 1000
+    ) -> tuple[list[tuple[DigitalAssetID, str, int | None]], int | None]:
+        """
+        List some of a Store's readable files, for a caller which must not hold up others.
+
+        This default gives all of them at once; a manager which can do better overrides it.
+
+        Example:
+            >>> files, last = manager.page_store_files(store_uuid, after=0)  # doctest: +SKIP
+
+
+        :param store_ref: The Store's UUID.
+        :param after: What the last call returned, or 0 to start.
+        :param limit: Most Replicas to look at.
+        :return: The files as in ``iter_store_files``, and where to go on, or None at the end.
+        """
+        return list(self.iter_store_files(store_ref)), None
+
     @abc.abstractmethod
     def replicate_digital_asset(
         self,
