@@ -25,6 +25,23 @@ import pytest
 
 from LiuXin_alpha.core import CoreHttpDaemon, CoreRuntime, RemoteLibraryProxy
 from LiuXin_alpha.core.authorization import CoreTransportPolicy
+from tests.support.core_lock_watch import watching
+
+
+@pytest.fixture(autouse=True)
+def core_keeps_its_lock() -> Iterator[None]:
+    """
+    Fail any test of Core in which it used its library without its lock.
+
+    Example:
+        >>> # Applies to every test in this folder.
+
+
+    :return: Context for the test.
+    """
+    with watching() as found:
+        yield
+    assert not found, f"The library was used without Core's lock: {found}"
 
 
 @dataclass

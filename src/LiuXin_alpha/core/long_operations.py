@@ -62,9 +62,10 @@ class Turn:
 
         :return: Context for the operation.
         """
-        from LiuXin_alpha.core.ownership import prepare_to_write
+        from LiuXin_alpha.core.ownership import owner_scope, prepare_to_write
 
-        with self.runtime._command_lock:
+        owner = getattr(self.runtime, "_catalogue_owner", None)
+        with owner_scope(owner), self.runtime._command_lock:
             self._begin()
             prepare_to_write(self.runtime)
             try:
@@ -112,8 +113,9 @@ class Turn:
         try:
             yield
         finally:
+            # Also after a failure, which the operation may be about to record.
             self.runtime._command_lock.acquire()
-        self._begin()
+            self._begin()
 
     def give_way(self) -> None:
         """

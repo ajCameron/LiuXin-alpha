@@ -603,7 +603,9 @@ def _provide_readers(owner, runtime):
     from LiuXin_alpha.core.catalogue_reader import CatalogueReaders
     from LiuXin_alpha.core.library_settings import reader_processes
 
-    processes = reader_processes(runtime.database.macros)
+    # The worker for jobs runs already, and shares the connection which this reads with.
+    with runtime._command_lock:
+        processes = reader_processes(runtime.database.macros)
     if processes:
         patient = processes == "auto"
         owner.readers = CatalogueReaders(

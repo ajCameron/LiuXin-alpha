@@ -34712,6 +34712,7 @@
         "_StorageManagerState"
       ],
       "methods": [
+        "_can_look_again",
         "_store_reads",
         "find_lost_replica",
         "forget_replica",

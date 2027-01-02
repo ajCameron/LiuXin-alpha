@@ -13,15 +13,19 @@ import random
 import sqlite3
 import threading
 from contextlib import closing, contextmanager
+from functools import partial
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
+from LiuXin_alpha.core import create_core
 from LiuXin_alpha.core.commands import CoreCommand
+from LiuXin_alpha.core.lifecycle import CoreShutdownError
 from LiuXin_alpha.core.long_operations import Turn
+from LiuXin_alpha.core.ownership import current_owner
 from LiuXin_alpha.storage.api import Digest, ReplicaMode, ReplicaState
-from LiuXin_alpha.storage.api.errors import StorageError
+from LiuXin_alpha.storage.api.errors import StorageError, StorageUnavailable
 from LiuXin_alpha.storage.api.storage_manager_api.replicas_api import (
     ReplicaLifecycleAPI,
 )
@@ -73,7 +77,7 @@ def elsewhere(action, *arguments, **options):
         except BaseException as error:
             failed.append(error)
 
-    thread = threading.Thread(target=doing, daemon=True)
+    thread = threading.Thread(target=doing, name="somebody else", daemon=True)
     thread.start()
     thread.join(20)
     assert not thread.is_alive(), "It had to wait for the operation"
@@ -354,6 +358,140 @@ def test_an_operation_stops_when_its_turn_comes_too_late(catalogue, stores):
             stores.manager.verify_replica(record.replica_id)
     assert stores.manager.get_replica_record(record.replica_id) == record
     assert not catalogue.runtime._command_lock._is_owned()
+
+
+def test_a_failure_is_not_recorded_when_the_turn_comes_too_late(catalogue, stores):
+    """The claim is looked at again after slow work which failed, too."""
+    checks = []
+
+    def check():
+        checks.append(len(checks))
+        if len(checks) == 2:
+            raise RuntimeError("no longer yours")
+
+    with pytest.raises(RuntimeError, match="no longer yours"):
+        with Turn(catalogue.runtime, check).taken():
+            with aside():
+                raise OSError("the drive has gone")
+    assert checks == [0, 1]
+    assert not catalogue.runtime._command_lock._is_owned()
+
+
+def test_an_operation_knows_which_core_it_runs_as(catalogue):
+    with Turn(catalogue.runtime, lambda: None).taken():
+        assert current_owner() is catalogue.runtime._catalogue_owner
+        with aside():
+            assert current_owner() is catalogue.runtime._catalogue_owner
+    assert current_owner() is None
+
+
+def changing(monkeypatch, *actions):
+    """Let somebody else do one of these during each look at a file, and count the looks."""
+    real, left, looks = StorageManager._look_at_replica, list(actions), []
+
+    def look(manager, *arguments, **options):
+        if threading.current_thread().name == "somebody else":
+            return real(manager, *arguments, **options)
+        looks.append(len(looks))
+        if left:
+            elsewhere(left.pop(0))
+        return real(manager, *arguments, **options)
+
+    monkeypatch.setattr(StorageManager, "_look_at_replica", look)
+    return looks
+
+
+def test_checking_a_file_goes_on_when_somebody_adds_it_again(
+    catalogue, stores, monkeypatch
+):
+    """Adding looks at the copy which is there, and the check needn't fail for that."""
+    add = partial(
+        catalogue.runtime.command,
+        "storage.file.put",
+        {
+            "content_base64": base64.b64encode(BOOKS[0]).decode(),
+            "original_name": "again.txt",
+            "preferred_store": "Main",
+        },
+    )
+    looks = changing(monkeypatch, add, add)
+    payload = {"replica_id": stores.replicas[0]}
+    assert run(catalogue, "storage.replica.verify", payload).result["healthy"]
+    assert looks == [0, 1, 2]
+
+
+def test_checking_a_file_which_is_removed_meanwhile_fails_at_once(
+    catalogue, stores, monkeypatch
+):
+    remove = partial(
+        stores.manager.remove_replica, stores.replicas[0], delete_bytes=False
+    )
+    looks = changing(monkeypatch, remove)
+    payload = {"replica_id": stores.replicas[0]}
+    done = run(catalogue, "storage.replica.verify", payload, state="failed")
+    assert "already deleted" in done.run.error_text
+    assert looks == [0]
+    record = stores.manager.get_replica_record(stores.replicas[0])
+    assert record.state is ReplicaState.DELETED
+
+
+def test_opening_a_store_anew_does_not_make_its_files_unavailable(
+    catalogue, stores, monkeypatch
+):
+    """Reading through the old one may fail then, and says nothing about the file."""
+    old = stores.manager.get_store(stores.main)
+    stat, asked = type(old).stat, []
+
+    def closed_meanwhile(store, *arguments, **options):
+        asked.append(store is old)
+        if store is old:
+            payload = {"startup_on_add": True, "clear_existing": True, "strict": False}
+            elsewhere(catalogue.runtime.command, "storage.refresh", payload)
+            raise StorageUnavailable("This Store has been closed")
+        return stat(store, *arguments, **options)
+
+    monkeypatch.setattr(type(old), "stat", closed_meanwhile)
+    payload = {"replica_id": stores.replicas[0]}
+    assert run(catalogue, "storage.replica.verify", payload).result["healthy"]
+    assert asked[:2] == [True, False]
+    record = stores.manager.get_replica_record(stores.replicas[0])
+    assert record.state is ReplicaState.VERIFIED
+
+
+def test_core_closes_after_the_file_being_checked(tmp_path, monkeypatch):
+    """A real worker is in the middle of its slow work when Core is told to close."""
+    library = {
+        "database_path": str(tmp_path / "library.sqlite"),
+        "durable_job_path": str(tmp_path / "jobs.sqlite"),
+    }
+    entered, release = threading.Event(), threading.Event()
+    real = StorageManager._look_at_replica
+
+    def slow(manager, *arguments, **options):
+        entered.set()
+        assert release.wait(20)
+        return real(manager, *arguments, **options)
+
+    with create_core(**library, create=True) as core:
+        manager = core.library.storage
+        manager.add_filesystem_store("Main", tmp_path / "main")
+        added = manager.ingest_stream(io.BytesIO(BOOKS[0]))
+        replica = int(added.replica_record.replica_id)
+        monkeypatch.setattr(StorageManager, "_look_at_replica", slow)
+        core.command("storage.replica.verify", {"replica_id": replica})
+        assert entered.wait(10)
+        (job,) = core.query("jobs.list")["jobs"]
+        with pytest.raises(CoreShutdownError) as waiting:
+            core.shutdown(timeout_seconds=0.2)
+        assert waiting.value.code == "shutdown_timeout"
+        release.set()
+        assert core.shutdown(timeout_seconds=20) == 0
+    monkeypatch.undo()
+    with create_core(**library, create=False) as core:
+        done = core.query("jobs.wait", {"job_id": job["job_id"], "timeout_s": 20})
+        assert done["job"]["state"] == "succeeded", done
+        record = core.library.storage.get_replica_record(replica)
+        assert record.state is ReplicaState.VERIFIED
 
 
 def test_cancelling_stops_before_the_next_copy(catalogue, stores, monkeypatch):
