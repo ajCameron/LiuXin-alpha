@@ -338,10 +338,11 @@ def test_a_killed_core_s_web_ingest_finishes_in_the_next_one(empty, site, tmp_pa
     site["overrides"] = Slow()
     script = (
         "import json, sys, time\n"
+        "from pathlib import Path\n"
         "from LiuXin_alpha.core.factory import create_core\n"
         "from LiuXin_alpha.core.commands import CoreCommand\n"
         "core = create_core(database_path=sys.argv[1], enable_maintenance=False)\n"
-        "store = core.library.storage.add_filesystem_store('Kept', sys.argv[2])\n"
+        "store = core.library.storage.add_filesystem_store('Kept', Path(sys.argv[2]))\n"
         "options = {**json.loads(sys.argv[3]), 'destination': str(store.store_uuid)}\n"
         "core.execute_command(CoreCommand('ingest.web.start', {'options': options}))\n"
         "time.sleep(120)\n"
