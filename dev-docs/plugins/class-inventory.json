@@ -34155,6 +34155,7 @@
         "_new_revision_locked",
         "_preferred_digest",
         "_require_asset_locked",
+        "_require_bytes_at",
         "_require_composite_locked",
         "_require_expected_digests",
         "_require_replica_locked",

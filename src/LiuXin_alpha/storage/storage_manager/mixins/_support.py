@@ -560,7 +560,10 @@ class _StorageManagerSupportMixin(_StorageManagerState):
                     replica_mode=replica_mode,
                     placement_hints=placement_hints,
                 )
-                publish(store, location, self._preferred_digest(asset_record))
+                try:
+                    publish(store, location, self._preferred_digest(asset_record))
+                except storage_errors.StorageAlreadyExists:
+                    self._require_bytes_at(location, asset_record)
                 self._journal_ingest_published(operation_id)
                 if existing is not None:
                     # Placement-policy defaults become part of an existing,
@@ -1019,6 +1022,34 @@ class _StorageManagerSupportMixin(_StorageManagerState):
             self._replica_generation += 1
             return updated
 
+    def _require_bytes_at(
+        self,
+        location: storage_models.Location,
+        asset_record: manager_api.DigitalAssetRecord,
+    ) -> None:
+        """
+        Accept bytes which are already where a copy should go, if they are the right ones.
+
+        They were left there when a copy was given up without its bytes, or by something
+        which was cut off before it could record them. Called while handling the refusal to
+        write over them, which is raised again if they are something else.
+
+        Example:
+            >>> manager._require_bytes_at(location, asset_record)  # doctest: +SKIP
+
+
+        :param location: Where something is already.
+        :param asset_record: What should be there.
+        :return: None if it is.
+        """
+        if self.stat(location).size != asset_record.size_bytes:
+            raise
+        observed = self._calculate_location_digests(
+            location, (digest.algorithm for digest in asset_record.digests)
+        )
+        if set(observed) != set(asset_record.digests):
+            raise
+
     def _add_replica(
         self,
         declaration: manager_api.ReplicaDeclaration,
@@ -1028,8 +1059,9 @@ class _StorageManagerSupportMixin(_StorageManagerState):
         Location.
 
         Reference lookups precede the lock/metadata context. Inside it, any live claim at that
-        Location rejects, including a claim for the same Asset. Tombstones do not block
-        registration. Allocate an ID/revision, retain the supplied observation/hints, store the
+        Location rejects, including a claim for the same Asset. The tombstone of a copy which
+        was removed from there makes way, as a database keeps one row for each place. Its number
+        isn't used again, so a late request about the old copy can't reach the new one. Allocate an ID/revision, retain the supplied observation/hints, store the
         record, and advance Replica generation. No bytes, supported mode, writability, or policy
         compliance are checked here.
 
@@ -1049,6 +1081,9 @@ class _StorageManagerSupportMixin(_StorageManagerState):
                 raise storage_errors.StoragePreconditionFailed(
                     "Location already has a live Replica claim."
                 )
+            at_location = getattr(self._replicas, "ids_at_location", None)
+            for removed in (at_location and at_location(declaration.location)) or ():
+                del self._replicas[removed]
             replica_id = manager_api.ReplicaID(
                 self._allocate_metadata_id_locked("replica")
             )
