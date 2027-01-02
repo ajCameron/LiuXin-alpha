@@ -54,8 +54,10 @@ selects another parent. Other database backends require an explicit staging
 directory for downloads. URLs and staging/destination paths are interpreted on
 the Core host when using `--core-endpoint`.
 
-Every object is downloaded serially into a private run directory, hashed, then
-published through the storage manager with verification. URLs never become
+Every object is downloaded serially into a private run directory, hashed, copied
+into the Store and read back there. Only then is it recorded, together with the
+run's receipt. An existing copy of the same bytes is read back and kept. A damaged
+one is marked as such and never overwritten, and the file counts as failed. URLs never become
 staging filenames. Successful publication removes the staged copy. SHA-256
 identity deduplicates identical bytes even when different URLs name them. A new
 run that sees changed bytes at an old URL retains a new Asset without replacing
@@ -129,16 +131,20 @@ If a worker dies before returning its report, `ingest web SOURCE_URL --list`
 also lists saved run UUIDs, status and leases. This makes the run discoverable
 for inspection/resume even when no final job result exists.
 
+A job which is cut off, because Core was killed for instance, continues its run by
+itself as soon as Core is open again. So does one which is tried again after it
+failed. Jobs accepted before 2027-01-02 wait for a person, as before.
+
 Resume uses the saved controls and destination UUID; supplying replacements is
 an error. Completed captures are skipped. Complete staged files are rehashed
-before publication and reuse storage's operation identity, including after a
-crash between publication and receipt. Interrupted partial transfers are removed
+before publication. Bytes which a lost worker put in the Store without having
+them recorded are found at the same address and used if they match. Interrupted partial transfers are removed
 and restarted from byte zero, so different remote versions cannot be spliced.
 An incomplete crawl is repeated while keeping previously selected candidates;
 completed discovery needs no further navigation request on resume.
 
-Active run leases reject overlapping resumes. After a worker crash, its claim
-must expire before another worker takes over. Expired owners cannot renew or
+Active run leases reject overlapping resumes. After a worker crash, only the same
+job may take over its claim at once. Anybody else has to wait until it expires. Expired owners cannot renew or
 write receipts. Missing/corrupt complete staging fails visibly rather than
 publishing unverified bytes; inspect that run and start a fresh run if recovery
 of its staging is impossible. Likewise, a consumed total byte budget remains
@@ -157,8 +163,21 @@ entire website was inventoried.
 `web_ingest_runs` and `web_ingest_items` tables. Candidate UUIDs identify
 root-plus-URL observations, not content. No placeholder Assets, Replicas or
 zero-byte files are invented for undownloaded candidates. The existing storage
-manager remains the only acquisition owner of Assets and Replicas. Queries do
+manager remains the only owner of Assets and Replicas. Queries do
 not create these workflow tables.
+
+The job crawls, downloads and copies without a catalogue. What it needs from there
+it asks of Core in the steps of
+[`ingest/web/steps.py`](../../src/LiuXin_alpha/ingest/web/steps.py), as other
+[jobs do](../core/worker-batches-and-lifecycle.md#claimed-steps-and-lent-stores).
+Core takes a run's controls from the accepted job or the saved run, never from the
+worker. Two things are saved less often than they happen, so that nobody else is
+held up:
+
+- Links are recorded ten at a time, or after two seconds.
+- Received bytes are saved after each file, and every 4 MiB or two seconds in
+  between. A crash can lose the last few from the run's total, and so from its
+  byte budget.
 
 The older `ingest remote-html` surface remains compatible and registers legacy
 `files` rows/Store declarations. It does not acquire bytes and is not migrated by

@@ -144,8 +144,10 @@ available. Completed captures are skipped, complete staged files are rehashed,
 and partial transfers restart from byte zero. Previously received bytes remain
 charged to the run.
 
-An active lease prevents overlapping resumes. After a crashed worker, wait for
-the reported lease to expire. If a run has exhausted its byte budget, start a
+A job which was cut off, for instance because the computer was switched off,
+continues by itself the next time the library is open. An active lease prevents
+overlapping resumes, so to resume such a run by hand, wait for the reported
+lease to expire. If a run has exhausted its byte budget, start a
 new run to deliberately change that budget. Missing or corrupt complete staging
 is reported rather than trusted; a fresh run is appropriate if its staging
 cannot be recovered.

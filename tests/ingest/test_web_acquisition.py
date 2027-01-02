@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from LiuXin_alpha.core.claimed_work import OpenedWork
 from LiuXin_alpha.ingest.web.application import WebIngestApplication
 from LiuXin_alpha.ingest.web.models import WebIngestOptions
 from LiuXin_alpha.ingest.web.repository import WebIngestRepository
@@ -66,6 +67,8 @@ def site():
                 self.path, (status, headers, body)
             )
             self.send_response(status)
+            # Without this wget may use the connection again before it sees it closed.
+            self.send_header("Connection", "close")
             for name, value in headers.items():
                 self.send_header(name, value)
             self.end_headers()
@@ -96,6 +99,20 @@ def options(site, tmp_path, **overrides):
     )
 
 
+def web_ingest(service, controls, resume=None):
+    """Run without a Core, as a job does which has to open the library itself."""
+    arguments = {
+        "database_path": "",
+        "db_type": "",
+        "options": controls.to_dict(),
+        "resume": resume,
+        "request_id": None,
+    }
+    return WebIngestApplication(
+        OpenedWork("run_ingest_web_job", arguments, service, lambda: None)
+    )
+
+
 def library(db, tmp_path):
     destination = FilesystemStore(tmp_path / "retained")
     manager = StorageManager(
@@ -108,7 +125,7 @@ def test_register_only_never_fetches_ebook_payloads_or_creates_assets(
     db, site, tmp_path
 ):
     before = db.macros.get_rows("digital_assets")
-    report = WebIngestApplication(Library(database=db), options(site, tmp_path)).run()
+    report = web_ingest(Library(database=db), options(site, tmp_path)).run()
     assert report.status == "complete", report.errors
     assert report.registered_files == 2 and report.downloaded_files == 0
     assert site["requests"] == [("GET", "/robots.txt"), ("GET", "/books/")]
@@ -124,7 +141,7 @@ def test_registered_candidates_can_be_downloaded_later_without_recrawling(
     db, site, tmp_path
 ):
     service = library(db, tmp_path)
-    registered = WebIngestApplication(service, options(site, tmp_path)).run()
+    registered = web_ingest(service, options(site, tmp_path)).run()
     assert registered.status == "complete", registered.errors
     observed_before = [
         row["remote_file_last_seen"]
@@ -132,7 +149,7 @@ def test_registered_candidates_can_be_downloaded_later_without_recrawling(
     ]
     site["index_status"] = 503
     site["requests"].clear()
-    report = WebIngestApplication(
+    report = web_ingest(
         service, options(site, tmp_path, mode="download", registered_only=True)
     ).run()
     assert report.status == "complete", report.errors
@@ -161,12 +178,10 @@ def test_direct_book_url_can_be_registered_then_acquired(db, site, tmp_path):
         {"Content-Length": "9"},
         b"same book",
     )
-    registered = WebIngestApplication(
-        service, options(site, tmp_path, root_url=root)
-    ).run()
+    registered = web_ingest(service, options(site, tmp_path, root_url=root)).run()
     assert registered.status == "complete" and registered.registered_files == 1
     assert not site["requests"]
-    acquired = WebIngestApplication(
+    acquired = web_ingest(
         service,
         options(site, tmp_path, root_url=root, mode="download", registered_only=True),
     ).run()
@@ -193,7 +208,7 @@ def test_default_selection_walks_html_pages_without_retaining_them(db, site, tmp
         b'<a href="a.epub">Book</a>',
     )
     service = library(db, tmp_path)
-    report = WebIngestApplication(
+    report = web_ingest(
         service, options(site, tmp_path, mode="download", extensions=())
     ).run()
     assert report.status == "complete", report.errors
@@ -207,15 +222,15 @@ def test_resume_skips_completed_payloads_and_new_runs_preserve_changed_versions(
 ):
     service = library(db, tmp_path)
     controls = options(site, tmp_path, mode="download", include=("*/a.epub",))
-    first = WebIngestApplication(service, controls).run()
+    first = web_ingest(service, controls).run()
     assert first.status == "complete", first.errors
     site["requests"].clear()
-    resumed = WebIngestApplication(service, controls, resume=first.run_id).run()
+    resumed = web_ingest(service, controls, resume=first.run_id).run()
     assert resumed.status == "complete", resumed.errors
     assert resumed.already_completed == 1
     assert not site["requests"]
     site["books"]["a.epub"] = b"changed edition"
-    changed = WebIngestApplication(service, controls).run()
+    changed = web_ingest(service, controls).run()
     assert changed.status == "complete", changed.errors
     assert changed.files[0]["digital_asset_id"] != first.files[0]["digital_asset_id"]
     assert service.storage.read_file(first.files[0]["digital_asset_id"]) == b"same book"
@@ -227,7 +242,7 @@ def test_resume_skips_completed_payloads_and_new_runs_preserve_changed_versions(
 
 def test_low_space_stops_before_any_ebook_transfer(db, site, tmp_path):
     service = library(db, tmp_path)
-    report = WebIngestApplication(
+    report = web_ingest(
         service, options(site, tmp_path, mode="download", min_free_bytes=10**18)
     ).run()
     assert report.status == "limited", report.errors
@@ -240,7 +255,7 @@ def test_low_space_stops_before_any_ebook_transfer(db, site, tmp_path):
 
 def test_candidate_ceiling_still_acquires_the_selected_subset(db, site, tmp_path):
     service = library(db, tmp_path)
-    report = WebIngestApplication(
+    report = web_ingest(
         service, options(site, tmp_path, mode="download", max_files=1)
     ).run()
     assert report.status == "limited", report.errors
@@ -259,7 +274,7 @@ def test_real_wget_registration_and_acquisition(db, site, tmp_path, mode):
             pytest.fail("required wget integration is unavailable")
         pytest.skip("wget is unavailable")
     service = Library(database=db) if mode == "register" else library(db, tmp_path)
-    report = WebIngestApplication(
+    report = web_ingest(
         service, options(site, tmp_path, crawler="wget", mode=mode)
     ).run()
     assert report.status == "complete", report.errors
@@ -302,7 +317,7 @@ def test_bad_or_disallowed_transfers_never_become_retained_assets(
         site["robots"] = b"User-agent: *\nDisallow: /books/a.epub\n"
     service = library(db, tmp_path)
     before = db.macros.get_rows("digital_assets")
-    report = WebIngestApplication(service, options(site, tmp_path, **controls)).run()
+    report = web_ingest(service, options(site, tmp_path, **controls)).run()
     assert report.status in {"partial", "limited"}, report.to_dict()
     assert report.registered_files == 1
     assert report.downloaded_files == 0
@@ -328,7 +343,7 @@ def test_publication_before_receipt_can_resume_in_a_new_manager(
 
     with monkeypatch.context() as patch:
         patch.setattr(WebIngestRepository, "save_item", fail_receipt)
-        first = WebIngestApplication(service, controls).run()
+        first = web_ingest(service, controls).run()
     assert first.status == "partial", first.errors
     assert len(list((tmp_path / "staging").rglob("*.complete"))) == 1
     site["requests"].clear()
@@ -336,7 +351,7 @@ def test_publication_before_receipt_can_resume_in_a_new_manager(
     fresh_manager = StorageManager(
         db=db, stores=(destination,), default_store_ref=destination.store_ref
     )
-    resumed = WebIngestApplication(
+    resumed = web_ingest(
         Library(database=db, storage=fresh_manager), controls, resume=first.run_id
     ).run()
     assert resumed.status == "complete", resumed.errors
@@ -352,13 +367,13 @@ def test_interrupted_transfer_restarts_without_mixing_remote_versions(
     service = library(db, tmp_path)
     controls = options(site, tmp_path, mode="download", include=("*/a.epub",))
     site["overrides"]["/books/a.epub"] = (200, {"Content-Length": "100"}, b"old prefix")
-    first = WebIngestApplication(service, controls).run()
+    first = web_ingest(service, controls).run()
     assert first.status == "partial", first.errors
     assert first.downloaded_bytes == len(b"old prefix")
     assert not list((tmp_path / "staging").rglob("*.part"))
     site["overrides"].clear()
     site["books"]["a.epub"] = b"new complete edition"
-    resumed = WebIngestApplication(service, controls, resume=first.run_id).run()
+    resumed = web_ingest(service, controls, resume=first.run_id).run()
     assert resumed.status == "complete", resumed.errors
     assert (
         service.storage.read_file(resumed.files[0]["digital_asset_id"])
@@ -369,7 +384,7 @@ def test_interrupted_transfer_restarts_without_mixing_remote_versions(
 
 def test_dry_run_does_not_add_catalogue_tables_or_observations(db, site, tmp_path):
     tables = set(db.get_tables())
-    report = WebIngestApplication(
+    report = web_ingest(
         Library(database=db), options(site, tmp_path, dry_run=True)
     ).run()
     assert report.status == "complete" and report.run_id is None
@@ -386,12 +401,12 @@ def test_unknown_length_total_budget_is_durable_and_stops_resume_before_get(
     controls = options(
         site, tmp_path, mode="download", include=("*/a.epub",), max_total_bytes=3
     )
-    first = WebIngestApplication(service, controls).run()
+    first = web_ingest(service, controls).run()
     assert first.status == "limited", first.errors
     assert first.downloaded_bytes == 4  # one byte of EOF lookahead, never retained
     assert first.downloaded_files == 0
     site["requests"].clear()
-    resumed = WebIngestApplication(service, controls, resume=first.run_id).run()
+    resumed = web_ingest(service, controls, resume=first.run_id).run()
     assert resumed.status == "limited", resumed.errors
     assert resumed.downloaded_bytes == 4
     assert not site["requests"]
@@ -414,12 +429,12 @@ def test_cleanup_failure_does_not_lose_capture_or_force_a_redownload(
 
     with monkeypatch.context() as patch:
         patch.setattr(WebStaging, "discard", fail_complete_cleanup)
-        first = WebIngestApplication(service, controls).run()
+        first = web_ingest(service, controls).run()
     assert first.status == "partial", first.errors
     saved = WebIngestRepository(db).items(first.run_id)
     assert saved[0]["web_ingest_item_state"] == "downloaded"
     site["requests"].clear()
-    resumed = WebIngestApplication(service, controls, resume=first.run_id).run()
+    resumed = web_ingest(service, controls, resume=first.run_id).run()
     assert resumed.status == "complete", resumed.errors
     assert resumed.already_completed == 1
     assert not site["requests"]
@@ -430,13 +445,13 @@ def test_partial_crawl_retains_observations_and_retries_discovery(db, site, tmp_
     site["index_status"] = 503
     service = Library(database=db)
     controls = options(site, tmp_path)
-    first = WebIngestApplication(service, controls).run()
+    first = web_ingest(service, controls).run()
     assert first.status == "partial", first.errors
     assert not WebIngestRepository(db).run(first.run_id)[
         "web_ingest_run_discovery_complete"
     ]
     site["index_status"] = 200
-    resumed = WebIngestApplication(service, controls, resume=first.run_id).run()
+    resumed = web_ingest(service, controls, resume=first.run_id).run()
     assert resumed.status == "complete" and resumed.registered_files == 2
 
 

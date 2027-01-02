@@ -234,12 +234,13 @@ is historical evidence, not a current availability check.
 counts received payload across attempts, including failed transfers.
 .PP
 Resume skips completed captures. Complete staged files are rehashed and reuse
-the storage publication identity; partial transfers restart from byte zero.
+what a lost worker left in the Store; partial transfers restart from byte zero.
 An incomplete crawl is repeated while retaining previously selected candidates.
 Completed discovery requires no further navigation request on resume.
 .PP
-An active lease prevents overlapping resumes. After a crash, wait for the lease
-to expire. Missing or corrupt complete staging fails visibly; use a fresh run
+A job which was cut off continues by itself the next time the library is open.
+An active lease prevents overlapping resumes; to resume such a run by hand, wait
+for the lease to expire. Missing or corrupt complete staging fails visibly; use a fresh run
 if the staging cannot be recovered. An exhausted total byte budget stays
 exhausted on resume. Start a new run to deliberately change its controls.
 .PP

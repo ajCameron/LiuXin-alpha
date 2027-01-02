@@ -141,6 +141,7 @@ snapshot (CB-06). CB-06 is now [built](reads-without-waiting.md).
   metadata planning and the long operations of `workflow_operations.py` (CB-03), and
   CB-06. The [boundary page](core-boundary.md#where-main-stands) has the current state.
   Step 3, the generic `invoke` path, has not been started.
+- **2027-01-02:** web ingest no longer opens the catalogue either (CB-03).
 
 ### Mismatches the checker found
 

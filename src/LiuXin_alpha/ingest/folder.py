@@ -22,8 +22,8 @@ from LiuXin_alpha.storage.api import (
     ReplicaState,
     StorageError,
     StoreAlreadyExists,
-    StoreNotFound,
 )
+from LiuXin_alpha.storage.copies import inspect_copy
 from LiuXin_alpha.storage.operation_context import checked_reader
 from LiuXin_alpha.storage.reconcile.file_registration import FoundFile, Registered
 from LiuXin_alpha.utils.local_paths import file_uri_path, location_scheme
@@ -241,23 +241,8 @@ class FolderCopies:
         self, store: Any, plan: dict[str, Any], found: FoundFile
     ) -> dict[str, Any]:
         """Read a copy back and compare it with the file it should equal."""
-        finding = {
-            "asset_id": plan["asset_id"],
-            "copy_key": plan["copy_key"],
-            "size": None,
-            "sha256": None,
-        }
-        location = store.location(plan["copy_key"])
-        try:
-            finding["size"] = store.stat(location).size
-            finding["sha256"] = store.compute_digest(location, "sha256").value
-        except StoreNotFound as error:
-            return finding | {"state": "missing", "problem": str(error) or "missing"}
-        except StorageError as error:
-            return finding | {
-                "state": "unavailable",
-                "problem": str(error) or type(error).__name__,
-            }
-        if (finding["size"], finding["sha256"]) == (found.size, found.sha256):
-            return finding | {"state": "verified", "problem": None}
-        return finding | {"state": "corrupt", "problem": "copy differs from its source"}
+        assert found.sha256 is not None
+        finding = inspect_copy(
+            store, plan["copy_key"], size=found.size, sha256=found.sha256
+        )
+        return {"asset_id": plan["asset_id"], **finding}

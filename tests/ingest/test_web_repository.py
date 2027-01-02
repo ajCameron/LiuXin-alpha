@@ -85,7 +85,7 @@ def test_expired_run_owner_cannot_renew_or_change_receipts(db, monkeypatch):
     new_owner = repository.claim(run, lease_ms=1000)
     assert new_owner != owner
     with pytest.raises(WebRunBusyError):
-        repository.charge_bytes(run, owner, 10, 100)
+        repository.heartbeat(run, owner, lease_ms=1000, received=10)
     with pytest.raises(WebRunBusyError):
         repository.finish(run, owner, {"status": "failed"})
     assert repository.run(run)["web_ingest_run_bytes_received"] == 0
