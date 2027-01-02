@@ -57,7 +57,7 @@ review's own tools had been told to ignore.
   Store. The copy has no record then, and nobody is told. Nothing is lost, and looking through
   the Store finds it. Deleting it would be a guess.
 - **Removing a Store while a job copies to it** fails the job. The copy stays, and is recorded
-  as unavailable until the Store is back.
+  as unavailable until it is checked again once the Store is back.
 - **`StorageManager` is only safe from many threads through Core.** Used directly, adding a file
   takes the database's lock and then its own, and declaring one takes them the other way round.
   Two threads could then wait for each other for ever. Nothing in LiuXin does this.

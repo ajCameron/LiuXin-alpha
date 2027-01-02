@@ -24,7 +24,9 @@ CORE_WORK = (
 )
 # While these run, nobody else has the library yet, or any longer.
 ALONE = {"__init__", "shutdown", "_cleanup_runtime"}
+# These change nothing by themselves.
 READS = ("SELECT", "WITH", "PRAGMA", "EXPLAIN", "BEGIN", "COMMIT", "ROLLBACK")
+READS += ("SAVEPOINT", "RELEASE")
 
 
 def unlocked_work(connection: object, sql: str) -> tuple[str, ...]:
