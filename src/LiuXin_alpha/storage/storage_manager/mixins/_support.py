@@ -523,15 +523,9 @@ class _StorageManagerSupportMixin(_StorageManagerState):
             else existing
         )
         try:
-            existing_replica = self._find_replica_for_store(
-                asset_record.digital_asset_id,
-                destination_ref,
-                replica_mode,
+            existing_replica = self._find_readable_replica(
+                asset_record, destination_ref, replica_mode, placement_hints
             )
-            if existing_replica is not None and not self._record_is_readable(
-                existing_replica
-            ):
-                existing_replica = None
             lost = (
                 self.find_lost_replica(asset_record.digital_asset_id, destination_ref)
                 if existing is not None and existing_replica is None
@@ -1159,6 +1153,69 @@ class _StorageManagerSupportMixin(_StorageManagerState):
                 if record.state is not manager_api.ReplicaState.DELETED
             ),
             None,
+        )
+
+    def _find_readable_replica(
+        self,
+        asset_record: manager_api.DigitalAssetRecord,
+        store_ref: storage_models.StoreUUID,
+        mode: manager_api.ReplicaMode,
+        placement_hints: placement_hints_api.StoragePlacementHints | None,
+    ) -> manager_api.ReplicaRecord | None:
+        """
+        Find a good copy in a Store which makes adding the same file there unnecessary.
+
+        That is one of the wanted mode, or else whatever copy has the very place which a new one
+        would get. Most Stores name files by their contents, so a backup of this file is in the
+        way of an active copy. It stays a backup, which the file would otherwise lose.
+
+        Example:
+            >>> record = manager._find_readable_replica(asset, store_ref, mode, None)  # doctest: +SKIP
+
+
+        :param asset_record: The file.
+        :param store_ref: The Store it is being added to.
+        :param mode: What the copy is wanted for.
+        :param placement_hints: Advice for choosing the new copy's place.
+        :return: The copy, or None if the file has to be written.
+        """
+        found = self._find_replica_for_store(
+            asset_record.digital_asset_id, store_ref, mode
+        )
+        if found is None and self._has_replica_in(asset_record, store_ref):
+            location = self._allocate_asset_location(
+                self.get_store(store_ref), asset_record, placement_hints=placement_hints
+            )
+            with self._lock:
+                there = self._live_replica_at_locked(location)
+            if there and there.digital_asset_id == asset_record.digital_asset_id:
+                found = there
+        if found is None or not self._record_is_readable(found):
+            return None
+        return found
+
+    def _has_replica_in(
+        self,
+        asset_record: manager_api.DigitalAssetRecord,
+        store_ref: storage_models.StoreUUID,
+    ) -> bool:
+        """
+        Tell whether a Store has a copy of a file, whatever it is for.
+
+        Example:
+            >>> manager._has_replica_in(asset_record, store_ref)  # doctest: +SKIP
+            True
+
+
+        :param asset_record: The file.
+        :param store_ref: The Store.
+        :return: Whether a copy is recorded there, good or not.
+        """
+        return any(
+            record.state is not manager_api.ReplicaState.DELETED
+            for record in self.iter_replica_records(
+                digital_asset_id=asset_record.digital_asset_id, store_ref=store_ref
+            )
         )
 
     def _require_writable_destination(

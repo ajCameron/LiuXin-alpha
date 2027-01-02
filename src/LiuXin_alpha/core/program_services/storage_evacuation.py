@@ -15,7 +15,10 @@ from typing import TYPE_CHECKING, Any
 from LiuXin_alpha.core.errors import CoreDispatchError
 from LiuXin_alpha.core.long_operations import sharing
 from LiuXin_alpha.core.payloads import boolean
-from LiuXin_alpha.core.program_services.evacuation_execution import execute_evacuation
+from LiuXin_alpha.core.program_services.evacuation_execution import (
+    check_unsure_copies,
+    execute_evacuation,
+)
 from LiuXin_alpha.core.program_services.evacuation_models import (
     EvacuationLimits,
     EvacuationPlan,
@@ -175,6 +178,13 @@ def storage_store_evacuate_apply(
         destination_reference=values.get("destination_store"),
         max_assets=max_assets,
     )
+    if check_unsure_copies(runtime.library.storage, before):
+        before = _plan(
+            runtime,
+            store_reference=reference,
+            destination_reference=values.get("destination_store"),
+            max_assets=max_assets,
+        )
     keep_source_bytes = boolean(values, "keep_source_bytes", False)
     execution = execute_evacuation(
         runtime.library.storage,

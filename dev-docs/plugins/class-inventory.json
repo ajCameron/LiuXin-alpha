@@ -34335,7 +34335,9 @@
         "_complete_authoritative_ingest",
         "_complete_authoritative_ingest_locked",
         "_find_asset_locked",
+        "_find_readable_replica",
         "_find_replica_for_store",
+        "_has_replica_in",
         "_ingest_journal_statuses",
         "_inspect_replica",
         "_journal_ingest_failed",
@@ -34712,7 +34714,9 @@
         "_StorageManagerState"
       ],
       "methods": [
-        "_can_look_again",
+        "_claimed_meanwhile",
+        "_require_unclaimed",
+        "_state_since",
         "_store_reads",
         "find_lost_replica",
         "forget_replica",

@@ -36,6 +36,8 @@ def run_cell(name, arguments, environment, artifacts, timeout):
         "-q",
         "-p",
         "no:cacheprovider",
+        "-p",
+        "tests.support.core_lock_order",
         "-o",
         f"faulthandler_timeout={min(60, max(1, timeout // 2))}",
         f"--junitxml={junit}",
@@ -107,7 +109,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--scope",
-        choices=("all", "contention", "metadata", "lifecycle", "crash", "sync"),
+        choices=("all", "contention", "metadata", "lifecycle", "crash", "sync", "gaps"),
         default="all",
     )
     parser.add_argument("--profile", choices=("smoke", "stress"), default="smoke")
@@ -262,13 +264,15 @@ def main():
             ],
             environment,
         )
-    # Each of these kills real owning processes; none shares a catalogue.
-    crashes = {
+    # The first two kill real owning processes, and the third interferes with every kind
+    # of job. None shares a catalogue.
+    separate = {
         "crash": "tests/core/test_core_crash_recovery.py",
         "sync": "tests/core/test_store_sync_crash_recovery.py",
+        "gaps": "tests/core/test_gap_torture.py",
     }
     for (scope, path), backend, seed in itertools.product(
-        crashes.items(), choices(args.backend, BACKENDS), args.seeds
+        separate.items(), choices(args.backend, BACKENDS), args.seeds
     ):
         if args.scope not in ("all", scope):
             continue

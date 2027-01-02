@@ -330,7 +330,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scope: [contention, metadata, lifecycle, crash, sync]
+        scope: [contention, metadata, lifecycle, crash, sync, gaps]
     services:
       postgres:
         image: postgres:16
@@ -365,7 +365,7 @@ jobs:
         run: >-
           python scripts/run_core_torture_tests.py --scope ${{ matrix.scope }}
           --topology all --backend all --clients 8 --rounds 4 --seeds 0
-          --timeout 1500
+          --timeout ${{ matrix.scope == 'gaps' && 2400 || 1500 }}
           --artifacts "${{ runner.temp }}/core-concurrency"
       - name: Race the same edits with a reader process answering what it can
         if: matrix.scope == 'metadata'

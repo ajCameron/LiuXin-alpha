@@ -19,6 +19,8 @@ issued SQL connection holds another shared lock and verifies the original owner'
 This is deliberate: the existing drivers use fresh connections for transactions. If the control
 connection disappears while a transaction is completing, those issued handles still prevent a new
 owner from passing exclusive admission. The lost owner cannot reconnect itself or admit new work.
+So after a crash, the next Core can be refused for a moment with `CatalogueOwnedError`: the server
+only notices that a client died once its running statement ends. Opening the library again works.
 Closing a borrowed database's Core removes only Core's connection hooks and lock counts.
 
 Workers retain **private connections issued by their owner**, rather than sharing the primary

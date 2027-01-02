@@ -153,6 +153,40 @@ def test_a_store_is_emptied(catalogue, stores):
     assert stores.manager.list_store_claims(stores.main) == []
 
 
+@pytest.mark.parametrize("state", ["present", "unavailable"])
+def test_emptying_goes_on_after_a_copy_which_nobody_checked(catalogue, stores, state):
+    """It was cut off between writing and checking it, or the other Store was away then."""
+    copy = stores.manager.replicate_digital_asset(
+        stores.assets[0], destination_store_ref=stores.spare, verify=False
+    )
+    if state == "unavailable":
+        catalogue.runtime.command("storage.store.delete", {"store": "Spare"})
+        stores.manager.verify_replica(copy.replica_id)
+        refresh = {"startup_on_add": True, "clear_existing": True, "strict": False}
+        catalogue.runtime.command("storage.refresh", refresh)
+    record = stores.manager.get_replica_record(copy.replica_id)
+    assert record.state.value == state
+    payload = {"store": "Main", "destination_store": "Spare"}
+    assert run(catalogue, "storage.store.evacuate.apply", payload).result["ok"]
+    assert stores.files("spare") == sorted(BOOKS) and stores.files("main") == []
+
+
+def test_a_file_may_be_added_where_its_backup_is(catalogue, stores):
+    """The backup stays one, and nothing is left for anybody to put right."""
+    run(catalogue, "storage.repair.apply", {})
+    before = list(stores.manager.iter_replica_records())
+    added = stores.manager.ingest_stream(
+        io.BytesIO(BOOKS[0]), preferred_store_ref=stores.spare
+    )
+    after = list(stores.manager.iter_replica_records())
+    assert [(r.replica_id, r.mode) for r in after] == [
+        (r.replica_id, r.mode) for r in before
+    ]
+    assert added.replica_record.mode is ReplicaMode.BACKUP
+    assert added.replica_record.location.store_ref == stores.spare
+    assert run(catalogue, "storage.reconcile.apply", {}).result["ok"]
+
+
 def test_a_folder_is_registered_as_it_is_found(catalogue, tmp_path, monkeypatch):
     """Scanning holds nothing up, and each file's own record is made by Core."""
     from LiuXin_alpha.ingest import native_disk
@@ -404,20 +438,61 @@ def changing(monkeypatch, *actions):
 def test_checking_a_file_goes_on_when_somebody_adds_it_again(
     catalogue, stores, monkeypatch
 ):
-    """Adding looks at the copy which is there, and the check needn't fail for that."""
+    """Adding looks at the copy which is there, and finds what the check does."""
     add = partial(
         catalogue.runtime.command,
         "storage.file.put",
         {
             "content_base64": base64.b64encode(BOOKS[0]).decode(),
             "original_name": "again.txt",
-            "preferred_store": "Main",
+            "store_uuid": str(stores.main),
         },
     )
-    looks = changing(monkeypatch, add, add)
+    looks = changing(monkeypatch, add)
+    payload = {"replica_id": stores.replicas[0]}
+    assert run(catalogue, "storage.replica.verify", payload).result["healthy"]
+    assert looks == [0]
+
+
+def test_a_file_is_looked_at_again_when_somebody_finds_something_else(
+    catalogue, stores, monkeypatch
+):
+    """They only saw that it is there, twice, and the third look is the one recorded."""
+    glance = partial(
+        stores.manager.verify_replica, stores.replicas[0], calculate_digests=False
+    )
+    looks = changing(monkeypatch, glance, glance)
     payload = {"replica_id": stores.replicas[0]}
     assert run(catalogue, "storage.replica.verify", payload).result["healthy"]
     assert looks == [0, 1, 2]
+    record = stores.manager.get_replica_record(stores.replicas[0])
+    assert record.state is ReplicaState.VERIFIED
+
+
+def test_copying_a_file_succeeds_if_somebody_else_makes_the_copy(
+    catalogue, stores, monkeypatch
+):
+    """Both wanted the same copy, and it is there. Asking for it once more is refused."""
+    get, added = StorageManager.get, []
+
+    def busy(manager, *arguments, **options):
+        if not added:
+            added.append("busy")
+            put = {
+                "content_base64": base64.b64encode(BOOKS[0]).decode(),
+                "original_name": "same.txt",
+                "store_uuid": str(stores.spare),
+            }
+            added.append(elsewhere(catalogue.runtime.command, "storage.file.put", put))
+        return get(manager, *arguments, **options)
+
+    monkeypatch.setattr(StorageManager, "get", busy)
+    payload = {"asset_id": stores.assets[0], "store": str(stores.spare)}
+    restored = run(catalogue, "storage.asset.restore", payload).result
+    assert restored["replica"]["replica_id"] == added[1]["replica_id"]
+    assert stores.files("spare") == [BOOKS[0]]
+    again = run(catalogue, "storage.asset.restore", payload, state="failed")
+    assert "already has a live Replica claim" in again.run.error_text
 
 
 def test_checking_a_file_which_is_removed_meanwhile_fails_at_once(
@@ -575,7 +650,9 @@ def test_operations_race_clients_who_use_the_same_files(catalogue, stores, seed)
                         {
                             "content_base64": content,
                             "original_name": "a.txt",
-                            "preferred_store": chance.choice(["Main", "Spare"]),
+                            "store_uuid": chance.choice(
+                                [str(stores.main), str(stores.spare)]
+                            ),
                         },
                     ),
                 ]
@@ -596,7 +673,9 @@ def test_operations_race_clients_who_use_the_same_files(catalogue, stores, seed)
         for asset in stores.assets:
             there = {"asset_id": asset, "store": str(stores.spare)}
             runtime.execute_command(CoreCommand("storage.asset.restore", there))
-            assert catalogue.work().state == "succeeded", catalogue.last().error_text
+            done = catalogue.work()
+            # A client may have put it there before the job began.
+            assert done.state == "succeeded" or "already has a live" in done.error_text
         emptied = {"store": "Main", "destination_store": "Spare"}
         for command, payload in (
             ("storage.repair.apply", {}),
