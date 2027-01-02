@@ -399,6 +399,25 @@ class _StorageManagerMechanics(Protocol):
         ...
 
     @abstractmethod
+    def _require_bytes_at(
+        self,
+        location: storage_models.Location,
+        asset_record: manager_api.DigitalAssetRecord,
+    ) -> None:
+        """
+        Accept what is already where a copy should go, or raise the error being handled again.
+
+        Example:
+            >>> manager._require_bytes_at(location, asset)  # doctest: +SKIP
+
+
+        :param location: Where something is already.
+        :param asset_record: What should be there.
+        :return: None if it is.
+        """
+        ...
+
+    @abstractmethod
     def _update_replica_observation(
         self,
         replica_id: manager_api.ReplicaID,
