@@ -50,9 +50,8 @@ from LiuXin_alpha.storage.storage_manager.file_tally import (
     FIRST_FILES,
     File,
     FileTally,
-    catalogue_tables,
+    catalogue_counter,
     files_after,
-    tally_catalogue,
 )
 from LiuXin_alpha.storage.storage_manager.ingest_recovery import (
     IngestRecoveryHost,
@@ -897,9 +896,7 @@ class StorageManager(_StorageManagerOrchestrator):
         repository = self._metadata_repository
         if repository is None:
             return super()._file_counter(first)
-        macros = repository.macros
-        tables = catalogue_tables(macros)
-        return lambda: tally_catalogue(macros, first=first, tables=tables)
+        return catalogue_counter(repository.macros, first=first)
 
     @override
     def _files_after(self, after: int, limit: int) -> list[File]:

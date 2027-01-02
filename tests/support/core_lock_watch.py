@@ -42,7 +42,9 @@ def unlocked_work(connection: object, sql: str) -> tuple[str, ...]:
     """
     owner = getattr(connection, "_liuxin_core_owner", None)
     runtime = owner.runtime() if owner is not None and owner.runtime else None
-    if runtime is None or runtime._command_lock._is_owned():
+    owned = getattr(getattr(runtime, "_command_lock", None), "_is_owned", None)
+    if owned is None or owned():
+        # Nobody has a Core with this library yet, or a test replaced its lock.
         return ()
     shared = getattr(getattr(runtime.database, "driver", None), "conn", None)
     if connection is not shared and sql.lstrip("( \n\t").upper().startswith(READS):

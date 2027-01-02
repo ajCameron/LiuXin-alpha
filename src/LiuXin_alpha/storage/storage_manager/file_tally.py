@@ -21,7 +21,7 @@ Example:
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from typing import Any, NamedTuple
 from uuid import UUID
@@ -775,6 +775,25 @@ def tally_catalogue(
     return named
 
 
+def catalogue_counter(
+    macros: Any, *, first: int = FIRST_FILES
+) -> Callable[[], FileTally]:
+    """
+    Prepare to count files while others may use the library.
+
+    Example:
+        >>> count = catalogue_counter(database.macros)  # doctest: +SKIP
+        >>> count().groups  # doctest: +SKIP
+
+
+    :param macros: The database's portable SQL macros, which nobody else is using now.
+    :param first: Files to remember in each situation.
+    :return: The counting, which uses a connection of its own.
+    """
+    tables = catalogue_tables(macros)
+    return lambda: tally_catalogue(macros, first=first, tables=tables)
+
+
 def known_copies(copies: Iterable[Copy], store_refs: Mapping[Any, UUID]) -> list[Copy]:
     """
     Name copies' Stores by UUID, leaving out those whose Store, mode or state means nothing.
@@ -829,6 +848,7 @@ __all__ = [
     "Situation",
     "Spread",
     "Standing",
+    "catalogue_counter",
     "catalogue_files",
     "catalogue_tables",
     "files_after",
