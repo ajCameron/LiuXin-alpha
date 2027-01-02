@@ -199,7 +199,8 @@ def application_root() -> Path:
 class Owner:
     """One owning process, and clients of it."""
 
-    def __init__(self, options, evidence: Path, *, hold=None, visit=1):
+    def __init__(self, options, evidence: Path, *, hold=None, visit=1, gone=None):
+        self._gone = gone  # Waits until nothing of a dead owner is left.
         self.name = f"owner-{uuid4().hex[:8]}-{hold or 'run'}"
         self.log = evidence / f"{self.name}.log"
         self._ready = evidence / f"{self.name}.endpoint"
@@ -258,6 +259,11 @@ class Owner:
 
     def kill(self) -> None:
         """End the process as a crash does: no cleanup, no unlock, no goodbye."""
+        self._end()
+        if self._gone is not None:
+            self._gone()
+
+    def _end(self) -> None:
         self.process.kill()
         self.process.wait(timeout=30)
         self.process.stdin.close()
@@ -273,7 +279,7 @@ class Owner:
 
     def __exit__(self, *_):
         if self.process.poll() is None:
-            self.kill()
+            self._end()
 
 
 class Library:
@@ -299,7 +305,31 @@ class Library:
         }
 
     def owner(self, *, hold=None, visit=1, **changes) -> Owner:
-        return Owner(self.options(**changes), self.root, hold=hold, visit=visit)
+        return Owner(
+            self.options(**changes),
+            self.root,
+            hold=hold,
+            visit=visit,
+            gone=self.wait_until_free,
+        )
+
+    def wait_until_free(self) -> None:
+        """
+        Wait until a PostgreSQL server has noticed that the owner died.
+
+        It only does so between statements. Until the last one ends, its connection keeps
+        the catalogue's lock, and the next owner is rightly refused.
+        """
+        if self.backend != "PostgreSQL":
+            return
+        held = (
+            "SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND database="
+            "(SELECT oid FROM pg_database WHERE datname=current_database())"
+        )
+        deadline = time.monotonic() + WAIT
+        while self.rows(held) != [(0,)]:
+            assert time.monotonic() < deadline, "The server never let go of the library"
+            time.sleep(0.05)
 
     def connect(self):
         if self.backend == "PostgreSQL":
