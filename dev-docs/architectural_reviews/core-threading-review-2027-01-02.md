@@ -51,13 +51,36 @@ Every test in `tests/core` now fails if Core used the library without its lock:
 how files are counted. It works on SQLite, APSW and PostgreSQL, and found CT-01, which the
 review's own tools had been told to ignore.
 
+## Afterwards: the gaps, as a test
+
+The second way of looking became [a torture scope of its own](../core/concurrency-torture.md#interfering-in-the-gaps):
+fifteen kinds of job, each met by thirteen kinds of interference, or by Core being closed. The
+review had done this by hand for six jobs and five kinds. It found four more faults, all fixed:
+
+| | What could happen | Now |
+| --- | --- | --- |
+| CT-06 | Emptying a Store could never be finished if it had been cut off between writing a copy and checking it, or if the other Store had been away then. The unchecked copy didn't count, and was in the way of another | It checks such copies first |
+| CT-07 | A file could not be added to a Store which had its backup. The refusal stayed as a failed ingest, so reconciling reported a problem from then on. This needs no second client | The backup is used, and stays one |
+| CT-08 | Copying a file to a Store failed if somebody else added it there meanwhile | The copy which was asked for is there, so the job succeeds |
+| CT-09 | A file being checked by several others at once could still fail a job, after three looks | If they found the same, nothing is left to record |
+
+**The first search for deadlocks had a blind spot.** It took a lock as safe if Core's was taken
+after it, which is exactly the wrong way round. The test written for the new watch showed that.
+With it corrected, the end-to-end run, every torture scope on SQLite and the new one still show
+no way for two threads to block each other.
+
 ## Left as it is
 
+- **A backup which was finished but not recorded** is not overwritten by a retry, which fails and
+  says that the file exists. That holds for the database's backups and for saved ones.
 - **A file can be left behind** if somebody forgets it while a job is copying it to another
   Store. The copy has no record then, and nobody is told. Nothing is lost, and looking through
   the Store finds it. Deleting it would be a guess.
 - **Removing a Store while a job copies to it** fails the job. The copy stays, and is recorded
   as unavailable until it is checked again once the Store is back.
+- **Core's lock is not a queue.** Whoever asks first isn't always served first. Among eight
+  clients who never pause, a job on PostgreSQL made so little progress that five minutes weren't
+  enough for a dozen small ones. Clients who pause at all leave it room.
 - **`StorageManager` is only safe from many threads through Core.** Used directly, adding a file
   takes the database's lock and then its own, and declaring one takes them the other way round.
   Two threads could then wait for each other for ever. Nothing in LiuXin does this.

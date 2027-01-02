@@ -23,7 +23,7 @@ scheduling is not reproducible from a seed alone.
 The default matrix uses SQLite, schema-backed caching, local and HTTP clients,
 and both topologies. `--backend`, `--cache`, `--transport`, and `--topology` select
 individual cells or `all`. `--scope contention`, `metadata`, `lifecycle`, `crash` or
-`sync` runs only the chosen group for focused follow-up; the default runs all five. The backends are
+`sync` runs only the chosen group for focused follow-up, as does `gaps`; the default runs all six. The backends are
 SQLite, SQLite/APSW and PostgreSQL. PostgreSQL, and therefore `--backend all`, needs
 `LIUXIN_TEST_POSTGRES_URL` for a role which may create databases: each test gets a
 private one with a random name, and only those are dropped. A missing driver or server
@@ -43,13 +43,19 @@ Tests use disposable catalogue copies and loopback servers, never a user's
 library. Direct pytest invocation skips the storms unless `LIUXIN_CORE_TORTURE=1`;
 use the runner to get the hard deadline and retained evidence.
 
-## Watching for use without the lock
+## Watching the locks
 
 Core's lock is what makes one connection safe for every thread. A statement which runs
 without it hardly ever does visible harm, so no storm can be relied on to find it. Instead,
 every test in `tests/core` watches each statement, and fails if Core ran one on the shared
 connection without the lock, or changed anything without it on a connection of its own. See
 `tests/support/core_lock_watch.py`. Statements which a test runs by itself don't count.
+
+Every torture cell also watches in which order Core's locks are taken. It fails if two of them
+are taken in both orders, and not always by somebody who had Core's lock first. Two threads
+could then wait for each other for ever, even if they didn't this time. See
+`tests/support/core_lock_order.py`, which the runner loads before LiuXin. Opening and closing a
+library don't count, as nobody else has it then.
 
 ## Invariants
 
@@ -162,11 +168,39 @@ Killing a process does not test power loss.
 
 On PostgreSQL the `crash` scope also runs Core's other `test_*_postgres_live.py` files.
 
+## Interfering in the gaps
+
+A job lets go of Core's lock while it copies or checks a file, and between its steps. A storm
+only hits such a gap by luck. `--scope gaps` runs `test_gap_torture.py`, where somebody does one
+thing in one chosen gap of one job.
+
+- **Fifteen kinds of job:** checking, copying and bringing back files, making backups, emptying
+  a Store, reconciling, auditing, registering, syncing and importing folders, downloading a
+  website, planning a metadata import, and backing up files and the database.
+- **Thirteen things to do meanwhile:** add the same file, check, remove or forget it, spoil it or
+  delete it from the disk, reopen, remove, rename or lock a Store, edit metadata, cancel the job
+  or take its claim away. Closing Core is a test of its own.
+- **Nobody may have to wait** for the job in a gap, and nothing they ask for may fail.
+- **Then the catalogue and the files have to agree:** every copy recorded as good is there and
+  whole, no good copy is called missing or damaged, no file lacks a record unless the job was
+  stopped or the file given up, and no file lost its last good copy. The cache must know all of
+  it.
+- **Asking again has to finish the job,** unless what it was about is gone. A backup which was
+  finished but not recorded is not overwritten; asking for it again says so.
+- **A storm** at the end does all of it at once, with a real worker.
+
+One gap for each pair, chosen by the seed, makes about 240 tests and takes some ten minutes.
+With 130 rounds or more every gap is used, about 2,300 tests. PostgreSQL takes 20 seconds to
+open a library, so there each job meets two of the thirteen.
+
+`GAPS` lists how many gaps each job has. A test fails if a job has fewer, because it then holds
+everybody up for longer than it did.
+
 ## Required check
 
 The `Core Concurrency Torture` job in the
 [Tests workflow](../../.github/workflows/tests-on-push.yml) runs on every push and
-pull request, once per scope, and `Tests Passed` requires all five. It covers both
+pull request, once per scope, and `Tests Passed` requires all six. It covers both
 topologies on SQLite, SQLite/APSW and PostgreSQL, over local and HTTP clients, with eight
 clients and four rounds. Its logs, JUnit files and failing
 catalogues are uploaded even when it fails.

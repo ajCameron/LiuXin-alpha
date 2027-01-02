@@ -25,6 +25,13 @@ from LiuXin_alpha.core.program_services.storage_placement import (
 )
 from LiuXin_alpha.storage import api
 
+# What a copy is recorded as if nobody knows whether it is good.
+UNSURE = (
+    api.ReplicaState.PRESENT,
+    api.ReplicaState.UNVERIFIED,
+    api.ReplicaState.UNAVAILABLE,
+)
+
 
 @dataclass
 class EvacuationExecution:
@@ -136,6 +143,41 @@ def _place_replacements(
             ).size_bytes
         execution.actions.append(receipt)
     return succeeded
+
+
+def check_unsure_copies(manager: api.StorageManagerAPI, plan: EvacuationPlan) -> bool:
+    """
+    Look at copies elsewhere of files which have nowhere to go.
+
+    An emptying which was cut off between writing a copy and checking it leaves one which
+    doesn't count yet, and is in the way of another. So does a Store which was away for a
+    while. Without this, emptying the Store again could never finish those files.
+
+    Example:
+        >>> check_unsure_copies(manager, plan)  # doctest: +SKIP
+        True
+
+
+    :param manager: Storage manager which checks the copies, and records what it finds.
+    :param plan: The plan, of which only files without a destination matter.
+    :return: Whether a good copy was found, so that it is worth planning again.
+    """
+    from LiuXin_alpha.core.workflow_context import checkpoint
+
+    found = False
+    for entry in plan.entries:
+        if entry.shortfall <= 0:
+            continue
+        for record in list(
+            manager.iter_replica_records(digital_asset_id=entry.asset_id)
+        ):
+            if (
+                record.location.store_ref != plan.source.store_uuid
+                and record.state in UNSURE
+            ):
+                checkpoint()
+                found = manager.verify_replica(record.replica_id).healthy or found
+    return found
 
 
 def _replacement_capacity(

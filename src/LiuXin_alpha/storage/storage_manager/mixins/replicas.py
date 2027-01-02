@@ -349,6 +349,8 @@ class ReplicaLifecycleMixin(_StorageManagerState):
             if lost is None
             else lost.location
         )
+        if lost is None:
+            self._require_unclaimed(location)
         try:
             with aside(), self.get(source_record.location) as source:
                 checkpoint()
@@ -362,8 +364,10 @@ class ReplicaLifecycleMixin(_StorageManagerState):
         except storage_errors.StorageAlreadyExists:
             self._require_bytes_at(location, asset_record)
         present = manager_api.ReplicaObservation(manager_api.ReplicaState.PRESENT)
-        replica_record = (
-            self._add_replica(
+        if lost is None:
+            replica_record = self._claimed_meanwhile(
+                digital_asset_id, location, mode
+            ) or self._add_replica(
                 manager_api.ReplicaDeclaration(
                     digital_asset_id,
                     location,
@@ -372,13 +376,60 @@ class ReplicaLifecycleMixin(_StorageManagerState):
                     placement_hints=effective_placement_hints,
                 )
             )
-            if lost is None
-            else self._update_replica_observation(lost.replica_id, present)
-        )
+        else:
+            replica_record = self._update_replica_observation(lost.replica_id, present)
         if verify:
             self.verify_replica(replica_record.replica_id)
             replica_record = self.get_replica_record(replica_record.replica_id)
         return replica_record
+
+    def _require_unclaimed(self, location: storage_models.Location) -> None:
+        """
+        Refuse to copy a file to where the catalogue has one already.
+
+        Example:
+            >>> manager._require_unclaimed(location)  # doctest: +SKIP
+
+
+        :param location: Where the copy would go.
+        :return: None if nothing is recorded there.
+        """
+        with self._lock:
+            if self._live_replica_at_locked(location) is not None:
+                raise storage_errors.StoragePreconditionFailed(
+                    "Location already has a live Replica claim."
+                )
+
+    def _claimed_meanwhile(
+        self,
+        digital_asset_id: manager_api.DigitalAssetID,
+        location: storage_models.Location,
+        mode: manager_api.ReplicaMode,
+    ) -> manager_api.ReplicaRecord | None:
+        """
+        Find the copy which somebody else recorded while the same one was being made.
+
+        Nothing was recorded there when the copying began, and both put the same bytes there,
+        so this is the copy which was asked for.
+
+        Example:
+            >>> manager._claimed_meanwhile(asset_id, location, mode)  # doctest: +SKIP
+
+
+        :param digital_asset_id: The file.
+        :param location: Where its copy went.
+        :param mode: What the copy is for. One for something else is no substitute.
+        :return: The record, or None if there is none.
+        """
+        with self._lock:
+            there = self._live_replica_at_locked(location)
+        if (
+            there is None
+            or there.digital_asset_id != digital_asset_id
+            or there.mode is not mode
+        ):
+            return None
+        return there
 
     def find_lost_replica(
         self,
@@ -633,9 +684,9 @@ class ReplicaLifecycleMixin(_StorageManagerState):
         The report becomes an observation with error messages joined by semicolons, then the update
         hook replaces metadata and advances revision/generation. Observation validation or
         persistence can fail after inspection. This method does not require the report to be
-        healthy. The initial record revision guards the update. A file whose record changed during
-        the inspection, or whose Store was opened anew, is inspected again, up to three times in
-        all. Deleted claims, and ones about to be deleted, are refused rather than reviving
+        healthy. The initial record revision guards the update. If somebody else recorded the same
+        finding during the inspection, nothing is left to record. If they recorded another one, or
+        the Store was opened anew, the file is inspected again, up to three times in all. Deleted claims, and ones about to be deleted, are refused rather than reviving
         evidence after a concurrent deletion.
 
         Example:
@@ -678,30 +729,41 @@ class ReplicaLifecycleMixin(_StorageManagerState):
                 )
             except storage_errors.StoragePreconditionFailed:
                 # Somebody else may have checked or added the same file meanwhile.
-                if not looks_left or not self._can_look_again(record):
+                state = self._state_since(record)
+                if state is None:
+                    raise
+                if state is report.state or (
+                    report.healthy and state is manager_api.ReplicaState.VERIFIED
+                ):
+                    return report  # They found the same, and it is recorded.
+                if not looks_left:
                     raise
                 continue
             return report
 
-    def _can_look_again(self, looked_at: manager_api.ReplicaRecord) -> bool:
+    def _state_since(
+        self, looked_at: manager_api.ReplicaRecord
+    ) -> manager_api.ReplicaState | None:
         """
-        Tell whether a file whose record changed during a look is still there to be looked at.
+        Say how a file is recorded now, if somebody else changed that during a look at it.
 
         Example:
-            >>> manager._can_look_again(record)  # doctest: +SKIP
-            True
+            >>> manager._state_since(record)  # doctest: +SKIP
+            <ReplicaState.VERIFIED: 'verified'>
 
 
         :param looked_at: The record as it was before the look.
-        :return: False if nothing changed, or if the file was removed or is about to be.
+        :return: The state, or None if nothing changed, or the file was removed or is about to be.
         """
         record = self._replicas.get(looked_at.replica_id)
-        return (
-            record is not None
-            and record.revision != looked_at.revision
-            and record.state
-            not in (manager_api.ReplicaState.DELETED, manager_api.ReplicaState.DELETING)
-        )
+        if (
+            record is None
+            or record.revision == looked_at.revision
+            or record.state
+            in (manager_api.ReplicaState.DELETED, manager_api.ReplicaState.DELETING)
+        ):
+            return None
+        return record.state
 
     @override
     def verify_digital_asset(
