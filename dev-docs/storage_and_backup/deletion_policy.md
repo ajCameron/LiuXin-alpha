@@ -34,6 +34,11 @@ metadata operation. Neither can discard an active deletion reservation. Keeping
 a tombstone while preserving bytes remains supported and returns a warning.
 Deleting a Replica does not delete its Digital Asset or bibliographic entities.
 
+**The same file can be put back later.** The new copy is a new Replica with its own
+number, and takes the place of the tombstone: the database keeps one row for each place in
+a Store. If the bytes were left there, they are read and used as they are. Anything else
+found in that place is refused and never overwritten.
+
 ```python
 # manager already owns an ingested Asset and two configured writable Stores.
 survivor = manager.replicate_digital_asset(

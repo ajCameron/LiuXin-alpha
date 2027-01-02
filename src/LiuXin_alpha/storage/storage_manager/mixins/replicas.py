@@ -263,20 +263,23 @@ class ReplicaLifecycleMixin(_StorageManagerState):
             if lost is None
             else lost.location
         )
-        with self.get(source_record.location) as source:
-            from LiuXin_alpha.storage.operation_context import (
-                checked_reader,
-                checkpoint,
-            )
+        try:
+            with self.get(source_record.location) as source:
+                from LiuXin_alpha.storage.operation_context import (
+                    checked_reader,
+                    checkpoint,
+                )
 
-            checkpoint()
-            store.put(
-                location,
-                checked_reader(source),
-                expected_size=asset_record.size_bytes,
-                expected_digest=self._preferred_digest(asset_record),
-                placement_hints=effective_placement_hints,
-            )
+                checkpoint()
+                store.put(
+                    location,
+                    checked_reader(source),
+                    expected_size=asset_record.size_bytes,
+                    expected_digest=self._preferred_digest(asset_record),
+                    placement_hints=effective_placement_hints,
+                )
+        except storage_errors.StorageAlreadyExists:
+            self._require_bytes_at(location, asset_record)
         present = manager_api.ReplicaObservation(manager_api.ReplicaState.PRESENT)
         replica_record = (
             self._add_replica(
