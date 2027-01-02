@@ -488,7 +488,7 @@ class Library:
 
 def books_folder(folder: Path, count: int) -> Path:
     """Write small books which share names, so later books reuse earlier rows."""
-    from tests.support.embedded_metadata_books import epub_bytes, fb2_bytes, plan_source
+    from tests.support.embedded_metadata_books import epub_bytes, fb2_bytes
 
     folder.mkdir(parents=True)
     for number in range(count):
@@ -516,6 +516,7 @@ def build_library(backend: str, root: Path, books: Path, database: dict) -> Libr
     """Create a catalogue, register ``books`` as a Store and review a plan for it."""
     from LiuXin_alpha.core.library_services import LibraryServices
     from LiuXin_alpha.ingest.embedded_metadata import plan_store_metadata, write_plan
+    from tests.support.embedded_metadata_books import plan_source
 
     library = Library(backend, root, database, root / "jobs.sqlite")
     with LibraryServices.open(
